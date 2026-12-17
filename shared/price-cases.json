@@ -1,0 +1,37 @@
+{
+  "about": "Price examples for the API (Pricing/PriceCalculator.cs) and, from milestone 6 on, for the page. Both have to get the same totals. The prices stand here, so that a new price in the catalogue does not change the examples.",
+  "cars": {
+    "porsche": {
+      "basePrice": 148000,
+      "options": [
+        { "groupCode": "paint", "code": "paint-signal-red", "price": 0, "isDefault": true },
+        { "groupCode": "paint", "code": "paint-lagoon-blue", "price": 650, "isDefault": false },
+        { "groupCode": "finish", "code": "finish-gloss", "price": 0, "isDefault": true },
+        { "groupCode": "finish", "code": "finish-metallic", "price": 900, "isDefault": false },
+        { "groupCode": "finish", "code": "finish-matte", "price": 2100, "isDefault": false },
+        { "groupCode": "rims", "code": "rims-original", "price": 0, "isDefault": true },
+        { "groupCode": "rims", "code": "rims-mesh", "price": 1800, "isDefault": false },
+        { "groupCode": "caliper", "code": "caliper-black", "price": 0, "isDefault": true },
+        { "groupCode": "caliper", "code": "caliper-red", "price": 350, "isDefault": false }
+      ]
+    },
+    "car with a default that costs extra": {
+      "basePrice": 64000,
+      "options": [
+        { "groupCode": "rims", "code": "rims-original", "price": 0, "isDefault": false },
+        { "groupCode": "rims", "code": "rims-mesh", "price": 1800, "isDefault": true },
+        { "groupCode": "accent", "code": "accent-white", "price": 0, "isDefault": true },
+        { "groupCode": "accent", "code": "accent-amber", "price": 120, "isDefault": false }
+      ]
+    }
+  },
+  "cases": [
+    { "name": "one choice in every group", "car": "porsche", "chosen": ["paint-lagoon-blue", "finish-metallic", "rims-mesh", "caliper-red"], "total": 151700 },
+    { "name": "nothing chosen", "car": "porsche", "chosen": [], "total": 148000 },
+    { "name": "a group left out gets its default", "car": "porsche", "chosen": ["finish-matte"], "total": 150100 },
+    { "name": "a default chosen on purpose costs the same", "car": "porsche", "chosen": ["paint-signal-red", "finish-matte"], "total": 150100 },
+    { "name": "the order of the choices does not matter", "car": "porsche", "chosen": ["caliper-red", "paint-lagoon-blue"], "total": 149000 },
+    { "name": "a default that costs extra is in the price", "car": "car with a default that costs extra", "chosen": [], "total": 65800 },
+    { "name": "a cheaper choice replaces a default that costs extra", "car": "car with a default that costs extra", "chosen": ["rims-original", "accent-amber"], "total": 64120 }
+  ]
+}
