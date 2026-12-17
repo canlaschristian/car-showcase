@@ -136,7 +136,7 @@ Tests ran in throwaway pages and a throwaway database on 16 and 17 December 2026
 | Can plain Three.js produce the look of the video? | Yes. A stand-in hall with arched strips, mirrored floor, turning blades, a light wall and paint that changes the light on the car looked right next to the video. White paint needed one extra soft light on the visitor's side of the car. A second test with all five bays gave the measurements in [section 3.3](#33-names). At first the hall's walls were about four times darker than in the video, the first name was cut off at the edge of the picture, and folded blades hid the end of "INTEGRALE" |
 | Do the five camera views fit the hall? | Yes, after fixing one: the first view from above sat over the roof. With the panel open, the whole car stays visible on an upright phone, a phone on its side, a laptop and a desktop screen |
 | Does the model script keep the parts it must keep? | Yes, on the Khronos car with renamed parts. Wheels and material names survive, and parts move 0.0 cm in `hero` and at most 1 cm in `lite`. Two faults that gave no error were fixed first |
-| Does the database refuse bad data? | Yes. 13 of 13 bad writes were refused on SQL Server 2022 by the rule meant to catch them |
+| Does the database refuse bad data? | Yes. 13 of 13 bad writes were refused on SQL Server 2022 by the rule meant to catch them. At the start of milestone 2, four more got in, so [Appendix A](#appendix-a-tested-database-schema) now has stricter rules for effects |
 | Can EF Core create that schema? | Yes, with the mappings in [section 2.8](#28-database). Without the delete rules SQL Server refused to create `Builds`. Swapping the bays of two cars worked only after clearing the old values first (EF Core 9; version 10 is not installed yet) |
 | Do the code samples here work? | The contract, the effect handlers and the C# types compile, and so does `SceneBridge` against stand-ins for Angular's functions. Leaving out a handler is a compile error, as intended. The renderer settings and both shaders ran in the test page |
 
@@ -513,7 +513,7 @@ ASP.NET Core minimal APIs on .NET 10, one folder per feature.
 | `GET /api/v1/credits` | `CreditDto[]` | The Credits page reads them from the catalogue file, so it never waits for the database |
 | `PUT /api/v1/builds/{id}` | `BuildDto` | The browser makes the id (a GUID), so sending it twice saves once |
 | `GET /api/v1/builds/by-code/{shareCode}` | `BuildDto` | 404 for an unknown code |
-| `GET /api/v1/status` | `{ api, database, commit }` | Opens the database. For the first page (milestone 1) and the check after a deploy that changed tables |
+| `GET /api/v1/status` | `{ api, database, commit }` | Opens the database. Only for the check after a deploy that changed tables or seed data. In milestone 1 the page asked it too, and so every visit woke the database |
 | `GET /health/live` | 200 | For Azure, which asks whether the API runs. Never touches the database |
 
 The catalogue file holds the answers of the first three. The API caches them for 10 minutes and sends an ETag.
@@ -529,10 +529,10 @@ public sealed record CarDto(CarCardDto Card, IReadOnlyList<SpecDto> Specs, IRead
 public sealed record SpecDto(string Key, string Label, decimal? Number, string? Text, string? Unit, string SourceUrl);
 public sealed record CarViewDto(string Code, string Label, decimal AzimuthDeg, decimal ElevationDeg, decimal DistanceM,
     decimal TargetHeightM, decimal FovDeg);
-public sealed record OptionGroupDto(string Code, string Label, string Control, IReadOnlyList<OptionDto> Options);
+public sealed record OptionGroupDto(string Code, string Label, OptionControl Control, IReadOnlyList<OptionDto> Options);
 public sealed record OptionDto(string Code, string Label, string? SwatchHex, decimal Price, bool IsDefault,
     IReadOnlyList<OptionEffectDto> Effects);
-public sealed record OptionEffectDto(string TargetKind, string TargetName, string Action, string? Property,
+public sealed record OptionEffectDto(TargetKind TargetKind, string TargetName, EffectAction Action, string? Property,
     string? Color, decimal? Number, string? AssetPath);
 public sealed record CreditDto(string? CarSlug, string Title, string Author, string SourceUrl, string Licence,
     string LicenceUrl, string ChangesMade);
@@ -558,6 +558,7 @@ public sealed record BuildLineDto(string GroupCode, string OptionCode, string La
 
 - Validation is built in: `builder.Services.AddValidation()`. Keep the request types in the API project, because the generator only looks there.
 - Set `NumberHandling = JsonNumberHandling.Strict`. Otherwise the [OpenAPI document describes numbers with a text pattern](https://learn.microsoft.com/en-us/aspnet/core/release-notes/aspnetcore-10.0) instead of `integer`, and the generated TypeScript types become awkward.
+- `OptionControl`, `TargetKind` and `EffectAction` are enums, and JSON holds them as `swatch`, `material` or `model-swap`: `new JsonStringEnumConverter(JsonNamingPolicy.KebabCaseLower)`. With plain strings, TypeScript refuses the generated type where `contract.ts` expects its own (tested on 17 December 2026). With enums it compiles, and shows when the two sides differ.
 - The build writes the OpenAPI file, `ng-openapi-gen` turns it into TypeScript types and a client, and CI fails when the committed client is out of date.
 - Errors use the standard `ProblemDetails` format.
 - `dotnet run -- --migrate` applies migrations and seed data, then exits. The same command runs on your machine, in CI and in a deploy.
@@ -593,7 +594,7 @@ erDiagram
 | `CameraPresets` | `CarId, Code` | Angle, height, distance, lens | Values outside a sensible range |
 | `OptionGroups` | `Id`, unique `Code` | Paint, finish, rims and so on, and which control shows them | An unknown control |
 | `Options` | `Id`, unique `Code` | Label, swatch colour | A colour that is not a hex value |
-| `OptionEffects` | `Id` | The rows of [section 2.6](#26-from-a-database-row-to-a-change-on-the-car) | A value that does not fit the action |
+| `OptionEffects` | `Id` | The rows of [section 2.6](#26-from-a-database-row-to-a-change-on-the-car) | A value that does not fit the action, or a colour that is not a hex value |
 | `CarOptions` | `CarId, OptionId` | Price, default, order | Two defaults in one group for one car |
 | `AssetCredits` | `Id` | Title, author, source, licence, changes made | A licence that is not on the allowed list |
 | `Builds` | `Id` (GUID from the browser) | Share code, car, view, total price, date | A view that this car does not have |
@@ -1071,7 +1072,7 @@ Open the live site on your phone at the end of every milestone from 3 on.
 - [ ] Write the OpenAPI file during the build, generate the TypeScript client, and fail CI when they differ.
 - [ ] Publish an API reference page with Scalar at `/api/docs`.
 - [ ] Write `web/tools/make-catalogue.mjs`. It asks a running API for the first three endpoints and saves the answers as `web/public/catalogue/catalogue.json`. CI runs it before the web build. Run it on your machine after every change to the seed files, because this file stays out of git: add its folder to `.gitignore`.
-- [ ] Build `CatalogueRepository` and `CatalogueStore`, and a plain page: the list of cars from the file, and the options and figures of one car from the API.
+- [ ] Build `CatalogueRepository` and `CatalogueStore`, and a plain page: the list of cars from the file, and the options and figures of one car from the API. The list asks the API nothing. The page of one car is `/cars/:slug/configure`, so that only configuring wakes the database. It says when API and database are waking up.
 
 **Accepted when**
 
@@ -1079,7 +1080,7 @@ Open the live site on your phone at the end of every milestone from 3 on.
 - With the API stopped, the page still lists the cars.
 - A warm `GET /api/v1/showroom` takes less than 100 ms on your own machine. A second request with the ETag answers 304.
 
-**Tests:** nine of the 13 bad writes in [Appendix A](#appendix-a-tested-database-schema) are refused (the four about builds follow in milestone 7); all options in a group change the same settings, and no two groups change the same setting of the same target; an older seed set followed by the current one leaves the same rows as the current one alone; each car has exactly one default per group and all five views; every specification has a source; prices are whole dollars; all price cases; nothing in `Pricing/` uses EF Core or web types.
+**Tests:** nine of the 13 bad writes in [Appendix A](#appendix-a-tested-database-schema) are refused (the four about builds follow in milestone 7), and so are the four about effects that were added there; all options in a group change the same settings, and no two groups change the same setting of the same target; an older seed set followed by the current one leaves the same rows as the current one alone; each car has exactly one default per group and all five views; every specification has a source; prices are whole dollars; all price cases; nothing in `Pricing/` uses EF Core or web types.
 
 **Deployed:** the public API with its reference page, and a list of cars.
 
@@ -1391,6 +1392,8 @@ Fill in the gaps with your own measurements. Keep it to one page.
 
 Run on SQL Server 2022 on 16 December 2026. EF Core migrations are the source of truth once milestone 2 is done. Use this script to compare.
 
+The rules for `OptionEffects` were corrected on 17 December 2026. A check refuses only what is false, and `NumberValue >= 0` without a number is neither true nor false. So an `intensity` without a number got in.
+
 <details>
 <summary>Show the script</summary>
 
@@ -1472,17 +1475,17 @@ CREATE TABLE dbo.OptionEffects (
   TargetName    varchar(60)       NOT NULL,                                          -- Body_Paint, Headlight_Glow, Wheel_Slots ...
   Action        varchar(12)       NOT NULL,
   Property      varchar(24)       NULL,                                              -- only for action = number: roughness, metalness ...
-  ColorHex      char(7)           NULL,
+  ColorHex      char(7)           NULL CONSTRAINT CK_OptionEffects_ColorHex CHECK (ColorHex LIKE '#[0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f]'),
   NumberValue   decimal(9,4)      NULL,
   AssetPath     varchar(160)      NULL,
   SortOrder     tinyint           NOT NULL CONSTRAINT DF_OptionEffects_SortOrder DEFAULT 0,
   CONSTRAINT UQ_OptionEffects UNIQUE (OptionId, TargetKind, TargetName, Action, Property),
   CONSTRAINT CK_OptionEffects_Value CHECK (
-       (Action = 'color'      AND ColorHex IS NOT NULL AND NumberValue IS NULL AND AssetPath IS NULL)
-    OR (Action = 'texture'    AND AssetPath IS NOT NULL AND ColorHex IS NULL AND NumberValue IS NULL)
-    OR (Action = 'model-swap' AND AssetPath IS NOT NULL AND ColorHex IS NULL AND NumberValue IS NULL)
-    OR (Action = 'visibility' AND NumberValue IN (0,1)  AND ColorHex IS NULL AND AssetPath IS NULL)
-    OR (Action = 'intensity'  AND NumberValue >= 0      AND ColorHex IS NULL AND AssetPath IS NULL)
+       (Action = 'color'      AND ColorHex IS NOT NULL AND Property IS NULL AND NumberValue IS NULL AND AssetPath IS NULL)
+    OR (Action = 'texture'    AND AssetPath IS NOT NULL AND Property IS NULL AND ColorHex IS NULL AND NumberValue IS NULL)
+    OR (Action = 'model-swap' AND AssetPath IS NOT NULL AND Property IS NULL AND ColorHex IS NULL AND NumberValue IS NULL)
+    OR (Action = 'visibility' AND NumberValue IS NOT NULL AND NumberValue IN (0,1) AND Property IS NULL AND ColorHex IS NULL AND AssetPath IS NULL)
+    OR (Action = 'intensity'  AND NumberValue IS NOT NULL AND NumberValue >= 0 AND Property IS NULL AND ColorHex IS NULL AND AssetPath IS NULL)
     OR (Action = 'number'     AND NumberValue IS NOT NULL AND Property IS NOT NULL AND ColorHex IS NULL AND AssetPath IS NULL))
 );
 
@@ -1538,6 +1541,8 @@ CREATE TABLE dbo.BuildOptions (
 </details>
 
 The 13 writes it refused, which become integration tests: two cars in one bay; two default paints for one car; an option filed under the wrong group; an option the car does not offer; two paints in one build; a build row for another car; a view the car does not have; a colour effect without a colour; a number effect without a property; an unknown action; a specification with both a number and a text; a malformed colour; a non-commercial licence.
+
+Four more, added with the correction: an `intensity` without a number; a `visibility` without a number; an effect with a malformed colour; a colour effect with a property.
 
 ## Appendix B: Shader code that worked
 
