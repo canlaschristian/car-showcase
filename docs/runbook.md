@@ -150,4 +150,6 @@ az rest --method put --uri "https://management.azure.com/subscriptions/$(az acco
 Remove-Item $budget
 ```
 
+Azure then sends a one-time code to the address. Enter it within 30 minutes in the [Azure portal](https://portal.azure.com), in the action group `longhall-mail`. Until that is done, no alert for the database arrives.
+
 Azure's own test message does not work in a free account. To try the e-mails, create the database alert a second time, under another name and with the limit 100000. It writes within minutes, if the database was awake in the last hour. Then delete it.
