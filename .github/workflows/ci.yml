@@ -47,6 +47,8 @@ jobs:
           global-json-file: global.json
       # The tests start their own SQL Server in a container.
       - run: dotnet test --solution api/Showroom.slnx
+      - name: Check the description for Azure
+        run: az bicep build --file api/azure.bicep --stdout > /dev/null
 
   browser:
     runs-on: ubuntu-24.04

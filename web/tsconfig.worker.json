@@ -6,5 +6,10 @@
     "types": [],
     "noEmit": true
   },
-  "include": ["worker/**/*.ts", "eslint.config.spec.ts", "vitest.node.config.ts"]
+  "include": [
+    "worker/**/*.ts",
+    "tools/**/*.spec.ts",
+    "eslint.config.spec.ts",
+    "vitest.node.config.ts"
+  ]
 }

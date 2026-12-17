@@ -4,6 +4,6 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     environment: 'node',
-    include: ['eslint.config.spec.ts', 'worker/**/*.spec.ts'],
+    include: ['eslint.config.spec.ts', 'tools/**/*.spec.ts', 'worker/**/*.spec.ts'],
   },
 });

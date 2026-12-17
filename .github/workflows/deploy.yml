@@ -1,0 +1,129 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  # A deploy that has started also finishes. Of those that wait, GitHub keeps the newest.
+  cancel-in-progress: false
+
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write # moves the "deployed" tag
+      packages: write # publishes the API image
+      id-token: write # signs in to Azure without a stored password
+    env:
+      IMAGE_NAME: ${{ github.repository_owner }}/longhall-api
+      SQL_SERVER: ${{ secrets.SQL_SERVER }}
+      WORKER_SECRET: ${{ secrets.WORKER_SECRET }}
+      WRANGLER_OUTPUT_FILE_PATH: ${{ github.workspace }}/wrangler-output.ndjson
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the comparison with the "deployed" tag needs the history
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Publish the API image
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$GITHUB_TOKEN"
+          dotnet publish api/src/Showroom.Api --os linux --arch x64 -t:PublishContainer \
+            -p ContainerRegistry=ghcr.io -p ContainerRepository="$IMAGE_NAME" -p ContainerImageTag="$GITHUB_SHA"
+
+      - name: Check that Azure can fetch the image
+        run: |
+          token=$(curl --silent "https://ghcr.io/token?scope=repository:$IMAGE_NAME:pull" | jq --raw-output '.token // empty')
+          if ! curl --fail --silent --output /dev/null --header "Authorization: Bearer $token" \
+            --header "Accept: application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json" \
+            "https://ghcr.io/v2/$IMAGE_NAME/manifests/$GITHUB_SHA"
+          then
+            echo "::error::The API image is private, so Azure cannot fetch it. Make it public in its package settings on GitHub, then run this job again."
+            exit 1
+          fi
+
+      - name: Find out whether the database has to change
+        id: database
+        run: |
+          if git rev-parse --quiet --verify refs/tags/deployed \
+            && git diff --quiet refs/tags/deployed HEAD -- api/src/Showroom.Api/Data/Migrations api/src/Showroom.Api/Data/Seed
+          then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Bring the database up to date
+        if: steps.database.outputs.changed == 'true'
+        env:
+          AZURE_TOKEN_CREDENTIALS: AzureCliCredential
+          ConnectionStrings__Showroom: Server=tcp:${{ secrets.SQL_SERVER }}.database.windows.net,1433;Database=longhall;Encrypt=True;Connect Timeout=30;Authentication=Active Directory Default
+        run: |
+          # GitHub's proof of identity is valid for five minutes only, and the firewall can take that long.
+          # After this line the Azure CLI already holds a token for the database.
+          az account get-access-token --resource https://database.windows.net/ --output none
+          address=$(curl --fail --silent https://api.ipify.org)
+          az sql server firewall-rule create --resource-group longhall --server "$SQL_SERVER" --name github-deploy \
+            --start-ip-address "$address" --end-ip-address "$address" --output none
+          dotnet run --project api/src/Showroom.Api --no-launch-profile -- --migrate
+
+      - name: Close the database firewall again
+        if: always() && steps.database.outputs.changed == 'true'
+        run: az sql server firewall-rule delete --resource-group longhall --server "$SQL_SERVER" --name github-deploy
+
+      - name: Deploy the API
+        id: api
+        run: |
+          address=$(az deployment group create --resource-group longhall --name api --template-file api/azure.bicep \
+            --parameters image="ghcr.io/$IMAGE_NAME:$GITHUB_SHA" sqlServer="$SQL_SERVER" workerSecret="$WORKER_SECRET" \
+            --query properties.outputs.address.value --output tsv)
+          # Calls belong to the Worker, so the log does not name this address.
+          echo "::add-mask::$address"
+          echo "address=$address" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy the web app
+        working-directory: web
+        env:
+          API_ORIGIN: ${{ steps.api.outputs.address }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          npm ci
+          npm run build -- --define "BUILD_COMMIT='$GITHUB_SHA'"
+          jq --null-input '{ WORKER_SECRET: env.WORKER_SECRET }' > "$RUNNER_TEMP/secrets.json"
+          npx wrangler deploy --var "API_ORIGIN:$API_ORIGIN" --secrets-file "$RUNNER_TEMP/secrets.json" --message "$GITHUB_SHA"
+
+      - name: Check the live site
+        run: |
+          site=$(jq --raw-output 'select(.type == "deploy") | .targets[0]' "$WRANGLER_OUTPUT_FILE_PATH")
+          node web/tools/check-live.mjs "$site" "$GITHUB_SHA" ${{ steps.database.outputs.changed == 'true' && '--database' || '' }}
+
+      - name: Remember what is live
+        run: |
+          git tag --force deployed
+          git push --force origin refs/tags/deployed
