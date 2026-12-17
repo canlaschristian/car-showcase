@@ -16,6 +16,8 @@ public class RetryTests
     [InlineData(40197)] // Azure is moving the database
     [InlineData(40501)] // Azure is busy
     [InlineData(-2)] // no answer in time
+    [InlineData(258)] // the server could not be reached in time
+    [InlineData(0)] // the connection broke, seen from Linux
     public async Task Tries_again_until_it_works(int number)
     {
         await RunAsync(() => attempts < 3 ? throw SqlExceptions.WithNumber(number) : Task.CompletedTask);
