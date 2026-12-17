@@ -1,46 +1,69 @@
-import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
+import { of, throwError } from 'rxjs';
 import { App } from './app';
+import { routes } from './app.routes';
+import { catalogue } from './data/catalogue.testing';
+import { CatalogueRepository } from './data/catalogue-repository';
 import { PAGE_COMMIT } from './data/page-commit';
 
 describe('App', () => {
-  const minute = 60_000;
+  const load = vi.fn();
 
-  beforeEach(() => {
-    vi.useFakeTimers();
+  beforeEach(() => load.mockReset().mockReturnValue(of(catalogue)));
+
+  const open = async (address: string) => {
     TestBed.configureTestingModule({
       providers: [
-        provideHttpClient(),
-        provideHttpClientTesting(),
+        provideRouter(routes),
+        { provide: CatalogueRepository, useValue: { load } },
         { provide: PAGE_COMMIT, useValue: '3ff66f4' },
       ],
     });
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  const open = () => {
     const app = TestBed.createComponent(App);
-    app.detectChanges();
+    await TestBed.inject(Router).navigateByUrl(address);
+    await app.whenStable();
+    settled = () => app.whenStable();
     return app.nativeElement as HTMLElement;
   };
+  let settled: () => Promise<unknown>;
 
-  it('shows the name of the project, what it is and which version is live', () => {
-    const page = open();
+  it('opens with the name of the project and the list of cars', async () => {
+    const page = await open('/');
 
     expect(page.querySelector('h1')?.textContent).toBe('Longhall');
     expect(page.textContent).toContain('3D car showroom');
-    expect(page.textContent).toContain('3ff66f4');
+    expect(page.textContent).toContain('BMW M3');
   });
 
-  it('never asks the API, because every call could wake the free database', () => {
-    open();
-    vi.advanceTimersByTime(60 * minute);
+  it('says on every page who is behind it, and which version is live', async () => {
+    const footer = (await open('/')).querySelector('footer');
 
-    const calls = TestBed.inject(HttpTestingController).match(() => true);
-    expect(calls.map(({ request }) => request.url)).toEqual([]);
+    expect(footer?.textContent).toContain('non-commercial');
+    expect(footer?.textContent).toContain('not affiliated with or endorsed by any car maker');
+    expect(footer?.textContent).toContain('Prices are invented');
+    expect(footer?.querySelector('a')?.href).toBe(
+      'https://github.com/canlaschristian/car-showcase/issues',
+    );
+    expect(footer?.textContent).toContain('3ff66f4');
+  });
+
+  it('says when the cars did not load, and tries again on a click', async () => {
+    load.mockReturnValueOnce(throwError(() => new Error('no network')));
+    const page = await open('/');
+    expect(page.querySelector('[role=alert]')?.textContent).toContain('The cars did not load.');
+
+    page.querySelector('button')?.click();
+    await settled();
+
+    expect(page.querySelector('[role=alert]')).toBeNull();
+    expect(page.textContent).toContain('BMW M3');
+  });
+
+  it('leads back from an address that does not exist', async () => {
+    const page = await open('/garage');
+
+    expect(page.textContent).toContain('There is nothing at this address.');
+    expect(page.querySelector('main a')?.getAttribute('href')).toBe('/');
   });
 });

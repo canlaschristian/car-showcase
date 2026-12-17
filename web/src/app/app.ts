@@ -1,34 +1,43 @@
 import { Component, inject } from '@angular/core';
+import { RouterOutlet } from '@angular/router';
+import { CatalogueStore } from './data/catalogue-store';
 import { PAGE_COMMIT } from './data/page-commit';
 
+/** The frame around every page. */
 @Component({
   selector: 'app-root',
+  imports: [RouterOutlet],
   template: `
+    <div class="light-strip"></div>
     <main>
-      <div class="light-strip"></div>
-      <h1>Longhall</h1>
-      <p>
-        A 3D car showroom in the browser.<br />
-        The hall is still being built.
-      </p>
+      @if (catalogue.state() === 'failed') {
+        <p role="alert">
+          The cars did not load.
+          <button type="button" (click)="catalogue.reload()">Try again</button>
+        </p>
+      }
+      <router-outlet />
     </main>
-    <footer>Commit {{ commit }}</footer>
+    <footer>
+      <p>
+        Longhall is a non-commercial portfolio project. It is not affiliated with or endorsed by any
+        car maker. Names only identify the cars. Prices are invented. Complaints: the
+        <a href="https://github.com/canlaschristian/car-showcase/issues">Issues page</a> of the
+        repository.
+      </p>
+      <p>Commit {{ commit }}</p>
+    </footer>
   `,
   styles: `
     :host {
       --edge: clamp(1.5rem, 7vw, 7rem);
 
       display: grid;
-      grid-template-rows: 1fr auto;
-      gap: 3rem;
+      grid-template-rows: auto 1fr auto;
       box-sizing: border-box;
       min-height: 100dvh;
       padding: var(--edge);
-      overflow: hidden;
-    }
-
-    main {
-      align-self: center;
+      overflow-x: clip;
     }
 
     /* It runs out of the picture on the right, because the hall is long. */
@@ -39,26 +48,35 @@ import { PAGE_COMMIT } from './data/page-commit';
       box-shadow: 0 0 2rem 0.125rem rgb(from var(--accent) r g b / 45%);
     }
 
-    h1 {
-      margin: 0.35em 0 0.2em -0.05em;
-      font-size: clamp(3.5rem, 15vw, 11rem);
-      font-weight: 800;
-      line-height: 1;
-      letter-spacing: -0.04em;
+    [role='alert'] {
+      margin: 2rem 0 0;
+    }
+
+    button {
+      margin-left: 0.5rem;
+      padding: 0.5rem 1rem;
+      border: 1px solid var(--lines);
+      border-radius: 0.25rem;
+      background: var(--panel);
+      color: var(--text);
+      font: inherit;
+      cursor: pointer;
     }
 
     footer {
+      margin-top: 5rem;
       color: var(--muted);
+      font-size: 0.875rem;
+      line-height: 1.6;
     }
 
-    p {
-      margin: 0;
-      color: var(--muted);
-      font-size: clamp(1.125rem, 1.8vw, 1.5rem);
-      line-height: 1.5;
+    footer p {
+      max-width: 70ch;
+      margin: 0 0 0.75rem;
     }
   `,
 })
 export class App {
+  protected readonly catalogue = inject(CatalogueStore);
   protected readonly commit = inject(PAGE_COMMIT);
 }

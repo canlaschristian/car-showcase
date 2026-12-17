@@ -1,0 +1,85 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ApplicationRef } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { catalogue } from './catalogue.testing';
+import { CatalogueStore } from './catalogue-store';
+
+const file = '/catalogue/catalogue.json';
+const [porsche, bmw, mazda] = catalogue.cars;
+
+describe('CatalogueStore', () => {
+  let http: HttpTestingController;
+  let store: CatalogueStore;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    http = TestBed.inject(HttpTestingController);
+    store = TestBed.inject(CatalogueStore);
+    TestBed.tick();
+  });
+
+  afterEach(() => http.verify());
+
+  const open = async () => {
+    http.expectOne(file).flush(catalogue);
+    await settled();
+  };
+  const settled = () => TestBed.inject(ApplicationRef).whenStable();
+
+  it('holds the cars of the file, in the order of the bays', async () => {
+    expect(store.state()).toBe('loading');
+    expect(store.cars()).toEqual([]);
+
+    await open();
+
+    expect(store.state()).toBe('ready');
+    expect(store.cars()).toEqual([porsche, bmw, mazda]);
+  });
+
+  it('says that the file did not come, and can try again', async () => {
+    http.expectOne(file).error(new ProgressEvent('error'));
+    await settled();
+    expect(store.state()).toBe('failed');
+    expect(store.cars()).toEqual([]);
+
+    store.reload();
+    TestBed.tick();
+    expect(store.state()).toBe('loading');
+    await open();
+
+    expect(store.state()).toBe('ready');
+    expect(store.cars()).toEqual([porsche, bmw, mazda]);
+  });
+
+  it('finds a car by its name in the address', async () => {
+    await open();
+
+    expect(store.find('bmw-m3-1986')).toEqual(bmw);
+    expect(store.find('unknown')).toBeUndefined();
+  });
+
+  it('knows the neighbours, and that the hall has two ends', async () => {
+    await open();
+
+    expect(store.neighbours('bmw-m3-1986')).toEqual({ previous: porsche, next: mazda });
+    expect(store.neighbours('porsche-911-turbo-1975')).toEqual({ previous: undefined, next: bmw });
+    expect(store.neighbours('mazda-rx7-1992')).toEqual({ previous: bmw, next: undefined });
+    expect(store.neighbours('unknown')).toEqual({ previous: undefined, next: undefined });
+  });
+
+  it('replaces a car when the API sends it with a new price', async () => {
+    await open();
+    const dearer = { ...bmw, card: { ...bmw.card, basePrice: 93000 } };
+
+    const states: string[] = [];
+    store.refresh('bmw-m3-1986').subscribe(({ state }) => states.push(state));
+    http.expectOne('/api/v1/cars/bmw-m3-1986').flush(dearer);
+
+    expect(states).toEqual(['asking', 'here']);
+    expect(store.find('bmw-m3-1986')).toEqual(dearer);
+    expect(store.cars()).toEqual([porsche, dearer, mazda]);
+  });
+});

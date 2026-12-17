@@ -39,11 +39,19 @@ test.describe('the Worker', () => {
     page.on('pageerror', (error) => errors.push(error.message));
     page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
 
-    const response = await page.goto('/cars/anything');
+    const response = await page.goto('/cars/bmw-m3-1986/configure');
 
     expect(response?.status()).toBe(200);
-    await expect(page.getByRole('heading', { name: 'Longhall' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'BMW M3' })).toBeVisible();
     expect(errors).toEqual([]);
+  });
+
+  test('lets browsers ask for the catalogue file again, because each deploy can change it', async ({
+    request,
+  }) => {
+    const response = await request.get('/catalogue/catalogue.json');
+
+    expect(response.headers()['cache-control']).toBe('public, max-age=0, must-revalidate');
   });
 
   test('lets browsers keep a model for a year', async ({ request }) => {
