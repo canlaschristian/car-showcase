@@ -14,6 +14,37 @@ A 3D car showroom in the browser: Angular and Three.js in front, ASP.NET Core an
 8. Everything here is about cars: features, sample data, test data and examples.
 9. No secrets and no personal data in the repository, the logs or the saved builds.
 
+## Start it on your machine
+
+SQL Server must run on `localhost` and accept your Windows sign-in. After cloning, run `npm ci` in `web/` and in `e2e/`. Then, each in its own terminal:
+
+```powershell
+dotnet run --project api/src/Showroom.Api -- --migrate
+dotnet run --project api/src/Showroom.Api
+npm start --prefix web
+```
+
+The first one creates or updates the database `Longhall` and ends. The API then runs on <http://localhost:5080> and the page on <http://localhost:4200>, which forwards `/api` to the API.
+
+## Test it
+
+| What | Command |
+|---|---|
+| API, with the local SQL Server | `dotnet test --solution api/Showroom.slnx` |
+| Page and Worker | in `web/`: `npm run lint`, `npm test` and `npm run build` |
+| Everything together in a browser | in `e2e/`: `npm test`. It starts the real Worker and the API by itself. |
+
+GitHub runs all of them on every push. Look at the result each time (`gh run list --limit 3`), also when only text has changed: a test that fails by chance shows up there.
+
+## Deploy it
+
+- **A push to `main` deploys**, without a manual step and in about 4 minutes. So ask before every merge into `main`. The site is <https://longhall.canlaschristian.workers.dev>.
+- **Wait for a version:** `node web/tools/check-live.mjs https://longhall.canlaschristian.workers.dev (git rev-parse main) --seconds 600` ends when the page and the API of that commit are live.
+- **The database online changes only** when a file in `Data/Migrations` or `Data/Seed` of the API has changed. A seed file in another folder would never get there.
+- **It sleeps** after 15 quiet minutes, although Azure shows 60, and needs about a minute to wake up. Every call of `/api/v1/status` wakes it, and each time uses about 1% of the month's free amount. `/api/openapi/v1.json` wakes only the API.
+- **Azure stores no logs**, because that would cost money. While the API is awake, and for a few minutes after the last call, `az containerapp logs show --name longhall-api --resource-group longhall --tail 100` shows what it wrote.
+- **By hand:** going back, looking into the database online, renewing the token and setting everything up again are in [docs/runbook.md](docs/runbook.md).
+
 ## Good to know
 
 - **Versions** are fixed in `global.json` (.NET SDK), `.nvmrc` (Node.js) and the lock files. The reasons are in [section 2.1 of the plan](PLAN.md#21-the-whole-system).
