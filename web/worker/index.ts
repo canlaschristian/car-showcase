@@ -1,0 +1,49 @@
+export interface Env {
+  /** The files of the web app. */
+  ASSETS: { fetch(url: URL): Promise<Response> };
+  /** The address of the API at Azure, or on your own machine. */
+  API_ORIGIN: string;
+  /** Proves to the API that a call came through this Worker. */
+  WORKER_SECRET: string;
+}
+
+/** Cloudflare answers for every file that exists and asks this Worker only about the rest. */
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const url = new URL(request.url);
+
+    if (url.pathname.startsWith('/api/')) {
+      return forward(request, url, env);
+    }
+
+    // A missing file. The start page would confuse a program that expects a 3D model.
+    if (/\.[^/]+$/.test(url.pathname)) {
+      return new Response('Not found', { status: 404 });
+    }
+
+    // An address inside the app, such as /cars/bmw-m3-1986. The app itself knows what to show there.
+    return env.ASSETS.fetch(new URL('/', url));
+  },
+};
+
+async function forward(request: Request, url: URL, env: Env): Promise<Response> {
+  const headers = new Headers(request.headers);
+  headers.set('X-Worker-Secret', env.WORKER_SECRET);
+
+  // Deleted first, so that an address a visitor made up never gets through.
+  headers.delete('X-Visitor-Address');
+  const visitor = request.headers.get('CF-Connecting-IP');
+  if (visitor) {
+    headers.set('X-Visitor-Address', visitor);
+  }
+
+  try {
+    const target = new URL(url.pathname + url.search, env.API_ORIGIN);
+    return await fetch(new Request(target, request), { headers, redirect: 'manual' });
+  } catch {
+    return Response.json(
+      { title: 'The API cannot be reached.', status: 502 },
+      { status: 502, headers: { 'Content-Type': 'application/problem+json' } },
+    );
+  }
+}
