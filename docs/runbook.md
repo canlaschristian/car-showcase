@@ -49,6 +49,7 @@ az sql server create --resource-group longhall --name $server --location $region
 az sql server firewall-rule create --resource-group longhall --server $server --name AllowAllWindowsAzureIps --start-ip-address 0.0.0.0 --end-ip-address 0.0.0.0
 
 # The free offer. At the monthly limit the database stops instead of costing money.
+# Azure shows a pause after 60 minutes and accepts no other value, but the database sleeps after 15 (measured on 17 December 2026).
 az sql db create --resource-group longhall --server $server --name longhall --edition GeneralPurpose --family Gen5 --capacity 2 --compute-model Serverless --use-free-limit true --free-limit-exhaustion-behavior AutoPause --backup-storage-redundancy Local
 
 # The place for the API, without log storage, because that would cost money.
