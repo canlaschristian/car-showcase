@@ -22,7 +22,7 @@ resource identity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' 
 
 resource api 'Microsoft.App/containerApps@2026-01-01' = {
   name: 'longhall-api'
-  location: resourceGroup().location
+  location: containerEnvironment.location
   identity: {
     type: 'UserAssigned'
     userAssignedIdentities: { '${identity.id}': {} }
