@@ -41,7 +41,7 @@ describe('CarList', () => {
     const words = page.querySelector('li')?.textContent;
     expect(words).toContain('1975');
     expect(words).toContain('Power');
-    expect(words).toContain('260 PS');
+    expect(words).toContain('260\u00a0PS');
     expect(words).toContain('$148,000');
   });
 

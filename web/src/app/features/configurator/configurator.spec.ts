@@ -57,7 +57,7 @@ describe('Configurator', () => {
     const figures = [...page().querySelectorAll('.figures dl > div')].map(
       (row) => row.querySelector('dt')?.textContent + ': ' + row.querySelector('dd')?.textContent,
     );
-    expect(figures).toEqual(['Engine: Flat six', 'Power: 260 PS', 'Weight: 1,140 kg']);
+    expect(figures).toEqual(['Engine: Flat six', 'Power: 260\u00a0PS', 'Weight: 1,140\u00a0kg']);
 
     const sources = [...page().querySelectorAll<HTMLAnchorElement>('.figures a')];
     expect(sources.map((link) => [link.textContent, link.href])).toEqual([

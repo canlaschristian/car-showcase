@@ -7,6 +7,6 @@ import { SpecDto } from '../data/api/models';
 export class FigurePipe implements PipeTransform {
   transform({ number, text, unit }: SpecDto): string {
     const value = number === null ? text : formatNumber(number, 'en-US');
-    return unit ? `${value} ${unit}` : `${value}`;
+    return unit ? `${value}\u00a0${unit}` : `${value}`;
   }
 }
