@@ -689,10 +689,10 @@ m.Entity<OptionEffect>().HasIndex(x => new { x.OptionId, x.TargetKind, x.TargetN
 
 1. Test everything.
 2. Publish the API image.
-3. Only when a migration or a seed file differs from the last successful deploy, which a `deployed` tag marks: open the database firewall for GitHub's machine, run `--migrate`, and close the firewall again, even after a failure. `--migrate` keeps trying for five minutes, because the database may be asleep and a new firewall rule needs time.
+3. Only when a migration or a seed file has changed since the commit that last changed the database: open the database firewall for GitHub's machine, run `--migrate`, and close the firewall again, even after a failure. The database carries that commit as a tag at Azure. A mark in Git would miss a database that was set up again, and a deploy that failed halfway. `--migrate` keeps trying for five minutes, because the database may be asleep and a new firewall rule needs time.
 4. Deploy the API.
 5. Deploy the web app with the new catalogue file.
-6. Check the live site with `/api/v1/status`. If step 3 did nothing, ask for `/api/openapi/v1.json` instead: it also comes from the API, but lets the database sleep on. `/health/live` would prove nothing here, because the Worker does not forward it and answers with the start page and status 200.
+6. Check the live site with `/api/v1/status`. If step 3 did nothing, ask for `/api/openapi/v1.json` instead and compare the commit in its header `X-Api-Commit`: it also comes from the API, but lets the database sleep on. `/health/live` would prove nothing here, because the Worker does not forward it and answers with the start page and status 200.
 
 GitHub signs in to Azure without a stored password (OIDC), and the API signs in to the database with a managed identity. Give the migrate step `AZURE_TOKEN_CREDENTIALS: AzureCliCredential`, or [the sign-in can fail on some of GitHub's machines](https://docs.github.com/en/actions/how-tos/troubleshoot-workflows). Right after signing in, run `az account get-access-token --resource https://database.windows.net/ --output none`. GitHub's proof of identity lasts only five minutes, and waiting for the firewall can take that long. After this command the Azure CLI already holds a token for the database. Only the deploy identity may change tables; the API's identity reads and writes rows.
 
