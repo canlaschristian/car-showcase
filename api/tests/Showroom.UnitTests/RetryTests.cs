@@ -18,6 +18,11 @@ public class RetryTests
     [InlineData(-2)] // no answer in time
     [InlineData(258)] // the server could not be reached in time
     [InlineData(0)] // the connection broke, seen from Linux
+    [InlineData(10052)] // the same, and the moment decides which of these five numbers arrives
+    [InlineData(10053)]
+    [InlineData(10054)]
+    [InlineData(10057)]
+    [InlineData(10058)]
     public async Task Tries_again_until_it_works(int number)
     {
         await RunAsync(() => attempts < 3 ? throw SqlExceptions.WithNumber(number) : Task.CompletedTask);

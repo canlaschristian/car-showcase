@@ -13,7 +13,8 @@ public static class SqlErrors
         NotAvailable,
         40615, // the firewall does not let this address in, or does not know its new rule yet
         40197, 40501, 49918, 49919, 49920, // Azure is busy or moves the database
-        -2, 64, 121, 233, 258, 10053, 10054, 10060, // the connection timed out or broke
+        -2, 64, 121, 233, 258, 10060, // the connection timed out or broke
+        10052, 10053, 10054, 10057, 10058, // it broke, and the moment decides which of these numbers arrives
         0, // the same on Linux, where SqlClient has no number for it
     ];
 

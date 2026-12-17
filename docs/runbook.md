@@ -8,6 +8,24 @@ The commands are for PowerShell, and `az login` comes first. The name of the SQL
 $server = az sql server list --resource-group longhall --query "[0].name" --output tsv
 ```
 
+## Go back to an earlier version
+
+GitHub can start every deploy again for 30 days. It then puts the page and the API of that commit online together. Measured on 17 December 2026: the previous version was live after 1 minute and 53 seconds.
+
+1. Open the [list of deploys](https://github.com/canlaschristian/car-showcase/actions/workflows/deploy.yml) and choose the last good one.
+2. On the left under **Jobs**, choose the arrows next to **deploy**, then **Re-run jobs**. Do not start all jobs again, because then the tests run first.
+3. Wait until the site shows the old commit.
+
+The same in a terminal:
+
+```powershell
+gh run list --workflow deploy.yml --branch main
+$run = 0 # the number of the last good one, from the column ID
+gh run rerun --job ((gh run view $run --json jobs | ConvertFrom-Json).jobs | Where-Object name -eq 'deploy').databaseId
+```
+
+`main` still holds the bad version, and the next push would deploy it again. So correct the fault first, or take the change back with `git revert -m 1` and the number of the merge commit. Take it back too if the bad version changed seed files, because going back does not undo rows, and if the last good deploy is older than 30 days.
+
 ## Look into the database online
 
 1. Open the firewall for your computer:
@@ -118,6 +136,12 @@ gh secret set WORKER_SECRET --body (-join ($bytes | ForEach-Object { $_.ToString
 ```
 
 Do not pipe a value into `gh`: Windows PowerShell can put an invisible character in front of it. On the website, delete empty lines after a pasted value, because GitHub saves them too. The first deploy failed for that reason.
+
+GitHub can also search the repository and its history for secrets, and refuse a push that contains one. Both are free for public repositories, but they were off. This line switches them on:
+
+```powershell
+gh api --method PATCH repos/canlaschristian/car-showcase --silent -f "security_and_analysis[secret_scanning][status]=enabled" -f "security_and_analysis[secret_scanning_push_protection][status]=enabled"
+```
 
 ### 5. The first deploy
 

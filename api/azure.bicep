@@ -53,8 +53,9 @@ resource api 'Microsoft.App/containerApps@2026-01-01' = {
             { name: 'Worker__Secret', secretRef: 'worker-secret' }
           ]
           // This address never touches the database, so that the database can sleep.
+          // The API listens after 0.3 seconds. A check without the delay comes too early, and the first visitor waits for the next one.
           probes: [
-            { type: 'Startup', httpGet: { path: '/health/live', port: 8080 }, periodSeconds: 3, failureThreshold: 10 }
+            { type: 'Startup', httpGet: { path: '/health/live', port: 8080 }, initialDelaySeconds: 1, periodSeconds: 1, failureThreshold: 30 }
             { type: 'Liveness', httpGet: { path: '/health/live', port: 8080 }, periodSeconds: 60 }
           ]
         }
