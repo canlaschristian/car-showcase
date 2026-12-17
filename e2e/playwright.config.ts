@@ -1,0 +1,52 @@
+import { execSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { defineConfig, devices } from '@playwright/test';
+
+const apiProject = '../api/src/Showroom.Api';
+
+/** Not the port for development, so that a running "dotnet run" is never in the way. */
+export const apiAddress = 'http://localhost:5081';
+const siteAddress = 'http://localhost:8787';
+
+/** Page and API are both built from this commit. */
+export const commit = execSync('git rev-parse HEAD', { encoding: 'utf8' }).trim();
+
+/** CI sets the variable to its container. On your machine it is the database you develop with. */
+const database: string =
+  process.env['ConnectionStrings__Showroom'] ??
+  JSON.parse(readFileSync(`${apiProject}/appsettings.Development.json`, 'utf8')).ConnectionStrings
+    .Showroom;
+
+const secret = 'only-for-these-tests';
+
+/**
+ * Runs the site as it runs online: the real Worker in front of the real API, which refuses every call without
+ * the Worker's secret. So these tests also prove that both sides agree on that secret.
+ */
+export default defineConfig({
+  forbidOnly: !!process.env['CI'],
+  reporter: process.env['CI'] ? [['list'], ['html', { open: 'never' }]] : 'list',
+  use: { ...devices['Desktop Chrome'], baseURL: siteAddress, trace: 'retain-on-failure' },
+  webServer: [
+    {
+      command: [
+        `dotnet run --project ${apiProject} -- --migrate`,
+        `dotnet run --project ${apiProject} --no-build --no-launch-profile -- --urls ${apiAddress}`,
+      ].join(' && '),
+      env: { ConnectionStrings__Showroom: database, Worker__Secret: secret },
+      url: `${apiAddress}/health/live`,
+      timeout: 120_000,
+    },
+    {
+      command: [
+        `npm run build -- --define "BUILD_COMMIT='${commit}'"`,
+        'node ../e2e/add-probe.mjs',
+        `npx wrangler dev --port 8787 --var API_ORIGIN:${apiAddress} --var WORKER_SECRET:${secret}`,
+      ].join(' && '),
+      cwd: '../web',
+      env: { WRANGLER_SEND_METRICS: 'false' },
+      url: siteAddress,
+      timeout: 120_000,
+    },
+  ],
+});

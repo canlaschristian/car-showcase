@@ -1,0 +1,13 @@
+{
+  "name": "longhall-e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "pretest": "playwright install chromium --only-shell",
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0",
+    "@types/node": "^26.0.0"
+  }
+}
