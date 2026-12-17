@@ -9,12 +9,12 @@ Many .NET projects put three layers between an endpoint and the database: a repo
 ## Decision
 
 - An endpoint uses `ShowroomDb` directly. A `DbSet` already is a repository, and `SaveChanges` already is the unit of work.
-- A query selects exactly what the answer needs, and plain C# builds the answer.
+- A query loads only the rows that the answer needs, and plain C# next to the endpoint builds the answer from them.
 - The mapping to tables stands in one place, `ShowroomDb.cs`, in the order of [Appendix A of the plan](../../PLAN.md#appendix-a-tested-database-schema), so the two can be compared.
 
 ## Alternatives
 
-- **A repository layer.** It would make it easy to swap the database for a fake in tests. But a fake accepts an option in the wrong group, and SQL Server does not, so the tests use SQL Server. The layer would also hide what EF Core is good at: one query that fetches just the right columns.
+- **A repository layer.** It would make it easy to swap the database for a fake in tests. But a fake accepts an option in the wrong group, and SQL Server does not, so the tests use SQL Server. The layer would also hide what EF Core is good at: one query that fetches just what an answer needs.
 - **MediatR.** Useful when many handlers share steps such as logging or checks. With seven endpoints, ASP.NET Core's own filters are enough. It also needs a commercial licence above a certain company size since July 2025.
 - **AutoMapper.** A renamed property would fail while the program runs, not while it compiles. Same licence.
 

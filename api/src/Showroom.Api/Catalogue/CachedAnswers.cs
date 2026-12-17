@@ -20,7 +20,11 @@ public static class CachedAnswers
             .SetVaryByQuery([]))); // or a made-up query string would get past the cache and keep the database awake
 
     /// <summary>The endpoint returns a plain object, or null for a 404.</summary>
-    public static RouteHandlerBuilder Cached(this RouteHandlerBuilder endpoint) => endpoint.CacheOutput(Policy).AddEndpointFilter(AddTagAsync);
+    public static RouteHandlerBuilder Cached(this RouteHandlerBuilder endpoint) => endpoint
+        .CacheOutput(Policy)
+        .AddEndpointFilter(AddTagAsync)
+        .Produces(StatusCodes.Status304NotModified)
+        .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
 
     /// <summary>
     /// The cache compares tags only once it holds an answer. Right after a start it is empty, and then this comparison counts.

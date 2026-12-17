@@ -7,8 +7,18 @@ public static class CatalogueEndpoints
 {
     public static void MapCatalogueEndpoints(this IEndpointRouteBuilder routes)
     {
-        routes.MapGet("/api/v1/showroom", GetShowroomAsync).Cached();
-        routes.MapGet("/api/v1/cars/{slug}", GetCarAsync).Cached();
+        routes.MapGet("/api/v1/showroom", GetShowroomAsync)
+            .Cached()
+            .WithName("getShowroom")
+            .WithTags("Catalogue")
+            .WithSummary("The bays in order, each with the card of its car");
+
+        routes.MapGet("/api/v1/cars/{slug}", GetCarAsync)
+            .Cached()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .WithName("getCar")
+            .WithTags("Catalogue")
+            .WithSummary("Figures, views and options of one car, with prices and effects");
     }
 
     private static async Task<ShowroomDto> GetShowroomAsync(ShowroomDb db, CancellationToken cancellationToken)

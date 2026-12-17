@@ -16,7 +16,11 @@ public sealed record CreditDto(
 
 public static class CreditEndpoints
 {
-    public static void MapCreditEndpoints(this IEndpointRouteBuilder routes) => routes.MapGet("/api/v1/credits", GetCreditsAsync).Cached();
+    public static void MapCreditEndpoints(this IEndpointRouteBuilder routes) => routes.MapGet("/api/v1/credits", GetCreditsAsync)
+        .Cached()
+        .WithName("getCredits")
+        .WithTags("Catalogue")
+        .WithSummary("Who made the models and fonts, and under which licence");
 
     /// <summary>The cars in the order of their bays, then everything else.</summary>
     private static async Task<List<CreditDto>> GetCreditsAsync(ShowroomDb db, CancellationToken cancellationToken) => await db.AssetCredits

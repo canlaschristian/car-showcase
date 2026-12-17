@@ -31,6 +31,11 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm ci
+      - name: Check that the committed API client is the one from shared/openapi.json
+        run: |
+          npm run client
+          git add --all src/app/data/api
+          git diff --cached --exit-code
       - run: npm run lint
       - run: npm test
       - run: npm run build
@@ -47,6 +52,8 @@ jobs:
           global-json-file: global.json
       # The tests start their own SQL Server in a container.
       - run: dotnet test --solution api/Showroom.slnx
+      - name: Check that the committed shared/openapi.json is the one that the build has just written
+        run: git diff --exit-code shared/openapi.json
       - name: Check the description for Azure
         run: az bicep build --file api/azure.bicep --stdout > /dev/null
 

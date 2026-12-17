@@ -2,3 +2,5 @@ dist/
 .angular/
 .wrangler/
 package-lock.json
+# Made by "npm run client"
+src/app/data/api/

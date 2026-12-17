@@ -70,6 +70,43 @@ test.describe('the Worker', () => {
 
     expect(Object.keys((await response.json()).paths)).toContain('/api/v1/status');
   });
+
+  test('passes on the tag, so that a browser loads the catalogue only once', async ({ request }) => {
+    const first = await request.get('/api/v1/showroom');
+    expect(first.status()).toBe(200);
+
+    const second = await request.get('/api/v1/showroom', {
+      headers: { 'If-None-Match': first.headers()['etag'] },
+    });
+
+    expect(second.status()).toBe(304);
+  });
+
+  test('passes on the reference page, which asks no other server for anything', async ({
+    page,
+    baseURL,
+  }) => {
+    const others: string[] = [];
+    page.on('request', (request) => {
+      const { protocol, origin } = new URL(request.url());
+      if (protocol.startsWith('http') && origin !== baseURL) {
+        others.push(request.url());
+      }
+    });
+
+    await page.goto('/api/docs');
+    await expect(page.getByRole('heading', { name: 'Longhall API' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Figures, views and options' })).toBeVisible();
+
+    const answer = page.waitForResponse((response) => response.url().includes('/api/v1/showroom'));
+    await page.getByRole('button', { name: 'Test Request (get /api/v1/showroom)' }).click();
+    await page.getByRole('button', { name: 'Send Request' }).click();
+
+    expect((await answer).status()).toBe(200);
+    await page.waitForLoadState('networkidle');
+
+    expect(others).toEqual([]);
+  });
 });
 
 test('the API refuses a call that goes around the Worker', async ({ request }) => {

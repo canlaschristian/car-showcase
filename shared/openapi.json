@@ -1,0 +1,607 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "Longhall API",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/api/v1/showroom": {
+      "get": {
+        "tags": [
+          "Catalogue"
+        ],
+        "summary": "The bays in order, each with the card of its car",
+        "operationId": "getShowroom",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShowroomDto"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cars/{slug}": {
+      "get": {
+        "tags": [
+          "Catalogue"
+        ],
+        "summary": "Figures, views and options of one car, with prices and effects",
+        "operationId": "getCar",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CarDto"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/credits": {
+      "get": {
+        "tags": [
+          "Catalogue"
+        ],
+        "summary": "Who made the models and fonts, and under which licence",
+        "operationId": "getCredits",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CreditDto"
+                  }
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/status": {
+      "get": {
+        "tags": [
+          "Status"
+        ],
+        "summary": "Whether API and database answer, and which version runs. Every call wakes the database",
+        "operationId": "getStatus",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatusDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "BayDto": {
+        "required": [
+          "anchor",
+          "sequence",
+          "car"
+        ],
+        "type": "object",
+        "properties": {
+          "anchor": {
+            "type": "string"
+          },
+          "sequence": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "car": {
+            "$ref": "#/components/schemas/CarCardDto"
+          }
+        }
+      },
+      "CarCardDto": {
+        "required": [
+          "slug",
+          "make",
+          "model",
+          "variant",
+          "year",
+          "wallText",
+          "blurb",
+          "basePrice",
+          "assetFolder",
+          "headline"
+        ],
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "make": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "variant": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "year": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "wallText": {
+            "type": "string"
+          },
+          "blurb": {
+            "type": "string"
+          },
+          "basePrice": {
+            "type": "number",
+            "format": "double"
+          },
+          "assetFolder": {
+            "type": "string"
+          },
+          "headline": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SpecDto"
+            }
+          }
+        }
+      },
+      "CarDto": {
+        "required": [
+          "card",
+          "specs",
+          "views",
+          "optionGroups"
+        ],
+        "type": "object",
+        "properties": {
+          "card": {
+            "$ref": "#/components/schemas/CarCardDto"
+          },
+          "specs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SpecDto"
+            }
+          },
+          "views": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CarViewDto"
+            }
+          },
+          "optionGroups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OptionGroupDto"
+            }
+          }
+        }
+      },
+      "CarViewDto": {
+        "required": [
+          "code",
+          "label",
+          "azimuthDeg",
+          "elevationDeg",
+          "distanceM",
+          "targetHeightM",
+          "fovDeg"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "azimuthDeg": {
+            "type": "number",
+            "format": "double"
+          },
+          "elevationDeg": {
+            "type": "number",
+            "format": "double"
+          },
+          "distanceM": {
+            "type": "number",
+            "format": "double"
+          },
+          "targetHeightM": {
+            "type": "number",
+            "format": "double"
+          },
+          "fovDeg": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "CreditDto": {
+        "required": [
+          "carSlug",
+          "title",
+          "author",
+          "sourceUrl",
+          "licence",
+          "licenceUrl",
+          "changesMade"
+        ],
+        "type": "object",
+        "properties": {
+          "carSlug": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "author": {
+            "type": "string"
+          },
+          "sourceUrl": {
+            "type": "string"
+          },
+          "licence": {
+            "type": "string"
+          },
+          "licenceUrl": {
+            "type": "string"
+          },
+          "changesMade": {
+            "type": "string"
+          }
+        }
+      },
+      "DatabaseState": {
+        "enum": [
+          "ok",
+          "waking",
+          "unreachable"
+        ]
+      },
+      "EffectAction": {
+        "enum": [
+          "color",
+          "texture",
+          "visibility",
+          "intensity",
+          "model-swap",
+          "number"
+        ]
+      },
+      "OptionControl": {
+        "enum": [
+          "swatch",
+          "segmented",
+          "toggle"
+        ]
+      },
+      "OptionDto": {
+        "required": [
+          "code",
+          "label",
+          "swatchHex",
+          "price",
+          "isDefault",
+          "effects"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "swatchHex": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "price": {
+            "type": "number",
+            "format": "double"
+          },
+          "isDefault": {
+            "type": "boolean"
+          },
+          "effects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OptionEffectDto"
+            }
+          }
+        }
+      },
+      "OptionEffectDto": {
+        "required": [
+          "targetKind",
+          "targetName",
+          "action",
+          "property",
+          "color",
+          "number",
+          "assetPath"
+        ],
+        "type": "object",
+        "properties": {
+          "targetKind": {
+            "$ref": "#/components/schemas/TargetKind"
+          },
+          "targetName": {
+            "type": "string"
+          },
+          "action": {
+            "$ref": "#/components/schemas/EffectAction"
+          },
+          "property": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "color": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "number": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "assetPath": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "OptionGroupDto": {
+        "required": [
+          "code",
+          "label",
+          "control",
+          "options"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "control": {
+            "$ref": "#/components/schemas/OptionControl"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OptionDto"
+            }
+          }
+        }
+      },
+      "ProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ShowroomDto": {
+        "required": [
+          "bays"
+        ],
+        "type": "object",
+        "properties": {
+          "bays": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BayDto"
+            }
+          }
+        }
+      },
+      "SpecDto": {
+        "required": [
+          "key",
+          "label",
+          "number",
+          "text",
+          "unit",
+          "sourceUrl"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "number": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "unit": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sourceUrl": {
+            "type": "string"
+          }
+        }
+      },
+      "StatusDto": {
+        "required": [
+          "api",
+          "database",
+          "commit"
+        ],
+        "type": "object",
+        "properties": {
+          "api": {
+            "type": "string"
+          },
+          "database": {
+            "$ref": "#/components/schemas/DatabaseState"
+          },
+          "commit": {
+            "type": "string"
+          }
+        }
+      },
+      "TargetKind": {
+        "enum": [
+          "material",
+          "node",
+          "light",
+          "wall",
+          "slot"
+        ]
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "Catalogue"
+    },
+    {
+      "name": "Status"
+    }
+  ]
+}
