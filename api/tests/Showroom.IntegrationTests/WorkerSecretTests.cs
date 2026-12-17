@@ -63,6 +63,16 @@ public class WorkerSecretTests
     }
 
     [Fact]
+    public async Task An_environment_that_nobody_thought_of_is_protected_too()
+    {
+        await using var app = new ShowroomApp { Environment = "Staging", WorkerSecret = "right" };
+
+        var response = await CallAsync(app, AnyAddress, given: null);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
     public async Task On_a_developers_machine_nothing_is_checked()
     {
         await using var app = new ShowroomApp { Environment = "Development", WorkerSecret = "right" };
