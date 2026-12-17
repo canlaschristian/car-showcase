@@ -1,0 +1,15 @@
+/* The Cloudflare Worker and the tests that run in Node.js. "npm run lint" checks their types. */
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "WebWorker", "WebWorker.Iterable"],
+    "types": [],
+    "noEmit": true
+  },
+  "include": [
+    "worker/**/*.ts",
+    "tools/**/*.spec.ts",
+    "eslint.config.spec.ts",
+    "vitest.node.config.ts"
+  ]
+}

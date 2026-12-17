@@ -1,0 +1,12 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "longhall",
+  "compatibility_date": "2026-12-01",
+  "main": "worker/index.ts",
+  // No "not_found_handling" and no "run_worker_first": with both, a missing model would return the start page.
+  "assets": { "directory": "dist/longhall/browser", "binding": "ASSETS" },
+  // Otherwise every version, also an old one, would stay open at an address of its own.
+  "preview_urls": false,
+  // The automatic log entries would store visitors' IP addresses.
+  "observability": { "logs": { "enabled": true, "invocation_logs": false } },
+}

@@ -1,0 +1,18 @@
+/* The colours of section 2.3 of PLAN.md. The contrast values there are measured. */
+:root {
+  color-scheme: dark;
+
+  --night: #07080a;
+  --panel: #111418;
+  --text: #eceef1;
+  --muted: #9aa3ad;
+  --lines: #5f6873;
+  --accent: #ff7a3d;
+}
+
+body {
+  margin: 0;
+  background: var(--night);
+  color: var(--text);
+  font-family: system-ui, sans-serif;
+}

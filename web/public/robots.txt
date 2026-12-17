@@ -1,0 +1,3 @@
+# Every call to the API wakes the free database, which may be awake for only about 40 hours a month.
+User-agent: *
+Disallow: /api/
