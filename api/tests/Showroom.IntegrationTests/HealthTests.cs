@@ -11,6 +11,6 @@ public class HealthTests
 
         var response = await app.CreateClient().GetAsync("/health/live", TestContext.Current.CancellationToken);
 
-        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 }

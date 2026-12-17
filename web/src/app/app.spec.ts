@@ -12,7 +12,7 @@ describe('App', () => {
     await app.whenStable();
     const page = app.nativeElement as HTMLElement;
 
-    expect(page.querySelector('h1')?.textContent).toBe('Shorthall');
+    expect(page.querySelector('h1')?.textContent).toBe('Longhall');
     expect(page.textContent).toContain('3D car showroom');
     expect(page.querySelector('app-status-line dl')).not.toBeNull();
   });
