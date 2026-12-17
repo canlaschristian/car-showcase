@@ -35,6 +35,12 @@ git push
 
 During this deploy the API refuses all calls for a short time, because it gets the new secret before the Worker does.
 
+## Renew the Cloudflare token
+
+It expires after a year, and the first one was made in December 2026. Without a valid token every deploy stops at "Deploy the web app". The site stays online, but it no longer gets new versions.
+
+Make a new token as described [below](#4-secrets-on-github), save it on GitHub under the same name, and run the failed job again. Then delete the old token at Cloudflare. Do the same at once if somebody else may have seen it.
+
 ## Set everything up again
 
 This is what the deploy expects to find. Each part exists once and no deploy changes it.
@@ -98,7 +104,7 @@ ALTER ROLE db_ddladmin ADD MEMBER [longhall-deploy];
 
 ### 4. Secrets on GitHub
 
-Two of them come from the Cloudflare dashboard: `CLOUDFLARE_API_TOKEN`, made from the template *Edit Cloudflare Workers*, and `CLOUDFLARE_ACCOUNT_ID`. These lines set the others, without showing them:
+Two of them come from the Cloudflare dashboard: `CLOUDFLARE_API_TOKEN`, made from the template *Edit Cloudflare Workers* and valid for one year, and `CLOUDFLARE_ACCOUNT_ID`. These lines set the others, without showing them:
 
 ```powershell
 gh secret set AZURE_CLIENT_ID --body (az identity show --resource-group longhall --name longhall-deploy --query clientId --output tsv)
