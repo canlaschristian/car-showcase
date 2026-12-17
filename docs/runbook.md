@@ -137,6 +137,12 @@ gh secret set WORKER_SECRET --body (-join ($bytes | ForEach-Object { $_.ToString
 
 Do not pipe a value into `gh`: Windows PowerShell can put an invisible character in front of it. On the website, delete empty lines after a pasted value, because GitHub saves them too. The first deploy failed for that reason.
 
+GitHub can also search the repository and its history for secrets, and refuse a push that contains one. Both are free for public repositories, but they were off. This line switches them on:
+
+```powershell
+gh api --method PATCH repos/canlaschristian/car-showcase --silent -f "security_and_analysis[secret_scanning][status]=enabled" -f "security_and_analysis[secret_scanning_push_protection][status]=enabled"
+```
+
 ### 5. The first deploy
 
 It creates the API from [api/azure.bicep](../api/azure.bicep) and the tables in the database. Afterwards the database at Azure has a tag named `commit`. Later deploys compare with it and leave the database asleep when no migration and no seed file has changed.
