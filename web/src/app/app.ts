@@ -8,7 +8,10 @@ import { StatusLine } from './core/status-line';
     <main>
       <div class="light-strip"></div>
       <h1>Longhall</h1>
-      <p>A 3D car showroom in the browser. The hall is still being built.</p>
+      <p>
+        A 3D car showroom in the browser.<br />
+        The hall is still being built.
+      </p>
     </main>
     <app-status-line />
   `,
@@ -46,12 +49,10 @@ import { StatusLine } from './core/status-line';
     }
 
     p {
-      max-width: 34ch;
       margin: 0;
       color: var(--muted);
       font-size: clamp(1.125rem, 1.8vw, 1.5rem);
       line-height: 1.5;
-      text-wrap: balance;
     }
   `,
 })
