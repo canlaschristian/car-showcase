@@ -36,6 +36,17 @@ public class StatusTests(SqlServer server, TestDatabase database) : IClassFixtur
     }
 
     [Fact]
+    public async Task Every_answer_names_the_commit_so_that_a_deploy_need_not_wake_the_database()
+    {
+        await using var app = new ShowroomApp();
+        var status = await GetStatusAsync(app);
+
+        var other = await app.CreateClient().GetAsync("/api/openapi/v1.json", TestContext.Current.CancellationToken);
+
+        (other.Headers.TryGetValues("X-Api-Commit", out var commit) ? commit : []).ShouldBe([status["commit"]!.GetValue<string>()]);
+    }
+
+    [Fact]
     public async Task A_sleeping_database_is_waking()
     {
         await using var app = new ShowroomApp();

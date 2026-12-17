@@ -32,6 +32,8 @@ if (!app.Environment.IsDevelopment())
     app.UseWorkerSecretCheck();
 }
 
+app.UseCommitHeader();
+
 // Both live under /api/, because that is what the Worker forwards.
 app.MapOpenApi("/api/openapi/{documentName}.json");
 app.MapStatusEndpoints();

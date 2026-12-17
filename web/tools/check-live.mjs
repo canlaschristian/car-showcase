@@ -38,26 +38,28 @@ for (;;) {
 }
 
 async function checkPage() {
-  const script = /src="(main-[^"]+\.js)"/.exec(await get('/'))?.[1];
+  const start = await get('/');
+  const script = /src="(main-[^"]+\.js)"/.exec(start.text)?.[1];
   const program = await get(`/${script}`);
-  if (!program.includes(commit)) {
+  if (!program.text.includes(commit)) {
     throw new Error('The page was built from another commit.');
   }
 }
 
-/** Comes from the API too, but without the database. */
+/** Every answer of the API names its commit, and this one comes without the database. */
 async function checkApi() {
-  const { paths } = JSON.parse(await get('/api/openapi/v1.json'));
-  if (!paths) {
-    throw new Error('The description of the API is empty.');
+  const { headers } = await get('/api/openapi/v1.json');
+  const live = headers.get('X-Api-Commit');
+  if (live !== commit) {
+    throw new Error(`The API runs ${live ?? 'an unknown version'}.`);
   }
 }
 
 async function checkStatus() {
-  const answer = await get('/api/v1/status');
-  const status = JSON.parse(answer);
+  const { text } = await get('/api/v1/status');
+  const status = JSON.parse(text);
   if (status.database !== 'ok' || status.commit !== commit) {
-    throw new Error(`The API answers ${answer}`);
+    throw new Error(`The API answers ${text}`);
   }
 }
 
@@ -66,5 +68,5 @@ async function get(address) {
   if (!response.ok) {
     throw new Error(`${address} answered ${response.status}`);
   }
-  return response.text();
+  return { text: await response.text(), headers: response.headers };
 }

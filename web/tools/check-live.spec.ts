@@ -7,6 +7,8 @@ const commit = '3e4b6ae0c1d2e3f405162738495a6b7c8d9e0f1a';
 
 /** What the site answers, by address. A test changes what it needs. */
 let answers: Record<string, string | undefined>;
+/** The commit that the API names in the head of its answers. */
+let apiCommit: string | undefined;
 let asked: string[];
 let server: Server;
 
@@ -17,10 +19,15 @@ beforeEach(async () => {
     '/api/v1/status': JSON.stringify({ api: 'ok', database: 'ok', commit: commit.slice(0, 7) }),
     '/api/openapi/v1.json': JSON.stringify({ openapi: '3.1.1', paths: { '/api/v1/status': {} } }),
   };
+  apiCommit = commit.slice(0, 7);
   asked = [];
   server = createServer((request, response) => {
-    asked.push(request.url ?? '');
-    const answer = answers[request.url ?? ''];
+    const address = request.url ?? '';
+    asked.push(address);
+    const answer = answers[address];
+    if (address.startsWith('/api/') && apiCommit) {
+      response.setHeader('X-Api-Commit', apiCommit);
+    }
     response.writeHead(answer === undefined ? 502 : 200).end(answer);
   });
   await new Promise<void>((ready) => server.listen(0, '127.0.0.1', ready));
@@ -83,15 +90,22 @@ describe('the check of the live site', () => {
     expect((await check('--database')).exitCode).toBe(1);
   });
 
-  it('fails when the description of the API does not arrive', async () => {
-    answers['/api/openapi/v1.json'] = '<!doctype html>';
+  it.each([
+    ['the API is another version', '0000000', '{"openapi":"3.1.1","paths":{}}'],
+    ['the start page comes instead of the API', undefined, '<!doctype html>'],
+  ])('fails without waking the database when %s', async (_, liveCommit, answer) => {
+    apiCommit = liveCommit;
+    answers['/api/openapi/v1.json'] = answer;
 
     expect((await check()).exitCode).toBe(1);
+    expect(asked).not.toContain('/api/v1/status');
   });
 
   it('says what is wrong', async () => {
     answers['/api/v1/status'] = undefined;
-
     expect((await check('--database')).output).toContain('/api/v1/status answered 502');
+
+    apiCommit = '0000000';
+    expect((await check()).output).toContain('The API runs 0000000.');
   });
 });

@@ -21,6 +21,13 @@ public static class StatusEndpoints
     private static readonly string Commit = LiveCommit.From(
         typeof(StatusEndpoints).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion);
 
+    /// <summary>Every answer names the commit, so that a deploy can check which version is live and let the database sleep.</summary>
+    public static void UseCommitHeader(this WebApplication app) => app.Use((context, next) =>
+    {
+        context.Response.Headers["X-Api-Commit"] = Commit;
+        return next(context);
+    });
+
     public static void MapStatusEndpoints(this IEndpointRouteBuilder routes)
     {
         routes.MapGet(HealthAddress, () => Results.Ok()).ExcludeFromDescription();
