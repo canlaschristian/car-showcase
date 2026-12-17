@@ -117,7 +117,7 @@ $bytes = New-Object byte[] 32
 gh secret set WORKER_SECRET --body (-join ($bytes | ForEach-Object { $_.ToString('x2') }))
 ```
 
-Do not pipe a value into `gh`: Windows PowerShell can put an invisible character in front of it.
+Do not pipe a value into `gh`: Windows PowerShell can put an invisible character in front of it. On the website, delete empty lines after a pasted value, because GitHub saves them too. The first deploy failed for that reason.
 
 ### 5. The first deploy
 
