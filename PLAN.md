@@ -1045,7 +1045,7 @@ Open the live site on your phone at the end of every milestone from 3 on.
 **Accepted when**
 
 - A push to `main` is live within 10 minutes with no manual step.
-- The page shows the status of API and database. After 35 quiet minutes it shows "waking up", then "ok" within about a minute. (The API stays up for 5 minutes, then the database needs 15 quiet ones and up to 10 more.)
+- The page shows the status of API and database. After 35 quiet minutes it shows "waking up", then "ok" within about a minute and a half. (Falling asleep: the API stays up for 5 minutes, then the database needs 15 quiet ones and up to 10 more. Waking up: first the API, in about 20 seconds, then the database, in up to a minute.)
 - `/models/missing.glb` answers 404, with `curl` and in the address bar. `/cars/anything` opens the app.
 - Calling `/api/v1/status` at the API's own Azure address answers 403.
 - Going back to the previous version took less than 5 minutes.
