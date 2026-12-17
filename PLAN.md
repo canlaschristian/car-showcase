@@ -192,6 +192,7 @@ The free database falls asleep when nobody uses it. Waking it takes up to a minu
 | postprocessing, gsap | 6.39.6, 3.15.1 | Bloom and tone mapping, animation |
 | Vitest, Playwright | 5.1, 1.66 | Web tests |
 | .NET SDK | 10.0.4xx | LTS until 14 November 2028 |
+| Node.js | 26 LTS | Supported to 30 April 2029. [Version 22 ends on 30 April 2027](https://github.com/nodejs/Release#release-schedule), before this plan does |
 | EF Core, Microsoft.AspNetCore.OpenApi | 10.0.16 | |
 | xunit.v3, Testcontainers.MsSql, Respawn, Shouldly | 4.0, 4.17, 7.0, 4.3 | API tests |
 | Blender | 5.2 LTS | Supported to July 2028 |
@@ -512,7 +513,7 @@ ASP.NET Core minimal APIs on .NET 10, one folder per feature.
 | `GET /api/v1/credits` | `CreditDto[]` | The Credits page reads them from the catalogue file, so it never waits for the database |
 | `PUT /api/v1/builds/{id}` | `BuildDto` | The browser makes the id (a GUID), so sending it twice saves once |
 | `GET /api/v1/builds/by-code/{shareCode}` | `BuildDto` | 404 for an unknown code |
-| `GET /api/v1/status` | `{ api, database }` | Opens the database. For the first page (milestone 1) and the check after a deploy that changed tables |
+| `GET /api/v1/status` | `{ api, database, commit }` | Opens the database. For the first page (milestone 1) and the check after a deploy that changed tables |
 | `GET /health/live` | 200 | For Azure, which asks whether the API runs. Never touches the database |
 
 The catalogue file holds the answers of the first three. The API caches them for 10 minutes and sends an ETag.
@@ -665,7 +666,7 @@ m.Entity<OptionEffect>().HasIndex(x => new { x.OptionId, x.TargetKind, x.TargetN
 | Domain | Any registrar | $10 to $12 a year | Worth it: `workers.dev` addresses are often abused for phishing, so a company network may block them |
 
 - **Let the database sleep.** One wake-up uses about 1,000 of the 100,000 free vCore-seconds, so there are about 100 a month. No health check or scheduled call may touch it. Develop against your local SQL Server: a query window left open on the cloud database uses up the month in 40 hours.
-- After 30 days Azure switches everything off unless you have moved to pay-as-you-go, which has no spending cap. Set two alerts on day one: a budget of $1, and *Free amount remaining* below 10,000 on the database. The budget alone would not tell you that the free database is about to stop.
+- After 30 days Azure switches everything off unless you have moved to pay-as-you-go, which has no spending cap. Set two alerts: *Free amount remaining* below 10,000 on the database on day one, and a budget of $1 as soon as Azure accepts it, because a new subscription [may need up to 48 hours](https://learn.microsoft.com/en-us/azure/cost-management-billing/costs/tutorial-acm-create-budgets). The budget alone would not tell you that the free database is about to stop.
 - **Plan B:** [MonsterASP.NET](https://www.monsterasp.net/Pricing/) hosts .NET 10 with SQL Server for $23.40 in the first year, then $30 a year, and does not sleep.
 
 **Serving large models fast**
@@ -1020,11 +1021,11 @@ Open the live site on your phone at the end of every milestone from 3 on.
 
 **Tasks**
 
-- [ ] **You:** install the tools: `winget install Microsoft.DotNet.SDK.10`, `winget install Microsoft.VisualStudio.Community` (Visual Studio 2026, or use VS Code), `winget install Microsoft.AzureCLI`. Node 22.24 is fine.
+- [ ] **You:** install the tools: `winget install Microsoft.DotNet.SDK.10`, `winget install Microsoft.AzureCLI` and `winget install OpenJS.NodeJS.LTS` (Node 26). For Visual Studio 2026 name the web workload, because [winget leaves it out](https://learn.microsoft.com/en-us/visualstudio/install/use-command-line-parameters-to-install-visual-studio): `winget install Microsoft.VisualStudio.Community --override "--passive --add Microsoft.VisualStudio.Workload.NetWeb --includeRecommended"`. VS Code works too.
 - [ ] **You:** make the GitHub repository public. Look through its history first, because that becomes public too.
 - [ ] **You:** set up the accounts before any code is written.
-  - Azure wants a credit card, or a debit card that is not prepaid. Create a free Azure SQL database in Southeast Asia and see that the free offer is applied. If the database cannot be created, switch to plan B now.
-  - Create a Container Apps environment, Express if Azure allows it, standard if not.
+  - Azure wants a credit card, or a debit card that is not prepaid. Create a free Azure SQL database in Southeast Asia and see that the free offer is applied. If Azure refuses to create it, [register the SQL service for the subscription or take another region](https://learn.microsoft.com/en-us/azure/azure-sql/capacity-errors-troubleshoot). Only if that fails too, switch to plan B now.
+  - Create a standard Container Apps environment. Express does not accept personal Microsoft accounts ([section 2.9](#29-hosting-and-delivery)).
   - Set both alerts from [section 2.9](#29-hosting-and-delivery) and a calendar reminder to switch to pay-as-you-go before day 30.
   - Create a Cloudflare account, and in it an API token from the template *Edit Cloudflare Workers*. Save the token and the account ID [as GitHub secrets](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/): `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
 - [ ] **You**, with commands from Claude: let GitHub and the API into Azure without passwords.
@@ -1032,7 +1033,7 @@ Open the live site on your phone at the end of every milestone from 3 on.
   - Create two user-assigned managed identities, one for deploys and one for the API. The first becomes Contributor of the resource group and trusts your repository through a federated credential. For repositories created after 15 July 2026 its subject [contains two numbers](https://docs.github.com/en/actions/reference/security/oidc): `repo:OWNER@OWNER-ID/REPO@REPO-ID:ref:refs/heads/main`. The command `gh api repos/OWNER/REPO --jq ".owner.id, .id"` prints them in that order.
   - In the database, run `CREATE USER [name] FROM EXTERNAL PROVIDER` for both. The API gets `db_datareader` and `db_datawriter`, the deploy identity also `db_ddladmin`.
 - [ ] Set up the repository: `CLAUDE.md` with the rules above, `global.json`, `.nvmrc`, `.editorconfig`, an ADR template, and a licence for the code that points to `assets/SOURCES.md` for the models.
-- [ ] Create `web/` with `ng new longhall --directory web`, without server-side rendering. The name decides the build folder, `dist/longhall/browser`, which the deploy looks for. Add ESLint with a rule that bans `@angular/*` inside `src/showroom/` and `three` outside it. Forward `/api` to the local API during development.
+- [ ] Create `web/` with `ng new longhall --directory web`, without server-side rendering. The name decides the build folder, `dist/longhall/browser`, which the deploy looks for. Add ESLint with a rule that bans `@angular/*` inside `src/showroom/` and `three` outside it. Forward `/api` to the local API during development. The page shows the project name and a status line: API, database, and the commit that is live. Without the commit nobody can prove which version a deploy or a roll back left online.
 - [ ] Create `api/` with `/health/live`, `/api/v1/status`, OpenAPI, `ShowroomDb` with the `Bays` table, the first migration and the `--migrate` switch. The switch needs its own five-minute retry loop: EF Core can retry while the database wakes up, but not while a new firewall rule is still unknown (error 40615).
 - [ ] Write the Worker and the cache rule in `web/public/_headers`, both described in [section 2.9](#29-hosting-and-delivery). When the Worker forwards `/api/*`, it adds two headers of its own: a secret, and the visitor's address, copied from `CF-Connecting-IP`.
 - [ ] Let the API check that secret ([section 2.7](#27-api)). Store it once, as a GitHub secret, and let the deploy hand it to both sides. If it is missing in production, the API refuses every call. Do not let the API stop at the start instead: the build starts it for a moment to write the OpenAPI file, and would fail. On your machine and in CI nothing is checked.
@@ -1052,7 +1053,7 @@ Open the live site on your phone at the end of every milestone from 3 on.
 
 **Tests:** status endpoint with and without a database; a call without the secret is refused; Worker routing (API call, missing file, deep link); the page loads and shows the status.
 
-**Deployed:** a page with the project name and a live status line.
+**Deployed:** a page with the project name and a live status line that names the commit.
 
 ### Milestone 2: The catalogue
 
