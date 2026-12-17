@@ -1,5 +1,8 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Showroom.Api.Data;
 
 namespace Showroom.IntegrationTests;
 
@@ -15,10 +18,14 @@ public sealed class ShowroomApp : WebApplicationFactory<Program>
 
     public string? WorkerSecret { get; init; }
 
+    /// <summary>Counts the connections to the database, and can make them fail.</summary>
+    public ConnectionSwitch Connection { get; init; } = new();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment(Environment);
         builder.UseSetting("ConnectionStrings:Showroom", ConnectionString);
         builder.UseSetting("Worker:Secret", WorkerSecret);
+        builder.ConfigureTestServices(services => services.ConfigureDbContext<ShowroomDb>(options => options.AddInterceptors(Connection)));
     }
 }

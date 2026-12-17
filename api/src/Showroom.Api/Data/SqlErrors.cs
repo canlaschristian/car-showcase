@@ -8,6 +8,9 @@ public static class SqlErrors
     /// <summary>The first connection to a sleeping database gets this error, and wakes it.</summary>
     private const int NotAvailable = 40613;
 
+    /// <summary>The free database has used up its amount for this month and stays off until the next one.</summary>
+    private const int AllowanceUsedUp = 42119;
+
     private static readonly HashSet<int> Passing =
     [
         NotAvailable,
@@ -19,6 +22,8 @@ public static class SqlErrors
     ];
 
     public static bool IsWakingUp(Exception exception) => NumberOf(exception) == NotAvailable;
+
+    public static bool IsAllowanceUsedUp(Exception exception) => NumberOf(exception) == AllowanceUsedUp;
 
     public static bool PassesByItself(Exception exception) => NumberOf(exception) is { } number && Passing.Contains(number);
 

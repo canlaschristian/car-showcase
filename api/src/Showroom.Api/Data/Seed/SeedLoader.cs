@@ -13,6 +13,7 @@ public static class SeedLoader
         await using var transaction = await db.Database.BeginTransactionAsync();
 
         await MakeRoomAsync(db, files);
+        db.ChangeTracker.Clear(); // that went past EF Core, so what it remembers may be gone
         await WriteAsync(db, files);
 
         await transaction.CommitAsync();
