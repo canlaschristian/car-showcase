@@ -1,0 +1,51 @@
+{
+  "slug": "porsche-911-turbo-1975",
+  "make": "Porsche",
+  "model": "911 Turbo",
+  "variant": "3.0",
+  "year": 1975,
+  "wallText": "911 TURBO",
+  "blurb": "The first 911 you could buy with a turbocharger. Wide hips, a wing like a whale's tail and an engine behind the rear axle put it on bedroom walls around the world.",
+  "basePrice": 148000,
+  "bay": "Bay_01",
+  "assetFolder": "porsche-911-turbo-1975/v1",
+  "isPublished": true,
+  "specs": [
+    { "key": "engine", "label": "Engine", "text": "3.0 flat six, turbo", "sourceUrl": "https://www.auto-data.net/en/porsche-911-coupe-type-930-3.0-turbo-260hp-6649" },
+    { "key": "power", "label": "Power", "number": 260, "unit": "PS", "isHeadline": true, "sourceUrl": "https://www.auto-data.net/en/porsche-911-coupe-type-930-3.0-turbo-260hp-6649" },
+    { "key": "torque", "label": "Torque", "number": 343, "unit": "Nm", "sourceUrl": "https://www.auto-data.net/en/porsche-911-coupe-type-930-3.0-turbo-260hp-6649" },
+    { "key": "zero-to-100", "label": "0 to 100 km/h", "number": 5.5, "unit": "s", "isHeadline": true, "sourceUrl": "https://www.auto-data.net/en/porsche-911-coupe-type-930-3.0-turbo-260hp-6649" },
+    { "key": "top-speed", "label": "Top speed", "number": 250, "unit": "km/h", "isHeadline": true, "sourceUrl": "https://www.auto-data.net/en/porsche-911-coupe-type-930-3.0-turbo-260hp-6649" },
+    { "key": "weight", "label": "Weight", "number": 1140, "unit": "kg", "isHeadline": true, "sourceUrl": "https://www.auto-data.net/en/porsche-911-coupe-type-930-3.0-turbo-260hp-6649" }
+  ],
+  "views": [
+    { "code": "three-quarter", "label": "Three-quarter", "azimuthDeg": 34, "elevationDeg": 5, "distanceM": 7.4, "targetHeightM": 1, "fovDeg": 42 },
+    { "code": "front", "label": "Front", "azimuthDeg": 70, "elevationDeg": 5, "distanceM": 6.4, "targetHeightM": 0.85, "fovDeg": 42 },
+    { "code": "side", "label": "Side", "azimuthDeg": 0, "elevationDeg": 4, "distanceM": 7, "targetHeightM": 1.1, "fovDeg": 42 },
+    { "code": "rear", "label": "Rear", "azimuthDeg": -60, "elevationDeg": 7, "distanceM": 6.8, "targetHeightM": 1, "fovDeg": 42 },
+    { "code": "top", "label": "Top", "azimuthDeg": 0, "elevationDeg": 80, "distanceM": 4.6, "targetHeightM": 0.4, "fovDeg": 55 }
+  ],
+  "options": [
+    { "code": "paint-signal-red", "price": 0, "isDefault": true },
+    { "code": "paint-paper-white", "price": 0 },
+    { "code": "paint-night-black", "price": 0 },
+    { "code": "paint-lagoon-blue", "price": 650 },
+    { "code": "finish-gloss", "price": 0, "isDefault": true },
+    { "code": "finish-metallic", "price": 900 },
+    { "code": "finish-matte", "price": 2100 },
+    { "code": "rims-original", "price": 0, "isDefault": true },
+    { "code": "rims-mesh", "price": 1800 },
+    { "code": "caliper-black", "price": 0, "isDefault": true },
+    { "code": "caliper-red", "price": 350 },
+    { "code": "headlights-on", "price": 0, "isDefault": true },
+    { "code": "headlights-off", "price": 0 },
+    { "code": "taillights-on", "price": 0, "isDefault": true },
+    { "code": "taillights-off", "price": 0 },
+    { "code": "accent-white", "price": 0, "isDefault": true },
+    { "code": "accent-amber", "price": 120 },
+    { "code": "accent-blue", "price": 120 },
+    { "code": "wall-match", "price": 0, "isDefault": true },
+    { "code": "wall-white", "price": 0 },
+    { "code": "wall-stripes", "price": 0 }
+  ]
+}
