@@ -130,7 +130,7 @@ describe('Configurator', () => {
     await open('bmw-m3-1986');
     const first = questions['bmw-m3-1986'];
 
-    await answer('bmw-m3-1986', { state: 'here', car: { ...bmw }, apiCommit: null });
+    await answer('bmw-m3-1986', { state: 'here', car: { ...bmw }, apiCommit: '3ff66f4' });
 
     expect(questions['bmw-m3-1986']).toBe(first);
   });

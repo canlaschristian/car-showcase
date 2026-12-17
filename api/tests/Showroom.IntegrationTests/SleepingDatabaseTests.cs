@@ -21,11 +21,14 @@ public sealed class SleepingDatabaseTests(TestDatabase database) : IClassFixture
     [InlineData("/api/v1/credits")]
     public async Task While_it_wakes_up_the_caller_shall_try_again_in_ten_seconds(string address)
     {
+        using var page = app.CreateClient();
+        page.DefaultRequestHeaders.Accept.ParseAdd("application/json"); // as the page asks, which then looks at the type of the answer
+
         app.Connection.Error = WakingUp;
-        var asleep = await app.CreateClient().GetAsync(address, Cancel);
+        var asleep = await page.GetAsync(address, Cancel);
 
         app.Connection.Error = null;
-        var awake = await app.CreateClient().GetAsync(address, Cancel);
+        var awake = await page.GetAsync(address, Cancel);
 
         asleep.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
         (asleep.Headers.RetryAfter?.Delta).ShouldBe(TimeSpan.FromSeconds(10));

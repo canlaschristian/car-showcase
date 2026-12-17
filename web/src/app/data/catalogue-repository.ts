@@ -31,7 +31,7 @@ export type LatestCar =
   | { state: 'database-waking' }
   /** An error that can pass, so it asks again. */
   | { state: 'unreachable' }
-  | { state: 'here'; car: CarDto; apiCommit: string | null }
+  | { state: 'here'; car: CarDto; apiCommit: string }
   | { state: 'gone' }
   /** The free database sleeps until next month. */
   | { state: 'used-up' }
@@ -57,11 +57,10 @@ export class CatalogueRepository {
    */
   latest(slug: string): Observable<LatestCar> {
     const answers = getCar(this.http, '', { slug }).pipe(
-      map(({ body, headers }): LatestCar => ({
-        state: 'here',
-        car: body,
-        apiCommit: headers.get('X-Api-Commit'),
-      })),
+      map(({ body, headers }): LatestCar => {
+        const apiCommit = headers.get('X-Api-Commit'); // only the API itself sends it
+        return apiCommit ? { state: 'here', car: body, apiCommit } : { state: 'unreachable' };
+      }),
       catchError((error: HttpErrorResponse) => of(meaningOf(error))),
       repeat({ delay: askAgainAfter }),
       share(),

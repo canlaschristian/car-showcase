@@ -142,6 +142,8 @@ describe('CatalogueRepository', () => {
       ['is replaced by a page of Azure that says 503', () => page(503)],
       ['is replaced by a page of Azure that says 404', () => page(404)],
       ['has no network', () => http.expectOne(address).error(new ProgressEvent('error'))],
+      ['is replaced by data of somebody else', () => http.expectOne(address).flush({ ok: true })],
+      ['is replaced by an empty answer', () => http.expectOne(address).flush(null)],
     ])('asks again when the API %s', (_, fail) => {
       fail();
       expect(states()).toEqual(['asking', 'unreachable']);

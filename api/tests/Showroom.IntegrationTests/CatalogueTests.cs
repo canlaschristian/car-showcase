@@ -92,7 +92,10 @@ public sealed class CatalogueTests(TestDatabase database) : IClassFixture<TestDa
     [InlineData("lancia-delta-integrale-1993", "a car that is not published")]
     public async Task Other_cars_are_not_found(string slug, string what)
     {
-        var response = await app.CreateClient().GetAsync($"/api/v1/cars/{slug}", TestContext.Current.CancellationToken);
+        using var page = app.CreateClient();
+        page.DefaultRequestHeaders.Accept.ParseAdd("application/json"); // as the page asks, which then looks at the type of the answer
+
+        var response = await page.GetAsync($"/api/v1/cars/{slug}", TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound, what);
         (response.Content.Headers.ContentType?.MediaType).ShouldBe("application/problem+json");

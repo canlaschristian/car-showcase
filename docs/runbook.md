@@ -24,7 +24,9 @@ $run = 0 # the number of the last good one, from the column ID
 gh run rerun --job ((gh run view $run --json jobs | ConvertFrom-Json).jobs | Where-Object name -eq 'deploy').databaseId
 ```
 
-`main` still holds the bad version, and the next push would deploy it again. So correct the fault first, or take the change back with `git revert -m 1` and the number of the merge commit. Take it back too if the bad version changed seed files, because going back does not undo rows, and if the last good deploy is older than 30 days.
+`main` still holds the bad version, and the next push would deploy it again. So correct the fault first, or take the change back with `git revert -m 1` and the number of the merge commit. Take it back too if the last good deploy is older than 30 days.
+
+Going back also brings back the cars, options and prices of that version, because its deploy loads its own seed files. Tables and columns that a newer version added stay. Only the versions up to the tag `m1` have no seed files, and leave all rows as they are.
 
 ## Look into the database online
 

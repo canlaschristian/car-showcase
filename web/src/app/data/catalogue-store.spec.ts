@@ -76,7 +76,9 @@ describe('CatalogueStore', () => {
 
     const states: string[] = [];
     store.refresh('bmw-m3-1986').subscribe(({ state }) => states.push(state));
-    http.expectOne('/api/v1/cars/bmw-m3-1986').flush(dearer);
+    http
+      .expectOne('/api/v1/cars/bmw-m3-1986')
+      .flush(dearer, { headers: { 'X-Api-Commit': '3ff66f4' } });
 
     expect(states).toEqual(['asking', 'here']);
     expect(store.find('bmw-m3-1986')).toEqual(dearer);

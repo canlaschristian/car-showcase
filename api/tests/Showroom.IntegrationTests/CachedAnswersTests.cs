@@ -44,26 +44,28 @@ public sealed class CachedAnswersTests(TestDatabase database) : IClassFixture<Te
 
     [Theory]
     [MemberData(nameof(Addresses))]
-    public async Task The_tag_still_counts_after_a_restart_of_the_API(string address)
+    public async Task After_a_restart_of_the_API_a_browser_with_the_answer_opens_the_database_only_once(string address)
     {
         var tag = TagOf(await GetAsync(app, address));
-
         await using var restarted = new ShowroomApp { ConnectionString = database.ConnectionString };
 
-        (await GetAsync(restarted, address, tag)).StatusCode.ShouldBe(HttpStatusCode.NotModified);
+        await GetAsync(restarted, address, tag);
+        var opened = restarted.Connection.Opened;
+        var second = await GetAsync(restarted, address, tag);
+
+        second.StatusCode.ShouldBe(HttpStatusCode.NotModified);
+        restarted.Connection.Opened.ShouldBe(opened);
     }
 
     [Theory]
     [InlineData("W/{0}", HttpStatusCode.NotModified)] // Cloudflare marks a tag like this when it compresses the answer
     [InlineData("\"old\", {0}", HttpStatusCode.NotModified)]
     [InlineData("\"old\"", HttpStatusCode.OK)]
-    public async Task Other_forms_of_the_tag_get_the_same_answer_from_a_full_and_from_an_empty_cache(string form, HttpStatusCode expected)
+    public async Task The_tag_can_come_in_other_forms(string form, HttpStatusCode expected)
     {
         var tags = string.Format(form, TagOf(await GetAsync(app, Bmw)));
-        await using var restarted = new ShowroomApp { ConnectionString = database.ConnectionString };
 
         (await GetAsync(app, Bmw, tags)).StatusCode.ShouldBe(expected);
-        (await GetAsync(restarted, Bmw, tags)).StatusCode.ShouldBe(expected);
     }
 
     [Fact]

@@ -57,6 +57,14 @@ public class SeedDataTests
 
     [Theory]
     [MemberData(nameof(Cars))]
+    public void The_default_options_cost_nothing(string slug)
+    {
+        // The page says "From $148,000" and "standard". With a default that costs extra, both would be wrong.
+        Car(slug).Options.Where(option => option.IsDefault && option.Price != 0).Select(option => option.Code).ShouldBeEmpty();
+    }
+
+    [Theory]
+    [MemberData(nameof(Cars))]
     public void A_car_has_all_five_views(string slug)
     {
         Car(slug).Views.Select(view => view.Code).ShouldBe(["three-quarter", "front", "side", "rear", "top"], ignoreOrder: true);

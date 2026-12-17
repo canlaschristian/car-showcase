@@ -39,6 +39,17 @@ public sealed class SeedLoaderTests(SqlServer server) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Two_bays_can_swap_their_numbers()
+    {
+        await LoadAsync(Current);
+
+        await LoadAsync(Current with { Bays = [new("Bay_01", 2), new("Bay_02", 1), new("Bay_03", 3)] });
+
+        await using var db = TestDatabase.Open(connectionString);
+        (await db.Bays.OrderBy(x => x.Sequence).Select(x => x.AnchorName).ToListAsync(Cancel)).ShouldBe(["Bay_02", "Bay_01", "Bay_03"]);
+    }
+
+    [Fact]
     public async Task Another_option_can_become_the_default()
     {
         await LoadAsync(Current);

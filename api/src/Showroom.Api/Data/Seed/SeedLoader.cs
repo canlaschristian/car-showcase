@@ -21,7 +21,8 @@ public static class SeedLoader
 
     /// <summary>
     /// SQL Server checks every statement by itself. So two cars can only swap their bays when for a moment neither has one,
-    /// and a row that others point at can only leave after them.
+    /// two bays can only swap their numbers when both move out of the way first, and a row that others point at can only
+    /// leave after them.
     /// </summary>
     private static async Task MakeRoomAsync(ShowroomDb db, SeedFiles files)
     {
@@ -30,6 +31,7 @@ public static class SeedLoader
 
         await db.Cars.ExecuteUpdateAsync(all => all.SetProperty(car => car.BayId, (int?)null));
         await db.CarOptions.ExecuteUpdateAsync(all => all.SetProperty(offer => offer.IsDefault, false));
+        await db.Bays.ExecuteUpdateAsync(all => all.SetProperty(bay => bay.Sequence, bay => (byte)(255 - bay.Sequence)));
 
         await db.AssetCredits.Where(x => x.CarId != null && !cars.Contains(x.Car!.Slug)).ExecuteDeleteAsync();
         await db.Cars.Where(x => !cars.Contains(x.Slug)).ExecuteDeleteAsync();
