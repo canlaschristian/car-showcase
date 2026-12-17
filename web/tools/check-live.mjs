@@ -44,6 +44,11 @@ async function checkPage() {
   if (!program.text.includes(commit)) {
     throw new Error('The page was built from another commit.');
   }
+
+  const catalogue = await get('/catalogue/catalogue.json');
+  if (JSON.parse(catalogue.text).cars.length === 0) {
+    throw new Error('There is no car in the catalogue file.');
+  }
 }
 
 /** Every answer of the API names its commit, and this one comes without the database. */

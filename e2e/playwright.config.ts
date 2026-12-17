@@ -38,13 +38,15 @@ export default defineConfig({
       timeout: 120_000,
     },
     {
+      // Playwright starts this only when the API above answers.
       command: [
+        `npm run catalogue -- ${apiAddress}`,
         `npm run build -- --define "BUILD_COMMIT='${commit}'"`,
         'node ../e2e/add-probe.mjs',
         `npx wrangler dev --port 8787 --var API_ORIGIN:${apiAddress} --var WORKER_SECRET:${secret}`,
       ].join(' && '),
       cwd: '../web',
-      env: { WRANGLER_SEND_METRICS: 'false' },
+      env: { WORKER_SECRET: secret, WRANGLER_SEND_METRICS: 'false' },
       url: siteAddress,
       timeout: 120_000,
     },

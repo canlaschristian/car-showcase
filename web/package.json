@@ -4,6 +4,7 @@
   "scripts": {
     "start": "ng serve",
     "build": "ng build",
+    "catalogue": "node tools/make-catalogue.mjs",
     "client": "ng-openapi-gen",
     "test": "ng test --watch=false && vitest run --config vitest.node.config.ts",
     "lint": "prettier --check . && eslint . && tsc --project tsconfig.worker.json"

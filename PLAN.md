@@ -688,7 +688,7 @@ m.Entity<OptionEffect>().HasIndex(x => new { x.OptionId, x.TargetKind, x.TargetN
 
 **A deploy, in order**
 
-1. Test everything.
+1. Test everything. The browser tests also make the catalogue file and build the page, and exactly this tested build goes online.
 2. Publish the API image.
 3. Only when a migration or a seed file has changed since the commit that last changed the database: open the database firewall for GitHub's machine, run `--migrate`, and close the firewall again, even after a failure. The database carries that commit as a tag at Azure. A mark in Git would miss a database that was set up again, and a deploy that failed halfway. `--migrate` keeps trying for five minutes, because the database may be asleep and a new firewall rule needs time.
 4. Deploy the API.

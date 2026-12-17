@@ -16,6 +16,7 @@ beforeEach(async () => {
   answers = {
     '/': '<script src="main-ABC123.js" type="module"></script>',
     '/main-ABC123.js': `const commit="${commit}";`,
+    '/catalogue/catalogue.json': '{"cars":[{"card":{"slug":"bmw-m3-1986"}}]}',
     '/api/v1/status': JSON.stringify({ api: 'ok', database: 'ok', commit: commit.slice(0, 7) }),
     '/api/openapi/v1.json': JSON.stringify({ openapi: '3.1.1', paths: { '/api/v1/status': {} } }),
   };
@@ -72,6 +73,8 @@ describe('the check of the live site', () => {
   it.each([
     ['the page comes from another commit', '/main-ABC123.js', 'const commit="0000000";'],
     ['the page is missing', '/', undefined],
+    ['the catalogue file is missing', '/catalogue/catalogue.json', undefined],
+    ['there is no car in the catalogue file', '/catalogue/catalogue.json', '{"cars":[]}'],
     [
       'the API is another version',
       '/api/v1/status',

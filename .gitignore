@@ -24,6 +24,9 @@ TestResults/
 .dev.vars.*
 .claude/settings.local.json
 
+# Made from the API's answers by "npm run catalogue"
+web/public/catalogue/
+
 # 3D sources (.blend files and raw downloads), backed up outside git
 assets/source/
 
