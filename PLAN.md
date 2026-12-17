@@ -1,0 +1,1579 @@
+# Longhall: a 3D car showroom in the browser
+
+Project plan and step-by-step build plan, written 17 December 2026.
+**Status:** nothing is built yet. Next: [milestone 1](#milestone-1-a-page-an-api-and-a-database-online).
+
+Longhall (a working name: check that it is free before you buy a domain) is a dark hall you travel through in the browser. Five real cars stand in their own bays, each in front of a glowing wall with its name in huge letters. You stop at one, change its paint, wheels and lights, watch the price follow, and share the result with a link. Cars, options and prices come from an ASP.NET Core API with SQL Server.
+
+The look follows [Bayline](https://github.com/alagappan567/bayline-showcase), the site in the reference video. Its repository has no licence, so this project borrows ideas and techniques, never its code, text, name or pictures, and credits it on the About page.
+
+| Section | Read it for |
+|---|---|
+| [1. Summary and assumptions](#1-summary-and-assumptions) | What gets built, which cars, what was tested |
+| [2. Architecture](#2-architecture) | Angular, the 3D engine, the API, the database, hosting |
+| [3. Asset pipeline](#3-asset-pipeline) | Getting a car from a download to the website |
+| [4. Patterns and decisions](#4-patterns-and-decisions) | Design patterns and the list of ADRs |
+| [5. Milestones](#5-milestones) | The work itself, in ten steps |
+| [6. Risks](#6-risks) | What can go wrong and what to do about it |
+| [7. Showing it](#7-showing-it) | README, video and case study |
+
+## How to use this plan
+
+Build one milestone at a time, each on its own branch and in its own Claude Code session. Start the session with:
+
+> Read PLAN.md: "Rules for every milestone", sections 1 to 4, and milestone N. Write a task list for milestone N, with the tests for each task, and show it to me before you build anything. Do not start work from a later milestone.
+
+Split a long milestone into one session per task. Merge the branch when everything you can check on your own machine passes. The merge deploys, so check the lines that need the live site after it. A milestone is done when every acceptance line is ticked with evidence: a passing test, a number or a screenshot. Then tag the commit (`m1` to `m10`) and write down the hours it really took. Milestone 1 builds the deploy itself, so it needs several merges.
+
+Tasks marked **You** need your accounts, your eyes or your hands. Claude Code can do the others, and you review them.
+
+### Rules for every milestone
+
+Copy these into `CLAUDE.md` in milestone 1.
+
+1. `main` can always be deployed, and every milestone ends with a tag you can go back to.
+2. Angular code never imports Three.js, and engine code never imports Angular. They share one file, `contract.ts`.
+3. Whatever a visitor can choose is a row in the database, not a case in the code.
+4. Option codes are permanent, because share links contain them.
+5. A file under `/models/` is never changed in place. A new version gets a new folder, and the old one stays for one more release.
+6. No model enters the project without an entry in `assets/SOURCES.md` and a row in `AssetCredits`.
+7. Every visual effect stays inside the [performance budget](#36-performance-budget). Measure before and after.
+8. Everything here is about cars: features, sample data, test data and examples.
+9. No secrets and no personal data in the repository, the logs or the saved builds.
+
+---
+
+## 1. Summary and assumptions
+
+### 1.1 What a visitor does
+
+1. **Arrives outside, at night.** A hall with a pointed roof, outlined in white light, stands on wet ground that mirrors it. One headline and one button: *Open the hall*.
+2. **Opens it.** The front wall is made of blades (tall, narrow panels). They turn and fold aside in a wave, light strips switch on from front to back, and the camera glides in. Then blades fold away behind the cars too, one bay after the other, and show light walls with the model names in huge type.
+3. **Travels the hall.** Arched light strips overhead, a polished floor that mirrors them, cars on alternating sides in front of their light walls. Scrolling, dragging or the arrow keys move the camera. A dial along the bottom shows which car is ahead.
+4. **Stops at a car.** The walls of the other cars close. A card shows the maker, the power counting up, three figures and *Configure*. Going on to the next car, its wall opens as the camera arrives.
+5. **Configures it.** The picture shifts to make room for a panel: paint, finish, rims, calipers, headlights, tail lights, accent light and light wall, then the specifications and a summary: base price, every chosen option with its price, and the total. View buttons (three-quarter, front, side, rear, top) and *Previous / Next car* are always at hand.
+6. **Shares it.** *Save* returns a short link that reopens the same car, options and view.
+
+### 1.2 Scope
+
+| | In the MVP | After launch |
+|---|---|---|
+| From the video | Exterior, blade opening, strips switching on, hall with dial, bays that open, light wall that follows the paint (or White, or Stripes), view buttons, previous and next car | Cars driving in during the opening |
+| From the brief | Finish, rims, caliper colour, tail lights, accent light, live price, save and share, catalogue from the API, Credits page, phone layout, lower quality level | Accounts, admin page, compare two builds, PNG export, doors and interior, day/night, AR |
+
+### 1.3 Assumptions
+
+- **Time.** The brief left "[hours per week]" open. [Section 5](#5-milestones) gives hours per milestone and a calendar for 5, 10 and 15 hours a week. The text assumes 10.
+- **People.** One person, with Claude Code writing most of the code. The hours in this plan are yours: deciding, reviewing, working in Blender, testing on devices.
+- **Open repository.** Public on GitHub, which makes the automated checks free. Site text is in English. Prices are invented, in US dollars.
+- **No accounts in the MVP.** A saved build holds a car, options, a view and a price, and nothing about the person.
+- **Running cost: $0 a month** on free tiers. A domain for $10 to $12 a year is the one expense worth making.
+- **Browsers.** Current Chrome, Edge, Firefox and Safari with WebGL 2. Older devices get still pictures instead of 3D.
+- **Test devices.** Your desktop, one mid-range laptop without a separate graphics card, and one mid-range Android phone. Safari needs an Apple device, so borrow an iPhone for an hour in milestones 4 and 9. Write down the exact models, because the numbers mean nothing without them.
+
+### 1.4 Where this plan departs from the brief
+
+| The brief suggests | This plan does | Why |
+|---|---|---|
+| HDRI environment | Lights each car from the hall itself: a small scene with the light strips, hanging light panels and light wall becomes the car's environment map | The paint then mirrors this hall, and a new wall colour changes the light on the car, as in the video. If a real car looks flat, add a CC0 studio HDRI from [Poly Haven](https://polyhaven.com/license) at low strength |
+| `KHR_materials_variants` | Paints exist only as database rows | Variants would store a second copy of the paints inside every model file |
+| KTX2 textures | WebP first, KTX2 as a switch in the same script | WebP needs no extra tool and was tested. KTX2 saves graphics memory, so milestone 9 compares both on a real phone |
+| `gltf-transform` in one command | A script of about 50 lines | The steps of the usual `optimize` command kept only 4 of 8 named parts |
+| Bay colour from the API | The wall colour belongs to the paint option | In the video the wall follows the paint. It still comes from the API |
+| Camera presets as named data | Bay positions are named objects in the hall file; views are numbers in the database | You can tune a view without opening Blender |
+| Repository pattern | Used in Angular, where it hides two data sources. Not wrapped around EF Core | EF Core already works as a repository ([ADR 4](#42-decisions-to-record)) |
+| angular-three as an option | Plain Three.js | [angular-three](https://github.com/angular-threejs/angular-three) has one maintainer and has supported Angular 22 only since 7 December 2026 |
+| Current .NET LTS | .NET 10 | .NET 8 and 9 both left support on 10 November 2026. [Visual Studio 2022 does not officially support .NET 10](https://learn.microsoft.com/en-us/dotnet/core/porting/versioning-sdk-msbuild-vs), so use Visual Studio 2026 or VS Code |
+
+### 1.5 Using real cars
+
+Use real cars. The site in the video does the same: its BMW i8 and M2 are Sketchfab models under CC BY 4.0, credited on the site. Not selling anything helps, but it settles only part of the question, because three different things are involved:
+
+| Thing | Whose it is | What to do |
+|---|---|---|
+| Names and figures | Facts are free. Names are trademarks | Use a name only to say which car it is. Write your own text. Keep a source for every figure |
+| The car's shape and badges | The car maker | A non-commercial portfolio makes a complaint unlikely, not impossible. No maker logos in the interface, covered badges on the models where you can, a "not affiliated" line, and a quick take-down ([section 6](#6-risks)) |
+| The 3D model file | The artist who built it | Being non-commercial does not help here by itself. The licence does: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) allows your use if you credit the artist, **provided the uploader really made the model** |
+
+The last point is the one to check. Many free car models online are copied from games, and a licence given by someone who does not own the work is worth nothing. [Section 3.2](#32-check-a-model-before-you-download-it) has the checklist. This is practical guidance, not legal advice.
+
+Text for the site footer: *Longhall is a non-commercial portfolio project. It is not affiliated with or endorsed by any car maker. Names only identify the cars. Prices are invented. Complaints: the Issues page of the repository.*
+
+### 1.6 The five cars
+
+All five models were marked CC Attribution 4.0 and downloadable in December 2026, and each page gives a reason to believe that the uploader made the model.
+
+| Bay | Car | Model by | Triangles | Evidence the author made it | Watch out for |
+|---|---|---|---|---|---|
+| 1 | Porsche 911 Turbo 3.0 (1975) | [Lionsharp Studios](https://sketchfab.com/3d-models/8568d9d14a994b9cae59499f0dbed21e) | 241,000 | Describes the modelling work and how to credit it | The page says that the design of the car belongs to Porsche AG. Repeat that in the credit |
+| 2 | BMW M3 E30 (1986) | [Martin Trafas](https://sketchfab.com/3d-models/ac3c7013434e403e8faff87948caf422) | 117,000 | Offers the original .blend file | |
+| 3 | Mazda RX-7 FD (1992) | [wallon](https://sketchfab.com/3d-models/45cb02e634ed477a9a04bb19813443f2) | 361,000 | Describes it as modelling practice in Blender and Substance Painter | A "NoAI" mark. None was visible on 17 December 2026; look again |
+| 4 | Audi R8 V10, second generation | [wallon](https://sketchfab.com/3d-models/e17e438f076f4427a58d93aa779edaed) | 447,000 | Describes the work and invites any use | The same. Its exact year and version are still open |
+| 5 | Lancia Delta HF Integrale Evo 2 (1993) | [TARANTULA](https://sketchfab.com/3d-models/85614131e0dc4613a948472aaa935fc7) | 150,000 | Modelled in Blender, textured in Substance, changes allowed with credit | The author mentions hidden hints at another car in the model. Remove them |
+
+Substitutes if one fails the checks: [Ford Mustang Shelby GT500](https://sketchfab.com/3d-models/0eaa7a16796540f29461ddae05ecdeb3) or [Lotus Elise](https://sketchfab.com/3d-models/75e9045ac1af4cdbb69318108c81edfd).
+
+Until the first real car is ready, the hall uses the [Khronos Car Concept](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept) (CC BY 4.0, Eric Chadwick / Darmstadt Graphics Group GmbH). It needs no Blender work, but it needs new part names, and its logos must go, because the licence leaves them out ([milestone 3](#milestone-3-the-hall)).
+
+**Figures for the specification lists.** Sources disagree slightly on weight and torque, so check each figure again before you publish it and store the link in `CarSpecs.SourceUrl`.
+
+| | Porsche | BMW | Mazda | Audi (V10 plus, 2015) | Lancia |
+|---|---|---|---|---|---|
+| Engine | 3.0 flat six, turbo | 2.3 inline four | 1.3 twin rotor, twin turbo | 5.2 V10 | 2.0 inline four, turbo |
+| Power | 260 PS | 200 PS (195 with catalytic converter) | 240 PS (Europe) | 610 PS | 215 PS |
+| Torque | 343 Nm | 240 Nm | 294 Nm | 560 Nm | 308 to 314 Nm |
+| 0 to 100 km/h | 5.5 s | 6.7 s | 5.3 s | 3.2 s | 5.7 s |
+| Top speed | 250 km/h | 235 km/h | 250 km/h | 330 km/h | 220 km/h |
+| Weight | 1,140 to 1,195 kg | 1,165 to 1,200 kg | 1,280 to 1,300 kg | 1,555 to 1,655 kg | 1,340 to 1,357 kg |
+| Sources | [1](https://www.auto-data.net/en/porsche-911-coupe-type-930-3.0-turbo-260hp-6649), [2](https://www.porsche.com/germany/accessoriesandservice/classic/models/911-g/911-turbo/) | [1](https://auto-data.net/en/bmw-m3-coupe-e30-2.3-200hp-30376), [2](https://www.bmw-m.com/en/topics/magazine-article-pool/bmw-m3-e30-portraet.html) | [1](https://www.auto-data.net/en/mazda-rx-7-iii-fd-wankel-twin-turbo-239hp-11127), [2](https://www.auto-motor-und-sport.de/test/mazda-rx-7-1992/technische-daten/), [3](https://www.encycarpedia.com/us/mazda/92-rx-7-coupe) | [1](https://auto-data.net/en/audi-r8-ii-coupe-4s-5.2-fsi-v10-plus-610hp-quattro-s-tronic-21871), [2](https://www.auto-motor-und-sport.de/test/audi-r8-v10-plus-nordschleife-hockenheim/technische-daten/) | [1](https://auto-data.net/en/lancia-delta-i-831-facelift-1991-hf-integrale-evo-2.0-16v-215hp-4wd-5072), [2](https://zeperfs.com/fiche881-lancia-delta-hf-integrale-evo-2.htm) |
+
+### 1.7 What was tested while writing this plan
+
+Tests ran in throwaway pages and a throwaway database on 16 and 17 December 2026. Nothing from them is in this repository.
+
+| Question | Result |
+|---|---|
+| Can plain Three.js produce the look of the video? | Yes. A stand-in hall with arched strips, mirrored floor, turning blades, a light wall and paint that changes the light on the car looked right next to the video. White paint needed one extra soft light on the visitor's side of the car. A second test with all five bays gave the measurements in [section 3.3](#33-names). At first the hall's walls were about four times darker than in the video, the first name was cut off at the edge of the picture, and folded blades hid the end of "INTEGRALE" |
+| Do the five camera views fit the hall? | Yes, after fixing one: the first view from above sat over the roof. With the panel open, the whole car stays visible on an upright phone, a phone on its side, a laptop and a desktop screen |
+| Does the model script keep the parts it must keep? | Yes, on the Khronos car with renamed parts. Wheels and material names survive, and parts move 0.0 cm in `hero` and at most 1 cm in `lite`. Two faults that gave no error were fixed first |
+| Does the database refuse bad data? | Yes. 13 of 13 bad writes were refused on SQL Server 2022 by the rule meant to catch them |
+| Can EF Core create that schema? | Yes, with the mappings in [section 2.8](#28-database). Without the delete rules SQL Server refused to create `Builds`. Swapping the bays of two cars worked only after clearing the old values first (EF Core 9; version 10 is not installed yet) |
+| Do the code samples here work? | The contract, the effect handlers and the C# types compile, and so does `SceneBridge` against stand-ins for Angular's functions. Leaving out a handler is a compile error, as intended. The renderer settings and both shaders ran in the test page |
+
+**Not tested, and where it gets settled:** speed on a laptop or phone (milestone 3), the real car files, which need your own Sketchfab login (from milestone 2 on), Safari (milestone 4), Blender scripts (milestones 3 and 4), `build-car.mjs` in Node (milestone 3; its steps ran in a browser), and everything on Cloudflare, Azure and GitHub Actions (milestone 1).
+
+### 1.8 Words used in this plan
+
+| Word | Meaning |
+|---|---|
+| GLB | One file holding a 3D model: shapes, materials, textures, object names |
+| Triangles, draw calls | How much there is to draw, and in how many separate orders. Phones suffer from many draw calls |
+| Environment map | A picture of the surroundings wrapped around a car. Shiny paint mirrors it |
+| Clearcoat | The glossy layer on top of car paint, a built-in Three.js setting |
+| Emissive | A material that looks lit by itself. Brightness above 1 makes it glow |
+| Bloom | The glow around very bright things, added after the picture is drawn |
+| Tone mapping | Turning real brightness into colours a screen can show |
+| Pixel ratio | Pixels drawn per screen unit. Ratio 2 means four times the work of ratio 1 |
+| Anchor (Blender: *empty*) | A named point without a shape, for example `Bay_01` |
+| Detail levels | The same car in several files: `hero`, `lite`, `far` |
+| Meshopt, WebP, KTX2 | Compression for shapes (Meshopt) and textures (WebP, KTX2) |
+| Layers | A Three.js switch that decides which camera sees which object |
+| Shader | A small program that runs on the graphics card |
+
+---
+
+## 2. Architecture
+
+### 2.1 The whole system
+
+```mermaid
+flowchart LR
+  V[Visitor's browser<br/>Angular + Three.js engine]
+  W[Cloudflare Worker<br/>app, models, catalogue file]
+  A[ASP.NET Core API<br/>Azure Container Apps]
+  D[(Azure SQL Database)]
+  G[GitHub Actions]
+  V -->|files| W
+  V -->|/api/*| W
+  W -->|/api/*| A
+  A --> D
+  G -->|build, test, deploy| W
+  G --> A
+```
+
+The free database falls asleep when nobody uses it. Waking it takes up to a minute and uses about 1% of the month's free allowance. So the showroom opens from a catalogue file, which CI writes from the API's own answers. The browser calls the API when a visitor opens the configurator: that fetches the latest options and prices, and wakes the database in time for *Save*. Only saving a build and opening a short link ever have to wait for it.
+
+**Versions to start with** (checked 17 December 2026):
+
+| Part | Version | Note |
+|---|---|---|
+| Angular | 22.3 | TypeScript 6.0. [Supported](https://angular.dev/reference/releases) to June 2027, then LTS to June 2028 |
+| three | exactly 0.187.0 | `postprocessing` 6.39.6 needs a version below 0.188, and [0.187 changed how environment light looks](https://github.com/mrdoob/three.js/pull/34585). Upgrade only with before and after pictures |
+| postprocessing, gsap | 6.39.6, 3.15.1 | Bloom and tone mapping, animation |
+| Vitest, Playwright | 5.1, 1.66 | Web tests |
+| .NET SDK | 10.0.4xx | LTS until 14 November 2028 |
+| EF Core, Microsoft.AspNetCore.OpenApi | 10.0.16 | |
+| xunit.v3, Testcontainers.MsSql, Respawn, Shouldly | 4.0, 4.17, 7.0, 4.3 | API tests |
+| Blender | 5.2 LTS | Supported to July 2028 |
+| gltf-transform, meshoptimizer | 4.5.1, 1.3.0 | Model processing |
+| ng-openapi-gen, wrangler | 1.1, 4.174 | API client, Cloudflare deploys |
+
+### 2.2 Repository
+
+```
+web/                        Angular workspace
+  src/app/
+    core/                   canvas host, scene bridge, layout, error pages
+    data/                   API client (generated), catalogue repository, stores, link codec
+    features/               entrance, hall, car-stop, configurator, credits, about
+    ui/                     counter, swatch group, segmented control, toggle, sheet
+  src/showroom/             the 3D engine: plain TypeScript, no Angular
+    contract.ts             types, commands and events shared with Angular
+    render/                 renderer, loop, bloom, quality levels
+    stage/                  hall, floor, light strips, blade walls, light wall, bay light
+    cars/                   loader, part index, detail levels
+    effects/                one handler per action
+    camera/                 rig, states, views, paths
+  public/models/            finished GLB files in versioned folders, kept in git
+  public/_headers           one-year cache for /models/
+  public/catalogue/         catalogue file, made by the script in tools/, not in git
+  public/stills/            one picture per car for devices without 3D
+  tools/make-catalogue.mjs  saves the API's answers as the catalogue file
+  worker/index.ts           Cloudflare Worker
+api/
+  src/Showroom.Api/         Catalogue/ Builds/ Credits/ Pricing/ Data/ Status/
+  tests/Showroom.UnitTests/
+  tests/Showroom.IntegrationTests/
+assets/
+  blender/                  hall.py, export.py
+  pipeline/                 rename-stand-in.mjs, car-steps.mjs, build-car.mjs, check-models.mjs, budgets.json
+  source/                   downloads and .blend files: ignored by git, back them up yourself
+  SOURCES.md                where each model came from
+shared/price-cases.json     price examples used by the API tests and the web tests
+e2e/                        Playwright tests
+docs/                       adr/, performance.md, runbook.md
+.github/workflows/          ci.yml, deploy.yml
+```
+
+The API is one project with a folder per feature, not four layered projects. Seven small endpoints do not need more. An architecture test keeps `Pricing/` free of EF Core and web types.
+
+### 2.3 Angular application
+
+Standalone components, signals, no zone.js, Vitest: all defaults of `ng new` in Angular 22. No server-side rendering, because the canvas cannot be rendered on a server and the pages hold little text.
+
+**The address decides where the visitor is.** Buttons only navigate; the engine follows the route. Going to another place adds an entry to the browser's history. A new view or option replaces the current entry (`replaceUrl: true`). So one press on Back returns to the previous place, however many paints the visitor has tried.
+
+| Address | Visitor sees |
+|---|---|
+| `/` | Outside, then the opening |
+| `/hall` | The hall, where the visitor left it, or in the doorway. Returning visitors land here |
+| `/cars/:slug` | Stopped at a car in its three-quarter view, info card open |
+| `/cars/:slug/configure?v=side&o=paint-lagoon-blue.finish-gloss…` | Configurator with this view, or three-quarter without `v`. The link lists every choice, so a later change of defaults does not alter old links. *Previous* and *Next* open the neighbour's configurator in the same view |
+| `/b/:code` | Loads a saved build, opens the configurator and replaces the address with the long one. The panel shows the saved price until the visitor changes something |
+| `/credits`, `/about` | Plain pages |
+| Anything else, or a car that is not published | A short message and a button to the hall |
+
+The canvas sits in the app shell, outside the router outlet, so it survives every page change.
+
+**State: three stores.** Each is an injectable class with signals.
+
+| Store | Holds | Works out |
+|---|---|---|
+| `CatalogueStore` | Bays, cars, options, specs, and whether they came from the file or the API | Previous and next car |
+| `BuildStore` | The current car and view. For every car of this visit, one chosen option per group | Price, list of effects, share link |
+| `SceneStore` | Destination (from the address), load progress, travelling or arrived, position in the hall, quality level, problems | Whether the navigation is hidden |
+
+Feature components read stores and navigate. Components in `ui/` only have inputs and outputs. `SceneBridge` is the only class that talks to the engine.
+
+**Look.** Contrast values are measured.
+
+| Token | Value | Use |
+|---|---|---|
+| Night | `#07080A` | Page and hall background |
+| Panel | `#111418` | Panel and dialogs |
+| Text | `#ECEEF1` | 17.2:1 on Night |
+| Muted text | `#9AA3AD` | 7.8:1 on Night, 7.2:1 on Panel |
+| Lines | `#5F6873` | Control borders, 3.3:1 on Panel |
+| Accent | `#FF7A3D` | Main button, focus ring, dial needle, last digit of the counter. 7.7:1 with Night |
+| Typeface | [Mona Sans](https://fontsource.org/fonts/mona-sans) variable, free (OFL) | One file holds all widths and weights: wide and heavy for car names, normal for text |
+| Motion | Next car 1.8 s, view 0.9 s, paint 0.6 s, blades 1.1 s, opening 7 s | Every camera move starts and stops gently |
+
+### 2.4 The 3D engine
+
+| Part | How it is made |
+|---|---|
+| Hall | `hall.glb`: plain shapes from a Blender script. The material is set in code: walls and roof `#6A6F78`, roughness 0.75, metalness 0.2. That looks too light as a number, but the tone mapping makes dark colours much darker |
+| Light strips | The strips of all ribs are one mesh with brightness 3.2, so they glow and can switch on one rib at a time. The hanging light panels have 2.2, the light wall 1.15 |
+| Floor | Three.js `Reflector` with its own small shader ([Appendix B](#appendix-b-shader-code-that-worked)): the scene is drawn a second time from below, and the result is blurred more with distance. Slab joints are drawn in the shader |
+| Blade wall | One class makes the front wall, the bay walls and the end wall. The blades of a wall (36 in a bay, 64 at the front and the end) are one `InstancedMesh`, so one draw call. The shader turns and folds each blade from a single `open` value between 0 and 1, plus a small delay per blade. Blades are `#4A4E57`, roughness 0.45, metalness 0.3. Leave 3 cm between them, or a closed wall looks like one flat board |
+| Light wall | A plane just in front of the side wall, so that it hides the ribs behind it. Its brightness grows with `open`, from 0 to full at 40%, or it shines through the gaps of the closed blades. Its texture is drawn once on a 2D canvas and holds only shapes: seams, stripes, model name. The colours are values in a small shader, so they fade without sending the texture again (6 ms a frame instead of 30 in the test). The name is measured and scaled to at most 80% of the width, because the folded blades cover both ends. So "INTEGRALE" gets a smaller size than "M3" |
+| Light on the car | An environment map made from a small scene: the lights around the bay, plus a soft white panel that exists only there (8 × 3 m, brightness 3, 3 m up, 6.5 m from the car towards the middle of the hall). Without the panel, the side of a white car that faces the visitor looks dark grey. When the wall changes colour it is rebuilt a few times during the change on a computer, and once on a phone. The hall and all other cars share one neutral map, made from the strips and the hanging light panels only. Without it they are black, because in Three.js a glowing shape lights nothing around it |
+| Car | One car at a time is the detailed one: the car you visit or, in the hall, the nearest one in view. It uses `hero`, or `lite` on phones. All others and the floor's mirror image use `far`, which looks clean only from 10 m away. `hero` replaces `far` as soon as it is ready, best while the camera still moves, because then nobody notices |
+| Accent light | A thin glowing outline on the floor around the car, 4 cm wide and half a metre larger than the car. Made in code, material `Accent_Glow`, brightness 2.6 |
+| Contact shadow | One soft dark texture under each car. No real-time shadows |
+| Bloom and tone mapping | `postprocessing`, both in one pass |
+
+**Settings that worked in the test:**
+
+```ts
+const renderer = new WebGLRenderer({ canvas, antialias: false, stencil: false, depth: false, powerPreference: 'high-performance' });
+renderer.toneMapping = NoToneMapping;             // the last pass does it, so bloom sees the real brightness
+
+const composer = new EffectComposer(renderer, { frameBufferType: HalfFloatType, multisampling: 4 });
+composer.addPass(new RenderPass(scene, camera));
+const last = new EffectPass(camera,
+  new BloomEffect({ mipmapBlur: true, luminanceThreshold: 1, luminanceSmoothing: 0.15, intensity: 0.8, radius: 0.65 }),
+  new ToneMappingEffect({ mode: ToneMappingMode.NEUTRAL }));
+last.dithering = true;                            // otherwise dark gradients show steps
+composer.addPass(last);
+
+// Half the screen size is enough. Without the 4 samples, thin strips turn into ladders in the reflection.
+const floor = new Reflector(plane, { shader: PolishedFloor, textureWidth, textureHeight, multisample: 4, clipBias: 0.001 });
+floor.getRenderTarget().texture.generateMipmaps = true;                  // smaller copies of the picture = blur
+floor.getRenderTarget().texture.minFilter = LinearMipmapLinearFilter;
+
+// Layer HALL: the hall and the far cars. DETAILED_CAR: the one detailed car. MIRROR_ONLY: the far copy of that same car.
+camera.layers.enable(DETAILED_CAR);
+const mirror = floor.getReflectionCamera(camera);                        // only after the floor exists
+mirror.layers.set(HALL);
+mirror.layers.enable(MIRROR_ONLY);
+
+const env = pmrem.fromScene(lightsOnly, 0, 0.1, 100, { size: 256, position: carCentre });
+for (const material of materialsOfThisCar) material.envMap = env.texture; // as scene.environment it would tint the hall and the other cars
+scene.environment = neutralMap;                                           // for the hall and the other cars
+scene.environmentIntensity = 2;                                           // walls about as bright as in the video; no effect on a car with its own map
+```
+
+Draw a frame only when something changed: a running animation, a moving camera, a finished download. A still showroom then costs nothing, which saves a phone's battery.
+
+**Camera rig.** One object moves the camera, and it is always in exactly one state. There is no `OrbitControls`: dragging changes the same two angles that a view button sets, so two things never fight over the camera.
+
+| State | Visitor can | Leads to |
+|---|---|---|
+| `Entrance` | Look around a little, click the doors or the button | `Opening`, `Travelling` |
+| `Opening` | Skip | `Hall`, `Travelling` |
+| `Hall` | Scroll, drag, use the arrow keys or the dial, click a car | `Travelling` |
+| `Travelling` | Choose a new destination. It starts from where the camera is now, so nothing jumps | `Entrance`, `Hall`, `AtCar`, `Configuring` |
+| `AtCar` | Open the configurator, move on | `Travelling` |
+| `Configuring` | Turn the car by dragging, zoom, use the view buttons | `Travelling` |
+
+- The first address is shown at once, without a flight: a shared link starts at its car, a returning visitor in the hall.
+- In the hall the camera stays in the middle. At position 0 it stands in the doorway and looks along the hall, so that all five names are in the picture. At position 1 it stands 12 m before the first car and turns 16° towards it. At position 2 it does the same for the second car, and so on. Car and name are then in the picture; on an upright phone, the car is. When the visitor stops scrolling between two positions, the camera glides on to the nearer one.
+- In the hall all light walls are open. When the camera leaves for a car, the walls of the others close. At the next car the wall opens as the camera arrives.
+- A view is stored as five numbers: the angle around the car, the angle up, the distance, the height it looks at, and the lens. An angle of 0° looks straight at the light wall. Positive angles turn towards the car's nose, on both sides of the hall.
+- Between two views of one car the camera moves **around** it by blending these numbers. A straight line would cut through the bodywork.
+- Between two cars it backs off to the middle of the hall, travels, and turns in.
+- Free turning goes 100° to either side and from 3° to 80° up, but the camera never rises above 5 m: the higher it looks, the closer it comes. In a check of 197,000 positions without that limit, one in eight was outside the roof. With it, none touched the roof, a wall or a car.
+- When the car does not fit, for example on an upright phone, the lens widens and the camera stays where it is. Moving back would put it outside the hall. Zooming changes the lens too, from the lens of the view down to 20°.
+- `camera.setViewOffset` shifts the picture, so that the car sits in the middle of the space the panel leaves free.
+
+**Quality levels**
+
+| | High | Medium | Low |
+|---|---|---|---|
+| Starts on | Computers with a mouse | Touch devices | Only after stepping down |
+| Pixel ratio, at most (may go below 1) | 2, and 4 million pixels in total | 1.5, and 1.5 million | 1, and 0.9 million |
+| Bloom | On | On | Off; the strips get a painted glow |
+| Floor mirrors | Hall and all `far` cars, half size | Hall and the two nearest `far` cars, half size | Strips and light walls, quarter size |
+| Detailed car | `hero` | `hero`, or `lite` on touch devices | `lite` |
+
+**Stepping down:** when the median frame over two seconds takes longer than 22 ms (below 45 frames a second), drop one level, at most once every five seconds. Count only frames drawn back to back, and none during a model upload. The level does not go back up by itself during the visit, with one exception. If the lower level is not faster, the browser itself limits the rate (battery saver): go back to the level before and switch this rule off for the rest of the visit, or the picture would change every few seconds. A small menu lets the visitor choose a level.
+
+### 2.5 How Angular and the engine talk
+
+Angular sends commands, the engine answers with events, and this file is all they share:
+
+```ts
+// web/src/showroom/contract.ts
+export type Quality = 'high' | 'medium' | 'low';
+export type TargetKind = 'material' | 'node' | 'light' | 'wall' | 'slot';
+export type EffectAction = 'color' | 'texture' | 'visibility' | 'intensity' | 'model-swap' | 'number';
+
+/** One row of OptionEffects: what to change on the car, and how. */
+export interface OptionEffect {
+  targetKind: TargetKind;
+  targetName: string;
+  action: EffectAction;
+  property: string | null;
+  color: string | null;
+  number: number | null;
+  assetPath: string | null;
+}
+
+/** One row of CameraPresets. */
+export interface CarView {
+  code: string;            // 'three-quarter' | 'front' | 'side' | 'rear' | 'top'
+  azimuthDeg: number;      // 0 looks straight at the light wall, positive turns towards the car's nose
+  elevationDeg: number;
+  distanceM: number;
+  targetHeightM: number;
+  fovDeg: number;
+}
+
+export interface BayCar { anchor: string; slug: string; assetFolder: string; wallText: string; effects: readonly OptionEffect[] }
+
+export type Destination =
+  | { at: 'entrance' }
+  | { at: 'hall'; position: number }        // 0 = doors, 1 = first bay, 2 = second bay; 1.5 lies halfway between them
+  | { at: 'car'; slug: string; view: CarView }
+  | { at: 'configure'; slug: string; view: CarView };
+
+export interface EngineEvents {
+  progress: { loaded: number; total: number };
+  departed: Destination;
+  arrived: Destination;
+  hallPosition: number;                     // same unit: moves the needle on the dial
+  clicked: { thing: 'doors' } | { thing: 'car'; slug: string };   // the engine reports, Angular decides
+  quality: { level: Quality; reason: 'start' | 'slow' | 'visitor' };
+  problem: { kind: 'missing-target' | 'model-failed' | 'context-lost'; detail: string };
+}
+
+export interface ShowroomEngine {
+  load(cars: readonly BayCar[]): Promise<void>;
+  goTo(destination: Destination, how?: 'fly' | 'cut'): void;         // from the entrance to the hall it plays the opening
+  skipOpening(): void;
+  applyEffects(slug: string, effects: readonly OptionEffect[]): void;
+  setCoveredArea(pixels: { right: number; bottom: number }): void;   // space taken by the panel
+  setQuality(level: Quality | 'auto'): void;
+  on<K extends keyof EngineEvents>(type: K, listener: (event: EngineEvents[K]) => void): () => void;
+  dispose(): void;
+}
+```
+
+Two classes implement it: `ThreeShowroom`, and `NullShowroom`, which draws nothing and reports "arrived" at once. Component tests use the second one, and so do devices without WebGL. `load` and `goTo` can be called again with the same values and then fetch only what is missing. The *Try again* button after a failed download does just that.
+
+```ts
+@Injectable({ providedIn: 'root' })
+export class SceneBridge {
+  private readonly build = inject(BuildStore);
+  private readonly scene = inject(SceneStore);
+  private readonly engine = signal<ShowroomEngine | null>(null);
+
+  constructor() {
+    effect(() => {
+      const engine = this.engine();
+      const to = this.scene.destination();   // compared by value, so a new paint in the address moves nothing
+      this.scene.viewPresses();              // counts presses: the router ignores a second press of the same view button
+      untracked(() => engine?.goTo(to, this.scene.moveStyle()));
+    });
+    effect(() => {
+      const slug = this.build.slug();
+      if (slug) this.engine()?.applyEffects(slug, this.build.effects());
+    });
+  }
+
+  attach(engine: ShowroomEngine): void {
+    engine.on('arrived', (place) => this.scene.arrived.set(place));
+    engine.on('hallPosition', (position) => this.scene.hallPosition.set(position));
+    engine.on('problem', (problem) => this.scene.report(problem));
+    // progress, departed, clicked and quality follow the same pattern
+    this.engine.set(engine);
+  }
+}
+```
+
+Using `effect()` to copy state onto a canvas is what the Angular documentation recommends it for. With reduced motion switched on, `moveStyle` is `'cut'`, and the camera jumps behind a short fade instead of flying.
+
+### 2.6 From a database row to a change on the car
+
+Each option has one or more rows in `OptionEffects`. A row names its target and the change:
+
+| Action | Value | Example row | What happens |
+|---|---|---|---|
+| `color` | `ColorHex` | `paint-signal-red` → material `Body_Paint` → `#B5121B` | The colour glides over 0.6 s |
+| `number` | `Property` and number | `finish-matte` → material `Body_Paint` → `clearcoat` = 0 | The material setting changes |
+| `intensity` | number from 0 | `headlights-on` → light `Headlight_Glow` → 6 | The app sets the glow colour (white in front, red behind) and this strength. 0 is dark |
+| `model-swap` | `AssetPath` | `rims-mesh` → slot `Wheel_Slots` → `rims/mesh/v1/rim.glb` | The rim is loaded and placed on all four wheels, scaled to that car's rim size |
+| `visibility` | 0 or 1 | `wing-none` → node `Part_Rear_Wing` → 0 | The part is hidden. No option in the seed data uses this yet |
+| `texture` | `AssetPath` | `livery-dots` → material `Body_Paint` → `liveries/dots/v1.webp` | The texture is swapped. No option in the seed data uses this yet |
+
+| Target kind | The name refers to |
+|---|---|
+| `material` | A material in the car file |
+| `node` | An object in the car file |
+| `light` | A glowing material: `Headlight_Glow`, `Taillight_Glow` in the car, `Accent_Glow` on the floor around it |
+| `wall` | `Light_Wall` of the car's bay |
+| `slot` | `Wheel_Slots`, the four wheels |
+
+Three rules keep this simple:
+
+1. **All options in a group change the same settings, and no two groups change the same setting of the same target.** `paint` sets the colour of `Light_Wall`, `wall` its `mode`. Choosing another option then always overwrites the last one, and nothing ever needs undoing. A test checks this on the seed data.
+2. **Every name must exist** in the car file, or be one of the three things the code makes: `Light_Wall`, `Accent_Glow`, `Wheel_Slots`. CI compares the database with the GLB files ([section 3.7](#37-checks-that-run-by-themselves)). At run time a missing name raises a `problem` event and the rest still works.
+3. **One handler per action.** The compiler complains when one is missing:
+
+```ts
+// web/src/showroom/effects/handlers.ts
+export interface EffectHandler {
+  apply(effect: OptionEffect, parts: PartIndex): void;
+}
+
+const HANDLERS = {
+  color: new ColorHandler(),
+  texture: new TextureHandler(),
+  visibility: new VisibilityHandler(),
+  intensity: new IntensityHandler(),
+  'model-swap': new ModelSwapHandler(),
+  number: new NumberHandler(),
+} satisfies Record<EffectAction, EffectHandler>;
+
+export const handlerFor = (action: EffectAction): EffectHandler => HANDLERS[action];
+```
+
+The engine remembers the effects of every car and applies them to each detail level as it loads, so a car painted while only `far` was there keeps its colour when `hero` arrives. `far` has no separate wheels, so new rims only show on `hero` and `lite`.
+
+### 2.7 API
+
+ASP.NET Core minimal APIs on .NET 10, one folder per feature.
+
+| Endpoint | Returns | Notes |
+|---|---|---|
+| `GET /api/v1/showroom` | `ShowroomDto` | Bays in order, each with its car card |
+| `GET /api/v1/cars/{slug}` | `CarDto` | Everything the configurator needs, effects included. The browser calls this when the configurator opens |
+| `GET /api/v1/credits` | `CreditDto[]` | The Credits page reads them from the catalogue file, so it never waits for the database |
+| `PUT /api/v1/builds/{id}` | `BuildDto` | The browser makes the id (a GUID), so sending it twice saves once |
+| `GET /api/v1/builds/by-code/{shareCode}` | `BuildDto` | 404 for an unknown code |
+| `GET /api/v1/status` | `{ api, database }` | Opens the database. For the first page (milestone 1) and the check after a deploy that changed tables |
+| `GET /health/live` | 200 | For Azure, which asks whether the API runs. Never touches the database |
+
+The catalogue file holds the answers of the first three. The API caches them for 10 minutes and sends an ETag.
+
+```csharp
+public sealed record ShowroomDto(IReadOnlyList<BayDto> Bays);
+public sealed record BayDto(string Anchor, int Sequence, CarCardDto Car);
+public sealed record CarCardDto(string Slug, string Make, string Model, string? Variant, int Year, string WallText,
+    string Blurb, decimal BasePrice, string AssetFolder, IReadOnlyList<SpecDto> Headline);
+
+public sealed record CarDto(CarCardDto Card, IReadOnlyList<SpecDto> Specs, IReadOnlyList<CarViewDto> Views,
+    IReadOnlyList<OptionGroupDto> OptionGroups);
+public sealed record SpecDto(string Key, string Label, decimal? Number, string? Text, string? Unit, string SourceUrl);
+public sealed record CarViewDto(string Code, string Label, decimal AzimuthDeg, decimal ElevationDeg, decimal DistanceM,
+    decimal TargetHeightM, decimal FovDeg);
+public sealed record OptionGroupDto(string Code, string Label, string Control, IReadOnlyList<OptionDto> Options);
+public sealed record OptionDto(string Code, string Label, string? SwatchHex, decimal Price, bool IsDefault,
+    IReadOnlyList<OptionEffectDto> Effects);
+public sealed record OptionEffectDto(string TargetKind, string TargetName, string Action, string? Property,
+    string? Color, decimal? Number, string? AssetPath);
+public sealed record CreditDto(string? CarSlug, string Title, string Author, string SourceUrl, string Licence,
+    string LicenceUrl, string ChangesMade);
+
+public sealed record SaveBuildRequest(
+    [Required, StringLength(60)] string CarSlug,
+    [Required, MaxLength(20)] IReadOnlyList<string> OptionCodes,
+    [Required, StringLength(20)] string ViewCode);
+public sealed record BuildDto(string ShareCode, string CarSlug, string ViewCode, IReadOnlyList<BuildLineDto> Lines,
+    decimal BasePrice, decimal TotalPrice, DateTime SavedAtUtc);
+public sealed record BuildLineDto(string GroupCode, string OptionCode, string Label, decimal Price);
+```
+
+**Saving a build**
+
+- The request holds no price. The server works it out: base price plus option prices. A group left out gets the car's default option. The stored build keeps the total and each option's price of that day; the rest of the total is the base price.
+- Answers: 201 the first time, 200 for an identical repeat, 409 when the id exists with other content, 400 naming the code that is wrong, 429 above ten saves a minute, and 503 with `Retry-After: 10` while the database wakes up. When the month's free allowance is used up (SQL error 42119), the 503 comes without `Retry-After`, and the browser stops trying.
+- Two identical requests at the same moment: the second one hits the primary key, reads the stored build and returns 200.
+- After a 503 with `Retry-After`, or when no answer comes, the browser sends the same id with the same build again every 10 seconds, even if the visitor has changed something since. A changed build gets a new id the next time *Save* is pressed.
+- A share code has 8 characters from `23456789abcdefghjkmnpqrstuvwxyz` (no 0/o, 1/i/l), made with `RandomNumberGenerator.GetString`. That gives about 850 billion codes. On the rare clash, try a new code.
+
+**Details that save time**
+
+- Validation is built in: `builder.Services.AddValidation()`. Keep the request types in the API project, because the generator only looks there.
+- Set `NumberHandling = JsonNumberHandling.Strict`. Otherwise the [OpenAPI document describes numbers with a text pattern](https://learn.microsoft.com/en-us/aspnet/core/release-notes/aspnetcore-10.0) instead of `integer`, and the generated TypeScript types become awkward.
+- The build writes the OpenAPI file, `ng-openapi-gen` turns it into TypeScript types and a client, and CI fails when the committed client is out of date.
+- Errors use the standard `ProblemDetails` format.
+- `dotnet run -- --migrate` applies migrations and seed data, then exits. The same command runs on your machine, in CI and in a deploy.
+- A sleeping database must fail at once, so that the API can answer 503. Use `UseSqlServer` with `ConnectRetryCount=0` in the connection string and without `EnableRetryOnFailure`. `UseAzureSql` would switch retries on by itself.
+- The OpenAPI file (`/api/openapi/v1.json`) and the Scalar page (`/api/docs`) live under `/api/`, so the Worker forwards them. Switch on both in production too, because Microsoft's template offers the file only during development. Empty the document's list of servers with a document transformer. By default it names the API's internal address, and the generated client would put that in front of every path. Do not write `/` there instead: the client would then call `//api/v1/…`, which a browser reads as a server named `api`.
+- In production the API answers 403 to every call under `/api/` that does not carry the Worker's secret. Otherwise anybody could go around the Worker and invent the visitor address that the limit on saving relies on.
+
+**Two kinds of link.** The long one (`/cars/…/configure?v=…&o=…`) carries every option code and opens at once. The short one (`/b/7kq2m9xt`) is stored in SQL Server and keeps the price of that day, but it may have to wait until the database is awake. Use the long one where the first second counts.
+
+### 2.8 Database
+
+```mermaid
+erDiagram
+  Bays ||--o| Cars : holds
+  Cars ||--o{ CarSpecs : has
+  Cars ||--o{ CameraPresets : has
+  Cars ||--o{ CarOptions : offers
+  OptionGroups ||--o{ Options : contains
+  Options ||--o{ OptionEffects : changes
+  Options ||--o{ CarOptions : "offered as"
+  Cars ||--o{ AssetCredits : credits
+  Cars ||--o{ Builds : "saved as"
+  CameraPresets ||--o{ Builds : "opens with"
+  Builds ||--|{ BuildOptions : contains
+  CarOptions ||--o{ BuildOptions : "chosen in"
+```
+
+| Table | Key | Holds | What the database itself refuses |
+|---|---|---|---|
+| `Bays` | `Id` | Anchor name in `hall.glb`, order | Two bays with the same anchor or place |
+| `Cars` | `Id`, unique `Slug` | Names, year, wall text, blurb, base price, bay, asset folder, published or not | Two cars in one bay |
+| `CarSpecs` | `CarId, SpecKey` | Label, number or text, unit, source link | A spec with both or neither, or without a source |
+| `CameraPresets` | `CarId, Code` | Angle, height, distance, lens | Values outside a sensible range |
+| `OptionGroups` | `Id`, unique `Code` | Paint, finish, rims and so on, and which control shows them | An unknown control |
+| `Options` | `Id`, unique `Code` | Label, swatch colour | A colour that is not a hex value |
+| `OptionEffects` | `Id` | The rows of [section 2.6](#26-from-a-database-row-to-a-change-on-the-car) | A value that does not fit the action |
+| `CarOptions` | `CarId, OptionId` | Price, default, order | Two defaults in one group for one car |
+| `AssetCredits` | `Id` | Title, author, source, licence, changes made | A licence that is not on the allowed list |
+| `Builds` | `Id` (GUID from the browser) | Share code, car, view, total price, date | A view that this car does not have |
+| `BuildOptions` | `BuildId, OptionGroupId` | Chosen option and its price on that day | Two choices in one group, or an option this car does not offer |
+
+[Appendix A](#appendix-a-tested-database-schema) has the full script that was tested. EF Core migrations create the real one. These mappings are easy to miss. Without the delete rules SQL Server refuses to create `Builds`:
+
+```csharp
+m.Entity<Option>().HasAlternateKey(x => new { x.Id, x.OptionGroupId });              // lets others point at "option in its group"
+m.Entity<CarOption>().HasIndex(x => new { x.CarId, x.OptionGroupId })
+    .IsUnique().HasFilter("[IsDefault] = 1").HasDatabaseName("UX_CarOptions_OneDefault");
+m.Entity<Build>().HasKey(x => x.Id).IsClustered(false);                              // random ids make a poor clustered key
+m.Entity<Build>().HasIndex(x => x.CreatedAtUtc).IsClustered();
+m.Entity<Build>().Property(x => x.CreatedAtUtc)                                      // or the browser reads the time as local time
+    .HasConversion(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+m.Entity<OptionEffect>().HasIndex(x => new { x.OptionId, x.TargetKind, x.TargetName, x.Action, x.Property })
+    .IsUnique().HasFilter(null);                                                     // EF would skip rows without a Property
+// .OnDelete(DeleteBehavior.Restrict) on Option→OptionGroup, CarOption→Option, Build→Car, Build→CameraPreset, BuildOption→CarOption
+```
+
+**Sample seed data.** It lives in JSON files under `api/src/Showroom.Api/Data/Seed/`. A loader makes the tables equal to the files in one transaction: it deletes rows that left the files, clears all bays and defaults, then writes the new values. Without the clearing, swapping the bays of two cars fails. If a saved build still uses a deleted row, the database refuses and nothing changes: put the row back.
+
+`Cars` and `Bays`
+
+| Slug | WallText | BasePrice | Bay | AssetFolder |
+|---|---|---|---|---|
+| `porsche-911-turbo-1975` | 911 TURBO | 148,000 | `Bay_01` | `porsche-911-turbo-1975/v1` |
+| `bmw-m3-1986` | M3 | 92,000 | `Bay_02` | `bmw-m3-1986/v1` |
+| `mazda-rx7-1992` | RX-7 | 64,000 | `Bay_03` | `mazda-rx7-1992/v1` |
+| `audi-r8-2015` | R8 | 171,000 | `Bay_04` | `audi-r8-2015/v1` |
+| `lancia-delta-integrale-1993` | INTEGRALE | 88,000 | `Bay_05` | `lancia-delta-integrale-1993/v1` |
+
+`OptionGroups`, `Options`, `CarOptions` (prices for the Porsche) and `OptionEffects`
+
+| Group (control) | Option | Price | Effects |
+|---|---|---|---|
+| `paint` (swatch) | `paint-signal-red`, default | 0 | `Body_Paint` colour `#B5121B`; `Light_Wall` colour `#D8232D` |
+| | `paint-paper-white` | 0 | `Body_Paint` `#E9EBEE`; `Light_Wall` `#F0B400` |
+| | `paint-night-black` | 0 | `Body_Paint` `#0B0B0D`; `Light_Wall` `#F2F2F2` |
+| | `paint-lagoon-blue` | 650 | `Body_Paint` `#0B4F8A`; `Light_Wall` `#1E78D2` |
+| `finish` (segmented) | `finish-gloss`, default | 0 | `Body_Paint` roughness 0.35, metalness 0, clearcoat 1 |
+| | `finish-metallic` | 900 | roughness 0.4, metalness 0.7, clearcoat 1 |
+| | `finish-matte` | 2,100 | roughness 0.62, metalness 0, clearcoat 0 |
+| `rims` (segmented) | `rims-original`, default | 0 | `Wheel_Slots` model-swap `self` (the car's own rims) |
+| | `rims-mesh` | 1,800 | `Wheel_Slots` model-swap `rims/mesh/v1/rim.glb` (the BMW's wheel; the BMW itself offers `rims-turbo`, the Porsche's) |
+| `caliper` (swatch) | `caliper-black`, default; `caliper-red` | 0; 350 | `Caliper_Paint` colour `#1A1B1E`; `#C8102E` |
+| `headlights` (toggle) | `headlights-on`, default; `headlights-off` | 0 | `Headlight_Glow` intensity 6; 0 |
+| `taillights` (toggle) | `taillights-on`, default; `taillights-off` | 0 | `Taillight_Glow` intensity 4; 0 |
+| `accent` (swatch) | `accent-white`, default; `accent-amber`; `accent-blue` | 0; 120; 120 | `Accent_Glow` colour `#FFFFFF`; `#FFB066`; `#6FB7FF` |
+| `wall` (segmented) | `wall-match`, default; `wall-white`; `wall-stripes` | 0 | `Light_Wall` number `mode` 0; 1; 2 |
+
+`CameraPresets`, the same for every car to begin with. They looked right on the test car; tune them by eye.
+
+| Code | Around | Up | Distance | Looks at height | Lens |
+|---|---|---|---|---|---|
+| `three-quarter` | 34° | 5° | 7.4 m | 1.00 m | 42° |
+| `front` | 70° | 5° | 6.4 m | 0.85 m | 42° |
+| `side` | 0° | 4° | 7.0 m | 1.10 m | 42° |
+| `rear` | −60° | 7° | 6.8 m | 1.00 m | 42° |
+| `top` | 0° | 80° | 4.6 m | 0.40 m | 55° |
+
+### 2.9 Hosting and delivery
+
+| Part | Where | Cost | Limits that matter |
+|---|---|---|---|
+| Web app, models, catalogue file, forwarding of `/api` | Cloudflare Worker with static files | $0 | [25 MiB per file; static files are free and unlimited](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/); 100,000 Worker calls a day |
+| API | Azure Container Apps, Southeast Asia, 0.25 vCPU, 0 to 1 instance | $0 within the [monthly grant](https://learn.microsoft.com/en-us/azure/container-apps/billing) | Sleeps when unused, and the first call then takes about 20 s. The newer Express type wakes faster but [does not accept personal Microsoft accounts](https://learn.microsoft.com/en-us/azure/container-apps/express-faq) |
+| Database | Azure SQL Database [free offer](https://learn.microsoft.com/en-us/azure/azure-sql/database/free-tier?view=azuresql) | $0 | Sleeps after 15 quiet minutes. The first connection then fails and waking takes up to a minute. 100,000 vCore-seconds a month |
+| API image | GitHub Container Registry | $0 | Public image, built by the .NET SDK, so you need no Docker on your machine |
+| Domain | Any registrar | $10 to $12 a year | Worth it: `workers.dev` addresses are often abused for phishing, so a company network may block them |
+
+- **Let the database sleep.** One wake-up uses about 1,000 of the 100,000 free vCore-seconds, so there are about 100 a month. No health check or scheduled call may touch it. Develop against your local SQL Server: a query window left open on the cloud database uses up the month in 40 hours.
+- After 30 days Azure switches everything off unless you have moved to pay-as-you-go, which has no spending cap. Set two alerts on day one: a budget of $1, and *Free amount remaining* below 10,000 on the database. The budget alone would not tell you that the free database is about to stop.
+- **Plan B:** [MonsterASP.NET](https://www.monsterasp.net/Pricing/) hosts .NET 10 with SQL Server for $23.40 in the first year, then $30 a year, and does not sleep.
+
+**Serving large models fast**
+
+- Files under `/models/` sit in versioned folders and are cached for a year. The rule is in `web/public/_headers`: `/models/*` gets `Cache-Control: public, max-age=31536000, immutable`.
+- The small `far` cars load first, nearest bay first. `hero` loads when you head for a car or come near it in the hall, its neighbours when the browser is idle.
+- Meshopt shrinks the files themselves, because Cloudflare does not compress GLB on the way.
+- A missing file must answer 404, or the loader fails with a confusing message. Cloudflare sends existing files without running the Worker and hands it every other path. The Worker forwards `/api/`, answers 404 for a path with a file extension, and returns the app for the rest: `env.ASSETS.fetch(new URL('/', request.url))`.
+
+```jsonc
+// web/wrangler.jsonc, the part that matters
+"main": "worker/index.ts",
+// No "not_found_handling" and no "run_worker_first": with both, a missing model would return the start page.
+"assets": { "directory": "dist/longhall/browser", "binding": "ASSETS" },
+// The automatic log entries would store visitors' IP addresses.
+"observability": { "logs": { "enabled": true, "invocation_logs": false } }
+```
+
+**A deploy, in order**
+
+1. Test everything.
+2. Publish the API image.
+3. Only when a migration or a seed file differs from the last successful deploy, which a `deployed` tag marks: open the database firewall for GitHub's machine, run `--migrate`, and close the firewall again, even after a failure. `--migrate` keeps trying for five minutes, because the database may be asleep and a new firewall rule needs time.
+4. Deploy the API.
+5. Deploy the web app with the new catalogue file.
+6. Check the live site with `/api/v1/status`. If step 3 did nothing, ask for `/api/openapi/v1.json` instead: it also comes from the API, but lets the database sleep on. `/health/live` would prove nothing here, because the Worker does not forward it and answers with the start page and status 200.
+
+GitHub signs in to Azure without a stored password (OIDC), and the API signs in to the database with a managed identity. Give the migrate step `AZURE_TOKEN_CREDENTIALS: AzureCliCredential`, or [the sign-in can fail on some of GitHub's machines](https://docs.github.com/en/actions/how-tos/troubleshoot-workflows). Right after signing in, run `az account get-access-token --resource https://database.windows.net/ --output none`. GitHub's proof of identity lasts only five minutes, and waiting for the firewall can take that long. After this command the Azure CLI already holds a token for the database. Only the deploy identity may change tables; the API's identity reads and writes rows.
+
+**Going back:** the Worker and the API each keep their previous version and can switch to it in a minute. Database changes only add things; removing a column waits for a later release, so the previous version keeps running. If the release changed seed files, revert the commit and deploy instead, because switching versions does not undo rows.
+
+### 2.10 Tests
+
+| Layer | Tool | What it proves |
+|---|---|---|
+| API rules | xUnit | Prices, build rules, share codes |
+| API with a real database | xUnit, `WebApplicationFactory`, SQL Server | Endpoints, constraints, saving twice, conflicts. Uses your local SQL Server at home and a container in CI |
+| Angular | Vitest | Stores, link codec, components with `NullShowroom` |
+| Engine | Vitest, without a browser | Camera maths, state changes, effect handlers, quality rule |
+| Agreement between parts | Node scripts in CI | Same prices on both sides, client matches the API, every effect target exists in the car files, file budgets |
+| Whole site | Playwright | Main journeys, keyboard only, with the API blocked, accessibility (axe) |
+
+**The 3D part is tested through its state, not through screenshots.** Test builds expose `window.__showroom` with the current place, view, quality and material colours, and tests wait until those match. CI machines have no graphics card, so Chromium needs `--use-gl=angle --use-angle=swiftshader-webgl --enable-unsafe-swiftshader`, a small window and the Low level. Pictures are compared by eye on a real machine.
+
+---
+
+## 3. Asset pipeline
+
+### 3.1 Blender or code?
+
+| Blender | Code |
+|---|---|
+| Plain shape of the hall, built by a script | Every light, reflection, glow and colour |
+| Named points for bays, walls and cameras | Blades, light wall, model name, accent light |
+| Cleaning a downloaded car: scale, parts, names, materials | Paint, finish, rim swap, lamps |
+| Exporting GLB files | Compression, detail levels, checks |
+
+### 3.2 Check a model before you download it
+
+All answers must be yes:
+
+1. The licence field says CC Attribution or CC0. Not "NonCommercial", "NoDerivatives", "Editorial" or "Standard".
+2. The author describes making it, or shows work in progress or the working file.
+3. The profile looks like one artist's work: not dozens of cars in different styles with empty descriptions.
+4. No game is named in the title, text or tags.
+5. The paint, glass, wheels and lamps look like separate parts in the preview.
+
+Also look for a **"NoAI" mark**, among the tags and in the page's source text (search for `noai`). [Sketchfab's terms](https://sketchfab.com/terms) forbid giving a marked model to generative AI programs. You may still show such a car, but you must prepare it without Claude.
+
+Then add an entry to `assets/SOURCES.md` and keep a dated screenshot of the page, taken while signed out, in `assets/source/<slug>/`. Pages and owners change: Sketchfab itself was sold in August 2026.
+
+```
+## Porsche 911 Turbo 3.0 (1975)
+Page, author:           <link>, Lionsharp Studios
+Licence:                CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+Author's note:          the design of the car belongs to Porsche AG
+Downloaded:             <date>, screenshot in assets/source/porsche-911-turbo-1975/page.png
+Made by the author:     <their own words or a work-in-progress link>
+NoAI mark:              none on <date>
+Changes:                clearcoat shell removed, badges covered, parts split and renamed, compressed
+```
+
+The Credits page shows the same facts: title, author, link, licence with link, and what was changed. A note that must be repeated goes at the end of the title, for example "Porsche 911 Turbo 3.0 (1975), car design by Porsche AG". Sketchfab [suggests the wording](https://help.sketchfab.com/en/articles/16152215-crediting-users-for-3d-model-downloads).
+
+### 3.3 Names
+
+Use letters, digits and underscores only. Three.js removes `.`, `:`, `/`, `[` and `]` from object names while loading, so Blender's automatic `Rim_FL.001` arrives as `Rim_FL001`. L and R are as seen from the driver's seat.
+
+**Car file**
+
+| Object | Meaning |
+|---|---|
+| `Wheel_FL`, `Wheel_FR`, `Wheel_RL`, `Wheel_RR` | Empties at the centre of each hub, with tyre and rim as children. **Never a mesh**, because compression changes the position and scale of mesh objects |
+| `Rim_FL` …, `Tyre_FL` … | Children of the wheel |
+| `Caliper_FL` …, `Disc_FL` … | Beside the wheel, not inside it: a caliper must not turn with the wheel |
+| `Headlight_L`, `Headlight_R`, `Taillight_L`, `Taillight_R` | Lamp parts that glow |
+| `Interior_…` | Seats, dashboard, engine: left out of `far.glb` |
+| `Part_…` | Anything an option can show or hide, for example `Part_Rear_Wing` |
+
+| Material | Used on |
+|---|---|
+| `Body_Paint` | Everything in body colour, and nothing else |
+| `Glass` | Windows |
+| `Rim_Metal` (more: `Rim_…`) | Rims. The app hides materials starting with `Rim_` when rims are swapped |
+| `Tyre_Rubber`, `Caliper_Paint`, `Headlight_Glow`, `Taillight_Glow` | As named |
+| `Trim_Dark`, `Trim_Chrome`, `Interior`, `Plate` | The rest |
+
+Colour and glow are set on the **material**, so one database row covers all four calipers. Object names matter for things that are shown, hidden, swapped or moved.
+
+**Hall file**
+
+| Object | Meaning |
+|---|---|
+| `Hall_Shell`, `Hall_Ribs` | Walls and roof; ribs |
+| `Strip_01` … `Strip_18` | Light strips of one rib each, numbered from the doors |
+| `Softbox_01` … `Softbox_06` | Hanging light panels |
+| `Bay_01` … `Bay_05` | Empties on the floor where the middle of a car stands. The car is parallel to its wall, nose towards the doors |
+| `Wall_Bay_01` … `Wall_Bay_05`, `Wall_Front`, `Wall_End` | Empties where the code builds a blade wall. Custom properties `width_m`, `height_m` |
+| `Cam_Outside`, `Cam_Doors`, `Cam_Hall_Start`, `Cam_Hall_End` | Camera points |
+
+`hall.py` builds the hall from these numbers. They looked right in a test page with five bays.
+
+| Part | Size |
+|---|---|
+| Hall | 16 m wide, 68 m long, walls 5 m, ridge 8.6 m |
+| Ribs | Every 4 m, the first at the doors. Full arches and roof-only ribs alternate, starting with a full arch. Strips 7 cm thick |
+| Bays | Right and left in turn, 10 m apart, the first 18 m from the doors. The middle of each car is 3.5 m from the middle of the hall |
+| Light wall | 8.8 × 4.7 m, 35 cm in front of the side wall |
+| Blades of a bay | 36 blades, one every 25 cm, each 22 cm wide and 3 cm thick. They stand 14 cm in front of the light wall and reach 10 cm beyond its edges |
+| Hanging light panels | 2.6 × 1.5 m, 5.2 m above the floor, one every 10 m, the first 12 m from the doors. They hang 2.6 m to the right and to the left of the middle in turn |
+| Camera | 38° lens, 1.9 m above the floor in the hall |
+| Front wall and end wall | 16 × 5 m, 64 blades like those of the bays. The front wall stands 20 cm behind the first rib, or its folded blades hide the hall's outline. The triangle above each wall, up to the ridge, is solid and dark |
+| Camera points | `Cam_Outside` 18 m before the doors, 1.7 m high, looking up 5°. `Cam_Doors` in the doorway (position 0). `Cam_Hall_Start` 12 m before the first car (position 1), `Cam_Hall_End` 12 m before the last |
+
+### 3.4 From download to website
+
+You need only these Blender skills: move around, select, rename, hide, separate (P), join (Ctrl+J), apply scale and rotation (Ctrl+A), set the origin, and assign a material to selected faces. Plan 5 hours for your first car and 3 to 5 for each later one.
+
+1. **Download** with your own Sketchfab account into `assets/source/<slug>/`. Keep the original untouched and work in `work.blend`.
+2. **Scale and place.** Compare the length with the maker's figure. The nose points to −Y, tyres touch Z = 0, the origin sits midway between the axles. Apply scale and rotation.
+3. **Remove** what nobody sees: engine, underbody, doubled parts, a separate clearcoat shell (Three.js makes its own).
+4. **Split and rename** to match section 3.3. If paint or wheels cannot be separated within 2 hours, take a substitute car.
+5. **Reduce the textures.** Cars like these arrive with 18 to 46 pictures of up to 4096 pixels. Keep at most 12: tyres, rims, lamps, interior, plate. Paint, glass, trim and chrome get plain values, because a colour picture on `Body_Paint` would tint every paint. One exception: if the door gaps exist only in the paint's normal map (a picture that fakes fine surface detail), keep that map and hand it to the app's paint material.
+6. **Cover** badges, brand lettering and the number plate where you can: delete a loose badge, give a flat one the paint's material, paint over lettering in the texture.
+7. **Export**, then run the pipeline and look at the car from all five views.
+
+**Claude can do much of steps 2 to 6** through Blender's Python. Either ask for a script and run it yourself, or connect Claude to Blender through an MCP server. [Blender Lab has an official one](https://www.blender.org/lab/mcp-server/) (Blender 5.1 or later). Such a server runs code inside Blender, so save first, work on a copy, and keep it on your own machine.
+
+**Rims.** Take them from your own cars: their licence already allows it, and every car you prepare adds a rim for the others. The seed data starts with the BMW's, as `rims-mesh`, and offers the Porsche's on the BMW, as `rims-turbo`. Place each rim around its own centre, with the outer face looking along +X (the car's left side). The app measures the car's own rim, gives the new one the same diameter and width, and turns it round on the right-hand side. Separate rim models need the same checks as cars. Two free ones looked at for this plan fail the first: their text says CC0, their licence field says "Free Standard".
+
+### 3.5 Export and compression
+
+`export.py` writes one uncompressed GLB per car and per rim and one for the hall, using Blender's glTF exporter with: `export_format='GLB'`, `export_yup=True`, `export_apply=True`, `export_extras=True` (custom properties), `export_image_format='AUTO'`, and cameras, lights, animations, Draco and Meshopt all off. Compression comes later, in one place.
+
+```powershell
+Set-Alias blender "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe"
+blender --background assets/source/porsche-911-turbo-1975/work.blend --python-exit-code 1 --python assets/blender/export.py
+node assets/pipeline/build-car.mjs porsche-911-turbo-1975 v1
+node assets/pipeline/check-models.mjs
+```
+
+`build-car.mjs` makes three files per car. Its core was tested on the Khronos car:
+
+```js
+// assets/pipeline/car-steps.mjs
+import { clearNodeParent, clearNodeTransform, dedup, join, meshopt, prune, simplify, textureCompress, weld } from '@gltf-transform/functions';
+import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
+
+export const LEVELS = {
+  hero: { triangles: 150_000, error: 0.0005, texture: 1024 },
+  lite: { triangles: 80_000, error: 0.002, texture: 512 },
+  far: { triangles: 30_000, error: 0.006, texture: 128, outsideOnly: true },
+};
+const UNUSED = ['KHR_materials_variants', 'KHR_materials_transmission', 'KHR_materials_iridescence'];
+const OWN_PART = /^(Wheel_(FL|FR|RL|RR)|Part_.+)$/; // parts the app swaps, turns or hides
+
+const nodes = (doc) => doc.getRoot().listNodes();
+const ownPart = (node) => { for (let n = node; n; n = n.getParentNode()) if (OWN_PART.test(n.getName())) return n; return null; };
+export const countTriangles = (doc) => nodes(doc).flatMap((n) => n.getMesh()?.listPrimitives() ?? [])
+  .reduce((sum, p) => sum + (p.getIndices() ?? p.getAttribute('POSITION')).getCount() / 3, 0);
+
+/** Removes what the app never uses. Refracting glass alone made a frame about 2.5 times as expensive. */
+const strip = ({ outsideOnly }) => (doc) => {
+  for (const ext of doc.getRoot().listExtensionsUsed()) if (UNUSED.includes(ext.extensionName)) ext.dispose();
+  for (const mat of doc.getRoot().listMaterials()) if (mat.getName() === 'Glass')
+    mat.setAlphaMode(outsideOnly ? 'OPAQUE' : 'BLEND').setMetallicFactor(0).setRoughnessFactor(0.05).setBaseColorFactor([0.02, 0.02, 0.025, outsideOnly ? 1 : 0.35]);
+  if (outsideOnly) for (const n of nodes(doc)) if (n.getName().startsWith('Interior_')) n.setMesh(null);
+};
+
+/** Puts each mesh directly under its part, or under one "Body" object. Only then is joining safe. */
+const groupByPart = ({ outsideOnly }) => (doc) => {
+  const body = doc.createNode('Body');
+  doc.getRoot().listScenes()[0].addChild(body);
+  const meshNodes = nodes(doc).filter((n) => n.getMesh());
+  const partOf = new Map(meshNodes.map((n) => [n, outsideOnly ? null : ownPart(n)]));
+  const loose = meshNodes.filter((n) => !partOf.get(n));
+  // Detach everything first, move it second: an object that is moved while it still has children misplaces them (4.5.1).
+  for (const n of [...new Set(partOf.values()), ...loose]) if (n) clearNodeParent(n);
+  for (const n of loose) {
+    const mesh = n.getMesh();
+    if (mesh.listParents().filter((p) => p.propertyType === 'Node').length > 1) n.setMesh(mesh.clone()); // copies share one mesh
+    body.addChild(n.setName(''));
+    clearNodeTransform(n);
+  }
+  for (const [n, part] of partOf) if (part && part !== n) n.setName('');
+};
+
+export async function buildLevel(doc, level, encoder) {
+  await MeshoptEncoder.ready; await MeshoptSimplifier.ready;
+  // Without keepUniqueNames, materials with the same values become one, and the other names disappear.
+  await doc.transform(strip(level), dedup({ keepUniqueNames: true }), groupByPart(level), prune({ keepLeaves: false }),
+    join({ keepMeshes: false, keepNamed: false }), weld());
+  const ratio = Math.min(1, level.triangles / countTriangles(doc));
+  if (ratio < 1) await doc.transform(simplify({ simplifier: MeshoptSimplifier, ratio, error: level.error }));
+  return doc.transform(prune(), textureCompress({ encoder, targetFormat: 'webp', resize: [level.texture, level.texture], quality: 80 }),
+    meshopt({ encoder: MeshoptEncoder, level: level.outsideOnly ? 'high' : 'medium' })); // 'high' keeps only 8-bit normals, which bends reflections
+}
+```
+
+`build-car.mjs` around it reads `assets/source/<slug>/export.glb`, calls `buildLevel` once per level with `sharp` as the encoder, and writes `web/public/models/<slug>/<version>/hero.glb`, `lite.glb` and `far.glb`. It makes the other files too. With `hall v1` it runs only `meshopt()` at level `medium`, because pruning would delete the named points, and writes `hall/v1/hall.glb`. With `rims/mesh v1` or `rims/turbo v1` it calls `buildLevel` once, with `{ triangles: 11_000, error: 0.002, texture: 512 }`, and writes `rim.glb`. `prune()` also drops texture coordinates that no texture uses, so give it `keepAttributes: true` if you ever add liveries. For KTX2 later, the step needs [KTX-Software](https://github.com/KhronosGroup/KTX-Software/releases) 4.4 or newer and a decoder in the app.
+
+### 3.6 Performance budget
+
+**Files.** The right-hand column is what the script made of the Khronos car, prepared as described in [milestone 3](#milestone-3-the-hall). The original has 11.8 MB and 213,000 triangles.
+
+| File | Size | Triangles | Draw calls | Reached in the test |
+|---|---|---|---|---|
+| `hero.glb` | ≤ 4.1 MB | ≤ 155,000 | ≤ 45 | 3.83 MB, 150,800, 40 |
+| `lite.glb` | ≤ 2.4 MB | ≤ 85,000 | ≤ 45 | 2.25 MB, 82,100, 40 |
+| `far.glb` | ≤ 0.6 MB | ≤ 32,000 | ≤ 18 | 0.52 MB, 30,200, 15. Clean from 10 m away; closer, the door gaps show through |
+| Each rim | ≤ 0.4 MB | ≤ 12,000 | ≤ 2 | 0.34 MB, 11,000, 2 |
+| `hall.glb` | ≤ 0.3 MB | ≤ 20,000 | ≤ 30 in the file, ≤ 10 once the app has merged the strips | Not tested |
+| App code, compressed | ≤ 0.5 MB | | | Not tested |
+
+**Whole page.** First view (hall, five `far` cars, code, fonts) ≤ 4 MB. After visiting every car ≤ 26 MB. The heaviest view is the front of the first car with the whole hall behind it: ≤ 260 draw calls and ≤ 500,000 triangles on High, ≤ 200 and ≤ 400,000 on Medium, the floor's mirror image included.
+
+**Frame rate, with bloom and reflections on unless the level says otherwise**
+
+| Device | Level | Goal | Not acceptable |
+|---|---|---|---|
+| Desktop with graphics card, 1440p | High | 60 frames a second | Below 60 |
+| Mid-range laptop, 1080p | High or Medium | 60 | Below 45 |
+| Mid-range phone | Medium or Low | 45 | Below 30 |
+
+**What costs time.** Measured at 1600 × 900 on a desktop with a Radeon RX 9060 XT. That card is fast, and runs differ by up to 0.15 ms, so read the table as a hint, not as numbers for your visitors.
+
+| Change | Draw calls | Triangles | Time on the graphics card |
+|---|---|---|---|
+| Everything on | 264 | 449,000 | 0.60 ms |
+| Refracting glass instead of plain transparent glass | 724 | 1,288,000 | 1.47 ms |
+| Without the floor reflection | 140 | 225,000 | 0.45 ms |
+| Without bloom and tone mapping | 247 | 449,000 | 0.21 ms |
+| Pixel ratio 1 → 1.5 → 2 | 264 | 449,000 | 0.75 → 1.51 → 2.57 ms |
+| Detailed car left out of the reflection | 264 → 149 | 449,000 → 226,000 | 0.73 → 0.66 ms |
+| Reflection at quarter size instead of half | 264 | 449,000 | 0.75 → 0.71 ms |
+| Making a new environment map | | | 2.7 ms. The very first one takes 260 ms, so do it on the loading screen |
+
+So never use refracting glass, lower the pixel ratio first, switch off bloom second, and keep the detailed car out of the reflection, which halves the triangles. A smaller reflection made no measurable difference on this card. Phones work differently: measure again there.
+
+**How to measure**
+
+1. A developer panel (`?perf`) shows frame time, graphics time, draw calls and triangles (`stats-gl` and `renderer.info`). A frame is drawn in several passes, so set `renderer.info.autoReset = false` and call `reset()` once per frame. Otherwise you only see the last pass.
+2. `/?bench` plays a fixed tour: hall, every car, every view. It prints the median, the slowest 5% and the worst frame.
+3. For the phone, connect it by USB and use Chrome's remote debugging.
+4. Write every run into `docs/performance.md`: date, commit, device, level, numbers. Start in milestone 3, not in milestone 9.
+
+### 3.7 Checks that run by themselves
+
+`check-models.mjs` runs in CI and fails when:
+
+- a file is over budget (`budgets.json`),
+- a required name is missing in `hero` or `lite`: four wheels, `Body_Paint`, `Glass`, `Caliper_Paint`, both lamp materials, or any material or object that an option of this car changes (the three things the code makes are not looked for),
+- a car file has more than 12 textures,
+- a wheel carries a mesh or is scaled,
+- in `hero` or `lite`, the box around all parts of one material has moved by more than 2 cm compared with `export.glb` (checked on your machine, because the source files are not in git),
+- a published car has no credit, or its folder is missing a file.
+
+The tests for this plan showed why. One version of the script put all four wheels in the wrong place. Another merged three materials into one, because their values happened to be equal. Neither gave an error.
+
+---
+
+## 4. Patterns and decisions
+
+### 4.1 Design patterns
+
+| Pattern | Where | What it solves here |
+|---|---|---|
+| Facade | `ShowroomEngine` | Angular sees eight methods instead of Three.js |
+| State | Camera rig | Each state decides what input does and where it may lead. No pile of `isFlying` flags |
+| Strategy | Effect handlers | Each action is a small class that can be tested alone |
+| Simple factory | `createStageKit(level)` | Returns floor, bloom and car detail as one matching set per quality level. One function is enough here; a Factory Method would need a subclass per level |
+| Observer | Engine events, Angular signals | The engine reports what happened without knowing who listens |
+| Repository | `CatalogueRepository` in Angular | Hides whether catalogue data comes from the file or the API |
+| Null Object | `NullShowroom` | Tests and devices without WebGL need no special cases |
+| Adapter | `SceneBridge` | Turns signals into commands, and events into signals |
+
+**Left out on purpose:** a repository layer over EF Core (`DbContext` already is one), [MediatR and AutoMapper](https://www.jimmybogard.com/automapper-and-mediatr-commercial-editions-launch-today/) (commercial licences since July 2025, free for small companies, and little to gain with seven endpoints), NgRx (three small stores are enough), and Singleton (Angular's injector already provides one instance).
+
+### 4.2 Decisions to record
+
+One file each in `docs/adr/`, half a page: context, decision, alternatives, consequences. Write it in the milestone where the choice is made.
+
+| # | Decision | Milestone |
+|---|---|---|
+| 1 | Cloudflare for files, Azure for API and database | 1 |
+| 2 | No server-side rendering | 1 |
+| 3 | One API project with feature folders | 1 |
+| 4 | EF Core used directly: no repository layer, MediatR or AutoMapper | 2 |
+| 5 | Options describe their own effects as rows; no `KHR_materials_variants` | 2 |
+| 6 | The showroom opens from a catalogue file; the API is called when a visitor configures | 2 |
+| 7 | TypeScript client generated from OpenAPI | 2 |
+| 8 | Plain Three.js with `WebGLRenderer`; not angular-three, not WebGPU | 3 |
+| 9 | Mirrored floor with distance blur | 3 |
+| 10 | 3D tested through state, not screenshots | 3 |
+| 11 | Own model script instead of `gltf-transform optimize`; Meshopt and WebP | 3 |
+| 12 | Cars lit by the hall, not by an HDRI | 4 |
+| 13 | Real cars: licence and brand rules | 4 |
+| 14 | The address decides where the visitor is | 5 |
+| 15 | Bay positions in the hall file, camera views in the database | 5 |
+| 16 | Signals in three small stores, no NgRx | 6 |
+| 17 | Two kinds of share link, and build ids made by the browser | 7 |
+| 18 | Quality levels, the step-down rule, and WebP or KTX2 | 9 |
+
+WebGPU is left out because Three.js' `Reflector` and the `postprocessing` library work only with `WebGLRenderer`, and [users report slower frames with many objects](https://discourse.threejs.org/t/webgpurenderer-2x-slower-cpu-and-5-10x-slower-first-frame-than-webglrenderer-on-many-mesh-scenes-r183-same-on-both-backends/91904).
+
+---
+
+## 5. Milestones
+
+| # | Milestone | Hours | Total | Ends in week at 5 h | at 10 h | at 15 h |
+|---|---|---|---|---|---|---|
+| 1 | A page, an API and a database online | 18 | 18 | 4 | 2 | 2 |
+| 2 | The catalogue | 19 | 37 | 8 | 4 | 3 |
+| 3 | The hall | 27 | 64 | 13 | 7 | 5 |
+| 4 | The first real car in its bay | 25 | 89 | 18 | 9 | 6 |
+| 5 | Camera and navigation | 20 | 109 | 22 | 11 | 8 |
+| 6 | The configurator | 26 | 135 | 27 | 14 | 9 |
+| 7 | Save and share | 14 | 149 | 30 | 15 | 10 |
+| 8 | All five cars and the opening | 31 | 180 | 36 | 18 | 12 |
+| 9 | Speed, phones, accessibility | 22 | 202 | 41 | 21 | 14 |
+| 10 | Launch | 14 | 216 | 44 | 22 | 15 |
+
+These are your hours: deciding, reviewing, accounts, Blender, testing on devices. The time Claude Code needs to write the code is small next to them and is not counted. They are estimates, so compare them with the hours you really spent after milestones 2 and 4, and adjust the rest.
+
+**You can show the site on a computer from the end of milestone 6:** two real cars, fully configurable, with a working link. Phones follow in milestone 9. Milestone 7 adds the part that shows most .NET skill. If time runs short, cut in this order: end wall, the fifth car, the fourth car, accent light. Three cars are enough for the MVP.
+
+Open the live site on your phone at the end of every milestone from 3 on.
+
+### Milestone 1: A page, an API and a database online
+
+**Goal:** a push to `main` puts a page, an API and a database online at no cost. Everything later is added to something that already works.
+
+**Tasks**
+
+- [ ] **You:** install the tools: `winget install Microsoft.DotNet.SDK.10`, `winget install Microsoft.VisualStudio.Community` (Visual Studio 2026, or use VS Code), `winget install Microsoft.AzureCLI`. Node 22.24 is fine.
+- [ ] **You:** make the GitHub repository public. Look through its history first, because that becomes public too.
+- [ ] **You:** set up the accounts before any code is written.
+  - Azure wants a credit card, or a debit card that is not prepaid. Create a free Azure SQL database in Southeast Asia and see that the free offer is applied. If the database cannot be created, switch to plan B now.
+  - Create a Container Apps environment, Express if Azure allows it, standard if not.
+  - Set both alerts from [section 2.9](#29-hosting-and-delivery) and a calendar reminder to switch to pay-as-you-go before day 30.
+  - Create a Cloudflare account, and in it an API token from the template *Edit Cloudflare Workers*. Save the token and the account ID [as GitHub secrets](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/): `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
+- [ ] **You**, with commands from Claude: let GitHub and the API into Azure without passwords.
+  - Make yourself the Microsoft Entra admin of the SQL server and allow only Entra sign-in. Switch on "Allow Azure services", because the API has no fixed address. Services of other Azure customers can then reach the login too, so the login is what protects the database.
+  - Create two user-assigned managed identities, one for deploys and one for the API. The first becomes Contributor of the resource group and trusts your repository through a federated credential. For repositories created after 15 July 2026 its subject [contains two numbers](https://docs.github.com/en/actions/reference/security/oidc): `repo:OWNER@OWNER-ID/REPO@REPO-ID:ref:refs/heads/main`. The command `gh api repos/OWNER/REPO --jq ".owner.id, .id"` prints them in that order.
+  - In the database, run `CREATE USER [name] FROM EXTERNAL PROVIDER` for both. The API gets `db_datareader` and `db_datawriter`, the deploy identity also `db_ddladmin`.
+- [ ] Set up the repository: `CLAUDE.md` with the rules above, `global.json`, `.nvmrc`, `.editorconfig`, an ADR template, and a licence for the code that points to `assets/SOURCES.md` for the models.
+- [ ] Create `web/` with `ng new longhall --directory web`, without server-side rendering. The name decides the build folder, `dist/longhall/browser`, which the deploy looks for. Add ESLint with a rule that bans `@angular/*` inside `src/showroom/` and `three` outside it. Forward `/api` to the local API during development.
+- [ ] Create `api/` with `/health/live`, `/api/v1/status`, OpenAPI, `ShowroomDb` with the `Bays` table, the first migration and the `--migrate` switch. The switch needs its own five-minute retry loop: EF Core can retry while the database wakes up, but not while a new firewall rule is still unknown (error 40615).
+- [ ] Write the Worker and the cache rule in `web/public/_headers`, both described in [section 2.9](#29-hosting-and-delivery). When the Worker forwards `/api/*`, it adds two headers of its own: a secret, and the visitor's address, copied from `CF-Connecting-IP`.
+- [ ] Let the API check that secret ([section 2.7](#27-api)). Store it once, as a GitHub secret, and let the deploy hand it to both sides. If it is missing in production, the API refuses every call. Do not let the API stop at the start instead: the build starts it for a moment to write the OpenAPI file, and would fail. On your machine and in CI nothing is checked.
+- [ ] Write `ci.yml`: web, API with a SQL Server container, one browser test. Use `ubuntu-24.04` for the container job.
+- [ ] Write `deploy.yml` in the order given in [section 2.9](#29-hosting-and-delivery).
+- [ ] **You:** after the first run, look at the settings of the container image on GitHub. If it is private, make it public and run the deploy again, because Azure cannot fetch a private image.
+- [ ] Roll back once on purpose and write the steps into `docs/runbook.md`.
+
+**Accepted when**
+
+- A push to `main` is live within 10 minutes with no manual step.
+- The page shows the status of API and database. After 35 quiet minutes it shows "waking up", then "ok" within about a minute. (The API stays up for 5 minutes, then the database needs 15 quiet ones and up to 10 more.)
+- `/models/missing.glb` answers 404, with `curl` and in the address bar. `/cars/anything` opens the app.
+- Calling `/api/v1/status` at the API's own Azure address answers 403.
+- Going back to the previous version took less than 5 minutes.
+- Azure shows a cost of $0.
+
+**Tests:** status endpoint with and without a database; a call without the secret is refused; Worker routing (API call, missing file, deep link); the page loads and shows the status.
+
+**Deployed:** a page with the project name and a live status line.
+
+### Milestone 2: The catalogue
+
+**Goal:** cars, options, prices, specifications and views live in SQL Server and come from a documented API.
+
+**Tasks**
+
+- [ ] Add the entities and mappings from [section 2.8](#28-database), all but `Builds` and `BuildOptions`, which follow in milestone 7. Compare the generated migration with [Appendix A](#appendix-a-tested-database-schema).
+- [ ] **You:** run the checks of [section 3.2](#32-check-a-model-before-you-download-it) on all five models, download them now and add them to `SOURCES.md`, because models disappear from the web. Find out which R8 the Audi is (year, version, power) and correct its row. Replace a car that fails.
+- [ ] Write the seed files: all bays, groups, options, effects and credits, and the five cars with their figures, views and option prices. The other four cars start with the Porsche's prices. On the BMW, `rims-turbo` takes the place of `rims-mesh` at the same price. Set `IsHeadline` on the four figures of the info card: power, 0 to 100 km/h, top speed and weight. Publish all five for now, because the page is only a list.
+- [ ] **You:** check every figure against its source.
+- [ ] Write the seed loader described in [section 2.8](#28-database).
+- [ ] Build the three read endpoints with output caching and an ETag.
+- [ ] Write `PriceCalculator` and `shared/price-cases.json`. First case: Porsche with `paint-lagoon-blue`, `finish-metallic`, `rims-mesh` and `caliper-red` costs 151,700.
+- [ ] Write the OpenAPI file during the build, generate the TypeScript client, and fail CI when they differ.
+- [ ] Publish an API reference page with Scalar at `/api/docs`.
+- [ ] Write `web/tools/make-catalogue.mjs`. It asks a running API for the first three endpoints and saves the answers as `web/public/catalogue/catalogue.json`. CI runs it before the web build. Run it on your machine after every change to the seed files, because this file stays out of git: add its folder to `.gitignore`.
+- [ ] Build `CatalogueRepository` and `CatalogueStore`, and a plain page: the list of cars from the file, and the options and figures of one car from the API.
+
+**Accepted when**
+
+- A paint added to the seed file shows up in the API without a code change.
+- With the API stopped, the page still lists the cars.
+- A warm `GET /api/v1/showroom` takes less than 100 ms on your own machine. A second request with the ETag answers 304.
+
+**Tests:** nine of the 13 bad writes in [Appendix A](#appendix-a-tested-database-schema) are refused (the four about builds follow in milestone 7); all options in a group change the same settings, and no two groups change the same setting of the same target; an older seed set followed by the current one leaves the same rows as the current one alone; each car has exactly one default per group and all five views; every specification has a source; prices are whole dollars; all price cases; nothing in `Pricing/` uses EF Core or web types.
+
+**Deployed:** the public API with its reference page, and a list of cars.
+
+### Milestone 3: The hall
+
+**Goal:** a visitor moves through the lit hall, and it already feels like the video.
+
+Read the [Three.js manual](https://threejs.org/manual/) first: Fundamentals, Scene Graph, Materials, Textures, Cameras. About 4 hours, included above.
+
+**Tasks**
+
+- [ ] **You:** install Blender 5.2 LTS (`winget install BlenderFoundation.Blender --version 5.2.3`) and try the skills listed in [section 3.4](#34-from-download-to-website) on a cube.
+- [ ] Write `export.py`, and `hall.py` from the numbers in [section 3.3](#33-names). Running `hall.py` twice must give the same hall, not two halls. Until `build-car.mjs` exists, use the exported file as `hall/v1/hall.glb`, without compression.
+- [ ] Build the engine shell: renderer, one drawing loop that runs only when needed, resizing, clean-up, `NullShowroom`, and in test builds `window.__showroom` ([section 2.10](#210-tests)).
+- [ ] Load the hall and find its anchors. Merge the strips into one mesh that can switch on rib by rib. Add the hanging light panels. Make the neutral environment map from both ([section 2.4](#24-the-3d-engine)). Until it exists, the hall and the car are black.
+- [ ] Build the floor, then bloom and tone mapping, with the settings from [section 2.4](#24-the-3d-engine). Put what differs between quality levels behind `createStageKit(level)`, with High and Low for now.
+- [ ] Write `rename-stand-in.mjs`. It reads the downloaded Khronos car (`CarConcept.glb`), prepares it and saves it as `assets/source/stand-in/export.glb`:
+  - Give the parts this project's names. The object `WheelFrontL` becomes `Wheel_FL`, and so on. The material `Paint 1 …` becomes `Body_Paint`, `Headlight` becomes `Headlight_Glow`, `Brakelight` becomes `Taillight_Glow`, `Brake` becomes `Caliper_Paint`. Everything called `Interior…`, the engine and the axles get a name starting with `Interior_`.
+  - Remove the logos. They sit in two pictures without names: the glow picture of `Rim1`, which five other materials and the number plate also use, and the colour picture of the tyre material `Tireside`. Delete both pictures, then set the glow of those six materials to black, or they light up white, and the tyre's colour to dark grey. Drop the number plate and the wipers.
+- [ ] Write `build-car.mjs` around the script in [section 3.5](#35-export-and-compression) and run it on that file and on the hall. The car needed no Blender work, so any problem with it is in the script. Place the result at `Bay_01` as `stand-in/v1`, and credit it on the page.
+- [ ] Unpublish the four cars without a model, and point the Porsche's `AssetFolder` at `stand-in/v1`. No code changes for that.
+- [ ] Add `ShowroomCanvas`, `SceneStore`, the half of `SceneBridge` that needs no `BuildStore`, and a loading screen that shows real progress.
+- [ ] Move along the hall by scrolling, dragging and arrow keys.
+- [ ] Add the `?perf` panel with the four values of [section 3.6](#36-performance-budget), a switch between High and Low, and buttons that jump to any of the five views (milestone 5 adds the flight and fits the view to the screen). Until milestone 9 every device starts on High; `?quality=low` starts on Low, and the browser tests use it. **You:** write the first numbers from desktop, laptop and phone, on both levels, into `docs/performance.md`.
+
+**Accepted when**
+
+- Next to three frames of the video, the strips, the floor and the depth look alike. Keep those frames out of the repository.
+- Only light sources glow.
+- The desktop holds 60 frames a second. Laptop and phone numbers are written down, whatever they are.
+- Switching ten times between High and Low leaves `renderer.info.memory` where it started.
+
+**Tests:** hall position to camera position and back; a missing anchor raises `problem`; loading screen with `NullShowroom`; in CI the engine reports that it arrived in the hall.
+
+**Deployed:** the hall with a stand-in car.
+
+### Milestone 4: The first real car in its bay
+
+**Goal:** the Porsche stands in front of its light wall, credited and within budget.
+
+**Tasks**
+
+- [ ] **You:** prepare the Porsche in Blender with Claude's scripts ([section 3.4](#34-from-download-to-website)) and complete its entry in `SOURCES.md`.
+- [ ] Write `check-models.mjs` and `budgets.json`. Then point the Porsche's `AssetFolder` at its own folder.
+- [ ] Write the car loader and `PartIndex`, which finds materials and objects by name. Show `far` first and swap in `hero` as soon as it is ready.
+- [ ] Replace `Body_Paint` at load with the app's own paint material (`MeshPhysicalMaterial` with clearcoat). Write the colour handler now, with two test paints as buttons in the `?perf` panel.
+- [ ] Light the car from the bay, and rebuild that light when the wall colour changes.
+- [ ] Build `BladeWall` and the light wall. Load the font before drawing the name, or the first wall shows a substitute. Declare the wide version of the font as a family of its own (`@font-face` with `font-stretch: 125%`) and draw with that name, because Safari has [not released](https://developer.mozilla.org/en-US/docs/Web/API/CanvasRenderingContext2D/fontStretch) the canvas setting for wide text.
+- [ ] Let the blades open and close, and open them in the hall. Nothing closes them before milestone 5, so add a button for both to the `?perf` panel.
+- [ ] Add the contact shadow, the accent light on the floor, the Credits page and the footer text from [section 1.5](#15-using-real-cars).
+
+**Accepted when**
+
+- The car passes `check-models.mjs` and looks right from all five views (jump to them from the `?perf` panel).
+- Any wall text of up to 16 characters fits its wall, in Chrome, Firefox and Safari (**You:** on the borrowed iPhone).
+- Switching from red to white clearly changes the light on the car. White paint looks white from all five views and does not glow.
+- The Credits page shows author, source, licence and changes.
+- With `hero.glb` blocked, the `far` car stays and a *Try again* button appears.
+
+**Tests:** `check-models.mjs` in CI; `PartIndex`; text fitting; the blocked download.
+
+**Deployed:** the hall with the Porsche, and the Credits page.
+
+### Milestone 5: Camera and navigation
+
+**Goal:** fly to a car, see it from five sides, go on to the next, go back. The address always matches.
+
+**Tasks**
+
+- [ ] Build the camera states of [section 2.4](#24-the-3d-engine) and refuse moves that are not in the table.
+- [ ] Turn a view from the database into a camera position. Widen the lens until all eight corners of the car's box fit the free area.
+- [ ] Build both kinds of path: around a car, and along the hall.
+- [ ] Open and close the light walls by the rule in [section 2.4](#24-the-3d-engine).
+- [ ] Let the visitor turn the car by dragging and zoom, within the limits of [section 2.4](#24-the-3d-engine).
+- [ ] Add the routes and connect them through `SceneBridge`. Until milestone 6, `/cars/:slug/configure` shows only the view buttons. Until milestone 8, `/` leads to `/hall`.
+- [ ] Build the info card with the rolling counter, the dial, previous and next (inactive at the ends of the hall), back to the hall, and the view buttons. A click on a car in the hall, or on its name on the dial, goes there.
+- [ ] Add keys. At a car and in the configurator: arrows for the neighbouring car, unless a control in the panel has the focus, and Escape to go back. In the configurator also 1 to 5 for the views. In the hall the arrows keep moving the camera.
+- [ ] Respect "reduce motion": cut with a short fade.
+- [ ] **You:** take the BMW through the pipeline and time it. That is your real cost per car.
+
+**Accepted when**
+
+- *Next*, *Previous*, *Next* clicked quickly end at the right car in one smooth move.
+- One press on the browser's Back button returns to the previous place, also after trying all five views.
+- In the hall both light walls are open. At a car only its own is.
+- The camera never enters a car, a wall or the roof, also while you drag. On an upright phone, all five views show the whole car.
+- With "reduce motion" on, nothing flies.
+
+**Tests:** allowed and refused state changes; no jump when a move is interrupted; 200 points on every path stay clear of the cars, the walls and the roof; browser tests for quick clicks, Back and keys.
+
+**Deployed:** two cars with full navigation.
+
+### Milestone 6: The configurator
+
+**Goal:** every option works, the price follows, and the address can be shared. **The site is now worth showing.**
+
+**Tasks**
+
+- [ ] Build `BuildStore`: one choice per group, price, effects, reset. Connect it in `SceneBridge`.
+- [ ] Write the other five effect handlers.
+- [ ] Make the paint glide, with the light wall and the light on the car following.
+- [ ] **You:** put the rims of the Porsche and the BMW into files of their own ([section 3.4](#34-from-download-to-website)).
+- [ ] Load these files with the `model-swap` handler and show them on all four wheels.
+- [ ] Connect calipers, headlights, tail lights, accent light and the three wall modes.
+- [ ] Build the panel: swatches with the paint's name, segmented controls, toggles, specifications, and a summary with the base price, every chosen option with its price, and the total. Shift the picture so the car stays centred beside the panel.
+- [ ] Write every choice into the address, next to the view, and read them back.
+- [ ] Ask the API for the car when the configurator opens. If it does not answer, keep working from the file.
+- [ ] **You:** spend one session with Claude on looks alone: spacing, type, hover, focus.
+- [ ] **You:** buy a domain, add it to your Cloudflare account and connect it to the Worker, so that the links you send from now on stay valid.
+
+**Accepted when**
+
+- The car starts to change within 100 ms of a click. A rim seen for the first time may take a second.
+- The price equals the API's price in every shared case.
+- A copied address opens the same car, options and view in a private window.
+- An address with an unknown option opens with that group's default and says so.
+- A paint added to the seed file works in the panel without a code change.
+- Going to the next car and back keeps the choices.
+- Everything works by keyboard, and a screen reader announces the new price.
+
+**Tests:** each handler; every option survives the trip into the address and back; price cases; every effect target exists in every published car; browser tests for a paint change, keyboard-only use and accessibility.
+
+**Deployed:** two cars, fully configurable, with long links.
+
+### Milestone 7: Save and share
+
+**Goal:** *Save* gives a short link that reopens the same build. The server never trusts a price from the browser.
+
+**Tasks**
+
+- [ ] Add `Builds` and `BuildOptions`, `BuildRules` and the `PUT` endpoint ([section 2.7](#27-api)).
+- [ ] Generate share codes, and add `GET /api/v1/builds/by-code/{shareCode}` and the `/b/:code` route.
+- [ ] Handle the sleeping database: the API answers 503 quickly, and the panel says "Waking the database, this can take a minute" and tries again every 10 seconds with the same id and the same build. Offer the long link meanwhile. A short link opened at such a moment shows the hall first, and the build when it arrives. If the free allowance is used up (SQL error 42119), retrying is pointless before the first of the month, so say that instead.
+- [ ] Show a saved build with the price of that day. If its car has been taken down, say so.
+- [ ] Limit saves to ten a minute per visitor, using the address the Worker passes on. Keep that address in memory only, never in the logs or the database.
+- [ ] Add the link preview to `index.html`: title, text and a 1200 × 630 picture. Preview services do not run JavaScript, so it must be in the page itself.
+
+**Accepted when**
+
+- Pressing *Save* twice, or a retry after a timeout, stores one build.
+- Saving and opening a short link both work from a sleeping database within 90 seconds, without an error on screen.
+- A later price change leaves saved builds as they were.
+- The eleventh save within a minute gets a clear message.
+
+**Tests:** the remaining four bad writes; same id twice; same id with other content; two requests at once; wrong option, car or view; the limit; a build changed while a retry is waiting. In the browser: save and reopen, and the site with `/api/*` blocked.
+
+**Deployed:** the complete journey with two cars.
+
+### Milestone 8: All five cars and the opening
+
+**Goal:** the full hall, and the entrance from the video.
+
+**Tasks**
+
+- [ ] **You:** prepare and publish the Mazda, the Audi and the Lancia, one at a time. Tune their views, and give neighbouring bays different default paints.
+- [ ] Build the exterior: outlined walls and roof, wet ground (the same floor), sign, headline and button.
+- [ ] Use `BladeWall` for the front, opening in a wave from the point that was clicked. Set the neutral map directly on the material of the front wall and of the triangle above it, so that both stay visible while the hall is still dark.
+- [ ] Put the opening on one timeline of about 7 seconds: blades, strips from front to back, camera, hanging light panels, dial, and last the light walls, one after the other. Raise `scene.environmentIntensity` from 0 to 2 together with the strips, or the cars are lit before any lamp is on. *Skip* is there from the first moment. Returning visitors start in the hall.
+- [ ] Plan the downloads: all `far` cars first, `hero` for the car you head to or come near, neighbours when idle. Cancel what is no longer needed.
+- [ ] Free the memory of cars you left two stops ago.
+- [ ] Add the end wall.
+
+**Accepted when**
+
+- Five cars are published, each within budget and fully credited.
+- *Skip* works at any moment. Switching to another browser tab during the opening and back breaks nothing.
+- The first view is still ≤ 4 MB, and the desktop shows no frame longer than 50 ms during the opening.
+- Visiting all cars twice uses no more memory the second time.
+
+**Tests:** timeline at its start, after a skip and at its end; cancelled downloads; a browser tour of all five cars.
+
+**Deployed:** the full showroom.
+
+### Milestone 9: Speed, phones, accessibility
+
+**Goal:** good on a mid-range laptop and a mid-range phone, and usable without a mouse.
+
+**Tasks**
+
+- [ ] Build `/?bench`. **You:** run it on all three devices before anything is changed.
+- [ ] Add the Medium level, the starting choice, the step-down rule and the menu.
+- [ ] Compare WebP and KTX2 on the phone: memory, and stutter when a car loads. Keep the better one.
+- [ ] Build the phone layout: the panel becomes a sheet from below, dragging turns the car, and the page does not scroll along. Check upright and sideways.
+- [ ] Survive a lost graphics context, which phones do under memory pressure: restore at a lower level, or explain and offer a reload.
+- [ ] Without WebGL 2, show one still picture per car with the full panel, prices and specifications. Take the pictures in the app itself (three-quarter view, default paint), and say on the page that they do not follow the choices.
+- [ ] Give the canvas a text description that follows the visitor. **You:** check with a screen reader (NVDA is free), at 200% zoom and with reduced motion.
+- [ ] Load the engine only when needed. Add security headers. The content security policy must allow `'wasm-unsafe-eval'` for the Meshopt decoder and `blob:` for images and connections, or no model loads.
+
+**Accepted when**
+
+- The goals of [section 3.6](#36-performance-budget) are met, or `docs/performance.md` says which one is not and why.
+- The headline shows within 2.5 seconds on the phone over 4G.
+- Lighthouse gives accessibility and best practices at least 95.
+- A full configuration and save works on the phone with one hand, and in Safari on the borrowed iPhone.
+
+**Tests:** step-down rule; each level starts; a simulated lost context; accessibility check on every route; page weight in CI.
+
+**Deployed:** the same site, now good on phones.
+
+### Milestone 10: Launch
+
+**Goal:** someone who has never heard of the project understands it in a minute.
+
+**Tasks**
+
+- [ ] Write the README and the case study ([section 7](#7-showing-it)). **You:** record the video.
+- [ ] Write the About page: what it is, what inspired it (with a link to Bayline), how it was built, and the not-affiliated text.
+- [ ] **You:** test the link preview in LinkedIn and in a chat app.
+- [ ] **You:** check every credit, licence, badge and figure once more.
+- [ ] **You:** watch three people use the site without helping them. Fix what stops them.
+- [ ] Clone the repository into an empty folder and follow your own README.
+- [ ] Tag `v1.0.0`.
+
+**Accepted when**
+
+- Three people each configured and saved a car without help.
+- The README shows a moving picture and the live link without scrolling, and a fresh clone runs in under 15 minutes.
+- All links on the Credits page and in the README work.
+
+**Tests:** link check in CI; a weekly test of the live site that opens the hall and a car but not the configurator, so the database can sleep. GitHub stops scheduled runs after 60 days without activity in the repository.
+
+**Deployed:** version 1.0 on its own domain.
+
+### After launch
+
+In this order, the most value for the least work first:
+
+1. **Admin page** with sign-in (ASP.NET Core Identity): cars, options and prices are already data. The catalogue file must then be rebuilt after each change.
+2. **PNG export** of the current view, drawn once at a fixed size.
+3. **Accounts** with a list of saved builds: a nullable owner on `Builds`.
+4. **Compare two builds:** specifications and prices first, two cars in one hall later.
+5. **Doors, bonnet, interior camera:** name the parts `Part_…` and add views as rows.
+6. **Day and night, AR:** AR needs its own export of the configured car.
+7. **Cars driving in** during the opening, as in the video.
+
+---
+
+## 6. Risks
+
+| Risk | How likely | Reduce it by | Act when |
+|---|---|---|---|
+| Bloom and reflections are too slow on phones | High | Phone numbers from milestone 3 on; Low level without bloom; the detailed car never in the reflection | The phone is below 30 frames a second in milestone 3: start phones on Low |
+| A model was not the uploader's to give away | Medium | Checklist in section 3.2, dated screenshots, substitutes | Any doubt: take it down first, ask later |
+| A car maker or an artist objects | Low | No logos, "not affiliated", no sales, full credits | A message arrives: take the car down the same day, as described below |
+| Paint or wheels cannot be separated in a model | Medium | 2-hour limit, two substitutes | The limit is reached |
+| Blender takes longer than planned | High | Stand-in car in milestone 3, one car at a time, three cars are enough | The second car takes more than 6 hours: stop at three cars |
+| The project grows | High | The scope table in 1.2, the cut list in section 5, "not in a later milestone" in every session prompt | An idea is not in this plan: write it under "After launch" |
+| The database sleeps when somebody visits | Certain | The hall opens from a file, opening the configurator wakes the database early, long links work without it | Saving fails for more than 90 seconds |
+| The free allowance runs out or changes | Medium | Only configuring, saving and short links wake the database; alert on the free amount; plan B | The free amount left drops below 10,000 vCore-seconds |
+| A phone runs out of graphics memory | Medium | `lite` cars, freeing cars you left, KTX2 | The context is lost in normal use |
+| An upgrade changes the look | Medium | Exact version of `three`, before and after pictures | The pictures differ |
+
+**Taking a car down.** Switching off `IsPublished` hides the car, but its files can still be downloaded. So also delete its folder under `web/public/models/` and any rim taken from it, give options that used that rim another one, deploy, and remove the files from the git history. Saved builds of that car then say that it is gone.
+
+---
+
+## 7. Showing it
+
+### 7.1 README outline
+
+1. Name, one sentence, live link, moving picture of the paint change.
+2. What to try in 60 seconds: open the hall, stop at a car, change the paint, save, open the link.
+3. What it shows: real-time 3D, Angular signals, .NET API, SQL Server constraints, tests, deployment. One line each, with a link to the code.
+4. Diagram from section 2.1, and "From a database row to a change on the car" with one real row.
+5. Measured numbers: file sizes and frame rates per device.
+6. Run it yourself, in five commands.
+7. Decisions: links to the ADRs.
+8. Credits, licences, inspiration, the not-affiliated text.
+9. How it was made, in one honest sentence, for example: "Built with Claude Code: I made the decisions, reviewed the code, prepared the models and tested on real devices."
+
+### 7.2 Video and moving picture
+
+A 75-second screen recording, without sound or with quiet music you are allowed to use:
+
+| Seconds | Shot |
+|---|---|
+| 0–5 | The hall from outside, at night, with the name |
+| 5–13 | The opening |
+| 13–22 | Travelling the hall, the dial moving |
+| 22–32 | To a car and on to the next: its wall opens, the power counts up |
+| 32–47 | Paint with the wall following, rims, headlights, the price |
+| 47–55 | Save, then open the link on a phone |
+| 55–70 | Split screen: one row in SQL Server, the car that changes because of it, then the API page |
+| 70–75 | Address and repository |
+
+For the README, cut the paint change to 6–8 seconds and save it as a GIF. [GitHub's limit is 10 MB](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/attaching-files) for pictures, and for videos on the free plan.
+
+### 7.3 Case study
+
+Fill in the gaps with your own measurements. Keep it to one page.
+
+> **Longhall: a car configurator where every option is data**
+>
+> I wanted to know whether a business application developer could build something that feels like a car maker's showroom, and still have a back end worth reading.
+>
+> **The idea.** Most 3D demos hard-code their options. Here, a paint is a few rows in SQL Server that name the material to change, its new value, and the colour of the wall behind the car. The Angular panel and the 3D engine both work from those rows. Adding a paint takes no code.
+>
+> **The hard parts.** A glossy floor draws the scene twice, so I let the reflection use a lighter copy of each car, which cut the drawing work from ___ to ___ . The free database sleeps, so the showroom opens from a file, and opening the configurator wakes the database before anyone presses *Save*. Pressing *Save* twice must not save twice, so the browser makes the id and the server treats a repeat as the same request.
+>
+> **The result.** ___ frames a second on a ___ , ___ on a ___ . First view in ___ MB. ___ automated tests. $___ a month.
+>
+> **What I would change.** ___
+
+**Questions the write-up should answer:** why there is no repository layer, what happens when two people save at once, how a car is added, what would come first with a paying customer, and which part Claude Code got wrong and how that was noticed.
+
+---
+
+## Appendix A: Tested database schema
+
+Run on SQL Server 2022 on 16 December 2026. EF Core migrations are the source of truth once milestone 2 is done. Use this script to compare.
+
+<details>
+<summary>Show the script</summary>
+
+```sql
+SET NOCOUNT ON; SET XACT_ABORT ON; SET QUOTED_IDENTIFIER ON; SET ANSI_NULLS ON;
+
+CREATE TABLE dbo.Bays (
+  Id            int IDENTITY      NOT NULL CONSTRAINT PK_Bays PRIMARY KEY,
+  AnchorName    varchar(40)       NOT NULL CONSTRAINT UQ_Bays_AnchorName UNIQUE,   -- object name in hall.glb, e.g. Bay_01
+  Sequence      tinyint           NOT NULL CONSTRAINT UQ_Bays_Sequence UNIQUE      -- order of the Previous / Next buttons
+);
+
+CREATE TABLE dbo.Cars (
+  Id            int IDENTITY      NOT NULL CONSTRAINT PK_Cars PRIMARY KEY,
+  Slug          varchar(60)       NOT NULL CONSTRAINT UQ_Cars_Slug UNIQUE,
+  Make          nvarchar(40)      NOT NULL,
+  Model         nvarchar(60)      NOT NULL,
+  Variant       nvarchar(60)      NULL,
+  ModelYear     smallint          NOT NULL,
+  WallText      nvarchar(16)      NOT NULL,                                          -- the huge word on the light wall
+  Blurb         nvarchar(280)     NOT NULL,
+  BasePrice     decimal(12,2)     NOT NULL CONSTRAINT CK_Cars_BasePrice CHECK (BasePrice >= 0),
+  BayId         int               NULL CONSTRAINT FK_Cars_Bays REFERENCES dbo.Bays(Id),
+  AssetFolder   varchar(80)       NOT NULL,                                          -- e.g. porsche-911-turbo-1975/v1
+  IsPublished   bit               NOT NULL CONSTRAINT DF_Cars_IsPublished DEFAULT 0,
+  RowVersion    rowversion        NOT NULL
+);
+CREATE UNIQUE INDEX UX_Cars_BayId ON dbo.Cars(BayId) WHERE BayId IS NOT NULL;        -- one car per bay
+
+CREATE TABLE dbo.CarSpecs (
+  CarId         int               NOT NULL CONSTRAINT FK_CarSpecs_Cars REFERENCES dbo.Cars(Id) ON DELETE CASCADE,
+  SpecKey       varchar(30)       NOT NULL,
+  Label         nvarchar(40)      NOT NULL,
+  NumberValue   decimal(9,2)      NULL,
+  TextValue     nvarchar(80)      NULL,
+  Unit          nvarchar(12)      NULL,
+  SortOrder     tinyint           NOT NULL,
+  IsHeadline    bit               NOT NULL CONSTRAINT DF_CarSpecs_IsHeadline DEFAULT 0,
+  SourceUrl     nvarchar(300)     NOT NULL,
+  CONSTRAINT PK_CarSpecs PRIMARY KEY (CarId, SpecKey),
+  CONSTRAINT CK_CarSpecs_OneValue CHECK ((NumberValue IS NULL AND TextValue IS NOT NULL) OR (NumberValue IS NOT NULL AND TextValue IS NULL))
+);
+
+CREATE TABLE dbo.CameraPresets (
+  CarId         int               NOT NULL CONSTRAINT FK_CameraPresets_Cars REFERENCES dbo.Cars(Id) ON DELETE CASCADE,
+  Code          varchar(20)       NOT NULL,                                          -- three-quarter | front | side | rear | top
+  Label         nvarchar(30)      NOT NULL,
+  AzimuthDeg    decimal(6,2)      NOT NULL,
+  ElevationDeg  decimal(5,2)      NOT NULL,
+  DistanceM     decimal(5,2)      NOT NULL,
+  TargetHeightM decimal(4,2)      NOT NULL,
+  FovDeg        decimal(4,1)      NOT NULL,
+  SortOrder     tinyint           NOT NULL,
+  CONSTRAINT PK_CameraPresets PRIMARY KEY (CarId, Code),
+  CONSTRAINT CK_CameraPresets_Range CHECK (ElevationDeg BETWEEN 0 AND 89 AND DistanceM BETWEEN 1 AND 15 AND FovDeg BETWEEN 15 AND 75)
+);
+
+CREATE TABLE dbo.OptionGroups (
+  Id            int IDENTITY      NOT NULL CONSTRAINT PK_OptionGroups PRIMARY KEY,
+  Code          varchar(30)       NOT NULL CONSTRAINT UQ_OptionGroups_Code UNIQUE,
+  Label         nvarchar(40)      NOT NULL,
+  Control       varchar(12)       NOT NULL CONSTRAINT CK_OptionGroups_Control CHECK (Control IN ('swatch','segmented','toggle')),
+  SortOrder     tinyint           NOT NULL
+);
+
+CREATE TABLE dbo.Options (
+  Id            int IDENTITY      NOT NULL CONSTRAINT PK_Options PRIMARY KEY,
+  OptionGroupId int               NOT NULL CONSTRAINT FK_Options_OptionGroups REFERENCES dbo.OptionGroups(Id),
+  Code          varchar(40)       NOT NULL CONSTRAINT UQ_Options_Code UNIQUE,         -- used in share links, never reused
+  Label         nvarchar(60)      NOT NULL,
+  SwatchHex     char(7)           NULL CONSTRAINT CK_Options_SwatchHex CHECK (SwatchHex LIKE '#[0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f]'),
+  CONSTRAINT UQ_Options_Id_Group UNIQUE (Id, OptionGroupId)                            -- target of the composite keys below
+);
+
+CREATE TABLE dbo.OptionEffects (
+  Id            int IDENTITY      NOT NULL CONSTRAINT PK_OptionEffects PRIMARY KEY,
+  OptionId      int               NOT NULL CONSTRAINT FK_OptionEffects_Options REFERENCES dbo.Options(Id) ON DELETE CASCADE,
+  TargetKind    varchar(10)       NOT NULL CONSTRAINT CK_OptionEffects_TargetKind CHECK (TargetKind IN ('material','node','light','wall','slot')),
+  TargetName    varchar(60)       NOT NULL,                                          -- Body_Paint, Headlight_Glow, Wheel_Slots ...
+  Action        varchar(12)       NOT NULL,
+  Property      varchar(24)       NULL,                                              -- only for action = number: roughness, metalness ...
+  ColorHex      char(7)           NULL,
+  NumberValue   decimal(9,4)      NULL,
+  AssetPath     varchar(160)      NULL,
+  SortOrder     tinyint           NOT NULL CONSTRAINT DF_OptionEffects_SortOrder DEFAULT 0,
+  CONSTRAINT UQ_OptionEffects UNIQUE (OptionId, TargetKind, TargetName, Action, Property),
+  CONSTRAINT CK_OptionEffects_Value CHECK (
+       (Action = 'color'      AND ColorHex IS NOT NULL AND NumberValue IS NULL AND AssetPath IS NULL)
+    OR (Action = 'texture'    AND AssetPath IS NOT NULL AND ColorHex IS NULL AND NumberValue IS NULL)
+    OR (Action = 'model-swap' AND AssetPath IS NOT NULL AND ColorHex IS NULL AND NumberValue IS NULL)
+    OR (Action = 'visibility' AND NumberValue IN (0,1)  AND ColorHex IS NULL AND AssetPath IS NULL)
+    OR (Action = 'intensity'  AND NumberValue >= 0      AND ColorHex IS NULL AND AssetPath IS NULL)
+    OR (Action = 'number'     AND NumberValue IS NOT NULL AND Property IS NOT NULL AND ColorHex IS NULL AND AssetPath IS NULL))
+);
+
+CREATE TABLE dbo.CarOptions (
+  CarId         int               NOT NULL CONSTRAINT FK_CarOptions_Cars REFERENCES dbo.Cars(Id) ON DELETE CASCADE,
+  OptionId      int               NOT NULL,
+  OptionGroupId int               NOT NULL,
+  Price         decimal(10,2)     NOT NULL CONSTRAINT CK_CarOptions_Price CHECK (Price >= 0),
+  IsDefault     bit               NOT NULL CONSTRAINT DF_CarOptions_IsDefault DEFAULT 0,
+  SortOrder     tinyint           NOT NULL,
+  CONSTRAINT PK_CarOptions PRIMARY KEY (CarId, OptionId),
+  CONSTRAINT UQ_CarOptions_Group UNIQUE (CarId, OptionId, OptionGroupId),
+  CONSTRAINT FK_CarOptions_Options FOREIGN KEY (OptionId, OptionGroupId) REFERENCES dbo.Options(Id, OptionGroupId)
+);
+CREATE UNIQUE INDEX UX_CarOptions_OneDefault ON dbo.CarOptions(CarId, OptionGroupId) WHERE IsDefault = 1;
+
+CREATE TABLE dbo.AssetCredits (
+  Id            int IDENTITY      NOT NULL CONSTRAINT PK_AssetCredits PRIMARY KEY,
+  CarId         int               NULL CONSTRAINT FK_AssetCredits_Cars REFERENCES dbo.Cars(Id),
+  Title         nvarchar(120)     NOT NULL,
+  AuthorName    nvarchar(80)      NOT NULL,
+  SourceUrl     nvarchar(300)     NOT NULL,
+  LicenceCode   varchar(20)       NOT NULL CONSTRAINT CK_AssetCredits_Licence CHECK (LicenceCode IN ('CC-BY-4.0','CC0-1.0','OFL-1.1','MIT')),
+  LicenceUrl    nvarchar(300)     NOT NULL,
+  ChangesMade   nvarchar(300)     NOT NULL,
+  RetrievedOn   date              NOT NULL
+);
+
+CREATE TABLE dbo.Builds (
+  Id            uniqueidentifier  NOT NULL CONSTRAINT PK_Builds PRIMARY KEY NONCLUSTERED,   -- made by the browser, so a retry cannot save twice
+  ShareCode     char(8) COLLATE Latin1_General_100_BIN2 NOT NULL CONSTRAINT UQ_Builds_ShareCode UNIQUE,
+  CarId         int               NOT NULL CONSTRAINT FK_Builds_Cars REFERENCES dbo.Cars(Id),
+  CameraCode    varchar(20)       NOT NULL,
+  TotalPrice    decimal(12,2)     NOT NULL,
+  CreatedAtUtc  datetime2(0)      NOT NULL CONSTRAINT DF_Builds_CreatedAtUtc DEFAULT SYSUTCDATETIME(),
+  CONSTRAINT UQ_Builds_Id_Car UNIQUE (Id, CarId),
+  CONSTRAINT FK_Builds_CameraPresets FOREIGN KEY (CarId, CameraCode) REFERENCES dbo.CameraPresets(CarId, Code)
+);
+CREATE CLUSTERED INDEX CX_Builds_CreatedAtUtc ON dbo.Builds(CreatedAtUtc);
+
+CREATE TABLE dbo.BuildOptions (
+  BuildId       uniqueidentifier  NOT NULL,
+  OptionGroupId int               NOT NULL,
+  OptionId      int               NOT NULL,
+  CarId         int               NOT NULL,
+  PriceAtSave   decimal(10,2)     NOT NULL,
+  CONSTRAINT PK_BuildOptions PRIMARY KEY (BuildId, OptionGroupId),                          -- one choice per group
+  CONSTRAINT FK_BuildOptions_Builds FOREIGN KEY (BuildId, CarId) REFERENCES dbo.Builds(Id, CarId) ON DELETE CASCADE,
+  CONSTRAINT FK_BuildOptions_CarOptions FOREIGN KEY (CarId, OptionId, OptionGroupId) REFERENCES dbo.CarOptions(CarId, OptionId, OptionGroupId)
+);
+```
+
+</details>
+
+The 13 writes it refused, which become integration tests: two cars in one bay; two default paints for one car; an option filed under the wrong group; an option the car does not offer; two paints in one build; a build row for another car; a view the car does not have; a colour effect without a colour; a number effect without a property; an unknown action; a specification with both a number and a text; a malformed colour; a non-commercial licence.
+
+## Appendix B: Shader code that worked
+
+These two pieces took the most trial and error in the test page.
+
+**Floor: blur without patterns.** Sample each of the two nearest blur levels on its own pixel grid, then mix. One sample between the levels gave a ladder pattern, twelve scattered samples gave a woven one, and random blur gave swirls. `tDiffuse` is the mirrored picture. Leave out the tone mapping and colour space lines that Three.js shaders usually end with, because the last pass does that work.
+
+```glsl
+vec4 cubic(float v) { vec4 n = vec4(1., 2., 3., 4.) - v; vec4 s = n * n * n; float x = s.x, y = s.y - 4. * s.x, z = s.z - 4. * s.y + 6. * s.x; return vec4(x, y, z, 6. - x - y - z) / 6.; }
+
+vec3 oneLevel(vec2 uv, float lod) {
+  vec2 size = vec2(textureSize(tDiffuse, int(lod)));
+  uv = uv * size - .5; vec2 f = fract(uv); uv -= f;
+  vec4 xc = cubic(f.x), yc = cubic(f.y), c = uv.xxyy + vec2(-.5, 1.5).xyxy;
+  vec4 s = vec4(xc.xz + xc.yw, yc.xz + yc.yw), o = (c + vec4(xc.yw, yc.yw) / s) / size.xxyy;
+  vec3 a = textureLod(tDiffuse, o.xz, lod).rgb, b = textureLod(tDiffuse, o.yz, lod).rgb;
+  vec3 d = textureLod(tDiffuse, o.xw, lod).rgb, e = textureLod(tDiffuse, o.yw, lod).rgb;
+  float sx = s.x / (s.x + s.y), sy = s.z / (s.z + s.w);
+  return mix(mix(e, d, sx), mix(b, a, sx), sy);
+}
+
+vec3 mirrored(vec2 uv, float metresAway) {
+  float lod = clamp(2. + metresAway * .04, 0., 5.);
+  return mix(oneLevel(uv, floor(lod)), oneLevel(uv, ceil(lod)), fract(lod));
+}
+// V = direction from the floor point to the camera
+// result: floorColour + mirrored(uv, metresAway) * .62 * (.22 + .78 * pow(1. - V.y, 3.))
+```
+
+**Blade wall: turn first, fold second.** `uOpen` runs from 0 to 1. Each blade knows its slot (0 to `BLADES` − 1) and its delay (0 to 1, by distance from the click). The result goes into the vertex shader of one `InstancedMesh` per wall.
+
+```glsl
+float turn = clamp((uOpen * 1.9 - aDelay * .55) / .6, 0., 1.);              turn = 1. - pow(1. - turn, 3.);
+float fold = clamp((uOpen * 1.9 - .75 - (1. - aDelay) * .2) / .8, 0., 1.);  fold = fold * fold * (3. - 2. * fold);
+float angle = turn * 1.5708;
+float closedAt = (aSlot + .5) / BLADES;
+float foldedAt = aSlot < BLADES * .5 ? aSlot * .0035 : 1. - (BLADES - 1. - aSlot) * .0035;   // half to each side. Use .002 on the two 16 m walls
+float x = (mix(closedAt, foldedAt, fold) - .5) * WALL_WIDTH;
+// rotate position.xz and normal.xz by `angle`, then add x
+```

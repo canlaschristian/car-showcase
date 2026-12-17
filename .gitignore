@@ -1,0 +1,27 @@
+# Angular / Node
+node_modules/
+dist/
+.angular/
+coverage/
+playwright-report/
+test-results/
+
+# .NET
+bin/
+obj/
+TestResults/
+*.user
+.vs/
+
+# Secrets and local settings
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+
+# 3D sources (.blend files and raw downloads), backed up outside git
+assets/source/
+
+# OS
+.DS_Store
+Thumbs.db
