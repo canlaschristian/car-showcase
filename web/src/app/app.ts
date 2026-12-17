@@ -1,9 +1,8 @@
-import { Component } from '@angular/core';
-import { StatusLine } from './core/status-line';
+import { Component, inject } from '@angular/core';
+import { PAGE_COMMIT } from './data/page-commit';
 
 @Component({
   selector: 'app-root',
-  imports: [StatusLine],
   template: `
     <main>
       <div class="light-strip"></div>
@@ -13,7 +12,7 @@ import { StatusLine } from './core/status-line';
         The hall is still being built.
       </p>
     </main>
-    <app-status-line />
+    <footer>Commit {{ commit }}</footer>
   `,
   styles: `
     :host {
@@ -48,6 +47,10 @@ import { StatusLine } from './core/status-line';
       letter-spacing: -0.04em;
     }
 
+    footer {
+      color: var(--muted);
+    }
+
     p {
       margin: 0;
       color: var(--muted);
@@ -56,4 +59,6 @@ import { StatusLine } from './core/status-line';
     }
   `,
 })
-export class App {}
+export class App {
+  protected readonly commit = inject(PAGE_COMMIT);
+}
