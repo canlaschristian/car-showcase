@@ -57,7 +57,7 @@ public sealed class ShowroomDb(DbContextOptions<ShowroomDb> options) : DbContext
             car.Property(x => x.BasePrice).HasPrecision(12, 2);
             car.Property(x => x.AssetFolder).HasMaxLength(80).IsUnicode(false);
             car.Property(x => x.IsPublished).HasDefaultValue(false);
-            car.Property(x => x.RowVersion).IsRowVersion();
+            car.Property<byte[]>("RowVersion").IsRequired().IsRowVersion(); // only EF Core reads it, to notice a change by somebody else
             car.HasIndex(x => x.Slug).IsUnique().HasDatabaseName("UQ_Cars_Slug");
             car.HasIndex(x => x.BayId).IsUnique().HasDatabaseName("UX_Cars_BayId"); // one car per bay, any number without one
             car.HasOne(x => x.Bay).WithOne().HasForeignKey<Car>(x => x.BayId).HasConstraintName("FK_Cars_Bays");

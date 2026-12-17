@@ -31,8 +31,6 @@ public sealed class Car
 
     public bool IsPublished { get; set; }
 
-    public byte[] RowVersion { get; private set; } = [];
-
     public List<CarSpec> Specs { get; } = [];
 
     public List<CameraPreset> Views { get; } = [];
