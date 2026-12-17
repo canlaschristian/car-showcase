@@ -696,7 +696,7 @@ m.Entity<OptionEffect>().HasIndex(x => new { x.OptionId, x.TargetKind, x.TargetN
 
 GitHub signs in to Azure without a stored password (OIDC), and the API signs in to the database with a managed identity. Give the migrate step `AZURE_TOKEN_CREDENTIALS: AzureCliCredential`, or [the sign-in can fail on some of GitHub's machines](https://docs.github.com/en/actions/how-tos/troubleshoot-workflows). Right after signing in, run `az account get-access-token --resource https://database.windows.net/ --output none`. GitHub's proof of identity lasts only five minutes, and waiting for the firewall can take that long. After this command the Azure CLI already holds a token for the database. Only the deploy identity may change tables; the API's identity reads and writes rows.
 
-**Going back:** the Worker and the API each keep their previous version and can switch to it in a minute. Database changes only add things; removing a column waits for a later release, so the previous version keeps running. If the release changed seed files, revert the commit and deploy instead, because switching versions does not undo rows.
+**Going back:** start the job `deploy` of the last good version again on GitHub ([steps](docs/runbook.md#go-back-to-an-earlier-version)). It puts the page and the API of that version online together, in about two minutes. Database changes only add things; removing a column waits for a later release, so the previous version keeps running. If the release changed seed files, revert the commit and deploy instead, because going back does not undo rows.
 
 ### 2.10 Tests
 
