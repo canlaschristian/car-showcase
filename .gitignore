@@ -13,10 +13,15 @@ TestResults/
 *.user
 .vs/
 
+# Cloudflare
+.wrangler/
+
 # Secrets and local settings
 .env
 .env.*
 !.env.example
+.dev.vars
+.dev.vars.*
 .claude/settings.local.json
 
 # 3D sources (.blend files and raw downloads), backed up outside git

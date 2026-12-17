@@ -1,0 +1,12 @@
+# Longhall
+
+A 3D car showroom in the browser, built with Angular, Three.js, ASP.NET Core and SQL Server. Work in progress: there is a plan, but no car yet.
+
+- [PLAN.md](PLAN.md): what gets built, in ten milestones
+- [docs/adr](docs/adr): the decisions and their reasons
+
+## Licence
+
+The code is under the [MIT licence](LICENSE). 3D models, fonts and pictures are not: each keeps the licence of its author, as listed in [assets/SOURCES.md](assets/SOURCES.md).
+
+Longhall is a non-commercial portfolio project. It is not affiliated with or endorsed by any car maker.
