@@ -4,6 +4,7 @@ A 3D car showroom in the browser, built with Angular, Three.js, ASP.NET Core and
 
 - [PLAN.md](PLAN.md): what gets built, in ten milestones
 - [docs/adr](docs/adr): the decisions and their reasons
+- [docs/runbook.md](docs/runbook.md): what to do by hand, and how to set everything up again
 
 ## Licence
 
