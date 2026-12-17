@@ -11,7 +11,7 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  # On a branch only the newest commit counts. On main every commit is tested to the end.
+  # On a branch only the newest commit counts. On main a run that has started also finishes.
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:

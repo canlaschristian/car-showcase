@@ -26,7 +26,14 @@ $server = az sql server list --resource-group longhall --query "[0].name" --outp
 
 ## Change the secret between Worker and API
 
-Only GitHub stores it. Make a new one with the line for `WORKER_SECRET` [below](#4-secrets-on-github), then run the last deploy again on GitHub. Between its steps "Deploy the API" and "Deploy the web app" the API refuses all calls for about a minute.
+Only GitHub stores it. Make a new one with the lines for `WORKER_SECRET` [below](#4-secrets-on-github). Then start a deploy with an empty commit on `main`:
+
+```powershell
+git commit --allow-empty -m "Change the secret between Worker and API"
+git push
+```
+
+During this deploy the API refuses all calls for a short time, because it gets the new secret before the Worker does.
 
 ## Set everything up again
 
@@ -94,14 +101,18 @@ ALTER ROLE db_ddladmin ADD MEMBER [longhall-deploy];
 Two of them come from the Cloudflare dashboard: `CLOUDFLARE_API_TOKEN`, made from the template *Edit Cloudflare Workers*, and `CLOUDFLARE_ACCOUNT_ID`. These lines set the others, without showing them:
 
 ```powershell
-az identity show --resource-group longhall --name longhall-deploy --query clientId --output tsv | gh secret set AZURE_CLIENT_ID
-az account show --query tenantId --output tsv | gh secret set AZURE_TENANT_ID
-az account show --query id --output tsv | gh secret set AZURE_SUBSCRIPTION_ID
-$server | gh secret set SQL_SERVER
+gh secret set AZURE_CLIENT_ID --body (az identity show --resource-group longhall --name longhall-deploy --query clientId --output tsv)
+gh secret set AZURE_TENANT_ID --body (az account show --query tenantId --output tsv)
+gh secret set AZURE_SUBSCRIPTION_ID --body (az account show --query id --output tsv)
+gh secret set SQL_SERVER --body $server
 
 $bytes = New-Object byte[] 32
 [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
--join ($bytes | ForEach-Object { $_.ToString('x2') }) | gh secret set WORKER_SECRET
+gh secret set WORKER_SECRET --body (-join ($bytes | ForEach-Object { $_.ToString('x2') }))
 ```
 
-The first deploy then creates the API from [api/azure.bicep](../api/azure.bicep).
+Do not pipe a value into `gh`: Windows PowerShell can put an invisible character in front of it.
+
+### 5. The first deploy
+
+It creates the API from [api/azure.bicep](../api/azure.bicep) and the tables in the database. Afterwards the database at Azure has a tag named `commit`. Later deploys compare with it and leave the database asleep when no migration and no seed file has changed.

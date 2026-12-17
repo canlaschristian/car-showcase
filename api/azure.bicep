@@ -4,6 +4,9 @@
 @description('The image to run. Its tag is the commit.')
 param image string
 
+@description('A name that no version had before, for example 3e4b6ae-12-1. Without a new version, Azure would not hand a changed secret to the API.')
+param version string
+
 @description('The name of the SQL server, without the domain.')
 param sqlServer string
 
@@ -36,6 +39,7 @@ resource api 'Microsoft.App/containerApps@2026-01-01' = {
       secrets: [{ name: 'worker-secret', value: workerSecret }]
     }
     template: {
+      revisionSuffix: version
       containers: [
         {
           name: 'api'
