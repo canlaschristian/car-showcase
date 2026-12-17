@@ -116,7 +116,7 @@ jobs:
         if: steps.database.outputs.changed == 'true'
         env:
           AZURE_TOKEN_CREDENTIALS: AzureCliCredential
-          ConnectionStrings__Showroom: Server=tcp:${{ secrets.SQL_SERVER }}.database.windows.net,1433;Database=longhall;Encrypt=True;Connect Timeout=30;Authentication=Active Directory Default
+          ConnectionStrings__Showroom: Server=tcp:${{ secrets.SQL_SERVER }}.database.windows.net,1433;Database=longhall;Encrypt=True;Authentication=Active Directory Default
         run: |
           # GitHub's proof of identity is valid for five minutes only, and the firewall can take that long.
           # After this line the Azure CLI already holds a token for the database.

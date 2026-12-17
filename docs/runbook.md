@@ -117,8 +117,39 @@ $bytes = New-Object byte[] 32
 gh secret set WORKER_SECRET --body (-join ($bytes | ForEach-Object { $_.ToString('x2') }))
 ```
 
-Do not pipe a value into `gh`: Windows PowerShell can put an invisible character in front of it.
+Do not pipe a value into `gh`: Windows PowerShell can put an invisible character in front of it. On the website, delete empty lines after a pasted value, because GitHub saves them too. The first deploy failed for that reason.
 
 ### 5. The first deploy
 
 It creates the API from [api/azure.bicep](../api/azure.bicep) and the tables in the database. Afterwards the database at Azure has a tag named `commit`. Later deploys compare with it and leave the database asleep when no migration and no seed file has changed.
+
+### 6. Two alerts
+
+Azure writes an e-mail when less than a tenth of the free database time of the month is left, and when a month has cost 10 cents and 1 dollar.
+
+```powershell
+az provider register --namespace Microsoft.Insights --wait
+$mail = az account show --query user.name --output tsv
+$database = az sql db show --resource-group longhall --server $server --name longhall --query id --output tsv
+
+az monitor action-group create --resource-group longhall --name longhall-mail --short-name longhall --action email me $mail
+az monitor metrics alert create --resource-group longhall --name free-database-nearly-used-up --scopes $database --condition "min free_amount_remaining < 10000" --window-size 1h --evaluation-frequency 1h --severity 2 --action longhall-mail --description "Less than a tenth of the free database time of this month is left. At zero the database stops until the next month."
+
+$budget = New-TemporaryFile
+@{
+  properties = @{
+    category = 'Cost'; amount = 1; timeGrain = 'Monthly'
+    timePeriod = @{ startDate = (Get-Date -Format 'yyyy-MM-01') + 'T00:00:00Z' }
+    notifications = @{
+      at10Cents = @{ enabled = $true; operator = 'GreaterThan'; threshold = 10; contactEmails = @($mail) }
+      at1Dollar = @{ enabled = $true; operator = 'GreaterThan'; threshold = 100; contactEmails = @($mail) }
+    }
+  }
+} | ConvertTo-Json -Depth 5 | Set-Content $budget -Encoding ascii
+az rest --method put --uri "https://management.azure.com/subscriptions/$(az account show --query id --output tsv)/providers/Microsoft.Consumption/budgets/longhall?api-version=2023-05-01" --body "@$budget"
+Remove-Item $budget
+```
+
+Azure then sends a one-time code to the address. Enter it within 30 minutes in the [Azure portal](https://portal.azure.com), in the action group `longhall-mail`. Until that is done, no alert for the database arrives.
+
+Azure's own test message does not work in a free account. To try the e-mails, create the database alert a second time, under another name and with the limit 100000. It writes within minutes, if the database was awake in the last hour. Then delete it.

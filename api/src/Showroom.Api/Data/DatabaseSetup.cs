@@ -7,12 +7,22 @@ public static class DatabaseSetup
 {
     public static void AddShowroomDb(this IServiceCollection services) =>
         services.AddDbContext<ShowroomDb>((provider, options) => options.UseSqlServer(
-            FailAtOnce(provider.GetRequiredService<IConfiguration>().GetConnectionString("Showroom"))));
+            OneLongAttempt(provider.GetRequiredService<IConfiguration>().GetConnectionString("Showroom"))));
 
     /// <summary>
-    /// Switches off the silent second attempts of SqlClient. A sleeping database must fail at once,
-    /// so that the visitor can be told about it.
+    /// Makes a sleeping database fail with the error that says so, and only once. SqlClient would silently try again.
+    /// And Azure holds the sign-in for about 16 seconds before it answers, so the standard limit of 15 would turn
+    /// that answer into a timeout.
     /// </summary>
-    public static string FailAtOnce(string? connectionString) =>
-        new SqlConnectionStringBuilder(connectionString) { ConnectRetryCount = 0 }.ConnectionString;
+    public static string OneLongAttempt(string? connectionString)
+    {
+        var connection = new SqlConnectionStringBuilder(connectionString) { ConnectRetryCount = 0 };
+
+        if (!connection.ShouldSerialize("Connect Timeout")) // nobody has set a limit on purpose
+        {
+            connection.ConnectTimeout = 30;
+        }
+
+        return connection.ConnectionString;
+    }
 }
