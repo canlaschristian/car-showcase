@@ -72,6 +72,12 @@ test.describe('the Worker', () => {
     expect(response.headers()['cache-control']).toBe('public, max-age=31536000, immutable');
   });
 
+  test('asks search engines to leave the API alone, because every call wakes the database', async ({
+    request,
+  }) => {
+    expect(await (await request.get('/robots.txt')).text()).toContain('Disallow: /api/');
+  });
+
   test('passes on the description of the API', async ({ request }) => {
     const response = await request.get('/api/openapi/v1.json');
 
