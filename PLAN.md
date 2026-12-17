@@ -1,7 +1,7 @@
 # Longhall: a 3D car showroom in the browser
 
 Project plan and step-by-step build plan, written 17 December 2026.
-**Status:** nothing is built yet. Next: [milestone 1](#milestone-1-a-page-an-api-and-a-database-online).
+**Status:** [milestone 1](#milestone-1-a-page-an-api-and-a-database-online) is built and online. One check is still open there: that Azure shows a cost of $0. Next: [milestone 2](#milestone-2-the-catalogue).
 
 Longhall (a working name: check that it is free before you buy a domain) is a dark hall you travel through in the browser. Five real cars stand in their own bays, each in front of a glowing wall with its name in huge letters. You stop at one, change its paint, wheels and lights, watch the price follow, and share the result with a link. Cars, options and prices come from an ASP.NET Core API with SQL Server.
 
@@ -996,18 +996,18 @@ WebGPU is left out because Three.js' `Reflector` and the `postprocessing` librar
 
 ## 5. Milestones
 
-| # | Milestone | Hours | Total | Ends in week at 5 h | at 10 h | at 15 h |
-|---|---|---|---|---|---|---|
-| 1 | A page, an API and a database online | 18 | 18 | 4 | 2 | 2 |
-| 2 | The catalogue | 19 | 37 | 8 | 4 | 3 |
-| 3 | The hall | 27 | 64 | 13 | 7 | 5 |
-| 4 | The first real car in its bay | 25 | 89 | 18 | 9 | 6 |
-| 5 | Camera and navigation | 20 | 109 | 22 | 11 | 8 |
-| 6 | The configurator | 26 | 135 | 27 | 14 | 9 |
-| 7 | Save and share | 14 | 149 | 30 | 15 | 10 |
-| 8 | All five cars and the opening | 31 | 180 | 36 | 18 | 12 |
-| 9 | Speed, phones, accessibility | 22 | 202 | 41 | 21 | 14 |
-| 10 | Launch | 14 | 216 | 44 | 22 | 15 |
+| # | Milestone | Hours | Really spent | Total | Ends in week at 5 h | at 10 h | at 15 h |
+|---|---|---|---|---|---|---|---|
+| 1 | A page, an API and a database online | 18 | not noted yet | 18 | 4 | 2 | 2 |
+| 2 | The catalogue | 19 | | 37 | 8 | 4 | 3 |
+| 3 | The hall | 27 | | 64 | 13 | 7 | 5 |
+| 4 | The first real car in its bay | 25 | | 89 | 18 | 9 | 6 |
+| 5 | Camera and navigation | 20 | | 109 | 22 | 11 | 8 |
+| 6 | The configurator | 26 | | 135 | 27 | 14 | 9 |
+| 7 | Save and share | 14 | | 149 | 30 | 15 | 10 |
+| 8 | All five cars and the opening | 31 | | 180 | 36 | 18 | 12 |
+| 9 | Speed, phones, accessibility | 22 | | 202 | 41 | 21 | 14 |
+| 10 | Launch | 14 | | 216 | 44 | 22 | 15 |
 
 These are your hours: deciding, reviewing, accounts, Blender, testing on devices. The time Claude Code needs to write the code is small next to them and is not counted. They are estimates, so compare them with the hours you really spent after milestones 2 and 4, and adjust the rest.
 
@@ -1021,35 +1021,35 @@ Open the live site on your phone at the end of every milestone from 3 on.
 
 **Tasks**
 
-- [ ] **You:** install the tools: `winget install Microsoft.DotNet.SDK.10`, `winget install Microsoft.AzureCLI` and `winget install OpenJS.NodeJS.LTS` (Node 26). For Visual Studio 2026 name the web workload, because [winget leaves it out](https://learn.microsoft.com/en-us/visualstudio/install/use-command-line-parameters-to-install-visual-studio): `winget install Microsoft.VisualStudio.Community --override "--passive --add Microsoft.VisualStudio.Workload.NetWeb --includeRecommended"`. VS Code works too.
-- [ ] **You:** make the GitHub repository public. Look through its history first, because that becomes public too.
-- [ ] **You:** set up the accounts before any code is written.
+- [x] **You:** install the tools: `winget install Microsoft.DotNet.SDK.10`, `winget install Microsoft.AzureCLI` and `winget install OpenJS.NodeJS.LTS` (Node 26). For Visual Studio 2026 name the web workload, because [winget leaves it out](https://learn.microsoft.com/en-us/visualstudio/install/use-command-line-parameters-to-install-visual-studio): `winget install Microsoft.VisualStudio.Community --override "--passive --add Microsoft.VisualStudio.Workload.NetWeb --includeRecommended"`. VS Code works too.
+- [x] **You:** make the GitHub repository public. Look through its history first, because that becomes public too.
+- [x] **You:** set up the accounts before any code is written.
   - Azure wants a credit card, or a debit card that is not prepaid. Create a free Azure SQL database in East Asia and see that the free offer is applied. (Southeast Asia accepted no new SQL servers on 17 December 2026.) If Azure refuses to create it, [register the SQL service for the subscription or take another region](https://learn.microsoft.com/en-us/azure/azure-sql/capacity-errors-troubleshoot). Only if that fails too, switch to plan B now.
   - Create a standard Container Apps environment. Express does not accept personal Microsoft accounts ([section 2.9](#29-hosting-and-delivery)).
   - Set both alerts from [section 2.9](#29-hosting-and-delivery) and a calendar reminder to switch to pay-as-you-go before day 30.
   - Create a Cloudflare account, and in it an API token from the template *Edit Cloudflare Workers*. Save the token and the account ID [as GitHub secrets](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/): `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
-- [ ] **You**, with commands from Claude: let GitHub and the API into Azure without passwords.
+- [x] **You**, with commands from Claude: let GitHub and the API into Azure without passwords.
   - Make yourself the Microsoft Entra admin of the SQL server and allow only Entra sign-in. Switch on "Allow Azure services", because the API has no fixed address. Services of other Azure customers can then reach the login too, so the login is what protects the database.
   - Create two user-assigned managed identities, one for deploys and one for the API. The first becomes Contributor of the resource group and trusts your repository through a federated credential. For repositories created after 15 July 2026 its subject [contains two numbers](https://docs.github.com/en/actions/reference/security/oidc): `repo:OWNER@OWNER-ID/REPO@REPO-ID:ref:refs/heads/main`. The command `gh api repos/OWNER/REPO --jq ".owner.id, .id"` prints them in that order.
   - In the database, run `CREATE USER [name] FROM EXTERNAL PROVIDER` for both. The API gets `db_datareader` and `db_datawriter`, the deploy identity also `db_ddladmin`.
-- [ ] Set up the repository: `CLAUDE.md` with the rules above, `global.json`, `.nvmrc`, `.editorconfig`, an ADR template, and a licence for the code that points to `assets/SOURCES.md` for the models.
-- [ ] Create `web/` with `ng new longhall --directory web`, without server-side rendering. The name decides the build folder, `dist/longhall/browser`, which the deploy looks for. Add ESLint with a rule that bans `@angular/*` inside `src/showroom/` and `three` outside it. Forward `/api` to the local API during development. The page shows the project name and a status line: API, database, and the commit that is live. Without the commit nobody can prove which version a deploy or a roll back left online.
-- [ ] Create `api/` with `/health/live`, `/api/v1/status`, OpenAPI, `ShowroomDb` with the `Bays` table, the first migration and the `--migrate` switch. The switch needs its own five-minute retry loop: EF Core can retry while the database wakes up, but not while a new firewall rule is still unknown (error 40615).
-- [ ] Write the Worker and the cache rule in `web/public/_headers`, both described in [section 2.9](#29-hosting-and-delivery). When the Worker forwards `/api/*`, it adds two headers of its own: a secret, and the visitor's address, copied from `CF-Connecting-IP`.
-- [ ] Let the API check that secret ([section 2.7](#27-api)). Store it once, as a GitHub secret, and let the deploy hand it to both sides. If it is missing in production, the API refuses every call. Do not let the API stop at the start instead: the build starts it for a moment to write the OpenAPI file, and would fail. On your machine and in CI nothing is checked.
-- [ ] Write `ci.yml`: web, API with a SQL Server container, one browser test. Use `ubuntu-24.04` for the container job.
-- [ ] Write `deploy.yml` in the order given in [section 2.9](#29-hosting-and-delivery).
-- [ ] **You:** after the first run, look at the settings of the container image on GitHub. If it is private, make it public and run the deploy again, because Azure cannot fetch a private image.
-- [ ] Roll back once on purpose and write the steps into `docs/runbook.md`.
+- [x] Set up the repository: `CLAUDE.md` with the rules above, `global.json`, `.nvmrc`, `.editorconfig`, an ADR template, and a licence for the code that points to `assets/SOURCES.md` for the models.
+- [x] Create `web/` with `ng new longhall --directory web`, without server-side rendering. The name decides the build folder, `dist/longhall/browser`, which the deploy looks for. Add ESLint with a rule that bans `@angular/*` inside `src/showroom/` and `three` outside it. Forward `/api` to the local API during development. The page shows the project name and a status line: API, database, and the commit that is live. Without the commit nobody can prove which version a deploy or a roll back left online.
+- [x] Create `api/` with `/health/live`, `/api/v1/status`, OpenAPI, `ShowroomDb` with the `Bays` table, the first migration and the `--migrate` switch. The switch needs its own five-minute retry loop: EF Core can retry while the database wakes up, but not while a new firewall rule is still unknown (error 40615).
+- [x] Write the Worker and the cache rule in `web/public/_headers`, both described in [section 2.9](#29-hosting-and-delivery). When the Worker forwards `/api/*`, it adds two headers of its own: a secret, and the visitor's address, copied from `CF-Connecting-IP`.
+- [x] Let the API check that secret ([section 2.7](#27-api)). Store it once, as a GitHub secret, and let the deploy hand it to both sides. If it is missing in production, the API refuses every call. Do not let the API stop at the start instead: the build starts it for a moment to write the OpenAPI file, and would fail. On your machine and in CI nothing is checked.
+- [x] Write `ci.yml`: web, API with a SQL Server container, one browser test. Use `ubuntu-24.04` for the container job.
+- [x] Write `deploy.yml` in the order given in [section 2.9](#29-hosting-and-delivery).
+- [x] **You:** after the first run, look at the settings of the container image on GitHub. If it is private, make it public and run the deploy again, because Azure cannot fetch a private image.
+- [x] Roll back once on purpose and write the steps into `docs/runbook.md`.
 
 **Accepted when**
 
-- A push to `main` is live within 10 minutes with no manual step.
-- The page shows the status of API and database. After 35 quiet minutes it shows "waking up", then "ok" within about a minute and a half. (Falling asleep: the API stays up for 5 minutes, then the database needs 15 quiet ones and up to 10 more. Waking up: first the API, in about 20 seconds, then the database, in up to a minute.)
-- `/models/missing.glb` answers 404, with `curl` and in the address bar. `/cars/anything` opens the app.
-- Calling `/api/v1/status` at the API's own Azure address answers 403.
-- Going back to the previous version took less than 5 minutes.
-- Azure shows a cost of $0.
+- [x] A push to `main` is live within 10 minutes with no manual step. *Measured: 4 minutes and 18 seconds.*
+- [x] The page shows the status of API and database. After 35 quiet minutes it shows "waking up", then "ok" within about a minute and a half. (Falling asleep: the API stays up for 5 minutes, then the database needs 15 quiet ones and up to 10 more. Waking up: first the API, in about 20 seconds, then the database, in up to a minute.) *Measured: 79 seconds.*
+- [x] `/models/missing.glb` answers 404, with `curl` and in the address bar. `/cars/anything` opens the app. *Checked online, and the browser tests check it on every push.*
+- [x] Calling `/api/v1/status` at the API's own Azure address answers 403. *Checked online.*
+- [x] Going back to the previous version took less than 5 minutes. *Measured: 1 minute and 53 seconds.*
+- [ ] Azure shows a cost of $0. *Open: on 17 December 2026 Azure had no cost data yet, because the subscription was new.*
 
 **Tests:** status endpoint with and without a database; a call without the secret is refused; Worker routing (API call, missing file, deep link); the page loads and shows the status.
 
