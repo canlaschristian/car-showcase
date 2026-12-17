@@ -51,6 +51,7 @@ import { StatusLine } from './core/status-line';
       color: var(--muted);
       font-size: clamp(1.125rem, 1.8vw, 1.5rem);
       line-height: 1.5;
+      text-wrap: balance;
     }
   `,
 })

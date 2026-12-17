@@ -73,6 +73,6 @@ export class StatusLine {
     const apiCommit = this.status.apiCommit();
     return apiCommit === null || apiCommit === this.pageCommit
       ? this.pageCommit
-      : `${this.pageCommit} (page), ${apiCommit} (API)`;
+      : `${this.pageCommit}\u00a0(page), ${apiCommit}\u00a0(API)`;
   });
 }

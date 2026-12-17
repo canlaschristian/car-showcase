@@ -61,7 +61,8 @@ describe('StatusLine', () => {
     apiCommit.set('d5b1c86');
     await line.whenStable();
 
-    expect(read()).toContain('Commit: 3ff66f4 (page), d5b1c86 (API)');
+    // The spaces before the brackets never break, so that on a phone no commit loses its name.
+    expect(read()).toContain('Commit: 3ff66f4\u00a0(page), d5b1c86\u00a0(API)');
   });
 
   it('is read out by a screen reader when it changes', () => {
