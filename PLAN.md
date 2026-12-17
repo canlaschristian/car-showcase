@@ -561,7 +561,7 @@ public sealed record BuildLineDto(string GroupCode, string OptionCode, string La
 - The build writes the OpenAPI file, `ng-openapi-gen` turns it into TypeScript types and a client, and CI fails when the committed client is out of date.
 - Errors use the standard `ProblemDetails` format.
 - `dotnet run -- --migrate` applies migrations and seed data, then exits. The same command runs on your machine, in CI and in a deploy.
-- A sleeping database must fail at once, so that the API can answer 503. Use `UseSqlServer` with `ConnectRetryCount=0` in the connection string and without `EnableRetryOnFailure`. `UseAzureSql` would switch retries on by itself.
+- A sleeping database must fail with error 40613, so that the API can answer 503. Azure holds the sign-in for about 16 seconds before it sends that error (measured on 17 December 2026), so give the connection 30 seconds instead of the standard 15. Use `UseSqlServer` with `ConnectRetryCount=0` in the connection string and without `EnableRetryOnFailure`. `UseAzureSql` would switch retries on by itself.
 - The OpenAPI file (`/api/openapi/v1.json`) and the Scalar page (`/api/docs`) live under `/api/`, so the Worker forwards them. Switch on both in production too, because Microsoft's template offers the file only during development. Empty the document's list of servers with a document transformer. By default it names the API's internal address, and the generated client would put that in front of every path. Do not write `/` there instead: the client would then call `//api/v1/…`, which a browser reads as a server named `api`.
 - In production the API answers 403 to every call under `/api/` that does not carry the Worker's secret. Otherwise anybody could go around the Worker and invent the visitor address that the limit on saving relies on.
 
@@ -1212,7 +1212,7 @@ Read the [Three.js manual](https://threejs.org/manual/) first: Fundamentals, Sce
 
 - [ ] Add `Builds` and `BuildOptions`, `BuildRules` and the `PUT` endpoint ([section 2.7](#27-api)).
 - [ ] Generate share codes, and add `GET /api/v1/builds/by-code/{shareCode}` and the `/b/:code` route.
-- [ ] Handle the sleeping database: the API answers 503 quickly, and the panel says "Waking the database, this can take a minute" and tries again every 10 seconds with the same id and the same build. Offer the long link meanwhile. A short link opened at such a moment shows the hall first, and the build when it arrives. If the free allowance is used up (SQL error 42119), retrying is pointless before the first of the month, so say that instead.
+- [ ] Handle the sleeping database: the API answers 503, but only after about 16 seconds ([section 2.7](#27-api)). So the panel says "Waking the database, this can take a minute" as soon as an answer takes longer than 2 seconds. It tries again every 10 seconds with the same id and the same build. Offer the long link meanwhile. A short link opened at such a moment shows the hall first, and the build when it arrives. If the free allowance is used up (SQL error 42119), retrying is pointless before the first of the month, so say that instead.
 - [ ] Show a saved build with the price of that day. If its car has been taken down, say so.
 - [ ] Limit saves to ten a minute per visitor, using the address the Worker passes on. Keep that address in memory only, never in the logs or the database.
 - [ ] Add the link preview to `index.html`: title, text and a 1200 × 630 picture. Preview services do not run JavaScript, so it must be in the page itself.
