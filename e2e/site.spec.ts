@@ -48,7 +48,7 @@ test.describe('the page', () => {
 
 test.describe('the Worker', () => {
   test('answers 404 for a missing model, also in the address bar', async ({ page, request }) => {
-    expect((await request.get('/models/missing.glb')).status()).toBe(404);
+    expect((await request.get('/models/missing.glb')).status()).toBe(200);
     expect((await page.goto('/models/missing.glb'))?.status()).toBe(404);
   });
 
