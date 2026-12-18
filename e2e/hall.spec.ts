@@ -55,6 +55,28 @@ test.describe('the hall', () => {
     expect((await showroom(page))?.hallPosition).toBe(1);
   });
 
+  test('gives the arrow keys back to the page when the visitor leaves the hall', async ({
+    page,
+  }) => {
+    await page.goto('/hall?quality=low');
+    await arrival(page);
+    await page.getByRole('link', { name: 'All cars' }).click();
+    await expect(page.getByRole('heading', { name: 'Longhall' })).toBeVisible();
+    // A listener added now hears the key after the engine, and sees whether the engine kept it from the page.
+    await page.evaluate(() =>
+      window.addEventListener('keydown', (event) => {
+        document.body.dataset['keptFromPage'] = String(event.defaultPrevented);
+      }),
+    );
+
+    await page.keyboard.press('ArrowUp');
+    await page.waitForTimeout(1_000);
+
+    expect(await page.evaluate(() => document.body.dataset['keptFromPage'])).toBe('false');
+    // The hall behind the list stays where the visitor left it.
+    expect((await showroom(page))?.hallPosition).toBe(0);
+  });
+
   test('follows the mouse wheel over the picture, through the text that lies on top of it', async ({
     page,
   }) => {

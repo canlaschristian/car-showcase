@@ -330,6 +330,8 @@ export class ThreeShowroom implements ShowroomEngine {
 
   /** Fetches a model. One that does not come is reported, and the answer is empty. */
   private async fetchModel(file: string): Promise<Model | null> {
+    // The file counts from now on, with its size unknown: the total must not grow while the bar fills.
+    this.downloads.set(file, { loaded: 0, total: 0 });
     try {
       const root = await this.loadModel(MODELS + file, (loaded, total) =>
         this.downloaded(file, loaded, total),
@@ -386,10 +388,15 @@ export class ThreeShowroom implements ShowroomEngine {
     }
   }
 
-  /** Lets the wheel, a drag or a key move the visitor. Only in the hall, and only once it is there. */
-  private walk(move: (walk: HallWalk) => void): void {
-    if (!this.stage || this.place?.at !== 'hall') {
-      return;
+  /**
+   * Lets the wheel, a drag or a key move the visitor: in the hall, once it is there, and while the canvas shows
+   * it. Behind the other pages the canvas lies hidden, and the hall is still the engine's place.
+   *
+   * @returns Whether the walk took the move.
+   */
+  private walk(move: (walk: HallWalk) => void): boolean {
+    if (!this.stage || this.place?.at !== 'hall' || !this.canvasSize) {
+      return false;
     }
     const { walk } = this.stage;
     move(walk);
@@ -398,6 +405,7 @@ export class ThreeShowroom implements ShowroomEngine {
       this.endMoving ??= this.loop.keepRunning();
     }
     this.loop.invalidate();
+    return true;
   }
 
   /** The visitor is at a hall position now: move the camera, and tell the dial if the place is new. */

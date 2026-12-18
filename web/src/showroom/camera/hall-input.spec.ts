@@ -4,9 +4,24 @@ describe('listenToVisitor', () => {
   let canvas: HTMLCanvasElement;
   let heard: string[];
   let stop: () => void;
+  /** Whether the walk takes a step. It does not, for example, while the hall lies hidden behind another page. */
+  let takes: boolean;
 
+  /** One finger of several on a touch screen. Each has its own number; the first of a touch is the primary one. */
+  const finger = (type: string, id: number, x: number, y: number, isPrimary = false, button = 0) =>
+    canvas.dispatchEvent(
+      new PointerEvent(type, {
+        pointerId: id,
+        isPrimary,
+        clientX: x,
+        clientY: y,
+        button,
+        bubbles: true,
+      }),
+    );
+  /** The mouse: always pointer 1, and always the primary one. */
   const pointer = (type: string, x: number, y: number, button = 0) =>
-    canvas.dispatchEvent(new MouseEvent(type, { clientX: x, clientY: y, button, bubbles: true }));
+    finger(type, 1, x, y, true, button);
   const key = (name: string, more: KeyboardEventInit = {}, target: EventTarget = document.body) => {
     const event = new KeyboardEvent('keydown', {
       key: name,
@@ -24,11 +39,17 @@ describe('listenToVisitor', () => {
     // A canvas of 400 by 300 on the page. Without a real page it would have no size.
     Object.defineProperty(canvas, 'clientWidth', { value: 400 });
     Object.defineProperty(canvas, 'clientHeight', { value: 300 });
+    // The test browser knows of no pressed pointer, so it would refuse to hold one.
+    canvas.setPointerCapture = () => undefined;
     document.body.append(canvas);
     heard = [];
+    takes = true;
     stop = listenToVisitor(canvas, {
       push: (by) => heard.push(`push ${round(by)}`),
-      step: (direction) => heard.push(`step ${direction}`),
+      step: (direction) => {
+        heard.push(`step ${direction}`);
+        return takes;
+      },
     });
   });
 
@@ -63,6 +84,15 @@ describe('listenToVisitor', () => {
       canvas.dispatchEvent(turn);
 
       expect(turn.defaultPrevented).toBe(true);
+    });
+
+    it('leaves Ctrl and the wheel to the browser, which zooms the page, as it does for a pinch on a touchpad', () => {
+      const zoom = new WheelEvent('wheel', { deltaY: 100, ctrlKey: true, cancelable: true });
+
+      canvas.dispatchEvent(zoom);
+
+      expect(heard).toEqual([]);
+      expect(zoom.defaultPrevented).toBe(false);
     });
   });
 
@@ -114,6 +144,44 @@ describe('listenToVisitor', () => {
       expect(heard).toEqual([]);
     });
 
+    it('stops at a second finger, so that a pinch moves nothing', () => {
+      finger('pointerdown', 1, 100, 200, true);
+      finger('pointerdown', 2, 300, 200);
+      finger('pointermove', 1, 80, 200);
+      finger('pointermove', 2, 320, 200);
+
+      expect(heard).toEqual([]);
+    });
+
+    it('follows only the finger that started it', () => {
+      finger('pointerdown', 1, 200, 300, true);
+      finger('pointermove', 2, 0, 0);
+      finger('pointermove', 1, 200, 150);
+
+      expect(heard).toEqual(['push 1']);
+    });
+
+    it('waits for a new touch after a gesture of two fingers', () => {
+      finger('pointerdown', 1, 100, 200, true);
+      finger('pointerdown', 2, 300, 200);
+      finger('pointerup', 2, 300, 200);
+      finger('pointermove', 1, 100, 50);
+      finger('pointerup', 1, 100, 50);
+      finger('pointerdown', 3, 200, 300, true);
+      finger('pointermove', 3, 200, 150);
+
+      expect(heard).toEqual(['push 1']);
+    });
+
+    it('starts afresh with the first finger of a touch, also when the end of the last touch got lost', () => {
+      finger('pointerdown', 1, 100, 200, true);
+      // The browser never said that finger 1 was lifted.
+      finger('pointerdown', 2, 200, 300, true);
+      finger('pointermove', 2, 200, 150);
+
+      expect(heard).toEqual(['push 1']);
+    });
+
     it('tells the browser not to scroll or zoom the page with a finger on the canvas', () => {
       expect(canvas.style.touchAction).toBe('none');
     });
@@ -128,6 +196,15 @@ describe('listenToVisitor', () => {
 
     it('do not scroll the page as well', () => {
       expect(key('ArrowDown').defaultPrevented).toBe(true);
+    });
+
+    it('stay with the page when the walk does not take them, for example while the hall is hidden', () => {
+      takes = false;
+
+      const down = key('ArrowDown');
+
+      expect(heard).toEqual(['step -1']);
+      expect(down.defaultPrevented).toBe(false);
     });
 
     it('stay with the browser when Alt, Ctrl or the command key is held: Alt and left means "back"', () => {

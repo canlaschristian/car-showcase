@@ -727,24 +727,25 @@ describe('ThreeShowroom', () => {
       expect(asked).toEqual([HALL_FILE, HERO, FAR]);
     });
 
-    it('adds up all files for the loading screen', async () => {
-      fetchHall = (progress) => {
+    it('adds up all files for the loading screen, and names the total only when every file knows its size', async () => {
+      // On the network a file reports only after all of them have been asked for.
+      const later = () => new Promise((done) => setTimeout(done));
+      fetchHall = async (progress) => {
+        await later();
         progress(100, 300);
-        return Promise.resolve(madeUpHall());
+        return madeUpHall();
       };
-      fetchCar = (url, progress) => {
+      fetchCar = async (url, progress) => {
+        await later();
         progress(url === FAR ? 50 : 1_000, url === FAR ? 400 : 2_000);
-        return Promise.resolve(madeUpCar());
+        return madeUpCar();
       };
       listen('progress', ({ loaded, total }) => `${loaded} of ${total}`);
 
       await engine.load([porsche]);
 
-      expect(heard).toEqual([
-        'progress 100 of 300',
-        'progress 1100 of 2300',
-        'progress 1150 of 2700',
-      ]);
+      // A total that grows file by file would make the bar run back: 33 %, then 48 %, then 43 %.
+      expect(heard).toEqual(['progress 100 of 0', 'progress 1100 of 0', 'progress 1150 of 2700']);
     });
 
     it('names no total while one of the files does not know its size', async () => {
@@ -977,8 +978,32 @@ describe('ThreeShowroom', () => {
       expect(painter.view?.looks).toEqual([0.276, 0, -0.961]);
     });
 
-    it('goes on while the canvas is hidden, so that the dial and the picture agree afterwards', () => {
+    it('finishes a glide while the canvas is hidden, so that the dial and the picture agree afterwards', () => {
+      press('ArrowUp');
+      clock.tick();
       canvasIs(0, 0);
+
+      untilItRests();
+
+      expect(window.__showroom?.hallPosition).toBe(1);
+    });
+
+    it('takes no arrow key while the canvas lies hidden behind another page, and leaves it to that page', () => {
+      listen('hallPosition', String);
+      canvasIs(0, 0);
+      const arrow = new KeyboardEvent('keydown', { key: 'ArrowUp', cancelable: true });
+
+      window.dispatchEvent(arrow);
+      untilItRests();
+
+      expect(heard).toEqual([]);
+      expect(arrow.defaultPrevented).toBe(false);
+      expect(window.__showroom?.hallPosition).toBe(0);
+    });
+
+    it('walks again once the canvas shows again', () => {
+      canvasIs(0, 0);
+      canvasIs(1280, 720);
 
       press('ArrowUp');
       untilItRests();
