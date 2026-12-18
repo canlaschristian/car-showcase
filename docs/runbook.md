@@ -44,6 +44,43 @@ Going back also brings back the cars, options and prices of that version, becaus
    az sql server firewall-rule delete --resource-group longhall --server $server --name at-home
    ```
 
+## Rehearse a change of the database
+
+Do this before a merge that changes a file in `Data/Migrations` or `Data/Seed` of the API, because that merge changes the database online. The rehearsal runs on your machine, on a copy that starts like the database online: made by the version on `main`.
+
+1. Make the copy, then let the branch change it, twice:
+
+   ```powershell
+   $live = Join-Path $env:TEMP 'longhall-live'
+   git fetch origin
+   git worktree add --detach $live origin/main
+   sqlcmd -S localhost -E -C -Q "CREATE DATABASE Longhall_Rehearsal"
+   $env:ConnectionStrings__Showroom = 'Server=localhost;Database=Longhall_Rehearsal;Integrated Security=true;TrustServerCertificate=true;Encrypt=false'
+   dotnet run --project $live/api/src/Showroom.Api --no-launch-profile -- --migrate
+   dotnet run --project api/src/Showroom.Api --no-launch-profile -- --migrate
+   dotnet run --project api/src/Showroom.Api --no-launch-profile -- --migrate
+   ```
+
+   Without a launch profile the API runs as it does online, where it never creates a database. So the empty one comes first. The first `dotnet run` fills it like the version on `main`, the second is the change, and the third must find nothing to do: "No migrations were applied".
+
+2. Look at what changed, for example at the cars:
+
+   ```powershell
+   sqlcmd -S localhost -E -C -d Longhall_Rehearsal -Q "SELECT Slug, IsPublished, AssetFolder, BasePrice FROM Cars"
+   ```
+
+   A new migration shows its SQL like this, with the names of the last migration online and of the new one: `dotnet ef migrations script AddCatalogue TheNewOne --project api/src/Showroom.Api`.
+
+3. Delete the copy:
+
+   ```powershell
+   sqlcmd -S localhost -E -C -Q "ALTER DATABASE Longhall_Rehearsal SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE Longhall_Rehearsal"
+   git worktree remove --force $live
+   Remove-Item Env:ConnectionStrings__Showroom
+   ```
+
+On your machine you may do everything. The deploy may only read, write and change tables (`db_datareader`, `db_datawriter`, `db_ddladmin`). A migration that needs more passes here and fails online.
+
 ## Change the secret between Worker and API
 
 Only GitHub stores it. Make a new one with the lines for `WORKER_SECRET` [below](#4-secrets-on-github). Then start a deploy with an empty commit on `main`:
