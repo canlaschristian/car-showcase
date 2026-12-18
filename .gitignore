@@ -30,6 +30,9 @@ web/public/catalogue/
 # 3D sources (.blend files and raw downloads), backed up outside git
 assets/source/
 
+# Python that Blender runs: test_hall.py imports hall.py, and Python keeps a compiled copy
+__pycache__/
+
 # OS
 .DS_Store
 Thumbs.db
