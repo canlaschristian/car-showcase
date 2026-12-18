@@ -41,3 +41,9 @@ Made by `assets/pipeline/build-car.mjs`. The budgets are those of section 3.6.
 |---|---|---|---|---|---|---|---|---|---|
 | 2026-12-18 | `f7955b1` | Desktop, AMD Radeon RX 9060 XT | 1920 × 1080, 60 Hz | High | Doorway | 16.7 / 16.8 ms | 3.1 ms | 86 | 190,359 |
 | 2026-12-18 | `f7955b1` | Desktop, AMD Radeon RX 9060 XT | 1920 × 1080, 60 Hz | High | Front | 16.7 / 16.8 ms | 3.1 ms | 84 | 190,355 |
+| 2026-12-18 | `f7955b1` | Desktop, AMD Radeon RX 9060 XT, Brave 159 | 1920 × 1080, 180 Hz | High | Doorway | 5.6 / 5.7 ms | 2.2 ms | 86 | 190,359 |
+| 2026-12-18 | `f7955b1` | Desktop, AMD Radeon RX 9060 XT, Brave 159 | 1920 × 1080, 180 Hz | High | Front | 5.6 / 5.7 ms | 2.7 ms | 84 | 190,355 |
+| 2026-12-18 | `f7955b1` | Desktop, AMD Radeon RX 9060 XT, Brave 159 | 1920 × 1080, 180 Hz | Low | Doorway | 5.6 / 5.7 ms | 2.2 ms | 52 | 87,791 |
+| 2026-12-18 | `f7955b1` | Desktop, AMD Radeon RX 9060 XT, Brave 159 | 1920 × 1080, 180 Hz | Low | Front | 5.6 / 5.7 ms | 2.3 ms | 51 | 87,789 |
+
+The 180 Hz lines were read through the browser extension, once a second for five seconds at each place. Their frame times stayed the same in all five seconds, and their graphics time is the middle of the five readings.
