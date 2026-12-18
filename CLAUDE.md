@@ -24,7 +24,7 @@ dotnet run --project api/src/Showroom.Api
 npm start --prefix web
 ```
 
-The first one creates or updates the database `Longhall`, makes its rows equal to the seed files and ends. The API then runs on <http://localhost:5080> and describes itself at `/api/docs`. The page runs on <http://localhost:4200> and forwards `/api` to the API. It starts with the list of cars, and `/cars/<slug>/configure` is the page of one car.
+The first one creates or updates the database `Longhall`, makes its rows equal to the seed files and ends. The API then runs on <http://localhost:5080> and describes itself at `/api/docs`. The page runs on <http://localhost:4200> and forwards `/api` to the API. It starts with the list of cars, `/cars/<slug>/configure` is the page of one car, and `/hall` is the hall. `/hall?perf` adds a panel with the time of a frame, a switch between High and Low, and buttons for the views of the car.
 
 Some files are made by a program. Make them again after such a change:
 
@@ -39,10 +39,29 @@ Some files are made by a program. Make them again after such a change:
 |---|---|
 | API, with the local SQL Server | `dotnet test --solution api/Showroom.slnx` |
 | Page and Worker | in `web/`: `npm run lint`, `npm test` and `npm run build` |
-| Model scripts, on a made-up car | in `assets/pipeline/`: `npm run lint` and `npm test` |
+| Model scripts on made-up models, and the hall file in git | in `assets/pipeline/`: `npm run lint` and `npm test` |
 | Everything together in a browser | in `e2e/`: `npm test`. It starts the real Worker and the API by itself. |
 
 GitHub runs all of them on every push. Look at the result each time (`gh run list --limit 3`), also when only text has changed: a test that fails by chance shows up there.
+
+## The hall and the models
+
+- **The look:** milestone 3 built a hall after the reference video, and the tag `m3` keeps it. From milestone 4 on, the hall is a design of its own, picked from generated halls, and copies nothing of the video's hall.
+- **Blender 5.2** is not on the PATH. In PowerShell, `$blender = 'C:\Program Files\Blender Foundation\Blender 5.2\blender.exe'` lets you call it as `& $blender`.
+- **The hall** is made by programs, never by hand. `hall.py` builds it from numbers into a Blender file, `export.py` saves that as `export.glb` in the same folder, and `build-car.mjs` compresses it into `web/public/models/hall/<version>/`. From the repository's folder:
+
+  ```powershell
+  & $blender --background --python-exit-code 1 --python assets/blender/hall.py -- assets/source/hall/work.blend
+  & $blender --background assets/source/hall/work.blend --python-exit-code 1 --python assets/blender/export.py
+  node assets/pipeline/build-car.mjs hall v2
+  ```
+
+  `build-car.mjs` never writes over a file (rule 5): a changed hall gets a new version, and `HALL_FILE` in `web/src/showroom/three-showroom.ts` names the one that the page loads. `--replace` is only for a version that was never online. `& $blender --background --python-exit-code 1 --python assets/blender/test_hall.py` checks that running `hall.py` twice gives the same hall. It runs only here, because GitHub has no Blender.
+- **The engine finds the parts by name**, as section 3.3 of the plan lists them. For the hall that happens in `web/src/showroom/stage/hall.ts`. What the engine cannot find or load becomes a `problem` event, and `window.__showroom` lists it.
+- **The stand-in car** comes from Khronos (`CarConcept.glb`). `node assets/pipeline/rename-stand-in.mjs` gives its parts this project's names, and `node assets/pipeline/build-car.mjs stand-in v1` made its three files. Only the Porsche is published, and it shows the stand-in until its own model is ready. The other four cars are unpublished.
+- **The engine and the page:** the engine is in `web/src/showroom/`, the Angular page in `web/src/app/`, and `contract.ts` is the only file they share. The engine's canvas lies behind every page. Tests read the engine through `window.__showroom`, which can only be read, and `e2e/showroom.ts` has helpers for that.
+- **Measure** on `/hall?perf`, where the graphics card draws: in Brave, or in Edge started by Playwright with `channel: 'msedge'` and `headless: false`. Playwright's headless Chromium draws without the graphics card, so its times say nothing. The desktop has a 180 Hz and a 60 Hz screen, and the time of a frame follows the screen that the window is on. Write the screen's Hz next to the numbers in `docs/performance.md`.
+- **The phone** is an iPhone 14 with Brave, which runs on Safari's engine. It draws 30 frames a second on both levels, while a page without 3D runs at 60 in the same browser. Milestone 10 finds out why. No laptop was at hand in milestone 3.
 
 ## Deploy it
 
@@ -56,7 +75,7 @@ GitHub runs all of them on every push. Look at the result each time (`gh run lis
 ## Good to know
 
 - **The cars** are in `api/src/Showroom.Api/Data/Seed/`: one file for each car in `cars/`, and `bays.json`, `option-groups.json` and `credits.json`. A new paint or price is a change there, and no code.
-- **The five models** are downloaded, but not prepared for the hall. Each `assets/source/<slug>/` holds the original and the glTF version, with two pictures of the page on the day of the download. This folder is outside git and exists only on this computer. `assets/SOURCES.md` lists the files and what to watch out for.
+- **The five models** are downloaded, but not prepared for the hall. Each `assets/source/<slug>/` holds the original and the glTF version, with two pictures of the page on the day of the download. This folder is outside git and exists only on this computer. It also holds the hall's Blender file in `hall/`, the stand-in car in `stand-in/`, and three frames of the reference video in `video/`. `assets/SOURCES.md` lists the files and what to watch out for.
 - **Versions** are fixed in `global.json` (.NET SDK), `.nvmrc` (Node.js) and the lock files. The reasons are in [section 2.1 of the plan](PLAN.md#21-the-whole-system).
 - **Decisions** are in `docs/adr/`, one short file each. A new one starts from `docs/adr/template.md`.
 - **Commits** use the GitHub noreply address of their author, because the history is public. Check `git config user.email` before the first commit in a new clone.

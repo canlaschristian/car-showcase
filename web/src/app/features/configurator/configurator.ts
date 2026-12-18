@@ -24,7 +24,7 @@ const words: Record<LatestCar['state'], string> = {
   gone: '',
 };
 
-/** Figures and options of one car. Choosing between them follows in milestone 6. */
+/** Figures and options of one car. Choosing between them follows in milestone 7. */
 @Component({
   selector: 'app-configurator',
   imports: [RouterLink, NotFound, FigurePipe, PricePipe],

@@ -28,7 +28,7 @@ describe('createStageKit', () => {
     }
   });
 
-  it('treats Medium like High until milestone 9', () => {
+  it('treats Medium like High until milestone 10', () => {
     expect(createStageKit('medium')).toEqual(createStageKit('high'));
   });
 

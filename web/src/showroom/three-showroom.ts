@@ -164,7 +164,7 @@ export class ThreeShowroom implements ShowroomEngine {
     this.arriveWhenLoaded();
   }
 
-  /** Cuts to the place. The flight between two places, and fitting the car to the screen, follow in milestone 5. */
+  /** Cuts to the place. The flight between two places, and fitting the car to the screen, follow in milestone 6. */
   goTo(destination: Destination): void {
     this.place = destination;
     this.arrived = false;
@@ -186,18 +186,18 @@ export class ThreeShowroom implements ShowroomEngine {
   }
 
   skipOpening(): void {
-    // The opening follows in milestone 8.
+    // The opening follows in milestone 9.
   }
 
   applyEffects(): void {
-    // Options follow in milestones 4 and 6.
+    // Options follow in milestones 5 and 7.
   }
 
   setCoveredArea(): void {
-    // The panel follows in milestone 6.
+    // The panel follows in milestone 7.
   }
 
-  /** Until milestone 9 the engine does not choose a level by itself, so "auto" means High. */
+  /** Until milestone 10 the engine does not choose a level by itself, so "auto" means High. */
   setQuality(level: Quality | 'auto'): void {
     this.level = level === 'auto' ? 'high' : level;
     this.useKit(createStageKit(this.level));

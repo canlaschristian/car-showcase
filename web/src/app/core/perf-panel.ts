@@ -6,7 +6,7 @@ import { SceneStore } from '../data/scene-store';
 
 /**
  * The developer panel of "?perf" (section 3.6 of PLAN.md). It shows what the frames cost, switches the level,
- * and jumps to every view of every car. Milestone 5 adds the flight there and fits the car to the screen.
+ * and jumps to every view of every car. Milestone 6 adds the flight there and fits the car to the screen.
  */
 @Component({
   selector: 'app-perf-panel',
@@ -108,7 +108,7 @@ export class PerfPanel {
   protected readonly scene = inject(SceneStore);
   private readonly catalogue = inject(CatalogueStore);
 
-  /** Medium follows in milestone 9, together with the rule that steps down by itself. */
+  /** Medium follows in milestone 10, together with the rule that steps down by itself. */
   protected readonly levels: readonly { value: Quality; label: string }[] = [
     { value: 'high', label: 'High' },
     { value: 'low', label: 'Low' },

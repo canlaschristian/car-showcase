@@ -20,6 +20,6 @@ All options in a group change the same settings, and no two groups change the sa
 ## Consequences
 
 - A new paint is an entry in a seed file. No code changes.
-- A wrong name in a row gives no compile error. So from milestone 4 on, CI compares the names with the model files, and at run time a missing name is reported while the rest still works.
+- A wrong name in a row gives no compile error. So from milestone 5 on, CI compares the names with the model files, and at run time a missing name is reported while the rest still works.
 - Something that does not fit the six kinds, such as a moving roof, needs a new handler and a new word in the database's check.
 - Think again when options depend on each other, for example a rim that exists only with one paint.

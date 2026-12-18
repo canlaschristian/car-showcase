@@ -5,7 +5,7 @@ import { SceneStore } from '../data/scene-store';
 
 /**
  * The only class that talks to the 3D engine. It turns state into commands, and the engine's events into state.
- * Options of a car follow with the BuildStore in milestone 4.
+ * Options of a car follow with the BuildStore in milestone 5.
  */
 @Injectable({ providedIn: 'root' })
 export class SceneBridge {
