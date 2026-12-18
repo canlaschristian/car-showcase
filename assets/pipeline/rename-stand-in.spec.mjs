@@ -73,7 +73,7 @@ describe('the stand-in car', () => {
   });
 
   it('has no picture with a logo any more, and keeps the other pictures', () => {
-    expect(source.getRoot().listTextures()).toHaveLength(4);
+    expect(source.getRoot().listTextures()).toHaveLength(5);
     expect(
       car
         .getRoot()
@@ -99,6 +99,10 @@ describe('the stand-in car', () => {
   it('gets plain dark grey tyre sides instead of the lettering', () => {
     expect(material(car, 'Tireside').getBaseColorTexture()).toBeNull();
     expect(material(car, 'Tireside').getBaseColorFactor()).toEqual([0.02, 0.02, 0.02, 1]);
+  });
+
+  it('gets smooth tyre sides, because the bump picture raises the lettering with its logos', () => {
+    expect(material(car, 'Tireside').getNormalTexture()).toBeNull();
   });
 
   it('loses its number plate and its wipers', () => {

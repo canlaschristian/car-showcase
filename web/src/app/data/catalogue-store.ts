@@ -1,7 +1,7 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Observable, tap } from 'rxjs';
-import { BayDto, CarDto } from './api/models';
+import { BayDto, CarDto, CreditDto } from './api/models';
 import { CatalogueRepository, LatestCar } from './catalogue-repository';
 
 /** The cars of the showroom, with their options, prices, figures and views. */
@@ -29,6 +29,16 @@ export class CatalogueStore {
     const bays = this.file.hasValue() ? this.file.value().showroom.bays : [];
     return bays.map((bay) => ({ ...bay, car: this.latest().get(bay.car.slug)?.card ?? bay.car }));
   });
+
+  /**
+   * Credits of models that stand for no car of their own, such as the car that stands in for one. Every page
+   * shows them. The model of a car is credited with the car.
+   */
+  readonly sharedCredits = computed<readonly CreditDto[]>(() =>
+    this.file.hasValue()
+      ? this.file.value().credits.filter((credit) => credit.carSlug === null)
+      : [],
+  );
 
   find(slug: string): CarDto | undefined {
     return this.cars().find(({ card }) => card.slug === slug);

@@ -29,6 +29,13 @@ import { SceneStore } from './data/scene-store';
         <a href="https://github.com/canlaschristian/car-showcase/issues">Issues page</a> of the
         repository.
       </p>
+      @for (credit of catalogue.sharedCredits(); track credit.sourceUrl) {
+        <p class="credit">
+          3D model: <a [href]="credit.sourceUrl">{{ credit.title }}</a> by {{ credit.author }},
+          <a [href]="credit.licenceUrl">{{ credit.licence.replaceAll('-', ' ') }}</a>.
+          {{ credit.changesMade }}
+        </p>
+      }
       <p>Commit {{ commit }}</p>
     </footer>
   `,
@@ -97,6 +104,11 @@ import { SceneStore } from './data/scene-store';
 
     :host(.over-hall) :is(main, footer) {
       pointer-events: none;
+    }
+
+    /* Only its links, so that a visitor can still open the source of a model and its licence. */
+    :host(.over-hall) footer a {
+      pointer-events: auto;
     }
 
     :host(.over-hall) footer {

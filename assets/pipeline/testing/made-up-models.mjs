@@ -207,9 +207,11 @@ export async function madeUpConceptCar() {
           .png()
           .toBuffer(),
       );
-  // The two pictures with logos have no names in the download. Only their use tells them apart.
+  // The three pictures with logos have no names in the download. Only their use tells them apart.
   const logos = await picture(200);
   const tyreSide = await picture(60);
+  // The lettering of the tyre side, logos included, is raised a second time in its bump picture.
+  const tyreBumps = await picture(30);
   const occlusion = (await picture(120)).setName('occlusion');
   const dashLights = (await picture(90)).setName('dash');
 
@@ -234,7 +236,9 @@ export async function madeUpConceptCar() {
     Headlight: material('Headlight').setEmissiveFactor([0.54, 0.74, 1]),
     Mirror: glowsWithLogos(material('Mirror', [1, 1, 1, 1])),
     Brake: glowsWithLogos(material('Brake', [0.65, 0, 0, 1])),
-    Tireside: material('Tireside', [1, 1, 1, 1]).setBaseColorTexture(tyreSide),
+    Tireside: material('Tireside', [1, 1, 1, 1])
+      .setBaseColorTexture(tyreSide)
+      .setNormalTexture(tyreBumps),
     Tiretread: material('Tiretread', [0.01, 0.01, 0.01, 1]),
     Rim2: glowsWithLogos(material('Rim2', [1, 1, 1, 1])),
     Rim1: glowsWithLogos(material('Rim1')),

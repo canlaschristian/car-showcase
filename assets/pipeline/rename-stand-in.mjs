@@ -44,12 +44,14 @@ export function prepare(doc) {
     return found;
   };
 
-  // The logos sit in two pictures without names, so their use has to find them.
+  // The logos sit in three pictures without names, so their use has to find them. The tyre side has them twice:
+  // printed in its colour, and raised in its bump picture.
   const glow = material('Rim1').getEmissiveTexture();
   const tyreSide = material('Tireside').getBaseColorTexture();
-  if (!glow || !tyreSide) {
+  const tyreBumps = material('Tireside').getNormalTexture();
+  if (!glow || !tyreSide || !tyreBumps) {
     throw new Error(
-      'The logos are not where they were: the glow picture of "Rim1" and the colour picture of "Tireside".',
+      'The logos are not where they were: the glow picture of "Rim1", and the colour and bump pictures of "Tireside".',
     );
   }
   for (const one of root.listMaterials()) {
@@ -60,6 +62,7 @@ export function prepare(doc) {
   // This also takes the pictures out of every material that used them, the number plate included.
   glow.dispose();
   tyreSide.dispose();
+  tyreBumps.dispose();
 
   for (const node of root.listNodes()) {
     if (GONE.test(node.getName())) node.dispose();

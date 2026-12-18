@@ -68,3 +68,16 @@ A car model is listed from the day of its download, after the checks in [section
 - **Made by the author:** the page says that the car was modelled in Blender 3.1.2 and textured in Substance Painter and Photoshop
 - **NoAI mark:** none on 18 December 2026
 - **Changes:** none yet
+
+## Stand-in car: Car Concept
+
+It stands in the Porsche's bay until the Porsche's own model is ready in milestone 4.
+
+- **Page, author:** ["Car Concept"](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept) in the glTF sample models of the Khronos Group. Its `metadata.json` names Eric Chadwick as the artist of model and textures, and Darmstadt Graphics Group GmbH as the owner, 2024
+- **Licence:** [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). It leaves out the Khronos and 3D Commerce logos on the car, which are trademarks of the Khronos Group
+- **Author's note:** none
+- **Downloaded:** 18 December 2026, into `assets/source/stand-in/`, from commit `7d4ba189827916452eeadc82d4b712dbc6280a6f` of the repository, the last one that changed the model's folder (26 September 2026). That commit also keeps `LICENSE.md` and `metadata.json` as they were on the day
+- **Files:** `CarConcept.glb` from the folder `glTF-Binary`, 11,778,688 bytes. SHA-256 `c272098089d78c5cd9fd9f24ff50ee8acf8d932c55f2d55fc10adb6c8998966b`
+- **Made by the author:** a sample model that the Khronos Group publishes to show what glTF can do
+- **NoAI mark:** does not apply, because the model is not on Sketchfab
+- **Changes:** `rename-stand-in.mjs` gives the parts the names of this project and removes the three pictures with logos (the glow picture of `Rim1`, and the colour and the bump picture of the tyre sides), the number plate and the wipers. `build-car.mjs` then makes `web/public/models/stand-in/v1/` with fewer triangles and smaller pictures
