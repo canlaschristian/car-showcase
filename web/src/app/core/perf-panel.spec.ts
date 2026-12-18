@@ -147,7 +147,7 @@ describe('PerfPanel', () => {
   });
 
   it('offers the views of every car that has them', () => {
-    expect(groups()).toEqual(['Level', 'Porsche 911 Turbo']);
+    expect(groups()).toEqual(['Level', 'Porsche 911 Turbo', 'Places']);
     expect(buttons('Porsche 911 Turbo').map(words)).toEqual([
       'Three-quarter',
       'Front',
@@ -174,5 +174,13 @@ describe('PerfPanel', () => {
     await click([...element().querySelectorAll('button')].find(named('Hall')));
 
     expect(scene.destination()).toEqual({ at: 'hall', position: 2 });
+  });
+
+  it('cuts to the point outside, before the doors, next to the way back into the hall', async () => {
+    expect(buttons('Places').map(words)).toEqual(['Hall', 'Outside']);
+
+    await click(buttons('Places').find(named('Outside')));
+
+    expect(scene.destination()).toEqual({ at: 'entrance' });
   });
 });

@@ -7,7 +7,18 @@ import { Quality, ShowroomEngine } from '../../showroom/contract';
  */
 export type StartEngine = (
   canvas: HTMLCanvasElement,
-  start: { quality?: Quality; measure?: boolean },
+  start: {
+    quality?: Quality;
+    measure?: boolean;
+    /**
+     * A hall to try, by the name of its folder below /models/hall/designs/. The engine loads the hall of the
+     * site for a name that is not one of small letters, digits and dashes. Temporary, for the design round of
+     * milestone 4: task 7 removes it.
+     */
+    design?: string;
+    /** A floor to try instead of the polished one. Temporary as well. */
+    floor?: 'matte' | 'cars';
+  },
 ) => Promise<ShowroomEngine | null>;
 
 export const START_ENGINE = new InjectionToken<StartEngine>('START_ENGINE', {

@@ -22,9 +22,34 @@ test.describe('the hall', () => {
       'stand-in/v1/far.glb',
       'stand-in/v1/lite.glb',
     ]);
+    // Without ?floor the floor is the polished one of milestone 3, which mirrors the lamps on Low.
+    expect(state.floor).toEqual({ kind: 'polished', mirrors: ['lamps'] });
     expect(state.problems).toEqual([]);
     await expect(page.getByRole('progressbar')).toHaveCount(0);
     await expect(page).toHaveTitle('The hall · Longhall');
+    expect(errors).toEqual([]);
+  });
+
+  // The floors to try in milestone 4. Task 7 keeps the one that is picked, and these tests with it.
+  test('mirrors only the cars on the floor "cars", and nothing of the room', async ({ page }) => {
+    const errors = errorsOf(page);
+
+    await page.goto('/hall?quality=low&floor=cars');
+    const state = await arrival(page);
+
+    expect(state.floor).toEqual({ kind: 'cars', mirrors: ['cars'] });
+    expect(state.problems).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
+  test('mirrors nothing on the floor "matte"', async ({ page }) => {
+    const errors = errorsOf(page);
+
+    await page.goto('/hall?quality=low&floor=matte');
+    const state = await arrival(page);
+
+    expect(state.floor).toEqual({ kind: 'matte', mirrors: [] });
+    expect(state.problems).toEqual([]);
     expect(errors).toEqual([]);
   });
 

@@ -2,9 +2,11 @@ import {
   Box3,
   BufferGeometry,
   Material,
+  MathUtils,
   Mesh,
   MeshStandardMaterial,
   Object3D,
+  Quaternion,
   ShaderMaterial,
   Vector3,
 } from 'three';
@@ -33,6 +35,9 @@ const CAMERA_OF_THE_PLAN = {
   Cam_Hall_End: [0, 1.9, -46],
 } as const;
 
+/** Outside when the file does not say it: 18 m before the doors, 1.7 m high, looking up 5° at the hall. */
+const OUTSIDE_OF_THE_PLAN = { at: [0, 1.7, 18], upDeg: 5 } as const;
+
 const HALL_OF_THE_PLAN = new Box3(new Vector3(-8, 0, -68.2), new Vector3(8, 8.6, 0));
 
 const byName = (a: Object3D, b: Object3D) => a.name.localeCompare(b.name);
@@ -54,6 +59,8 @@ export class Hall {
   readonly bays: readonly Bay[];
   /** Where the camera stands: in the doorway, 12 m before the first car, and 12 m before the last. */
   readonly camera: { doors: Vector3; first: Vector3; last: Vector3 };
+  /** Where the camera stands outside, before the doors, and how it is turned. A camera looks along its -Z. */
+  readonly outside: { at: Vector3; quaternion: Quaternion };
   /** The box around walls and roof. The floor is as large as its foot. */
   readonly ground: Box3;
 
@@ -98,6 +105,7 @@ export class Hall {
       first: this.cameraPoint('Cam_Hall_Start'),
       last: this.cameraPoint('Cam_Hall_End'),
     };
+    this.outside = this.outsidePoint();
     // From the doors to the last car is the direction of the hall, whichever way the file turns it.
     this.glow = paintedGlow(this.strips, this.camera.last.clone().sub(this.camera.doors));
     this.root.add(this.glow);
@@ -175,5 +183,28 @@ export class Hall {
       return new Vector3(...CAMERA_OF_THE_PLAN[name]);
     }
     return point.getWorldPosition(new Vector3());
+  }
+
+  /**
+   * The point outside, with its direction. Blender turns it to look along its +Y, which the export makes -Z:
+   * so a camera that takes its turn looks where the point looks.
+   */
+  private outsidePoint(): { at: Vector3; quaternion: Quaternion } {
+    const point = this.root.getObjectByName('Cam_Outside');
+    if (!point) {
+      this.missing('Cam_Outside');
+      const { at, upDeg } = OUTSIDE_OF_THE_PLAN;
+      return {
+        at: new Vector3(...at),
+        quaternion: new Quaternion().setFromAxisAngle(
+          new Vector3(1, 0, 0),
+          MathUtils.degToRad(upDeg),
+        ),
+      };
+    }
+    return {
+      at: point.getWorldPosition(new Vector3()),
+      quaternion: point.getWorldQuaternion(new Quaternion()),
+    };
   }
 }

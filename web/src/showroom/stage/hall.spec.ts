@@ -1,4 +1,12 @@
-import { BufferAttribute, Group, Mesh, MeshStandardMaterial, Object3D } from 'three';
+import {
+  BufferAttribute,
+  Group,
+  Mesh,
+  MeshStandardMaterial,
+  Object3D,
+  Quaternion,
+  Vector3,
+} from 'three';
 import { Hall } from './hall';
 import { LAMPS } from './layers';
 import { madeUpHall, without } from './made-up-hall.testing';
@@ -12,6 +20,8 @@ const meshesIn = (root: Object3D) => {
   });
   return found;
 };
+/** Where a camera turned like this looks. A camera looks along its own -Z. */
+const lookOf = (turn: Quaternion) => new Vector3(0, 0, -1).applyQuaternion(turn).toArray();
 /** What the graphics card is asked to draw: a hidden mesh costs nothing. */
 const drawnIn = (root: Object3D) => {
   const found: Mesh[] = [];
@@ -160,6 +170,24 @@ describe('Hall', () => {
       expect(round(camera.last.toArray())).toEqual([0, 1.9, -46]);
     });
 
+    it('knows where the camera stands outside: 18 m before the doors, 1.7 m high, looking up 5°', () => {
+      const { outside } = build();
+
+      expect(round(outside.at.toArray())).toEqual([0, 1.7, 18]);
+      expect(round(lookOf(outside.quaternion))).toEqual([0, 0.087, -0.996]);
+      expect(missing).toEqual([]);
+    });
+
+    it('takes that place and its direction from the file, also when the file turns the hall', () => {
+      const hall = new Group().add(madeUpHall());
+      hall.rotation.y = Math.PI / 2;
+
+      const { outside } = build(hall);
+
+      expect(round(outside.at.toArray())).toEqual([18, 1.7, 0]);
+      expect(round(lookOf(outside.quaternion))).toEqual([-0.996, 0.087, 0]);
+    });
+
     it('hands out a point by its name, so that a car can be put there', () => {
       const hall = build();
 
@@ -190,6 +218,14 @@ describe('Hall', () => {
       expect(missing).toEqual(['Cam_Doors', 'Cam_Hall_End']);
       expect(round(hall.camera.doors.toArray())).toEqual([0, 1.9, 0]);
       expect(round(hall.camera.last.toArray())).toEqual([0, 1.9, -46]);
+    });
+
+    it('reports a missing point outside, and stands where the plan puts it', () => {
+      const hall = build(without(madeUpHall(), 'Cam_Outside'));
+
+      expect(missing).toEqual(['Cam_Outside']);
+      expect(round(hall.outside.at.toArray())).toEqual([0, 1.7, 18]);
+      expect(round(lookOf(hall.outside.quaternion))).toEqual([0, 0.087, -0.996]);
     });
 
     it('reports missing walls, and still shows the rest', () => {

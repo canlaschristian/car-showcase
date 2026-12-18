@@ -21,6 +21,8 @@ import { SceneBridge } from './scene-bridge';
 import { START_ENGINE } from './showroom-engine';
 
 const levels: readonly string[] = ['high', 'medium', 'low'] satisfies Quality[];
+/** The floors to try in the design round of milestone 4. Without one, the hall keeps its polished floor. */
+const floors = ['matte', 'cars'] as const;
 
 /**
  * The canvas that the 3D engine draws on. It lies behind every page and outlives all of them, so the hall
@@ -147,11 +149,17 @@ export class ShowroomCanvas {
     }
     this.starting = true;
     // "?quality=low" starts the hall on that level, and "?perf" measures it. Both are for tests and for measuring.
+    // "?design=<name>" and "?floor=matte" or "?floor=cars" try a hall and a floor. They are temporary, for the
+    // design round of milestone 4: task 7 removes them once a hall and a floor are picked.
     const asked = this.router.parseUrl(this.router.url).queryParamMap;
     const level = asked.get('quality');
+    const floor = floors.find((kind) => kind === asked.get('floor'));
     const start = {
       quality: level !== null && levels.includes(level) ? (level as Quality) : undefined,
       measure: asked.has('perf'),
+      // The engine checks the name, because it makes the address of the file from it.
+      design: asked.get('design') ?? undefined,
+      floor,
     };
     void this.tasks.run(async () => {
       try {

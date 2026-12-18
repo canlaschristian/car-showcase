@@ -6,7 +6,8 @@ import { SceneStore } from '../data/scene-store';
 
 /**
  * The developer panel of "?perf" (section 3.6 of PLAN.md). It shows what the frames cost, switches the level,
- * and jumps to every view of every car. Milestone 6 adds the flight there and fits the car to the screen.
+ * and jumps to every view of every car and to the point outside. Milestone 6 adds the flight there and fits
+ * the car to the screen.
  */
 @Component({
   selector: 'app-perf-panel',
@@ -44,7 +45,10 @@ import { SceneStore } from '../data/scene-store';
           }
         </div>
       }
-      <button type="button" (click)="backToHall()">Hall</button>
+      <div role="group" aria-label="Places">
+        <button type="button" (click)="backToHall()">Hall</button>
+        <button type="button" (click)="outside()">Outside</button>
+      </div>
     </section>
   `,
   styles: `
@@ -125,6 +129,11 @@ export class PerfPanel {
   /** At a car the wheel does not move the visitor. This is the way back to where they left the hall. */
   protected backToHall(): void {
     this.scene.destination.set({ at: 'hall', position: this.scene.hallPosition() });
+  }
+
+  /** The point 18 m before the doors, where the opening of milestone 9 starts. */
+  protected outside(): void {
+    this.scene.destination.set({ at: 'entrance' });
   }
 
   protected ms(value: number): string {

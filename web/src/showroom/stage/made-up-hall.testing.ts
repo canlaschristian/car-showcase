@@ -1,4 +1,4 @@
-import { BoxGeometry, Group, Mesh, Object3D } from 'three';
+import { BoxGeometry, Group, MathUtils, Mesh, Object3D } from 'three';
 
 const numbered = (name: string, number: number) => `${name}_${String(number).padStart(2, '0')}`;
 
@@ -48,7 +48,8 @@ export function madeUpHall(): Group {
   }
   point('Wall_Front', [0, 0, -0.2], { width_m: 16, height_m: 5 });
   point('Wall_End', [0, 0, -68.2], { width_m: 16, height_m: 5 });
-  point('Cam_Outside', [0, 1.7, 18]);
+  // Looking up 5°, as hall.py turns it.
+  point('Cam_Outside', [0, 1.7, 18]).rotation.x = MathUtils.degToRad(5);
   point('Cam_Doors', [0, 1.9, 0]);
   point('Cam_Hall_Start', [0, 1.9, -6]);
   point('Cam_Hall_End', [0, 1.9, -46]);

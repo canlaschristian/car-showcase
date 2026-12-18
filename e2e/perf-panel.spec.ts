@@ -98,4 +98,25 @@ test.describe('the ?perf panel', () => {
       .poll(async () => (await showroom(page))?.place)
       .toEqual({ at: 'hall', position: 0 });
   });
+
+  test('cuts to the point outside, before the doors', async ({ page }) => {
+    const errors = errorsOf(page);
+    await page.goto('/hall?perf&quality=low');
+    await arrival(page);
+
+    await page
+      .getByRole('group', { name: 'Places' })
+      .getByRole('button', { name: 'Outside' })
+      .click();
+
+    await expect
+      .poll(async () => {
+        const state = await showroom(page);
+        return [state?.place, state?.arrived];
+      })
+      .toEqual([{ at: 'entrance' }, true]);
+    // The hall's file has the point outside, so the engine misses nothing.
+    expect((await showroom(page))?.problems).toEqual([]);
+    expect(errors).toEqual([]);
+  });
 });

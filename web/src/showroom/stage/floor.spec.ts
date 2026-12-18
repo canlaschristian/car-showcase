@@ -1,5 +1,6 @@
 import { Box3, LinearMipmapLinearFilter, PerspectiveCamera, Vector3 } from 'three';
-import { Floor } from './floor';
+import { Reflector } from 'three/addons/objects/Reflector.js';
+import { Floor, HallFloor, MatteFloor } from './floor';
 import { HALL, LAMPS, MIRROR_ONLY } from './layers';
 
 // "+ 0" turns the -0 that rounding can give into 0.
@@ -68,6 +69,15 @@ describe('Floor', () => {
     expect(layers(camera.layers.mask)).toEqual([HALL]);
   });
 
+  it('tells which layers its mirror image shows to the visitor of this camera', () => {
+    const floor = new Floor(ground());
+    const camera = new PerspectiveCamera();
+
+    floor.show(camera, [MIRROR_ONLY]);
+
+    expect(floor.mirrors(camera)).toEqual([MIRROR_ONLY]);
+  });
+
   it('leaves tone mapping and colour space to the last pass, like everything else', () => {
     const { fragmentShader } = new Floor(ground()).mesh.material;
 
@@ -85,5 +95,48 @@ describe('Floor', () => {
     floor.dispose();
 
     expect(freed.sort()).toEqual(['material', 'mirror image', 'shape']);
+  });
+});
+
+describe('MatteFloor', () => {
+  it('lies flat under the whole hall, like the polished one', () => {
+    const floor = new MatteFloor(ground());
+    floor.mesh.updateMatrixWorld();
+    const box = new Box3().setFromObject(floor.mesh);
+    const up = new Vector3(0, 0, 1).applyQuaternion(floor.mesh.quaternion);
+
+    expect(round([...box.min.toArray(), ...box.max.toArray()])).toEqual([-8, 0, -68.2, 8, 0, 0]);
+    expect(round(up.toArray())).toEqual([0, 1, 0]);
+    expect(floor.mesh.name).toBe('Floor');
+  });
+
+  it('mirrors nothing, so the scene is not drawn a second time for it', () => {
+    // As the engine sees it: a floor like any other.
+    const floor: HallFloor = new MatteFloor(ground());
+    const camera = new PerspectiveCamera();
+
+    floor.fit(1920, 1080, 0.5);
+    floor.show(camera, [HALL, MIRROR_ONLY]);
+
+    expect(floor.mesh).not.toBeInstanceOf(Reflector);
+    expect(floor.mirrors(camera)).toEqual([]);
+  });
+
+  it('is rough, so that the lamps leave no bright spot in it', () => {
+    const { material } = new MatteFloor(ground()).mesh;
+
+    expect(material.roughness).toBeGreaterThanOrEqual(0.85);
+    expect(material.metalness).toBe(0);
+  });
+
+  it('gives its memory back', () => {
+    const floor = new MatteFloor(ground());
+    const freed: string[] = [];
+    floor.mesh.geometry.addEventListener('dispose', () => freed.push('shape'));
+    floor.mesh.material.addEventListener('dispose', () => freed.push('material'));
+
+    floor.dispose();
+
+    expect(freed.sort()).toEqual(['material', 'shape']);
   });
 });

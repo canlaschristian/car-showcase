@@ -32,9 +32,39 @@ describe('createStageKit', () => {
     expect(createStageKit('medium')).toEqual(createStageKit('high'));
   });
 
-  it('hands out a set of its own each time, so that nobody changes it for the others', () => {
-    createStageKit('high').mirror.shows.push(LAMPS);
+  it('lets the floor that mirrors only the cars show nothing of the room, on High and on Low', () => {
+    expect(createStageKit('high', 'cars')).toEqual({
+      bloom: true,
+      paintedGlow: false,
+      mirror: { share: 0.5, shows: [MIRROR_ONLY] },
+      car: 'hero',
+    });
+    expect(createStageKit('low', 'cars')).toEqual({
+      bloom: false,
+      paintedGlow: true,
+      mirror: { share: 0.25, shows: [MIRROR_ONLY] },
+      car: 'lite',
+    });
+  });
 
-    expect(createStageKit('high').mirror.shows).toEqual([HALL, MIRROR_ONLY]);
+  it('gives a matte floor no mirror image at all, on any level', () => {
+    expect(createStageKit('high', 'matte')).toEqual({
+      bloom: true,
+      paintedGlow: false,
+      mirror: null,
+      car: 'hero',
+    });
+    expect(createStageKit('low', 'matte')).toEqual({
+      bloom: false,
+      paintedGlow: true,
+      mirror: null,
+      car: 'lite',
+    });
+  });
+
+  it('hands out a set of its own each time, so that nobody changes it for the others', () => {
+    createStageKit('high').mirror?.shows.push(LAMPS);
+
+    expect(createStageKit('high').mirror?.shows).toEqual([HALL, MIRROR_ONLY]);
   });
 });
