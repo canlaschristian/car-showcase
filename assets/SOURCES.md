@@ -16,3 +16,55 @@ A car model is listed from the day of its download, after the checks in [section
 - **Made by the author:** the download holds the author's own Blender file, and the page describes how the model was built
 - **NoAI mark:** none on 18 December 2026
 - **Changes:** none yet
+
+## BMW M3 E30 (1986)
+
+- **Page, author:** ["[FREE] BMW M3 E30"](https://sketchfab.com/3d-models/ac3c7013434e403e8faff87948caf422), [Martin Trafas](https://sketchfab.com/TinoD2). The `license.txt` in the download still shows an earlier address of the same profile, `sketchfab.com/Bexxie`
+- **Licence:** [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- **Author's note:** none
+- **Downloaded:** 18 December 2026, screenshots in `assets/source/bmw-m3-1986/` (`page.png`, `page-2.png`)
+- **Files:** two archives in the same folder
+  - `free-bmw-m3-e30.zip`, the author's Blender file with 26 pictures. SHA-256 `cdc4e0475f775487d2965f00d5d3b90bbd57a778c0be87a6660d7b92ae852e79`
+  - `free_bmw_m3_e30.zip`, Sketchfab's glTF version with its `license.txt`. SHA-256 `a427cd6d761619793ba5d2109098454f499f8a0c05404afdfbbfa2510f38e885`
+- **Made by the author:** the download holds the author's own Blender file, and the page links to that file as well
+- **NoAI mark:** none on 18 December 2026
+- **Changes:** none yet
+
+## Mazda RX-7 FD (1992)
+
+- **Page, author:** ["Mazda RX-7"](https://sketchfab.com/3d-models/45cb02e634ed477a9a04bb19813443f2), [wallon](https://sketchfab.com/realwallon)
+- **Licence:** [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- **Author's note:** none
+- **Downloaded:** 18 December 2026, screenshots in `assets/source/mazda-rx7-1992/` (`page.png`, `page-2.png`)
+- **Files:** two archives in the same folder
+  - `mazda-rx-7.zip`, the author's FBX file with 10 pictures. SHA-256 `41995226aaa82ce555b377e7b7b48f2afabf852d218005903f17530658407575`
+  - `mazda_rx-7.zip`, Sketchfab's glTF version with its `license.txt`. SHA-256 `cb947091a70fb82f3a1ad3958a77208a5a5ab03263ba66e52d5a5470711591ce`
+- **Made by the author:** the page says that the author modelled the car in Blender for practice and textured parts of it in Substance Painter
+- **NoAI mark:** none on 18 December 2026
+- **Changes:** none yet
+
+## Audi R8 (2015)
+
+- **Page, author:** ["Audi R8"](https://sketchfab.com/3d-models/e17e438f076f4427a58d93aa779edaed), [wallon](https://sketchfab.com/realwallon)
+- **Licence:** [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- **Author's note:** the page says that credit is not required. This project gives it anyway
+- **Downloaded:** 18 December 2026, screenshots in `assets/source/audi-r8-2015/` (`page.png`, `page-2.png`)
+- **Files:** two archives in the same folder
+  - `audi-r8.zip`, the author's FBX file with 16 pictures. SHA-256 `1dc1a7b5402eb096e6dc82e27fe22ec3139c207f68ff67dd8ed43f1b02202eec`
+  - `audi_r8.zip`, Sketchfab's glTF version with its `license.txt`. SHA-256 `5f3917a137ce31ea97bd1a50944dfa4b9d754215802a7167ce6307e199ac21b6`
+- **Made by the author:** the page describes the model as the author's own project, and the file names a part "custom hood"
+- **NoAI mark:** none on 18 December 2026
+- **Changes:** none yet
+
+## Lancia Delta HF Integrale Evo 2 (1993)
+
+- **Page, author:** ["FREE Lancia Delta HF Integrale evo 2"](https://sketchfab.com/3d-models/85614131e0dc4613a948472aaa935fc7), [TARANTULA](https://sketchfab.com/begemot.988888)
+- **Licence:** [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- **Author's note:** the model holds hidden hints at the author's next car
+- **Downloaded:** 18 December 2026, screenshots in `assets/source/lancia-delta-integrale-1993/` (`page.png`, `page-2.png`)
+- **Files:** two archives in the same folder
+  - `free-lancia-delta-hf-integrale-evo-2.zip`, the author's FBX file with its pictures, packed in a second archive inside. SHA-256 `2bdb89c1f166c40796f4d5b209753a04eb94fe2601f02bc0dccf5f444920568d`
+  - `free_lancia_delta_hf_integrale_evo_2.zip`, Sketchfab's glTF version with its `license.txt`. Its data file is called `ene.bin`, and `scene.gltf` asks for exactly that name, so do not rename it. SHA-256 `9aafb45081dc88d8a443a633a9fc8e92c092ea7815a44b685f8a7da17a10dcae`
+- **Made by the author:** the page says that the car was modelled in Blender 3.1.2 and textured in Substance Painter and Photoshop
+- **NoAI mark:** none on 18 December 2026
+- **Changes:** none yet
