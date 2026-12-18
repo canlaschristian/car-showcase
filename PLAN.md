@@ -1000,7 +1000,7 @@ WebGPU is left out because Three.js' `Reflector` and the `postprocessing` librar
 | # | Milestone | Hours | Really spent | Total | Ends in week at 5 h | at 10 h | at 15 h |
 |---|---|---|---|---|---|---|---|
 | 1 | A page, an API and a database online | 18 | not noted yet | 18 | 4 | 2 | 2 |
-| 2 | The catalogue | 19 | | 37 | 8 | 4 | 3 |
+| 2 | The catalogue | 19 | about 15 | 37 | 8 | 4 | 3 |
 | 3 | The hall | 27 | | 64 | 13 | 7 | 5 |
 | 4 | The first real car in its bay | 25 | | 89 | 18 | 9 | 6 |
 | 5 | Camera and navigation | 20 | | 109 | 22 | 11 | 8 |
