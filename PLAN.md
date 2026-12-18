@@ -1268,7 +1268,7 @@ Read the [Three.js manual](https://threejs.org/manual/) first: Fundamentals, Sce
 - [ ] Build `/?bench`. **You:** run it on all three devices before anything is changed.
 - [ ] Add the Medium level, the starting choice, the step-down rule and the menu.
 - [ ] Compare WebP and KTX2 on the phone: memory, and stutter when a car loads. Keep the better one.
-- [ ] Build the phone layout: the panel becomes a sheet from below, dragging turns the car, and the page does not scroll along. Check upright and sideways.
+- [ ] Build the phone layout: the panel becomes a sheet from below, dragging turns the car, and the page does not scroll along. The footer shrinks to one line with a link to the Credits page, because on an upright iPhone 14 it covers a third of the hall. Check upright and sideways.
 - [ ] Survive a lost graphics context, which phones do under memory pressure: restore at a lower level, or explain and offer a reload.
 - [ ] Without WebGL 2, show one still picture per car with the full panel, prices and specifications. Take the pictures in the app itself (three-quarter view, default paint), and say on the page that they do not follow the choices.
 - [ ] Give the canvas a text description that follows the visitor. **You:** check with a screen reader (NVDA is free), at 200% zoom and with reduced motion.
