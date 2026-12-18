@@ -5,7 +5,7 @@ Project plan and step-by-step build plan, written 17 December 2026.
 
 Longhall (a working name: check that it is free before you buy a domain) is a dark hall you travel through in the browser. Five real cars stand in their own bays, each in front of a glowing wall with its name in huge letters. You stop at one, change its paint, wheels and lights, watch the price follow, and share the result with a link. Cars, options and prices come from an ASP.NET Core API with SQL Server.
 
-The look follows [Bayline](https://github.com/alagappan567/bayline-showcase), the site in the reference video. Its repository has no licence, so this project borrows ideas and techniques, never its code, text, name or pictures, and credits it on the About page. From milestone 4 on, the room is simpler than the video's hall: you choose it from generated designs, and its floor no longer mirrors the lights.
+The look follows [Bayline](https://github.com/alagappan567/bayline-showcase), the site in the reference video. Its repository has no licence, so this project borrows ideas and techniques, never its code, text, name or pictures, and credits it on the About page. From milestone 4 on, the hall is your own design instead, made from scratch and chosen from generated designs: its room, floor, walls and front.
 
 | Section | Read it for |
 |---|---|
@@ -58,7 +58,7 @@ Copy these into `CLAUDE.md` in milestone 1.
 
 | | In the MVP | After launch |
 |---|---|---|
-| From the video | Exterior, blade opening, strips switching on, hall with dial, bays that open, light wall that follows the paint (or White, or Stripes), view buttons, previous and next car | Cars driving in during the opening |
+| From the video | Exterior, opening, lights switching on, hall with dial, bays that open, light wall that follows the paint (or White, or Stripes), view buttons, previous and next car. From milestone 4 on, the hall and its exterior are your own design, and its brief decides whether the blades, the light walls and the dial stay | Cars driving in during the opening |
 | From the brief | Finish, rims, caliper colour, tail lights, accent light, live price, save and share, catalogue from the API, Credits page, phone layout, lower quality level | Accounts, admin page, compare two builds, PNG export, doors and interior, day/night, AR |
 
 ### 1.3 Assumptions
@@ -988,7 +988,7 @@ One file each in `docs/adr/`, half a page: context, decision, alternatives, cons
 | 9 | Mirrored floor with distance blur | 3 |
 | 10 | 3D tested through state, not screenshots | 3 |
 | 11 | Own model script instead of `gltf-transform optimize`; Meshopt and WebP | 3 |
-| 12 | A simpler room, and a floor that mirrors no lights | 4 |
+| 12 | A hall of your own, and a floor that mirrors no lights | 4 |
 | 13 | Cars lit by the hall, not by an HDRI | 5 |
 | 14 | Real cars: licence and brand rules | 5 |
 | 15 | The address decides where the visitor is | 6 |
@@ -1008,14 +1008,14 @@ WebGPU is left out because Three.js' `Reflector` and the `postprocessing` librar
 | 1 | A page, an API and a database online | 18 | about 8 | 18 | 4 | 2 | 2 |
 | 2 | The catalogue | 19 | about 15 | 37 | 8 | 4 | 3 |
 | 3 | The hall | 27 | | 64 | 13 | 7 | 5 |
-| 4 | A simpler room | 14 | | 78 | 16 | 8 | 6 |
-| 5 | The first real car in its bay | 25 | | 103 | 21 | 11 | 7 |
-| 6 | Camera and navigation | 20 | | 123 | 25 | 13 | 9 |
-| 7 | The configurator | 26 | | 149 | 30 | 15 | 10 |
-| 8 | Save and share | 14 | | 163 | 33 | 17 | 11 |
-| 9 | All five cars and the opening | 31 | | 194 | 39 | 20 | 13 |
-| 10 | Speed, phones, accessibility | 22 | | 216 | 44 | 22 | 15 |
-| 11 | Launch | 14 | | 230 | 46 | 23 | 16 |
+| 4 | A hall of your own | 16 | | 80 | 16 | 8 | 6 |
+| 5 | The first real car in its bay | 25 | | 105 | 21 | 11 | 7 |
+| 6 | Camera and navigation | 20 | | 125 | 25 | 13 | 9 |
+| 7 | The configurator | 26 | | 151 | 31 | 16 | 11 |
+| 8 | Save and share | 14 | | 165 | 33 | 17 | 11 |
+| 9 | All five cars and the opening | 31 | | 196 | 40 | 20 | 14 |
+| 10 | Speed, phones, accessibility | 22 | | 218 | 44 | 22 | 15 |
+| 11 | Launch | 14 | | 232 | 47 | 24 | 16 |
 
 These are your hours: deciding, reviewing, accounts, Blender, testing on devices. The time Claude Code needs to write the code is small next to them and is not counted. They are estimates, so compare them with the hours you really spent after milestones 2 and 5, and adjust the rest.
 
@@ -1115,7 +1115,7 @@ Read the [Three.js manual](https://threejs.org/manual/) first: Fundamentals, Sce
 
 **Accepted when**
 
-- Next to three frames of the video, the strips, the floor and the depth look alike. Keep those frames out of the repository.
+- Next to three frames of the video, the strips and the depth look alike, the floor and the walls do not. You chose not to copy the video's hall: milestone 4 designs your own from scratch, its front included. Keep those frames out of the repository.
 - Only light sources glow.
 - The desktop holds 60 frames a second. Phone numbers are written down, whatever they are. The laptop was skipped, because none was at hand.
 - Switching ten times between High and Low leaves `renderer.info.memory` where it started.
@@ -1124,34 +1124,34 @@ Read the [Three.js manual](https://threejs.org/manual/) first: Fundamentals, Sce
 
 **Deployed:** the hall with a stand-in car.
 
-### Milestone 4: A simpler room
+### Milestone 4: A hall of your own
 
-**Goal:** the hall becomes a simpler room that you choose from generated designs, and its floor no longer mirrors the lights.
+**Goal:** a hall of your own replaces the one after the video. It is designed from scratch and chosen from generated designs, and its floor no longer mirrors the lights.
 
-Milestone 3 built the hall of the video, and its tag `m3` keeps it. This milestone changes only the room and the floor. The doors, the bays on both sides, the walk, and the light walls, blades and dial of the later milestones stay.
+Milestone 3 built a hall after the video, and its tag `m3` keeps it. This milestone copies nothing from the video's hall: not its room, floor, walls or front. What the engine needs stays: a place for each car, a way in, and a walk past the cars.
 
 **Tasks**
 
-- [ ] **You:** write the brief with Claude: what "simpler" means to you, what stays, and three or four directions to try, for example a flat ceiling with rows of light panels, or a dark studio with soft lights above each car. Photos of real showrooms help; keep them out of the repository.
-- [ ] Teach `hall.py` to build a hall from a design: a set of numbers and shapes. Build one hall for each direction into a folder that git ignores. Each keeps the names of [section 3.3](#33-names) that the engine looks for, so every one works without changes to the engine.
-- [ ] Show any of them with the stand-in car at `/hall?design=<name>` on your machine, with two floors: `&floor=matte` mirrors nothing, `&floor=cars` mirrors only the cars. Put pictures of all of them, from the same three places, side by side on one page.
-- [ ] **You:** walk through the halls on High and Low, and pick one hall and one floor. Or say what to change, and get one more round.
+- [ ] **You:** write the brief with Claude: how the hall and its front should feel, which materials and lights, and three or four directions to try. Decide too whether the light walls, the blades and the dial of the later milestones stay. Photos of real showrooms help; keep them out of the repository.
+- [ ] Teach `hall.py` to build a hall from a design: a set of numbers and shapes, the front included. Build one hall for each direction into a folder that git ignores. Each uses the names of [section 3.3](#33-names) for the parts it has, and the engine learns any new kind of part first.
+- [ ] Show any of them with the stand-in car at `/hall?design=<name>` on your machine, from inside and from in front, with two floors: `&floor=matte` mirrors nothing, `&floor=cars` mirrors only the cars. Put pictures of all of them, from the same places, side by side on one page.
+- [ ] **You:** walk through the halls on High and Low, look at each from in front, and pick one hall and one floor. Or say what to change, and get one more round.
 - [ ] Build the chosen design as `hall/v2`; `hall/v1` stays for one more release. Then remove `?design`, `&floor` and the halls that were not chosen.
 - [ ] Build the chosen floor. A matte floor gets a soft shadow under each car, or the car seems to float. A glossy floor leaves the room and the lamps out of its mirror image.
-- [ ] Make the environment map ([section 2.4](#24-the-3d-engine)) and the painted glow of Low from the lights of the new room.
-- [ ] Write ADR 12 on the simpler room and the floor. If the mirror goes, ADR 12 replaces ADR 9. Adjust the tasks of milestones 5 to 9 that assume the arches and the strips, above all the opening in milestone 9.
+- [ ] Make the environment map ([section 2.4](#24-the-3d-engine)) and the painted glow of Low from the lights of the new hall.
+- [ ] Write ADR 12 on the hall and its floor. If the mirror goes, ADR 12 replaces ADR 9. Rewrite the tasks of milestones 5 to 9 that assume the video's hall, above all the front and the opening in milestone 9. If the brief drops the light walls, the blades or the dial, that includes their rows in the database and the hours of those milestones.
 
 **Accepted when**
 
-- The room on the live site looks like the design you picked.
+- The hall on the live site looks like the design you picked. Visitors see its front from milestone 9 on, when the opening starts outside.
 - No light shows in the floor, and the cars still mirror the lights.
 - Only light sources glow.
 - The desktop holds 60 frames a second. Desktop and phone numbers are written down next to those of milestone 3.
 - Switching ten times between High and Low leaves `renderer.info.memory` where it started.
 
-**Tests:** the new hall file has every name the engine looks for; the floor shows no part of the room; the browser tests of milestone 3 pass in the new room.
+**Tests:** the new hall file has every name the engine looks for; the floor shows no part of the room; the browser tests of milestone 3 pass in the new hall.
 
-**Deployed:** the simpler room with the stand-in car.
+**Deployed:** your own hall with the stand-in car.
 
 ### Milestone 5: The first real car in its bay
 
@@ -1267,7 +1267,7 @@ Milestone 3 built the hall of the video, and its tag `m3` keeps it. This milesto
 
 ### Milestone 9: All five cars and the opening
 
-**Goal:** the full hall, and the entrance from the video.
+**Goal:** the full hall, and its entrance as designed in milestone 4.
 
 **Tasks**
 
