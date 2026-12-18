@@ -24,7 +24,7 @@ dotnet run --project api/src/Showroom.Api
 npm start --prefix web
 ```
 
-The first one creates or updates the database `Longhall` and ends. The API then runs on <http://localhost:5080> and the page on <http://localhost:4200>, which forwards `/api` to the API.
+The first one creates or updates the database `Longhall`, makes its rows equal to the seed files and ends. The API then runs on <http://localhost:5080> and describes itself at `/api/docs`. The page runs on <http://localhost:4200> and forwards `/api` to the API. It starts with the list of cars, and `/cars/<slug>/configure` is the page of one car.
 
 Some files are made by a program. Make them again after such a change:
 
@@ -45,15 +45,17 @@ GitHub runs all of them on every push. Look at the result each time (`gh run lis
 
 ## Deploy it
 
-- **A push to `main` deploys**, without a manual step and in about 4 minutes. So ask before every merge into `main`. The site is <https://longhall.canlaschristian.workers.dev>.
+- **A push to `main` deploys**, without a manual step and in about 4 minutes, or 6 when the database changes. So ask before every merge into `main`. The site is <https://longhall.canlaschristian.workers.dev>.
 - **Wait for a version:** `node web/tools/check-live.mjs https://longhall.canlaschristian.workers.dev (git rev-parse main) --seconds 600` ends when the page and the API of that commit are live.
-- **The database online changes only** when a file in `Data/Migrations` or `Data/Seed` of the API has changed. A seed file in another folder would never get there.
-- **It sleeps** after 15 quiet minutes, although Azure shows 60, and needs about a minute to wake up. Every call of `/api/v1/status` wakes it, and each time uses about 1% of the month's free amount. `/api/openapi/v1.json` wakes only the API.
+- **The database online changes only** when a file in `Data/Migrations` or `Data/Seed` of the API has changed. A seed file in another folder would never get there. Before such a merge, [rehearse it](docs/runbook.md#rehearse-a-change-of-the-database) and show what it will do.
+- **It sleeps** after 15 quiet minutes, although Azure shows 60, and needs about a minute to wake up. Each waking uses about 1% of the month's free amount. Every call of `/api/v1/status` wakes it. A call of `/api/v1/showroom`, `/api/v1/cars/<slug>` or `/api/v1/credits` wakes it only when the API has no copy of the answer: it keeps one for 10 minutes, and loses them all when it falls asleep itself. The list of cars asks the API nothing, and `/api/docs` and `/api/openapi/v1.json` wake only the API.
 - **Azure stores no logs**, because that would cost money. While the API is awake, and for a few minutes after the last call, `az containerapp logs show --name longhall-api --resource-group longhall --tail 100` shows what it wrote.
-- **By hand:** going back, looking into the database online, renewing the token and setting everything up again are in [docs/runbook.md](docs/runbook.md).
+- **By hand:** going back, looking into the database online, rehearsing a change of the database, renewing the token and setting everything up again are in [docs/runbook.md](docs/runbook.md).
 
 ## Good to know
 
+- **The cars** are in `api/src/Showroom.Api/Data/Seed/`: one file for each car in `cars/`, and `bays.json`, `option-groups.json` and `credits.json`. A new paint or price is a change there, and no code.
+- **The five models** are downloaded, but not prepared for the hall. Each `assets/source/<slug>/` holds the original and the glTF version, with two pictures of the page on the day of the download. This folder is outside git and exists only on this computer. `assets/SOURCES.md` lists the files and what to watch out for.
 - **Versions** are fixed in `global.json` (.NET SDK), `.nvmrc` (Node.js) and the lock files. The reasons are in [section 2.1 of the plan](PLAN.md#21-the-whole-system).
 - **Decisions** are in `docs/adr/`, one short file each. A new one starts from `docs/adr/template.md`.
 - **Commits** use the GitHub noreply address of their author, because the history is public. Check `git config user.email` before the first commit in a new clone.
