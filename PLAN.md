@@ -1,7 +1,7 @@
 # Longhall: a 3D car showroom in the browser
 
 Project plan and step-by-step build plan, written 17 December 2026.
-**Status:** [milestone 1](#milestone-1-a-page-an-api-and-a-database-online) is built and online. One check is still open there: that Azure shows a cost of $0. Next: [milestone 2](#milestone-2-the-catalogue).
+**Status:** [milestone 1](#milestone-1-a-page-an-api-and-a-database-online) and [milestone 2](#milestone-2-the-catalogue) are built and online. One check is still open in milestone 1: that Azure shows a cost of $0. Next: [milestone 3](#milestone-3-the-hall).
 
 Longhall (a working name: check that it is free before you buy a domain) is a dark hall you travel through in the browser. Five real cars stand in their own bays, each in front of a glowing wall with its name in huge letters. You stop at one, change its paint, wheels and lights, watch the price follow, and share the result with a link. Cars, options and prices come from an ASP.NET Core API with SQL Server.
 
@@ -1062,23 +1062,23 @@ Open the live site on your phone at the end of every milestone from 3 on.
 
 **Tasks**
 
-- [ ] Add the entities and mappings from [section 2.8](#28-database), all but `Builds` and `BuildOptions`, which follow in milestone 7. Compare the generated migration with [Appendix A](#appendix-a-tested-database-schema).
-- [ ] **You:** run the checks of [section 3.2](#32-check-a-model-before-you-download-it) on all five models, download them now and add them to `SOURCES.md`, because models disappear from the web. Find out which R8 the Audi is (year, version, power) and correct its row. Replace a car that fails.
-- [ ] Write the seed files: all bays, groups, options, effects and credits, and the five cars with their figures, views and option prices. The other four cars start with the Porsche's prices. On the BMW, `rims-turbo` takes the place of `rims-mesh` at the same price. Set `IsHeadline` on the four figures of the info card: power, 0 to 100 km/h, top speed and weight. Publish all five for now, because the page is only a list.
-- [ ] **You:** check every figure against its source.
-- [ ] Write the seed loader described in [section 2.8](#28-database).
-- [ ] Build the three read endpoints with output caching and an ETag.
-- [ ] Write `PriceCalculator` and `shared/price-cases.json`. First case: Porsche with `paint-lagoon-blue`, `finish-metallic`, `rims-mesh` and `caliper-red` costs 151,700.
-- [ ] Write the OpenAPI file during the build, generate the TypeScript client, and fail CI when they differ.
-- [ ] Publish an API reference page with Scalar at `/api/docs`.
-- [ ] Write `web/tools/make-catalogue.mjs`. It asks a running API for the first three endpoints and saves the answers as `web/public/catalogue/catalogue.json`. CI runs it before the web build. Run it on your machine after every change to the seed files, because this file stays out of git: add its folder to `.gitignore`.
-- [ ] Build `CatalogueRepository` and `CatalogueStore`, and a plain page: the list of cars from the file, and the options and figures of one car from the API. The list asks the API nothing. The page of one car is `/cars/:slug/configure`, so that only configuring wakes the database. It says when API and database are waking up.
+- [x] Add the entities and mappings from [section 2.8](#28-database), all but `Builds` and `BuildOptions`, which follow in milestone 7. Compare the generated migration with [Appendix A](#appendix-a-tested-database-schema).
+- [x] **You:** run the checks of [section 3.2](#32-check-a-model-before-you-download-it) on all five models, download them now and add them to `SOURCES.md`, because models disappear from the web. Find out which R8 the Audi is (year, version, power) and correct its row. Replace a car that fails.
+- [x] Write the seed files: all bays, groups, options, effects and credits, and the five cars with their figures, views and option prices. The other four cars start with the Porsche's prices. On the BMW, `rims-turbo` takes the place of `rims-mesh` at the same price. Set `IsHeadline` on the four figures of the info card: power, 0 to 100 km/h, top speed and weight. Publish all five for now, because the page is only a list.
+- [x] **You:** check every figure against its source.
+- [x] Write the seed loader described in [section 2.8](#28-database).
+- [x] Build the three read endpoints with output caching and an ETag.
+- [x] Write `PriceCalculator` and `shared/price-cases.json`. First case: Porsche with `paint-lagoon-blue`, `finish-metallic`, `rims-mesh` and `caliper-red` costs 151,700.
+- [x] Write the OpenAPI file during the build, generate the TypeScript client, and fail CI when they differ.
+- [x] Publish an API reference page with Scalar at `/api/docs`.
+- [x] Write `web/tools/make-catalogue.mjs`. It asks a running API for the first three endpoints and saves the answers as `web/public/catalogue/catalogue.json`. CI runs it before the web build. Run it on your machine after every change to the seed files, because this file stays out of git: add its folder to `.gitignore`.
+- [x] Build `CatalogueRepository` and `CatalogueStore`, and a plain page: the list of cars from the file, and the options and figures of one car from the API. The list asks the API nothing. The page of one car is `/cars/:slug/configure`, so that only configuring wakes the database. It says when API and database are waking up.
 
 **Accepted when**
 
-- A paint added to the seed file shows up in the API without a code change.
-- With the API stopped, the page still lists the cars.
-- A warm `GET /api/v1/showroom` takes less than 100 ms on your own machine. A second request with the ETag answers 304.
+- [x] A paint added to the seed file shows up in the API without a code change. *A test adds a paint only to the seed files and finds it in the API, on every push. Tried by hand too, with one built program before and after.*
+- [x] With the API stopped, the page still lists the cars. *Checked online with every call of the API cut off: all five cars are listed, and the list asks the API nothing. The browser tests check both on every push.*
+- [x] A warm `GET /api/v1/showroom` takes less than 100 ms on your own machine. A second request with the ETag answers 304. *Measured: a median of 0.4 ms over 200 calls, and 6.6 ms for the slowest of 400. With the ETag the answer is 304, on this machine and online.*
 
 **Tests:** nine of the 13 bad writes in [Appendix A](#appendix-a-tested-database-schema) are refused (the four about builds follow in milestone 7), and so are the four about effects that were added there; all options in a group change the same settings, and no two groups change the same setting of the same target; an older seed set followed by the current one leaves the same rows as the current one alone; each car has exactly one default per group and all five views; every specification has a source; prices are whole dollars; all price cases; nothing in `Pricing/` uses EF Core or web types.
 
