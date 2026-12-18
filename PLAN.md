@@ -108,7 +108,7 @@ All five models were marked CC Attribution 4.0 and downloadable in December 2026
 | 1 | Porsche 911 Turbo 3.0 (1975) | [Lionsharp Studios](https://sketchfab.com/3d-models/8568d9d14a994b9cae59499f0dbed21e) | 241,000 | Describes the modelling work and how to credit it | The page says that the design of the car belongs to Porsche AG. Repeat that in the credit |
 | 2 | BMW M3 E30 (1986) | [Martin Trafas](https://sketchfab.com/3d-models/ac3c7013434e403e8faff87948caf422) | 117,000 | Offers the original .blend file | |
 | 3 | Mazda RX-7 FD (1992) | [wallon](https://sketchfab.com/3d-models/45cb02e634ed477a9a04bb19813443f2) | 361,000 | Describes it as modelling practice in Blender and Substance Painter | A "NoAI" mark. None was visible on 17 December 2026; look again |
-| 4 | Audi R8 V10, second generation | [wallon](https://sketchfab.com/3d-models/e17e438f076f4427a58d93aa779edaed) | 447,000 | Describes the work and invites any use | The same. Its exact year and version are still open |
+| 4 | Audi R8 V10 (2015) | [wallon](https://sketchfab.com/3d-models/e17e438f076f4427a58d93aa779edaed) | 447,000 | Describes the work and invites any use | The same. The page names no year or version. The model is a modified second-generation car without the fixed wing of the V10 plus, so the figures are those of the V10 |
 | 5 | Lancia Delta HF Integrale Evo 2 (1993) | [TARANTULA](https://sketchfab.com/3d-models/85614131e0dc4613a948472aaa935fc7) | 150,000 | Modelled in Blender, textured in Substance, changes allowed with credit | The author mentions hidden hints at another car in the model. Remove them |
 
 Substitutes if one fails the checks: [Ford Mustang Shelby GT500](https://sketchfab.com/3d-models/0eaa7a16796540f29461ddae05ecdeb3) or [Lotus Elise](https://sketchfab.com/3d-models/75e9045ac1af4cdbb69318108c81edfd).
@@ -117,15 +117,15 @@ Until the first real car is ready, the hall uses the [Khronos Car Concept](https
 
 **Figures for the specification lists.** Sources disagree slightly on weight and torque, so check each figure again before you publish it and store the link in `CarSpecs.SourceUrl`.
 
-| | Porsche | BMW | Mazda | Audi (V10 plus, 2015) | Lancia |
+| | Porsche | BMW | Mazda | Audi (V10, 2015) | Lancia |
 |---|---|---|---|---|---|
 | Engine | 3.0 flat six, turbo | 2.3 inline four | 1.3 twin rotor, twin turbo | 5.2 V10 | 2.0 inline four, turbo |
-| Power | 260 PS | 200 PS (195 with catalytic converter) | 240 PS (Europe) | 610 PS | 215 PS |
-| Torque | 343 Nm | 240 Nm | 294 Nm | 560 Nm | 308 to 314 Nm |
-| 0 to 100 km/h | 5.5 s | 6.7 s | 5.3 s | 3.2 s | 5.7 s |
-| Top speed | 250 km/h | 235 km/h | 250 km/h | 330 km/h | 220 km/h |
-| Weight | 1,140 to 1,195 kg | 1,165 to 1,200 kg | 1,280 to 1,300 kg | 1,555 to 1,655 kg | 1,340 to 1,357 kg |
-| Sources | [1](https://www.auto-data.net/en/porsche-911-coupe-type-930-3.0-turbo-260hp-6649), [2](https://www.porsche.com/germany/accessoriesandservice/classic/models/911-g/911-turbo/) | [1](https://auto-data.net/en/bmw-m3-coupe-e30-2.3-200hp-30376), [2](https://www.bmw-m.com/en/topics/magazine-article-pool/bmw-m3-e30-portraet.html) | [1](https://www.auto-data.net/en/mazda-rx-7-iii-fd-wankel-twin-turbo-239hp-11127), [2](https://www.auto-motor-und-sport.de/test/mazda-rx-7-1992/technische-daten/), [3](https://www.encycarpedia.com/us/mazda/92-rx-7-coupe) | [1](https://auto-data.net/en/audi-r8-ii-coupe-4s-5.2-fsi-v10-plus-610hp-quattro-s-tronic-21871), [2](https://www.auto-motor-und-sport.de/test/audi-r8-v10-plus-nordschleife-hockenheim/technische-daten/) | [1](https://auto-data.net/en/lancia-delta-i-831-facelift-1991-hf-integrale-evo-2.0-16v-215hp-4wd-5072), [2](https://zeperfs.com/fiche881-lancia-delta-hf-integrale-evo-2.htm) |
+| Power | 260 PS | 200 PS (195 with catalytic converter) | 240 PS (Europe) | 540 PS | 215 PS |
+| Torque | 343 Nm | 240 Nm | 294 Nm | 540 Nm | 308 to 314 Nm |
+| 0 to 100 km/h | 5.5 s | 6.7 s | 5.3 s | 3.5 s | 5.7 s |
+| Top speed | 250 km/h | 235 km/h | 250 km/h | 320 to 323 km/h | 220 km/h |
+| Weight | 1,140 to 1,195 kg | 1,165 to 1,200 kg | 1,280 to 1,300 kg | 1,595 to 1,715 kg | 1,340 to 1,357 kg |
+| Sources | [1](https://www.auto-data.net/en/porsche-911-coupe-type-930-3.0-turbo-260hp-6649), [2](https://www.porsche.com/germany/accessoriesandservice/classic/models/911-g/911-turbo/) | [1](https://auto-data.net/en/bmw-m3-coupe-e30-2.3-200hp-30376), [2](https://www.bmw-m.com/en/topics/magazine-article-pool/bmw-m3-e30-portraet.html) | [1](https://www.auto-data.net/en/mazda-rx-7-iii-fd-wankel-twin-turbo-239hp-11127), [2](https://www.auto-motor-und-sport.de/test/mazda-rx-7-1992/technische-daten/), [3](https://www.encycarpedia.com/us/mazda/92-rx-7-coupe) | [1](https://www.auto-data.net/en/audi-r8-ii-coupe-4s-5.2-fsi-v10-540hp-quattro-s-tronic-21870), [2](https://www.km77.com/coches/audi/r8/2015/coupe/estandar/r8-coupe-52-fsi-v10-540-cv/datos), [3](https://gtspirit.com/2015/02/26/official-2016-audi-r8/) | [1](https://auto-data.net/en/lancia-delta-i-831-facelift-1991-hf-integrale-evo-2.0-16v-215hp-4wd-5072), [2](https://zeperfs.com/fiche881-lancia-delta-hf-integrale-evo-2.htm) |
 
 ### 1.7 What was tested while writing this plan
 

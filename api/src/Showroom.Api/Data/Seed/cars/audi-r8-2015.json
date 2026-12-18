@@ -2,7 +2,7 @@
   "slug": "audi-r8-2015",
   "make": "Audi",
   "model": "R8",
-  "variant": "V10 plus",
+  "variant": "V10",
   "year": 2015,
   "wallText": "R8",
   "blurb": "Ten cylinders and no turbocharger, right behind the seats, with power going to all four wheels. A supercar that you could drive to work every day.",
@@ -11,12 +11,12 @@
   "assetFolder": "audi-r8-2015/v1",
   "isPublished": true,
   "specs": [
-    { "key": "engine", "label": "Engine", "text": "5.2 V10", "sourceUrl": "https://auto-data.net/en/audi-r8-ii-coupe-4s-5.2-fsi-v10-plus-610hp-quattro-s-tronic-21871" },
-    { "key": "power", "label": "Power", "number": 610, "unit": "PS", "isHeadline": true, "sourceUrl": "https://auto-data.net/en/audi-r8-ii-coupe-4s-5.2-fsi-v10-plus-610hp-quattro-s-tronic-21871" },
-    { "key": "torque", "label": "Torque", "number": 560, "unit": "Nm", "sourceUrl": "https://auto-data.net/en/audi-r8-ii-coupe-4s-5.2-fsi-v10-plus-610hp-quattro-s-tronic-21871" },
-    { "key": "zero-to-100", "label": "0 to 100 km/h", "number": 3.2, "unit": "s", "isHeadline": true, "sourceUrl": "https://auto-data.net/en/audi-r8-ii-coupe-4s-5.2-fsi-v10-plus-610hp-quattro-s-tronic-21871" },
-    { "key": "top-speed", "label": "Top speed", "number": 330, "unit": "km/h", "isHeadline": true, "sourceUrl": "https://auto-data.net/en/audi-r8-ii-coupe-4s-5.2-fsi-v10-plus-610hp-quattro-s-tronic-21871" },
-    { "key": "weight", "label": "Weight", "number": 1555, "unit": "kg", "isHeadline": true, "sourceUrl": "https://auto-data.net/en/audi-r8-ii-coupe-4s-5.2-fsi-v10-plus-610hp-quattro-s-tronic-21871" }
+    { "key": "engine", "label": "Engine", "text": "5.2 V10", "sourceUrl": "https://www.auto-data.net/en/audi-r8-ii-coupe-4s-5.2-fsi-v10-540hp-quattro-s-tronic-21870" },
+    { "key": "power", "label": "Power", "number": 540, "unit": "PS", "isHeadline": true, "sourceUrl": "https://www.auto-data.net/en/audi-r8-ii-coupe-4s-5.2-fsi-v10-540hp-quattro-s-tronic-21870" },
+    { "key": "torque", "label": "Torque", "number": 540, "unit": "Nm", "sourceUrl": "https://www.auto-data.net/en/audi-r8-ii-coupe-4s-5.2-fsi-v10-540hp-quattro-s-tronic-21870" },
+    { "key": "zero-to-100", "label": "0 to 100 km/h", "number": 3.5, "unit": "s", "isHeadline": true, "sourceUrl": "https://www.auto-data.net/en/audi-r8-ii-coupe-4s-5.2-fsi-v10-540hp-quattro-s-tronic-21870" },
+    { "key": "top-speed", "label": "Top speed", "number": 320, "unit": "km/h", "isHeadline": true, "sourceUrl": "https://www.auto-data.net/en/audi-r8-ii-coupe-4s-5.2-fsi-v10-540hp-quattro-s-tronic-21870" },
+    { "key": "weight", "label": "Weight", "number": 1595, "unit": "kg", "isHeadline": true, "sourceUrl": "https://www.auto-data.net/en/audi-r8-ii-coupe-4s-5.2-fsi-v10-540hp-quattro-s-tronic-21870" }
   ],
   "views": [
     { "code": "three-quarter", "label": "Three-quarter", "azimuthDeg": 34, "elevationDeg": 5, "distanceM": 7.4, "targetHeightM": 1, "fovDeg": 42 },

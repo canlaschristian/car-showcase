@@ -43,7 +43,7 @@ A car model is listed from the day of its download, after the checks in [section
 - **NoAI mark:** none on 18 December 2026
 - **Changes:** none yet
 
-## Audi R8 (2015)
+## Audi R8 V10 (2015)
 
 - **Page, author:** ["Audi R8"](https://sketchfab.com/3d-models/e17e438f076f4427a58d93aa779edaed), [wallon](https://sketchfab.com/realwallon)
 - **Licence:** [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
