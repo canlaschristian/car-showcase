@@ -45,7 +45,17 @@ Made by `assets/pipeline/build-car.mjs`. The budgets are those of section 3.6.
 | 2026-12-18 | `f7955b1` | Desktop, AMD Radeon RX 9060 XT, Brave 159 | 1920 × 1080, 180 Hz | High | Front | 5.6 / 5.7 ms | 2.7 ms | 84 | 190,355 |
 | 2026-12-18 | `f7955b1` | Desktop, AMD Radeon RX 9060 XT, Brave 159 | 1920 × 1080, 180 Hz | Low | Doorway | 5.6 / 5.7 ms | 2.2 ms | 52 | 87,791 |
 | 2026-12-18 | `f7955b1` | Desktop, AMD Radeon RX 9060 XT, Brave 159 | 1920 × 1080, 180 Hz | Low | Front | 5.6 / 5.7 ms | 2.3 ms | 51 | 87,789 |
+| 2026-12-18 | `f7955b1` | iPhone 14, Brave, Low Power Mode on | Upright, 60 Hz | High | Doorway | 33.0 / 35.0 ms | | 75 | 164,221 |
+| 2026-12-18 | `f7955b1` | iPhone 14, Brave, Low Power Mode on | Upright, 60 Hz | High | Front | 33.0 / 36.0 ms | | 81 | 188,715 |
+| 2026-12-18 | `f7955b1` | iPhone 14, Brave, Low Power Mode on | Upright, 60 Hz | Low | Doorway | 33.0 / 34.0 ms | | 41 | 73,280 |
+| 2026-12-18 | `f7955b1` | iPhone 14, Brave, Low Power Mode on | Upright, 60 Hz | Low | Front | 33.0 / 35.0 ms | | 49 | 86,914 |
+| 2026-12-18 | `f7955b1` | iPhone 14, Brave, Low Power Mode off | Upright, 60 Hz | High | Doorway | 33.0 / 38.0 ms | | 75 | 164,221 |
+| 2026-12-18 | `f7955b1` | iPhone 14, Brave, Low Power Mode off | Upright, 60 Hz | High | Front | 33.0 / 36.0 ms | | 81 | 188,715 |
+| 2026-12-18 | `f7955b1` | iPhone 14, Brave, Low Power Mode off | Upright, 60 Hz | Low | Doorway | 33.0 / 43.0 ms | | 41 | 73,280 |
+| 2026-12-18 | `f7955b1` | iPhone 14, Brave, Low Power Mode off | Upright, 60 Hz | Low | Front | 33.0 / 34.0 ms | | 49 | 86,914 |
 
 The 180 Hz lines were read through the browser extension, once a second for five seconds at each place. Their frame times stayed the same in all five seconds, and their graphics time is the middle of the five readings.
 
 Milestone 3 skipped the laptop, because none was at hand.
+
+The iPhone drew 30 frames a second at every place and on both levels, with Low Power Mode on and off, its battery at 5 to 10% and not charging. Low does far less work there than High, yet takes as long, so something other than the hall's own work may hold the frames back. Milestone 9 finds out. Brave on an iPhone runs on Safari's engine, which gives times in whole milliseconds and cannot measure the graphics time.
