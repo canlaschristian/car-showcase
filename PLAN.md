@@ -111,6 +111,8 @@ All five models were marked CC Attribution 4.0 and downloadable in December 2026
 | 4 | Audi R8 V10 (2015) | [wallon](https://sketchfab.com/3d-models/e17e438f076f4427a58d93aa779edaed) | 447,000 | Describes the work and invites any use | The same. The page names no year or version. The model is a modified second-generation car without the fixed wing of the V10 plus, so the figures are those of the V10 |
 | 5 | Lancia Delta HF Integrale Evo 2 (1993) | [TARANTULA](https://sketchfab.com/3d-models/85614131e0dc4613a948472aaa935fc7) | 150,000 | Modelled in Blender, textured in Substance, changes allowed with credit | The author mentions hidden hints at another car in the model. Remove them |
 
+Three of the models are not as the cars left the factory. The Mazda and the Audi stand on wide wheels that lean inwards, and the Audi also has a bonnet with vents and a front lip with fins. The Lancia carries rally parts: four extra lamps, mud flaps and an aerial. The figures below describe the factory cars. When you prepare these three in [milestone 8](#milestone-8-all-five-cars-and-the-opening), decide which of these parts stay.
+
 Substitutes if one fails the checks: [Ford Mustang Shelby GT500](https://sketchfab.com/3d-models/0eaa7a16796540f29461ddae05ecdeb3) or [Lotus Elise](https://sketchfab.com/3d-models/75e9045ac1af4cdbb69318108c81edfd).
 
 Until the first real car is ready, the hall uses the [Khronos Car Concept](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept) (CC BY 4.0, Eric Chadwick / Darmstadt Graphics Group GmbH). It needs no Blender work, but it needs new part names, and its logos must go, because the licence leaves them out ([milestone 3](#milestone-3-the-hall)).
@@ -222,7 +224,7 @@ web/                        Angular workspace
   tools/make-catalogue.mjs  saves the API's answers as the catalogue file
   worker/index.ts           Cloudflare Worker
 api/
-  src/Showroom.Api/         Catalogue/ Builds/ Credits/ Pricing/ Data/ Status/
+  src/Showroom.Api/         Catalogue/ Builds/ Credits/ Pricing/ Data/ Reference/ Security/ Status/
   tests/Showroom.UnitTests/
   tests/Showroom.IntegrationTests/
 assets/
@@ -230,6 +232,7 @@ assets/
   pipeline/                 rename-stand-in.mjs, car-steps.mjs, build-car.mjs, check-models.mjs, budgets.json
   source/                   downloads and .blend files: ignored by git, back them up yourself
   SOURCES.md                where each model came from
+shared/openapi.json         description of the API, written by the build. The web client is made from it
 shared/price-cases.json     price examples used by the API tests and the web tests
 e2e/                        Playwright tests
 docs/                       adr/, performance.md, runbook.md
@@ -1130,7 +1133,7 @@ Read the [Three.js manual](https://threejs.org/manual/) first: Fundamentals, Sce
 - [ ] Light the car from the bay, and rebuild that light when the wall colour changes.
 - [ ] Build `BladeWall` and the light wall. Load the font before drawing the name, or the first wall shows a substitute. Declare the wide version of the font as a family of its own (`@font-face` with `font-stretch: 125%`) and draw with that name, because Safari has [not released](https://developer.mozilla.org/en-US/docs/Web/API/CanvasRenderingContext2D/fontStretch) the canvas setting for wide text.
 - [ ] Let the blades open and close, and open them in the hall. Nothing closes them before milestone 5, so add a button for both to the `?perf` panel.
-- [ ] Add the contact shadow, the accent light on the floor, the Credits page and the footer text from [section 1.5](#15-using-real-cars).
+- [ ] Add the contact shadow, the accent light on the floor and the Credits page. The footer text from [section 1.5](#15-using-real-cars) is on the page since milestone 2.
 
 **Accepted when**
 
