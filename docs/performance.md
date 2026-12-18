@@ -1,0 +1,41 @@
+# Performance
+
+Every measurement goes here: date, commit, device, level and numbers ([section 3.6 of the plan](../PLAN.md#36-performance-budget)). The goals:
+
+| Device | Level | Goal | Not acceptable |
+|---|---|---|---|
+| Desktop with graphics card, 1080p | High | No frame longer than 16.7 ms | Below 60 frames a second |
+| Mid-range laptop, 1080p | High or Medium | 60 frames a second | Below 45 |
+| Mid-range phone | Medium or Low | 45 frames a second | Below 30 |
+
+The heaviest view is the front of the first car with the whole hall behind it: at most 260 draw calls and 500,000 triangles on High, the floor's mirror image included.
+
+## How to measure
+
+1. Open the hall with `?perf` at the end of the address, for example <https://longhall.canlaschristian.workers.dev/hall?perf>. Add `&quality=low` to start on Low. A panel at the top right shows what the frames of the last second cost. With `?perf` the hall is drawn frame after frame, also when nothing moves, so that there is something to measure.
+2. On a computer, make the window fill the screen (F11) and leave the mouse still.
+3. Wait five seconds in the doorway, and write down the four values. Then choose **Front** under the car and do the same there.
+4. Switch the level in the panel, and measure both places again.
+
+What the panel shows:
+
+- **Frame**: the middle frame time of the last second, and the slowest. A screen that shows 60 frames a second gives about 16.7 ms even when the computer could do more. The slowest frame is what the goal of the desktop is about.
+- **Graphics**: how long the graphics card worked on a frame. Many phones, and the browser of the tests, cannot measure it. The panel then says "not available", and the cell here stays empty.
+- **Draw calls** and **triangles**: everything the last frame drew, in all its passes, the floor's mirror image included.
+
+A phone shows the panel on its own screen. To see its messages as well, connect it by USB and open `chrome://inspect` in Chrome on the computer.
+
+## Files
+
+Made by `assets/pipeline/build-car.mjs`. The budgets are those of section 3.6.
+
+| Date | File | Size | Triangles | Draw calls | Budget |
+|---|---|---|---|---|---|
+| 2026-12-18 | `stand-in/v1/hero.glb` | 2.25 MB | 150,789 | 40 | 4.1 MB, 155,000, 45 |
+| 2026-12-18 | `stand-in/v1/lite.glb` | 1.45 MB | 82,142 | 40 | 2.4 MB, 85,000, 45 |
+| 2026-12-18 | `stand-in/v1/far.glb` | 0.41 MB | 30,220 | 15 | 0.6 MB, 32,000, 18 |
+
+## Frames
+
+| Date | Commit | Device | Screen | Level | Place | Frame, middle and slowest | Graphics | Draw calls | Triangles |
+|---|---|---|---|---|---|---|---|---|---|
