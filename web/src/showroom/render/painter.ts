@@ -34,7 +34,8 @@ export interface Painter {
    * nothing around it. So the lamps are drawn once in all directions, as seen from one point, and every
    * surface then mirrors that picture, sharply or blurred, as its material says.
    *
-   * @param lamps A scene with nothing but lamps in it.
+   * @param lamps A scene with nothing but lamps in it. For the second picture of a gallery, its room as the
+   *   first picture lights it.
    * @param from The point from which they are seen.
    */
   makeLight(lamps: Scene, from: Vector3): Light;

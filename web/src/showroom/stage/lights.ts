@@ -1,9 +1,9 @@
 import { BufferGeometry, Float32BufferAttribute, Mesh, MeshBasicMaterial, Vector3 } from 'three';
 
 /**
- * Many lamps as one mesh: the light strips of all ribs, or all hanging light panels. One mesh is one order to
- * the graphics card (a draw call) instead of one for each lamp. Every lamp can still be switched alone, because
- * each corner of the mesh carries the brightness of its lamp as its colour.
+ * Many lamps as one mesh: the light strips of all ribs, all hanging light panels, or all lamps of a gallery. One
+ * mesh is one order to the graphics card (a draw call) instead of one for each lamp. Every lamp can still be
+ * switched alone, because each corner of the mesh carries the brightness of its lamp as its colour.
  *
  * In Three.js a glowing shape lights nothing around it. It only looks bright, and with a brightness above 1
  * the bloom effect draws a glow around it.
@@ -16,12 +16,15 @@ export class LightBank {
   /** For each lamp its first corner and its number of corners. */
   private readonly corners: { first: number; count: number }[] = [];
   private readonly levels: number[];
+  /** For each lamp its brightness as a share of the brightest one, which gives the mesh its colour. */
+  private readonly shares: number[];
 
   /**
    * @param lamps The shapes from the hall's file. They are read here and not drawn any more.
-   * @param brightness 1 is white. The strips have 3.2 (section 2.4 of PLAN.md).
+   * @param brightness 1 is white. One number for all lamps, as the strips have 3.2 (section 2.4 of PLAN.md), or
+   *   one for each lamp, as the file of a gallery gives them.
    */
-  constructor(lamps: readonly Mesh[], brightness: number, name: string) {
+  constructor(lamps: readonly Mesh[], brightness: number | readonly number[], name: string) {
     const places: number[] = [];
     const corner = new Vector3();
     for (const lamp of lamps) {
@@ -39,19 +42,29 @@ export class LightBank {
     }
     this.count = lamps.length;
     this.levels = lamps.map(() => 1);
-    this.colours = new Float32BufferAttribute(new Float32Array(places.length).fill(1), 3);
+    // The brightest lamp gives the mesh its colour, and every corner carries the share of its own lamp.
+    const own = typeof brightness === 'number' ? null : brightness;
+    const brightest = own ? Math.max(0, ...own) : (brightness as number);
+    this.shares = lamps.map((_, lamp) =>
+      own && brightest > 0 ? (own[lamp] ?? brightest) / brightest : 1,
+    );
+    const colours = new Float32Array(places.length);
+    this.corners.forEach(({ first, count }, lamp) =>
+      colours.fill(this.shares[lamp], first * 3, (first + count) * 3),
+    );
+    this.colours = new Float32BufferAttribute(colours, 3);
 
     const geometry = new BufferGeometry()
       .setAttribute('position', new Float32BufferAttribute(places, 3))
       .setAttribute('normal', new Float32BufferAttribute(directionsOf(places, this.corners), 3))
       .setAttribute('color', this.colours);
     const material = new MeshBasicMaterial({ name, vertexColors: true });
-    material.color.setRGB(brightness, brightness, brightness);
+    material.color.setRGB(brightest, brightest, brightest);
     this.mesh = new Mesh(geometry, material);
     this.mesh.name = name;
   }
 
-  /** 0 is off, 1 is fully on. */
+  /** 0 is off, 1 is the lamp's own brightness. */
   level(lamp: number): number {
     return this.levels[lamp];
   }
@@ -62,7 +75,11 @@ export class LightBank {
     }
     this.levels[lamp] = level;
     const { first, count } = this.corners[lamp];
-    (this.colours.array as Float32Array).fill(level, first * 3, (first + count) * 3);
+    (this.colours.array as Float32Array).fill(
+      level * this.shares[lamp],
+      first * 3,
+      (first + count) * 3,
+    );
     this.colours.needsUpdate = true;
   }
 

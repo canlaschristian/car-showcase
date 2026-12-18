@@ -17,6 +17,8 @@ export const POLISHED_FLOOR = {
     color: { value: null },
     tDiffuse: { value: null },
     textureMatrix: { value: null },
+    /** 1 draws the joints between the slabs, 0 leaves them out: a floor that only adds its mirror image has none. */
+    joints: { value: 1 },
     /** The slabs are squares of this size, in metres. */
     slab: { value: 4 },
     /** A joint runs through this point. With 2 m across, no joint runs under the middle of the hall. */
@@ -37,6 +39,7 @@ export const POLISHED_FLOOR = {
   fragmentShader: /* glsl */ `
     uniform vec3 color;
     uniform sampler2D tDiffuse;
+    uniform float joints;
     uniform float slab;
     uniform vec2 jointAt;
     varying vec4 vUv;
@@ -87,7 +90,7 @@ export const POLISHED_FLOOR = {
       vec3 toCamera = cameraPosition - vWorld;
       float metresAway = length(toCamera);
       vec3 V = toCamera / metresAway;
-      float onJoint = joint(vWorld.xz);
+      float onJoint = joints * joint(vWorld.xz);
       // A floor mirrors more when it is seen at a flat angle.
       vec3 mirror = mirrored(vUv.xy / vUv.w, metresAway) * .62 * (.22 + .78 * pow(1. - V.y, 3.));
       gl_FragColor = vec4(color * (1. - .6 * onJoint) + mirror * (1. - .5 * onJoint), 1.);

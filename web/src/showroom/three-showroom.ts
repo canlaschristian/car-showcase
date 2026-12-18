@@ -1,4 +1,15 @@
-import { Box3, Color, Mesh, Object3D, PerspectiveCamera, Scene, Vector3 } from 'three';
+import {
+  Box3,
+  Color,
+  Mesh,
+  MeshStandardMaterial,
+  Object3D,
+  PerspectiveCamera,
+  PlaneGeometry,
+  Scene,
+  Texture,
+  Vector3,
+} from 'three';
 import { carPlace, CarPose, carPose } from './camera/car-view';
 import { listenToVisitor } from './camera/hall-input';
 import { HallPath } from './camera/hall-path';
@@ -13,7 +24,7 @@ import { Light, Painter, webglPainter } from './render/painter';
 import { createStageKit, StageKit } from './render/stage-kit';
 import { watchSize } from './render/watch-size';
 import { ContactShadows } from './stage/contact-shadow';
-import { Floor, FloorKind, HallFloor, MatteFloor } from './stage/floor';
+import { CarsFloor, darkConcrete, Floor, FloorKind, HallFloor, MatteFloor } from './stage/floor';
 import { freeModel } from './stage/free-model';
 import { Hall } from './stage/hall';
 import { DETAILED_CAR, LAYER_NAMES, MIRROR_ONLY, SHADOWS } from './stage/layers';
@@ -30,6 +41,12 @@ const DESIGN_NAME = /^[a-z0-9-]+$/;
 
 /** How strongly the picture of the lamps lights the hall. With 2 the walls are about as bright as in the video. */
 const LIGHT_STRENGTH = 2;
+/**
+ * How strongly the pictures of a gallery light it: as light does, so that no wall is brighter than the lamp that
+ * lights it. Its lamps are large and need no more. With 2, the white walls of a gallery came out as bright as
+ * its glowing ceiling.
+ */
+const GALLERY_LIGHT_STRENGTH = 1;
 
 /** The lens in the hall, in degrees (section 3.3 of PLAN.md). Every view of a car brings its own. */
 const HALL_LENS = 38;
@@ -99,7 +116,8 @@ export class ThreeShowroom implements ShowroomEngine {
   private readonly hideState: () => void;
   /** The hall's file below /models/: the hall of the site, or a design to try. */
   private readonly hallFile: string;
-  private readonly floorKind: FloorKind;
+  /** The floor asked for. A gallery turns "polished" into "matte" when it arrives. */
+  private floorKind: FloorKind;
   /** Sums up the frames of each second. Only when the engine measures, for the ?perf panel. */
   private readonly meter: FrameMeter | null;
 
@@ -281,12 +299,18 @@ export class ThreeShowroom implements ShowroomEngine {
       hall.bays.map((bay) => bay.side),
     );
     const walk = new HallWalk(path.last);
-    const floor = this.floorKind === 'matte' ? new MatteFloor(hall.ground) : new Floor(hall.ground);
-    this.stage = { hall, floor, path, walk, light: this.lightOf(hall) };
+    if (hall.gallery && this.floorKind === 'polished') {
+      // A gallery never mirrors its lamps (docs/hall-brief.md): without a floor asked for, it is matte.
+      this.floorKind = 'matte';
+      this.kit = createStageKit(this.level, this.floorKind);
+    }
+    const floor = floorFor(this.floorKind, hall);
+    const strength = hall.gallery ? GALLERY_LIGHT_STRENGTH : LIGHT_STRENGTH;
+    this.stage = { hall, floor, path, walk, light: this.lightOf(hall, strength) };
     this.scene.add(hall.root, floor.mesh);
     this.useKit(this.kit);
     this.scene.environment = this.stage.light.texture;
-    this.scene.environmentIntensity = LIGHT_STRENGTH;
+    this.scene.environmentIntensity = strength;
 
     walk.cutTo(this.hallPosition);
     this.walkedTo(walk.position);
@@ -382,17 +406,32 @@ export class ThreeShowroom implements ShowroomEngine {
     });
   }
 
-  /** The picture of strips and panels that lights the hall, seen from its middle at the height of the eye. */
-  private lightOf(hall: Hall): Light {
-    const lamps = new Scene();
-    // The same shapes a second time, because an object can only be in one scene. They share their memory.
-    for (const bank of [hall.strips, hall.panels]) {
-      const copy = new Mesh(bank.mesh.geometry, bank.mesh.material);
-      copy.name = bank.mesh.name;
-      lamps.add(copy);
-    }
+  /**
+   * The picture that lights the hall, seen from the middle of its floor at the height of the eye. For the hall
+   * of milestone 3 it shows its strips and panels. A gallery is pictured twice: the first picture shows its
+   * lamps alone and lights the room, and the second shows that lit room. So the cars mirror bright walls, and
+   * the ceiling between the lamps gets the light that the floor and the walls throw back, as in a real room. A
+   * darker room throws back less, without a number for it.
+   *
+   * @param strength How strongly the picture lights the hall, and the first picture of a gallery its room.
+   */
+  private lightOf(hall: Hall, strength: number): Light {
     const middle = hall.ground.getCenter(new Vector3()).setY(hall.camera.doors.y);
-    return this.painter.makeLight(lamps, middle);
+    const lamps = new Scene();
+    for (const bank of hall.lamps) {
+      lamps.add(copyOf(bank.mesh));
+    }
+    const light = this.painter.makeLight(lamps, middle);
+    if (!hall.gallery) {
+      return light;
+    }
+    hall.useLight(light.texture, strength);
+    const room = litRoom(hall, light.texture, strength);
+    const lit = this.painter.makeLight(room.scene, middle);
+    room.dispose();
+    hall.useLight(lit.texture, strength);
+    light.dispose();
+    return lit;
   }
 
   /** Applies what a quality level changes. The new size of the mirror image follows with the next picture. */
@@ -402,7 +441,9 @@ export class ThreeShowroom implements ShowroomEngine {
     if (this.stage) {
       // A floor without a mirror image has nothing to show.
       this.stage.floor.show(this.camera, kit.mirror?.shows ?? []);
-      this.stage.hall.glow.visible = kit.paintedGlow;
+      if (this.stage.hall.glow) {
+        this.stage.hall.glow.visible = kit.paintedGlow;
+      }
     }
     this.sizeIsNew = true;
     this.loop.invalidate();
@@ -566,6 +607,76 @@ export class ThreeShowroom implements ShowroomEngine {
       problems: this.problems,
     };
   }
+}
+
+/** The floor of the kind asked for, in the look of the hall's file when it brings one. */
+function floorFor(kind: FloorKind, hall: Hall): HallFloor {
+  const look = hall.floorLook ?? undefined;
+  switch (kind) {
+    case 'matte':
+      return new MatteFloor(hall.ground, look);
+    case 'cars':
+      return new CarsFloor(hall.ground, look);
+    default:
+      return new Floor(hall.ground);
+  }
+}
+
+/**
+ * A second object for the same mesh, where the mesh stands in the hall, because an object can only be in one
+ * scene. Both share shape and material, so the copy costs no memory.
+ */
+function copyOf(mesh: Mesh): Mesh {
+  const copy = new Mesh(mesh.geometry, mesh.material);
+  copy.name = mesh.name;
+  mesh.updateWorldMatrix(true, false);
+  mesh.matrixWorld.decompose(copy.position, copy.quaternion, copy.scale);
+  return copy;
+}
+
+/**
+ * The room of a gallery for its second picture: every part that light cannot pass through, lamps included, on a
+ * floor of the hall's look where the engine's floor lies, lit by the picture of the lamps. Pools of light and
+ * glass are left out. Only the floor is made for this picture: dispose() frees it.
+ *
+ * @param strength How strongly the picture of the lamps lights the room, as it will light the hall.
+ */
+function litRoom(
+  hall: Hall,
+  light: Texture,
+  strength: number,
+): { scene: Scene; dispose: () => void } {
+  const scene = new Scene();
+  scene.environment = light;
+  scene.environmentIntensity = strength;
+  hall.root.traverseVisible((part) => {
+    if (part instanceof Mesh && ![part.material].flat().some((material) => material.transparent)) {
+      scene.add(copyOf(part));
+    }
+  });
+  const { colour, roughness } = hall.floorLook ?? darkConcrete();
+  const size = hall.ground.getSize(new Vector3());
+  const floor = new Mesh(
+    new PlaneGeometry(size.x, size.z),
+    new MeshStandardMaterial({
+      name: 'Floor_For_The_Light',
+      color: colour,
+      roughness,
+      metalness: 0,
+    }),
+  );
+  floor.name = 'Floor';
+  // A plane stands upright and faces +Z. Laid down, it faces up.
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.copy(hall.ground.getCenter(new Vector3())).setY(hall.ground.min.y);
+  scene.add(floor);
+  return {
+    scene,
+    dispose: () => {
+      floor.geometry.dispose();
+      floor.material.dispose();
+    },
+  };
 }
 
 /** The file of the hall to load: a design to try, if its name is one, or else the hall of the site. */

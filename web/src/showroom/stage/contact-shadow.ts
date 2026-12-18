@@ -2,7 +2,6 @@ import {
   Box3,
   DataTexture,
   LinearFilter,
-  MathUtils,
   Mesh,
   MeshBasicMaterial,
   Object3D,
@@ -10,6 +9,7 @@ import {
   Vector3,
 } from 'three';
 import { SHADOWS } from './layers';
+import { softPatch } from './soft-patch';
 
 /** How far the shadow reaches beyond the car on every side, in metres. */
 const MARGIN = 0.3;
@@ -78,24 +78,13 @@ export class ContactShadows {
 /** Black, and as opaque as the shadow is dark. Computed here, so it needs no canvas. */
 function shadowTexture(): DataTexture {
   const texels = new Uint8Array(TEXELS * TEXELS * 4);
-  for (let y = 0; y < TEXELS; y++) {
-    for (let x = 0; x < TEXELS; x++) {
-      texels[(y * TEXELS + x) * 4 + 3] = Math.round(255 * DARKEST * fade(x) * fade(y));
-    }
-  }
+  softPatch(TEXELS, FADE).forEach((share, texel) => {
+    texels[texel * 4 + 3] = Math.round(255 * DARKEST * share);
+  });
   const texture = new DataTexture(texels, TEXELS, TEXELS);
   // A data texture shows its texels as squares unless it is told to blend them.
   texture.magFilter = LinearFilter;
   texture.minFilter = LinearFilter;
   texture.needsUpdate = true;
   return texture;
-}
-
-/**
- * 1 in the middle of a side, falling smoothly to 0 at its ends. The outer texels are 0, because the plane's
- * edge shows them: anything else would draw a faint rectangle around the shadow.
- */
-function fade(texel: number): number {
-  const along = texel / (TEXELS - 1);
-  return MathUtils.smoothstep(Math.min(along, 1 - along), 0, FADE);
 }

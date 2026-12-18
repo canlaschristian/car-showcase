@@ -6,6 +6,7 @@ import {
   MathUtils,
   Mesh,
   MeshBasicMaterial,
+  MeshStandardMaterial,
   PlaneGeometry,
   Quaternion,
   Scene,
@@ -13,14 +14,14 @@ import {
   Vector3,
 } from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { BayCar, CarView, Destination, EngineEvents } from './contract';
+import { BayCar, CarView, Destination, EngineEvents, Quality } from './contract';
 import { DrawingSize } from './render/drawing-size';
 import { HandClock } from './render/hand-clock.testing';
 import { Light, Painter, PictureCost } from './render/painter';
 import { FloorKind } from './stage/floor';
 import { DETAILED_CAR, HALL, LAMPS, MIRROR_ONLY, SHADOWS } from './stage/layers';
 import { ALL_OF_A_CAR, madeUpCar, watchFreed } from './stage/made-up-car.testing';
-import { madeUpHall, without } from './stage/made-up-hall.testing';
+import { madeUpGallery, madeUpHall, without } from './stage/made-up-hall.testing';
 import { ShowroomParts, ThreeShowroom } from './three-showroom';
 
 // "+ 0" turns the -0 that rounding can give into 0.
@@ -34,8 +35,19 @@ const layersOf = (camera: Camera) =>
 /** Counts what a real painter would draw with WebGL, which these tests do not have. */
 class CountingPainter implements Painter {
   readonly sizes: DrawingSize[] = [];
-  /** Every picture of the lamps that was made: which lamps, seen from where, and whether it was freed. */
-  readonly lights: { lamps: string[]; from: number[]; texture: Texture; freed: boolean }[] = [];
+  /**
+   * Every picture that lights the hall: what it showed, seen from where, in which light and how strong, whether
+   * it was freed, and which of the shapes it showed were freed since.
+   */
+  readonly lights: {
+    lamps: string[];
+    from: number[];
+    litBy: Texture | null;
+    strength: number;
+    texture: Texture;
+    freed: boolean;
+    freedShapes: string[];
+  }[] = [];
   painted = 0;
   disposed = 0;
   /** Whether the finished picture gets a glow around very bright things. Empty until it is told. */
@@ -76,8 +88,13 @@ class CountingPainter implements Painter {
     scene.traverseVisible((thing) => {
       if (thing instanceof Mesh) shapes.push(thing.name);
     });
-    // A matte floor is no mirror: it has no mirror image.
-    const floor = scene.getObjectByName('Floor');
+    // The floor's mirror image: the polished floor itself, or the one that the floor "cars" adds. A matte floor
+    // has none.
+    const mirrors: Reflector[] = [];
+    scene.traverseVisible((thing) => {
+      if (thing instanceof Reflector) mirrors.push(thing);
+    });
+    const [floor] = mirrors;
     this.view = {
       from: round(camera.position.toArray()),
       looks: round(new Vector3(0, 0, -1).applyQuaternion(camera.quaternion).toArray()),
@@ -86,13 +103,12 @@ class CountingPainter implements Painter {
       sees: layersOf(camera),
       litBy: scene.environment,
       lightStrength: scene.environmentIntensity,
-      mirror:
-        floor instanceof Reflector
-          ? {
-              size: [floor.getRenderTarget().width, floor.getRenderTarget().height],
-              shows: layersOf(floor.getReflectionCamera(camera)),
-            }
-          : null,
+      mirror: floor
+        ? {
+            size: [floor.getRenderTarget().width, floor.getRenderTarget().height],
+            shows: layersOf(floor.getReflectionCamera(camera)),
+          }
+        : null,
     };
   }
 
@@ -100,9 +116,17 @@ class CountingPainter implements Painter {
     const made = {
       lamps: lamps.children.map((lamp) => lamp.name).sort(),
       from: round(from.toArray()),
+      litBy: lamps.environment,
+      strength: lamps.environmentIntensity,
       texture: new Texture(),
       freed: false,
+      freedShapes: [] as string[],
     };
+    for (const shown of lamps.children) {
+      if (shown instanceof Mesh) {
+        shown.geometry.addEventListener('dispose', () => made.freedShapes.push(shown.name));
+      }
+    }
     this.lights.push(made);
     return { texture: made.texture, dispose: () => (made.freed = true) };
   }
@@ -364,6 +388,7 @@ describe('ThreeShowroom', () => {
 
     it('mirrors only the cars, and nothing of the room, on High and on Low', async () => {
       await onTheFloor('cars');
+      expect(painter.view?.shapes).toEqual(expect.arrayContaining(['Floor', 'Floor_Mirror']));
       expect(painter.view?.mirror).toEqual({ size: [640, 360], shows: [MIRROR_ONLY] });
       expect(window.__showroom?.floor).toEqual({ kind: 'cars', mirrors: ['cars'] });
 
@@ -400,6 +425,124 @@ describe('ThreeShowroom', () => {
 
     it('is not there before the hall', () => {
       expect(window.__showroom?.floor).toBeNull();
+    });
+  });
+
+  describe('a gallery', () => {
+    /** Starts with a gallery as the hall, loads it and draws it on a canvas of 1280 by 720. */
+    const inTheGallery = async (fromThePage: { floor?: FloorKind; quality?: Quality } = {}) => {
+      engine.dispose();
+      fetchHall = () => Promise.resolve(madeUpGallery());
+      start(fromThePage);
+      canvasIs(1280, 720);
+      await engine.load([]);
+      clock.tick();
+    };
+    const floorColour = () =>
+      (
+        painter.scene?.getObjectByName('Floor') as Mesh<PlaneGeometry, MeshStandardMaterial>
+      ).material.color.getHexString();
+
+    it('draws its parts, all its lamps as one mesh, and a floor of the engine instead of the one in its file', async () => {
+      await inTheGallery();
+
+      expect(painter.view?.shapes).toEqual([
+        'Door_01',
+        'Floor',
+        'Ground',
+        'Hall_Ceiling',
+        'Hall_Outside',
+        'Hall_Shell',
+        'Lamps',
+        'Plinths',
+        'Pools',
+      ]);
+      expect(window.__showroom?.problems).toEqual([]);
+    });
+
+    it('is lit by two pictures: one of its lamps, and then one of the room that they light', async () => {
+      await inTheGallery();
+
+      const [lamps, room] = painter.lights;
+      expect(painter.lights).toHaveLength(2);
+      expect(lamps.lamps).toEqual(['Lamps']);
+      // Seen from the middle of its floor, which reaches into the doorway, at the height of the eye.
+      expect(lamps.from).toEqual([0, 1.9, -33.25]);
+      // The room without what lets light through, on a floor of its own colour, in the light of the lamps.
+      expect(room.lamps).toEqual([
+        'Floor',
+        'Ground',
+        'Hall_Ceiling',
+        'Hall_Outside',
+        'Hall_Shell',
+        'Lamps',
+        'Plinths',
+      ]);
+      expect(room.from).toEqual(lamps.from);
+      expect(room.litBy).toBe(lamps.texture);
+      expect(painter.view?.litBy).toBe(room.texture);
+    });
+
+    it('lights no wall brighter than the lamps that light it, unlike the hall of milestone 3', async () => {
+      await inTheGallery();
+
+      // Its large lamps need no more. With 2, its white walls came out as bright as its glowing ceiling.
+      expect(painter.lights[1].strength).toBe(1);
+      expect(painter.view?.lightStrength).toBe(1);
+    });
+
+    it('frees the first picture, and the floor that it laid only for the second', async () => {
+      await inTheGallery();
+
+      const [lamps, room] = painter.lights;
+      expect([lamps.freed, room.freed]).toEqual([true, false]);
+      expect(room.freedShapes).toEqual(['Floor']);
+    });
+
+    it('lights its outside with a share of the light of the room, as the file says', async () => {
+      await inTheGallery();
+
+      const outside = (painter.scene?.getObjectByName('Hall_Outside') as Mesh)
+        .material as MeshStandardMaterial;
+      expect(outside.envMap).toBe(painter.lights[1].texture);
+      // The file gives it 0.1 of the light of the room, which lights with 1.
+      expect(outside.envMapIntensity).toBeCloseTo(0.1, 6);
+    });
+
+    it('lies on a matte floor of its own colour when the page asks for none, as a gallery never mirrors its lamps', async () => {
+      await inTheGallery();
+      expect(window.__showroom?.floor).toEqual({ kind: 'matte', mirrors: [] });
+      expect(painter.view?.mirror).toBeNull();
+      expect(floorColour()).toBe('bfc1c4');
+
+      engine.setQuality('low');
+      clock.tick();
+
+      expect(window.__showroom?.floor).toEqual({ kind: 'matte', mirrors: [] });
+      expect(painter.view?.mirror).toBeNull();
+    });
+
+    it('mirrors only the cars on the floor "cars", which has the colour of its own floor', async () => {
+      await inTheGallery({ floor: 'cars' });
+
+      expect(window.__showroom?.floor).toEqual({ kind: 'cars', mirrors: ['cars'] });
+      expect(painter.view?.mirror).toEqual({ size: [640, 360], shows: [MIRROR_ONLY] });
+      expect(floorColour()).toBe('bfc1c4');
+    });
+
+    it('draws no painted glow on Low yet', async () => {
+      await inTheGallery({ quality: 'low' });
+
+      expect(painter.bloom).toBe(false);
+      expect(painter.view?.shapes.filter((name) => name.endsWith('_Glow'))).toEqual([]);
+    });
+
+    it('gives back the memory of both pictures', async () => {
+      await inTheGallery();
+
+      engine.dispose();
+
+      expect(painter.lights.map((light) => light.freed)).toEqual([true, true]);
     });
   });
 

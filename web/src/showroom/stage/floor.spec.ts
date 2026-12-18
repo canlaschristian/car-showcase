@@ -1,12 +1,31 @@
-import { Box3, LinearMipmapLinearFilter, PerspectiveCamera, Vector3 } from 'three';
+import {
+  AdditiveBlending,
+  Box3,
+  Color,
+  Group,
+  LinearMipmapLinearFilter,
+  PerspectiveCamera,
+  Quaternion,
+  ShaderMaterial,
+  Vector3,
+} from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { Floor, HallFloor, MatteFloor } from './floor';
+import { ContactShadows } from './contact-shadow';
+import { CarsFloor, Floor, FloorLook, HallFloor, MatteFloor } from './floor';
 import { HALL, LAMPS, MIRROR_ONLY } from './layers';
 
 // "+ 0" turns the -0 that rounding can give into 0.
 const round = (numbers: number[]) => numbers.map((number) => Math.round(number * 1000) / 1000 + 0);
 /** The foot of the hall of the plan. */
 const ground = () => new Box3(new Vector3(-8, 0, -68.2), new Vector3(8, 8.6, 0));
+/** The look of a light concrete floor, as the file of a gallery gives it. */
+const lightConcrete = (): FloorLook => ({ colour: new Color('#BFC1C4'), roughness: 0.8 });
+/** A shadow under a car, as the engine lays one. */
+const aShadow = () =>
+  new ContactShadows().lay(
+    new Group(),
+    new Box3(new Vector3(-0.9, 0, -2.2), new Vector3(0.9, 1.2, 2.2)),
+  );
 
 describe('Floor', () => {
   it('lies flat under the whole hall, with its mirror side up', () => {
@@ -78,6 +97,13 @@ describe('Floor', () => {
     expect(floor.mirrors(camera)).toEqual([MIRROR_ONLY]);
   });
 
+  it('draws joints between slabs of 4 m, as polished concrete has them', () => {
+    const { uniforms } = new Floor(ground()).mesh.material;
+
+    expect(uniforms['joints'].value).toBe(1);
+    expect(uniforms['slab'].value).toBe(4);
+  });
+
   it('leaves tone mapping and colour space to the last pass, like everything else', () => {
     const { fragmentShader } = new Floor(ground()).mesh.material;
 
@@ -129,6 +155,13 @@ describe('MatteFloor', () => {
     expect(material.metalness).toBe(0);
   });
 
+  it('takes the look of the hall it lies in: its colour and how rough it is', () => {
+    const { material } = new MatteFloor(ground(), lightConcrete()).mesh;
+
+    expect(material.color.getHexString()).toBe('bfc1c4');
+    expect(material.roughness).toBe(0.8);
+  });
+
   it('gives its memory back', () => {
     const floor = new MatteFloor(ground());
     const freed: string[] = [];
@@ -138,5 +171,89 @@ describe('MatteFloor', () => {
     floor.dispose();
 
     expect(freed.sort()).toEqual(['material', 'shape']);
+  });
+});
+
+describe('CarsFloor', () => {
+  const mirrorOf = (floor: CarsFloor) =>
+    floor.mesh.getObjectByName('Floor_Mirror') as Reflector & { material: ShaderMaterial };
+
+  it('is the matte floor in the look it is given, so that it is lit just like it', () => {
+    const floor = new CarsFloor(ground(), lightConcrete());
+    floor.mesh.updateMatrixWorld();
+    // The box of the floor alone: setFromObject would add its mirror image, which lies a hair above it.
+    floor.mesh.geometry.computeBoundingBox();
+    const box = floor.mesh.geometry.boundingBox!.clone().applyMatrix4(floor.mesh.matrixWorld);
+
+    expect(round([...box.min.toArray(), ...box.max.toArray()])).toEqual([-8, 0, -68.2, 8, 0, 0]);
+    expect(floor.mesh).not.toBeInstanceOf(Reflector);
+    expect(floor.mesh.name).toBe('Floor');
+    expect(floor.mesh.material.color.getHexString()).toBe('bfc1c4');
+    expect(floor.mesh.material.roughness).toBe(0.8);
+  });
+
+  it('lays its mirror image 1 mm above that floor, facing up', () => {
+    const floor = new CarsFloor(ground());
+    const mirror = mirrorOf(floor);
+    floor.mesh.updateMatrixWorld();
+    const box = new Box3().setFromObject(mirror);
+    const up = new Vector3(0, 0, 1).applyQuaternion(mirror.getWorldQuaternion(new Quaternion()));
+
+    expect(mirror).toBeInstanceOf(Reflector);
+    expect(round([...box.min.toArray(), ...box.max.toArray()])).toEqual([
+      -8, 0.001, -68.2, 8, 0.001, 0,
+    ]);
+    expect(round(up.toArray())).toEqual([0, 1, 0]);
+  });
+
+  it('only adds its mirror image: it has no colour and no joints of its own', () => {
+    const { material } = mirrorOf(new CarsFloor(ground()));
+
+    expect(material.uniforms['color'].value.toArray()).toEqual([0, 0, 0]);
+    expect(material.uniforms['joints'].value).toBe(0);
+    expect(material.blending).toBe(AdditiveBlending);
+    expect(material.transparent).toBe(true);
+    expect(material.depthWrite).toBe(false);
+  });
+
+  it('is drawn before the shadows under the cars, so that a shadow darkens the mirror image too', () => {
+    expect(mirrorOf(new CarsFloor(ground())).renderOrder).toBeLessThan(aShadow().renderOrder);
+  });
+
+  it('blurs its mirror image with distance, like the polished floor', () => {
+    const target = mirrorOf(new CarsFloor(ground())).getRenderTarget();
+
+    expect(target.texture.generateMipmaps).toBe(true);
+    expect(target.texture.minFilter).toBe(LinearMipmapLinearFilter);
+    expect(target.samples).toBe(4);
+  });
+
+  it('sizes its mirror image, and decides and tells what it shows, as for any floor', () => {
+    const floor = new CarsFloor(ground());
+    const asAnyFloor: HallFloor = floor;
+    const camera = new PerspectiveCamera();
+
+    asAnyFloor.fit(1920, 1080, 0.5);
+    asAnyFloor.show(camera, [MIRROR_ONLY]);
+
+    const target = mirrorOf(floor).getRenderTarget();
+    expect([target.width, target.height]).toEqual([960, 540]);
+    expect(asAnyFloor.mirrors(camera)).toEqual([MIRROR_ONLY]);
+    expect(camera.layers.isEnabled(MIRROR_ONLY)).toBe(false);
+  });
+
+  it('gives its memory back, and the shape that both share once', () => {
+    const floor = new CarsFloor(ground());
+    const mirror = mirrorOf(floor);
+    const freed: string[] = [];
+    floor.mesh.geometry.addEventListener('dispose', () => freed.push('shape'));
+    floor.mesh.material.addEventListener('dispose', () => freed.push('material'));
+    mirror.material.addEventListener('dispose', () => freed.push('mirror material'));
+    mirror.getRenderTarget().addEventListener('dispose', () => freed.push('mirror image'));
+
+    floor.dispose();
+
+    expect(mirror.geometry).toBe(floor.mesh.geometry);
+    expect(freed.sort()).toEqual(['material', 'mirror image', 'mirror material', 'shape']);
   });
 });

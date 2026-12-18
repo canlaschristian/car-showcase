@@ -148,6 +148,25 @@ describe('LightBank', () => {
     expect(bank.mesh.material.vertexColors).toBe(true);
   });
 
+  describe('with a brightness for each lamp, as the lamps of a gallery have it', () => {
+    it('takes the colour of its brightest lamp, and gives each other lamp its share of that', () => {
+      const bank = new LightBank(bars(), [3, 1.5, 0.75], 'Lamps');
+
+      expect(bank.mesh.material.color.toArray()).toEqual([3, 3, 3]);
+      expect([0, 1, 2].map((lamp) => cornersOf(bank, lamp))).toEqual([[1], [0.5], [0.25]]);
+    });
+
+    it('still switches each lamp between off, at 0, and its own brightness, at 1', () => {
+      const bank = new LightBank(bars(), [3, 1.5, 0.75], 'Lamps');
+
+      bank.set(1, 0.5);
+      bank.set(2, 0);
+
+      expect([0, 1, 2].map((lamp) => bank.level(lamp))).toEqual([1, 0.5, 0]);
+      expect([0, 1, 2].map((lamp) => cornersOf(bank, lamp))).toEqual([[1], [0.25], [0]]);
+    });
+  });
+
   describe('the direction of each corner, for the painted glow', () => {
     /** Every corner with its place, its direction and the middle of its lamp. */
     const cornersWithDirections = (bank: LightBank) => {

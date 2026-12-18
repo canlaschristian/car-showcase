@@ -1,6 +1,9 @@
 import {
+  AdditiveBlending,
   Box3,
   Camera,
+  Color,
+  ColorRepresentation,
   LinearMipmapLinearFilter,
   Mesh,
   MeshStandardMaterial,
@@ -9,6 +12,7 @@ import {
   Vector3,
 } from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
+import { ON_THE_FLOOR } from './draw-order';
 import { POLISHED_FLOOR } from './polished-floor';
 
 /** The floor without what it mirrors: almost black, like polished dark concrete. */
@@ -21,11 +25,25 @@ const FLOOR_COLOUR = '#1A1C20';
  */
 export type FloorKind = 'polished' | 'matte' | 'cars';
 
-/** The matte floor without light on it: dark grey concrete. The light of the hall makes it a little lighter. */
-const MATTE_COLOUR = '#34373C';
+/** What a floor looks like without what it mirrors: its colour, and how rough it is from 0 to 1. */
+export interface FloorLook {
+  colour: Color;
+  roughness: number;
+}
+
+/** The look of a matte floor when the hall's file brings none: dark grey concrete. */
+export function darkConcrete(): FloorLook {
+  // The light of the hall makes it a little lighter. Rough enough that a lamp above leaves no bright spot on it.
+  return { colour: new Color('#34373C'), roughness: 0.9 };
+}
 
 /** Three.js knows 32 layers. */
 const EVERY_LAYER = Array.from({ length: 32 }, (_, layer) => layer);
+
+/** How far above the floor its added mirror image lies: enough that the two never flicker, too little to see. */
+const MIRROR_LIFT = 0.001;
+
+type Mirror = Reflector & { material: ShaderMaterial };
 
 /** What the engine does with a floor, whichever kind it is. */
 export interface HallFloor {
@@ -45,31 +63,13 @@ export interface HallFloor {
  * with distance (ADR 9).
  */
 export class Floor implements HallFloor {
-  readonly mesh: Reflector & { material: ShaderMaterial };
+  readonly mesh: Mirror;
 
   /** @param ground The box around the hall. The floor covers its foot. */
   constructor(ground: Box3) {
-    const size = ground.getSize(new Vector3());
-    const middle = ground.getCenter(new Vector3());
-    // The size of the mirror image follows the picture: see fit().
-    this.mesh = new Reflector(new PlaneGeometry(size.x, size.z), {
-      shader: POLISHED_FLOOR,
-      color: FLOOR_COLOUR,
-      textureWidth: 1,
-      textureHeight: 1,
-      // Without the 4 samples, the thin strips turn into ladders in the mirror image.
-      multisample: 4,
-      clipBias: 0.001,
-    }) as Floor['mesh'];
+    this.mesh = blurredMirror(planeUnder(ground), FLOOR_COLOUR, true);
     this.mesh.name = 'Floor';
-    // A plane stands upright and faces +Z. Laid down, its mirror side faces up.
-    this.mesh.rotation.x = -Math.PI / 2;
-    this.mesh.position.set(middle.x, ground.min.y, middle.z);
-
-    // The smaller copies of the picture are what blurs it.
-    const { texture } = this.mesh.getRenderTarget();
-    texture.generateMipmaps = true;
-    texture.minFilter = LinearMipmapLinearFilter;
+    layFlat(this.mesh, ground);
   }
 
   /**
@@ -80,9 +80,7 @@ export class Floor implements HallFloor {
    * @param height Its height.
    */
   fit(width: number, height: number, share: number): void {
-    this.mesh
-      .getRenderTarget()
-      .setSize(Math.max(1, Math.round(width * share)), Math.max(1, Math.round(height * share)));
+    fitMirror(this.mesh, width, height, share);
   }
 
   /**
@@ -90,16 +88,11 @@ export class Floor implements HallFloor {
    * itself sees what it saw before.
    */
   show(camera: Camera, layers: readonly number[]): void {
-    const mirror = this.mesh.getReflectionCamera(camera);
-    mirror.layers.disableAll();
-    for (const layer of layers) {
-      mirror.layers.enable(layer);
-    }
+    showInMirror(this.mesh, camera, layers);
   }
 
   mirrors(camera: Camera): number[] {
-    const { layers } = this.mesh.getReflectionCamera(camera);
-    return EVERY_LAYER.filter((layer) => layers.isEnabled(layer));
+    return layersOfMirror(this.mesh, camera);
   }
 
   dispose(): void {
@@ -110,29 +103,28 @@ export class Floor implements HallFloor {
 }
 
 /**
- * A floor that mirrors nothing: dark, rough concrete. Without a mirror image the scene is drawn once instead of
- * twice. Temporary, like FloorKind: it stays only if it is picked.
+ * A floor that mirrors nothing: rough, in the look of the hall's file or dark concrete. Without a mirror image
+ * the scene is drawn once instead of twice. Temporary, like FloorKind: it stays only if it is picked.
  */
 export class MatteFloor implements HallFloor {
   readonly mesh: Mesh<PlaneGeometry, MeshStandardMaterial>;
 
-  /** @param ground The box around the hall. The floor covers its foot. */
-  constructor(ground: Box3) {
-    const size = ground.getSize(new Vector3());
-    const middle = ground.getCenter(new Vector3());
+  /**
+   * @param ground The box around the hall. The floor covers its foot.
+   * @param look Its colour and roughness.
+   */
+  constructor(ground: Box3, look: FloorLook = darkConcrete()) {
     this.mesh = new Mesh(
-      new PlaneGeometry(size.x, size.z),
+      planeUnder(ground),
       new MeshStandardMaterial({
         name: 'Matte_Floor',
-        color: MATTE_COLOUR,
-        // Rough enough that a lamp above leaves no bright spot on it.
-        roughness: 0.9,
+        color: look.colour,
+        roughness: look.roughness,
         metalness: 0,
       }),
     );
     this.mesh.name = 'Floor';
-    this.mesh.rotation.x = -Math.PI / 2;
-    this.mesh.position.set(middle.x, ground.min.y, middle.z);
+    layFlat(this.mesh, ground);
   }
 
   /** There is no mirror image to size. */
@@ -153,4 +145,109 @@ export class MatteFloor implements HallFloor {
     this.mesh.geometry.dispose();
     this.mesh.material.dispose();
   }
+}
+
+/**
+ * A floor that mirrors only the cars: the matte floor, and 1 mm above it a mirror image that adds the simple
+ * copies of the cars to it. So the floor is lit exactly like the matte one, and shows no wall, roof or lamp
+ * in it. Temporary, like FloorKind: it stays only if it is picked.
+ */
+export class CarsFloor implements HallFloor {
+  readonly mesh: Mesh<PlaneGeometry, MeshStandardMaterial>;
+  /** The mirror image, which lies on the floor as its child. */
+  private readonly mirror: Mirror;
+
+  /**
+   * @param ground The box around the hall. The floor covers its foot.
+   * @param look The colour and roughness of the floor under the mirror image.
+   */
+  constructor(ground: Box3, look?: FloorLook) {
+    this.mesh = new MatteFloor(ground, look).mesh;
+    // Black and without joints, the mirror image adds only what it mirrors. It shares the floor's shape.
+    this.mirror = blurredMirror(this.mesh.geometry, '#000000', false);
+    this.mirror.name = 'Floor_Mirror';
+    this.mirror.material.blending = AdditiveBlending;
+    this.mirror.material.transparent = true;
+    this.mirror.material.depthWrite = false;
+    this.mirror.renderOrder = ON_THE_FLOOR;
+    // The floor lies with its own +Z upwards, so a step along that is a step up.
+    this.mirror.position.z = MIRROR_LIFT;
+    this.mesh.add(this.mirror);
+  }
+
+  fit(width: number, height: number, share: number): void {
+    fitMirror(this.mirror, width, height, share);
+  }
+
+  show(camera: Camera, layers: readonly number[]): void {
+    showInMirror(this.mirror, camera, layers);
+  }
+
+  mirrors(camera: Camera): number[] {
+    return layersOfMirror(this.mirror, camera);
+  }
+
+  dispose(): void {
+    // Once, although both use it.
+    this.mesh.geometry.dispose();
+    this.mesh.material.dispose();
+    // The mirror image and its material.
+    this.mirror.dispose();
+  }
+}
+
+/** A flat shape as large as the foot of the box. It still stands upright: layFlat() lays it down. */
+function planeUnder(ground: Box3): PlaneGeometry {
+  const size = ground.getSize(new Vector3());
+  return new PlaneGeometry(size.x, size.z);
+}
+
+/** Lays a floor under the box. A plane stands upright and faces +Z; laid down, it faces up. */
+function layFlat(floor: Mesh, ground: Box3): void {
+  const middle = ground.getCenter(new Vector3());
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.set(middle.x, ground.min.y, middle.z);
+}
+
+/**
+ * A mirror image on a floor, blurred more with distance (ADR 9). Its size follows the picture: see fitMirror().
+ *
+ * @param colour The colour of the floor itself, without what it mirrors.
+ * @param joints Whether the floor shows the joints between slabs of concrete.
+ */
+function blurredMirror(shape: PlaneGeometry, colour: ColorRepresentation, joints: boolean): Mirror {
+  const mirror = new Reflector(shape, {
+    shader: POLISHED_FLOOR,
+    color: colour,
+    textureWidth: 1,
+    textureHeight: 1,
+    // Without the 4 samples, thin strips turn into ladders in the mirror image.
+    multisample: 4,
+    clipBias: 0.001,
+  }) as Mirror;
+  mirror.material.uniforms['joints'].value = joints ? 1 : 0;
+  // The smaller copies of the picture are what blurs it.
+  const { texture } = mirror.getRenderTarget();
+  texture.generateMipmaps = true;
+  texture.minFilter = LinearMipmapLinearFilter;
+  return mirror;
+}
+
+function fitMirror(mirror: Reflector, width: number, height: number, share: number): void {
+  mirror
+    .getRenderTarget()
+    .setSize(Math.max(1, Math.round(width * share)), Math.max(1, Math.round(height * share)));
+}
+
+function showInMirror(mirror: Reflector, camera: Camera, layers: readonly number[]): void {
+  const reflection = mirror.getReflectionCamera(camera);
+  reflection.layers.disableAll();
+  for (const layer of layers) {
+    reflection.layers.enable(layer);
+  }
+}
+
+function layersOfMirror(mirror: Reflector, camera: Camera): number[] {
+  const { layers } = mirror.getReflectionCamera(camera);
+  return EVERY_LAYER.filter((layer) => layers.isEnabled(layer));
 }
