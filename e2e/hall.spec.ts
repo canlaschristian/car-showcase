@@ -33,6 +33,36 @@ test.describe('the hall', () => {
     expect((await showroom(page))?.frames).toBe(before);
   });
 
+  test('takes the visitor to the first car with an arrow key, and stands still there', async ({
+    page,
+  }) => {
+    await page.goto('/hall?quality=low');
+    await arrival(page);
+
+    await page.keyboard.press('ArrowUp');
+
+    await expect
+      .poll(async () => (await showroom(page))?.place, { timeout: 15_000 })
+      .toEqual({ at: 'hall', position: 1 });
+    expect((await showroom(page))?.hallPosition).toBe(1);
+  });
+
+  test('follows the mouse wheel over the picture, through the text that lies on top of it', async ({
+    page,
+  }) => {
+    await page.goto('/hall?quality=low');
+    await arrival(page);
+
+    // The middle of the picture, where the page's title and text lie over the canvas.
+    await page.mouse.move(320, 180);
+    await page.mouse.wheel(0, 300);
+
+    // Three quarters of the way to the first car: the camera glides on to it.
+    await expect
+      .poll(async () => (await showroom(page))?.place, { timeout: 15_000 })
+      .toEqual({ at: 'hall', position: 1 });
+  });
+
   test('is not fetched for the list of cars, which needs no 3D', async ({ page }) => {
     await page.goto('/');
     await page.waitForLoadState('networkidle');
@@ -40,7 +70,9 @@ test.describe('the hall', () => {
     expect(await showroom(page)).toBeUndefined();
   });
 
-  test('says when the 3D engine did not come, and fetches it again on a click', async ({ page }) => {
+  test('says when the 3D engine did not come, and fetches it again on a click', async ({
+    page,
+  }) => {
     await page.goto('/');
     await page.route('**/*.js', (route) => route.abort());
 
