@@ -410,6 +410,7 @@ export interface EngineEvents {
   clicked: { thing: 'doors' } | { thing: 'car'; slug: string };   // the engine reports, Angular decides
   quality: { level: Quality; reason: 'start' | 'slow' | 'visitor' };
   problem: { kind: 'missing-target' | 'model-failed' | 'context-lost'; detail: string };
+  measured: { frameMs: number; slowestFrameMs: number; graphicsMs: number | null; drawCalls: number; triangles: number };   // only with ?perf, once a second
 }
 
 export interface ShowroomEngine {
@@ -785,6 +786,7 @@ Colour and glow are set on the **material**, so one database row covers all four
 | Object | Meaning |
 |---|---|
 | `Hall_Shell`, `Hall_Ribs` | Walls and roof; ribs |
+| `Gable_Front`, `Gable_End` | The dark triangles between the top of the front or end wall and the roof |
 | `Strip_01` … `Strip_18` | Light strips of one rib each, numbered from the doors |
 | `Softbox_01` … `Softbox_06` | Hanging light panels |
 | `Bay_01` … `Bay_05` | Empties on the floor where the middle of a car stands. The car is parallel to its wall, nose towards the doors |
