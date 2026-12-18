@@ -142,7 +142,7 @@ Tests ran in throwaway pages and a throwaway database on 16 and 17 December 2026
 | Can EF Core create that schema? | Yes, with the mappings in [section 2.8](#28-database). Without the delete rules SQL Server refused to create `Builds`. Swapping the bays of two cars worked only after clearing the old values first (EF Core 9; version 10 is not installed yet) |
 | Do the code samples here work? | The contract, the effect handlers and the C# types compile, and so does `SceneBridge` against stand-ins for Angular's functions. Leaving out a handler is a compile error, as intended. The renderer settings and both shaders ran in the test page |
 
-**Not tested, and where it gets settled:** speed on a laptop or phone (milestone 3), the real car files, which need your own Sketchfab login (from milestone 2 on), Safari (milestone 4), Blender scripts (milestones 3 and 4), `build-car.mjs` in Node (milestone 3; its steps ran in a browser), and everything on Cloudflare, Azure and GitHub Actions (milestone 1).
+**Not tested, and where it gets settled:** speed on a phone (milestone 3) and on a laptop (milestone 9), the real car files, which need your own Sketchfab login (from milestone 2 on), Safari (milestone 4), Blender scripts (milestones 3 and 4), `build-car.mjs` in Node (milestone 3; its steps ran in a browser), and everything on Cloudflare, Azure and GitHub Actions (milestone 1).
 
 ### 1.8 Words used in this plan
 
@@ -1109,13 +1109,13 @@ Read the [Three.js manual](https://threejs.org/manual/) first: Fundamentals, Sce
 - [ ] Unpublish the four cars without a model, and point the Porsche's `AssetFolder` at `stand-in/v1`. No code changes for that.
 - [ ] Add `ShowroomCanvas`, `SceneStore`, the half of `SceneBridge` that needs no `BuildStore`, and a loading screen that shows real progress.
 - [ ] Move along the hall by scrolling, dragging and arrow keys.
-- [ ] Add the `?perf` panel with the four values of [section 3.6](#36-performance-budget), a switch between High and Low, and buttons that jump to any of the five views (milestone 5 adds the flight and fits the view to the screen). Until milestone 9 every device starts on High; `?quality=low` starts on Low, and the browser tests use it. **You:** write the first numbers from desktop, laptop and phone, on both levels, into `docs/performance.md`.
+- [ ] Add the `?perf` panel with the four values of [section 3.6](#36-performance-budget), a switch between High and Low, and buttons that jump to any of the five views (milestone 5 adds the flight and fits the view to the screen). Until milestone 9 every device starts on High; `?quality=low` starts on Low, and the browser tests use it. **You:** write the first numbers from desktop and phone, on both levels, into `docs/performance.md`.
 
 **Accepted when**
 
 - Next to three frames of the video, the strips, the floor and the depth look alike. Keep those frames out of the repository.
 - Only light sources glow.
-- The desktop holds 60 frames a second. Laptop and phone numbers are written down, whatever they are.
+- The desktop holds 60 frames a second. Phone numbers are written down, whatever they are. The laptop was skipped, because none was at hand.
 - Switching ten times between High and Low leaves `renderer.info.memory` where it started.
 
 **Tests:** hall position to camera position and back; a missing anchor raises `problem`; loading screen with `NullShowroom`; in CI the engine reports that it arrived in the hall.
