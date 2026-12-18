@@ -1,14 +1,7 @@
-using System.Data.Common;
 using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
-using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.AspNetCore.TestHost;
-using Microsoft.EntityFrameworkCore.Diagnostics;
-using Microsoft.Extensions.DependencyInjection;
-using Showroom.Api.Data;
-using Showroom.Tests;
 
 namespace Showroom.IntegrationTests;
 
@@ -49,11 +42,9 @@ public class StatusTests(SqlServer server, TestDatabase database) : IClassFixtur
     [Fact]
     public async Task A_sleeping_database_is_waking()
     {
-        await using var app = new ShowroomApp();
-        await using var asleep = app.WithWebHostBuilder(host => host.ConfigureTestServices(services =>
-            services.ConfigureDbContext<ShowroomDb>(options => options.AddInterceptors(new SleepingDatabase()))));
+        await using var app = new ShowroomApp { Connection = new ConnectionSwitch { Error = 40613 } };
 
-        var status = await GetStatusAsync(asleep);
+        var status = await GetStatusAsync(app);
 
         status["api"]!.GetValue<string>().ShouldBe("ok");
         status["database"]!.GetValue<string>().ShouldBe("waking");
@@ -92,18 +83,11 @@ public class StatusTests(SqlServer server, TestDatabase database) : IClassFixtur
         (response.Headers.CacheControl?.NoStore).ShouldBe(true);
     }
 
-    private static async Task<JsonNode> GetStatusAsync(WebApplicationFactory<Program> app)
+    private static async Task<JsonNode> GetStatusAsync(ShowroomApp app)
     {
         var response = await app.CreateClient().GetAsync("/api/v1/status", TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         return (await response.Content.ReadFromJsonAsync<JsonNode>(TestContext.Current.CancellationToken))!;
-    }
-
-    private sealed class SleepingDatabase : DbConnectionInterceptor
-    {
-        public override ValueTask<InterceptionResult> ConnectionOpeningAsync(
-            DbConnection connection, ConnectionEventData eventData, InterceptionResult result, CancellationToken cancellationToken = default) =>
-            throw SqlExceptions.WithNumber(40613);
     }
 }

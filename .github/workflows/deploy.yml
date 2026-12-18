@@ -13,36 +13,12 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Also builds the page. That runs code from hundreds of npm packages, so these jobs get no rights and no secrets.
   test:
     uses: ./.github/workflows/ci.yml
 
-  # Runs code from hundreds of npm packages, so this job gets no rights and no secrets.
-  build:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    defaults:
-      run:
-        working-directory: web
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-      - run: npm ci
-      - run: npm run build -- --define "BUILD_COMMIT='$GITHUB_SHA'"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: web
-          path: web/dist/longhall/browser
-          if-no-files-found: error
-          overwrite: true # when the same deploy runs again
-
   deploy:
-    needs: [test, build]
+    needs: test
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:

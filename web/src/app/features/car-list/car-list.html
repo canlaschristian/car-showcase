@@ -1,0 +1,28 @@
+<h1>Longhall</h1>
+<p class="lead">
+  A 3D car showroom in the browser.<br />
+  The hall is still being built. These cars will stand in it.
+</p>
+
+<ol>
+  @for (car of catalogue.cars(); track car.card.slug) {
+    @let card = car.card;
+    <li>
+      <span class="year">{{ card.year }}</span>
+      <h2>
+        <a [routerLink]="['/cars', card.slug, 'configure']">
+          <span class="make">{{ card.make }}</span> {{ card.model }}
+        </a>
+      </h2>
+      <dl>
+        @for (spec of card.headline; track spec.key) {
+          <div>
+            <dt>{{ spec.label }}</dt>
+            <dd>{{ spec | figure }}</dd>
+          </div>
+        }
+      </dl>
+      <p class="price">{{ card.basePrice | price }}</p>
+    </li>
+  }
+</ol>

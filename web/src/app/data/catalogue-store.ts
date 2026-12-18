@@ -1,0 +1,52 @@
+import { computed, inject, Injectable, signal } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
+import { Observable, tap } from 'rxjs';
+import { CarDto } from './api/models';
+import { CatalogueRepository, LatestCar } from './catalogue-repository';
+
+/** The cars of the showroom, with their options, prices, figures and views. */
+@Injectable({ providedIn: 'root' })
+export class CatalogueStore {
+  private readonly repository = inject(CatalogueRepository);
+
+  private readonly file = rxResource({ stream: () => this.repository.load() });
+
+  /** Cars that the API has sent during this visit. They replace those of the file. */
+  private readonly latest = signal<ReadonlyMap<string, CarDto>>(new Map());
+
+  readonly state = computed(() =>
+    this.file.hasValue() ? 'ready' : this.file.isLoading() ? 'loading' : 'failed',
+  );
+
+  /** In the order of the bays. */
+  readonly cars = computed<readonly CarDto[]>(() => {
+    const cars = this.file.hasValue() ? this.file.value().cars : [];
+    return cars.map((car) => this.latest().get(car.card.slug) ?? car);
+  });
+
+  find(slug: string): CarDto | undefined {
+    return this.cars().find(({ card }) => card.slug === slug);
+  }
+
+  /** The first car has no previous one, and the last one has no next. */
+  neighbours(slug: string): { previous?: CarDto; next?: CarDto } {
+    const cars = this.cars();
+    const place = cars.findIndex(({ card }) => card.slug === slug);
+    return place < 0 ? {} : { previous: cars[place - 1], next: cars[place + 1] };
+  }
+
+  reload(): void {
+    this.file.reload();
+  }
+
+  /** Asks the API for the prices of today, which wakes the database. So only configuring does it. */
+  refresh(slug: string): Observable<LatestCar> {
+    return this.repository.latest(slug).pipe(
+      tap((answer) => {
+        if (answer.state === 'here') {
+          this.latest.update((cars) => new Map(cars).set(slug, answer.car));
+        }
+      }),
+    );
+  }
+}

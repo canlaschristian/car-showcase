@@ -17,8 +17,8 @@ describe('the border between Angular and the engine', () => {
     `import type { Signal } from '@angular/core';`,
     `export { toSignal } from '@angular/core/rxjs-interop';`,
     `const core = await import('@angular/core');`,
-    `import { StatusStore } from '../../app/data/status-store';`,
-    `const store = await import('../../app/data/status-store');`,
+    `import { CatalogueStore } from '../../app/data/catalogue-store';`,
+    `const store = await import('../../app/data/catalogue-store');`,
   ])('the engine may not write: %s', async (line) => {
     expect(await bordersCrossed('src/showroom/stage/hall.ts', line)).toHaveLength(1);
   });

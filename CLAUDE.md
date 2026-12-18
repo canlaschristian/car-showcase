@@ -26,6 +26,13 @@ npm start --prefix web
 
 The first one creates or updates the database `Longhall` and ends. The API then runs on <http://localhost:5080> and the page on <http://localhost:4200>, which forwards `/api` to the API.
 
+Some files are made by a program. Make them again after such a change:
+
+| After a change to | Run | It makes |
+|---|---|---|
+| A seed file, and once after cloning | The first command above, start the API, then `npm run catalogue --prefix web` | `web/public/catalogue/catalogue.json`, the cars that the page opens with. Not in git |
+| An endpoint or a type that the API returns | `dotnet build api/src/Showroom.Api`, then `npm run client --prefix web` | `shared/openapi.json` and the client in `web/src/app/data/api/`. Both are in git, and CI fails when they are out of date |
+
 ## Test it
 
 | What | Command |

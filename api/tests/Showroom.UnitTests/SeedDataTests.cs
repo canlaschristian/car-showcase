@@ -1,0 +1,109 @@
+using Showroom.Api.Data;
+using Showroom.Api.Data.Seed;
+using Showroom.Tests;
+
+namespace Showroom.UnitTests;
+
+/// <summary>Rules for the seed files that SQL Server cannot check (sections 2.6 and 2.8 of the plan).</summary>
+public class SeedDataTests
+{
+    private static readonly SeedFiles Files = SeedFiles.Read(ApiProject.SeedFolder);
+
+    private static readonly Dictionary<string, string> GroupOf =
+        Files.OptionGroups.SelectMany(group => group.Options, (group, option) => (group, option)).ToDictionary(x => x.option.Code, x => x.group.Code);
+
+    public static TheoryData<string> Cars => [.. Files.Cars.Select(car => car.Slug)];
+
+    public static TheoryData<string> Groups => [.. Files.OptionGroups.Select(group => group.Code)];
+
+    [Theory]
+    [MemberData(nameof(Groups))]
+    public void All_options_in_a_group_change_the_same_settings(string code)
+    {
+        // Otherwise something of the last option would stay on the car when a visitor chooses another one.
+        var options = Files.OptionGroups.Single(group => group.Code == code).Options;
+
+        foreach (var option in options)
+        {
+            option.Effects.Select(Setting).Order().ShouldBe(options[0].Effects.Select(Setting).Order(), option.Code);
+        }
+    }
+
+    [Fact]
+    public void No_two_groups_change_the_same_setting_of_the_same_target()
+    {
+        // Otherwise the car would look different depending on the order of the clicks.
+        var settings = Files.OptionGroups.SelectMany(group => group.Options.SelectMany(option => option.Effects).Select(Setting).Distinct());
+
+        settings.ShouldBeUnique();
+    }
+
+    [Fact]
+    public void Every_option_shown_as_a_swatch_has_a_colour()
+    {
+        var swatches = Files.OptionGroups.Where(group => group.Control == OptionControl.Swatch).SelectMany(group => group.Options);
+
+        swatches.Where(option => option.SwatchHex is null).Select(option => option.Code).ShouldBeEmpty();
+    }
+
+    [Theory]
+    [MemberData(nameof(Cars))]
+    public void A_car_has_exactly_one_default_in_every_group(string slug)
+    {
+        var defaults = Car(slug).Options.Where(option => option.IsDefault).Select(option => GroupOf[option.Code]);
+
+        defaults.Order().ShouldBe(Files.OptionGroups.Select(group => group.Code).Order());
+    }
+
+    [Theory]
+    [MemberData(nameof(Cars))]
+    public void The_default_options_cost_nothing(string slug)
+    {
+        // The page says "From $148,000" and "standard". With a default that costs extra, both would be wrong.
+        Car(slug).Options.Where(option => option.IsDefault && option.Price != 0).Select(option => option.Code).ShouldBeEmpty();
+    }
+
+    [Theory]
+    [MemberData(nameof(Cars))]
+    public void A_car_has_all_five_views(string slug)
+    {
+        Car(slug).Views.Select(view => view.Code).ShouldBe(["three-quarter", "front", "side", "rear", "top"], ignoreOrder: true);
+    }
+
+    [Theory]
+    [MemberData(nameof(Cars))]
+    public void A_car_shows_four_figures_on_its_card(string slug)
+    {
+        Car(slug).Specs.Where(spec => spec.IsHeadline).Select(spec => spec.Key).ShouldBe(["power", "zero-to-100", "top-speed", "weight"]);
+    }
+
+    [Theory]
+    [MemberData(nameof(Cars))]
+    public void Every_figure_links_to_a_page_that_proves_it(string slug)
+    {
+        Car(slug).Specs.Where(spec => !IsWebPage(spec.SourceUrl)).Select(spec => spec.Key).ShouldBeEmpty();
+    }
+
+    [Theory]
+    [MemberData(nameof(Cars))]
+    public void Prices_are_whole_dollars(string slug)
+    {
+        Car(slug).Options.Select(option => option.Price).Append(Car(slug).BasePrice).ShouldAllBe(price => decimal.IsInteger(price));
+    }
+
+    [Theory]
+    [MemberData(nameof(Cars))]
+    public void A_published_car_credits_the_author_of_its_model(string slug)
+    {
+        if (Car(slug).IsPublished)
+        {
+            Files.Credits.Where(credit => credit.Car == slug).ShouldNotBeEmpty();
+        }
+    }
+
+    private static CarSeed Car(string slug) => Files.Cars.Single(car => car.Slug == slug);
+
+    private static string Setting(EffectSeed effect) => $"{effect.TargetKind} {effect.TargetName} {effect.Action} {effect.Property}";
+
+    private static bool IsWebPage(string url) => Uri.TryCreate(url, UriKind.Absolute, out var page) && page.Scheme == "https";
+}

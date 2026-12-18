@@ -37,7 +37,10 @@ public static class StatusEndpoints
         {
             response.Headers.CacheControl = "no-store";
             return new StatusDto("ok", await CheckAsync(db, logger, cancellationToken), Commit);
-        });
+        })
+        .WithName("getStatus")
+        .WithTags("Status")
+        .WithSummary("Whether API and database answer, and which version runs. Every call wakes the database");
     }
 
     /// <summary>Reads a table, because an open connection alone would hide a missing migration or missing rights.</summary>

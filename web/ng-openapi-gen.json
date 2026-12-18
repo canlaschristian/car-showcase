@@ -1,0 +1,8 @@
+{
+  "$schema": "node_modules/ng-openapi-gen/ng-openapi-gen-schema.json",
+  "input": "../shared/openapi.json",
+  "output": "src/app/data/api",
+  "enumArray": false,
+  "endOfLineStyle": "lf",
+  "silent": true
+}

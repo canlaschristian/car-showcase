@@ -1,0 +1,184 @@
+[
+  {
+    "code": "paint", "label": "Paint", "control": "swatch",
+    "options": [
+      {
+        "code": "paint-signal-red", "label": "Signal red", "swatchHex": "#B5121B",
+        "effects": [
+          { "targetKind": "material", "targetName": "Body_Paint", "action": "color", "color": "#B5121B" },
+          { "targetKind": "wall", "targetName": "Light_Wall", "action": "color", "color": "#D8232D" }
+        ]
+      },
+      {
+        "code": "paint-paper-white", "label": "Paper white", "swatchHex": "#E9EBEE",
+        "effects": [
+          { "targetKind": "material", "targetName": "Body_Paint", "action": "color", "color": "#E9EBEE" },
+          { "targetKind": "wall", "targetName": "Light_Wall", "action": "color", "color": "#F0B400" }
+        ]
+      },
+      {
+        "code": "paint-night-black", "label": "Night black", "swatchHex": "#0B0B0D",
+        "effects": [
+          { "targetKind": "material", "targetName": "Body_Paint", "action": "color", "color": "#0B0B0D" },
+          { "targetKind": "wall", "targetName": "Light_Wall", "action": "color", "color": "#F2F2F2" }
+        ]
+      },
+      {
+        "code": "paint-lagoon-blue", "label": "Lagoon blue", "swatchHex": "#0B4F8A",
+        "effects": [
+          { "targetKind": "material", "targetName": "Body_Paint", "action": "color", "color": "#0B4F8A" },
+          { "targetKind": "wall", "targetName": "Light_Wall", "action": "color", "color": "#1E78D2" }
+        ]
+      }
+    ]
+  },
+  {
+    "code": "finish", "label": "Finish", "control": "segmented",
+    "options": [
+      {
+        "code": "finish-gloss", "label": "Gloss",
+        "effects": [
+          { "targetKind": "material", "targetName": "Body_Paint", "action": "number", "property": "roughness", "number": 0.35 },
+          { "targetKind": "material", "targetName": "Body_Paint", "action": "number", "property": "metalness", "number": 0 },
+          { "targetKind": "material", "targetName": "Body_Paint", "action": "number", "property": "clearcoat", "number": 1 }
+        ]
+      },
+      {
+        "code": "finish-metallic", "label": "Metallic",
+        "effects": [
+          { "targetKind": "material", "targetName": "Body_Paint", "action": "number", "property": "roughness", "number": 0.4 },
+          { "targetKind": "material", "targetName": "Body_Paint", "action": "number", "property": "metalness", "number": 0.7 },
+          { "targetKind": "material", "targetName": "Body_Paint", "action": "number", "property": "clearcoat", "number": 1 }
+        ]
+      },
+      {
+        "code": "finish-matte", "label": "Matte",
+        "effects": [
+          { "targetKind": "material", "targetName": "Body_Paint", "action": "number", "property": "roughness", "number": 0.62 },
+          { "targetKind": "material", "targetName": "Body_Paint", "action": "number", "property": "metalness", "number": 0 },
+          { "targetKind": "material", "targetName": "Body_Paint", "action": "number", "property": "clearcoat", "number": 0 }
+        ]
+      }
+    ]
+  },
+  {
+    "code": "rims", "label": "Rims", "control": "segmented",
+    "options": [
+      {
+        "code": "rims-original", "label": "Original",
+        "effects": [
+          { "targetKind": "slot", "targetName": "Wheel_Slots", "action": "model-swap", "assetPath": "self" }
+        ]
+      },
+      {
+        "code": "rims-mesh", "label": "Mesh",
+        "effects": [
+          { "targetKind": "slot", "targetName": "Wheel_Slots", "action": "model-swap", "assetPath": "rims/mesh/v1/rim.glb" }
+        ]
+      },
+      {
+        "code": "rims-turbo", "label": "Turbo",
+        "effects": [
+          { "targetKind": "slot", "targetName": "Wheel_Slots", "action": "model-swap", "assetPath": "rims/turbo/v1/rim.glb" }
+        ]
+      }
+    ]
+  },
+  {
+    "code": "caliper", "label": "Brake calipers", "control": "swatch",
+    "options": [
+      {
+        "code": "caliper-black", "label": "Black", "swatchHex": "#1A1B1E",
+        "effects": [
+          { "targetKind": "material", "targetName": "Caliper_Paint", "action": "color", "color": "#1A1B1E" }
+        ]
+      },
+      {
+        "code": "caliper-red", "label": "Red", "swatchHex": "#C8102E",
+        "effects": [
+          { "targetKind": "material", "targetName": "Caliper_Paint", "action": "color", "color": "#C8102E" }
+        ]
+      }
+    ]
+  },
+  {
+    "code": "headlights", "label": "Headlights", "control": "toggle",
+    "options": [
+      {
+        "code": "headlights-on", "label": "On",
+        "effects": [
+          { "targetKind": "light", "targetName": "Headlight_Glow", "action": "intensity", "number": 6 }
+        ]
+      },
+      {
+        "code": "headlights-off", "label": "Off",
+        "effects": [
+          { "targetKind": "light", "targetName": "Headlight_Glow", "action": "intensity", "number": 0 }
+        ]
+      }
+    ]
+  },
+  {
+    "code": "taillights", "label": "Tail lights", "control": "toggle",
+    "options": [
+      {
+        "code": "taillights-on", "label": "On",
+        "effects": [
+          { "targetKind": "light", "targetName": "Taillight_Glow", "action": "intensity", "number": 4 }
+        ]
+      },
+      {
+        "code": "taillights-off", "label": "Off",
+        "effects": [
+          { "targetKind": "light", "targetName": "Taillight_Glow", "action": "intensity", "number": 0 }
+        ]
+      }
+    ]
+  },
+  {
+    "code": "accent", "label": "Accent light", "control": "swatch",
+    "options": [
+      {
+        "code": "accent-white", "label": "White", "swatchHex": "#FFFFFF",
+        "effects": [
+          { "targetKind": "light", "targetName": "Accent_Glow", "action": "color", "color": "#FFFFFF" }
+        ]
+      },
+      {
+        "code": "accent-amber", "label": "Amber", "swatchHex": "#FFB066",
+        "effects": [
+          { "targetKind": "light", "targetName": "Accent_Glow", "action": "color", "color": "#FFB066" }
+        ]
+      },
+      {
+        "code": "accent-blue", "label": "Blue", "swatchHex": "#6FB7FF",
+        "effects": [
+          { "targetKind": "light", "targetName": "Accent_Glow", "action": "color", "color": "#6FB7FF" }
+        ]
+      }
+    ]
+  },
+  {
+    "code": "wall", "label": "Light wall", "control": "segmented",
+    "options": [
+      {
+        "code": "wall-match", "label": "Match the paint",
+        "effects": [
+          { "targetKind": "wall", "targetName": "Light_Wall", "action": "number", "property": "mode", "number": 0 }
+        ]
+      },
+      {
+        "code": "wall-white", "label": "White",
+        "effects": [
+          { "targetKind": "wall", "targetName": "Light_Wall", "action": "number", "property": "mode", "number": 1 }
+        ]
+      },
+      {
+        "code": "wall-stripes", "label": "Stripes",
+        "effects": [
+          { "targetKind": "wall", "targetName": "Light_Wall", "action": "number", "property": "mode", "number": 2 }
+        ]
+      }
+    ]
+  }
+]

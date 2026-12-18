@@ -22,7 +22,7 @@ function forbidImports(/** @type {{ regex: string, message: string }[]} */ borde
 }
 
 module.exports = defineConfig([
-  globalIgnores(['dist/', '.angular/', '.wrangler/']),
+  globalIgnores(['dist/', '.angular/', '.wrangler/', 'src/app/data/api/']),
   {
     files: ['**/*.ts'],
     extends: [
