@@ -118,6 +118,23 @@ describe('the hall', () => {
   });
 });
 
+describe('a hall to try', () => {
+  it('comes from the folder of its design, not from that of the hall', async () => {
+    const design = madeUpHall();
+    design.getRoot().listScenes()[0].addChild(design.createNode('Light_01'));
+    await mkdir(join(folder, 'source', 'hall', 'designs', 'made-up'), { recursive: true });
+    await io.write(join(folder, 'source', 'hall', 'designs', 'made-up', 'export.glb'), design);
+
+    const made = await build('hall', 'designs/made-up', {
+      ...folders,
+      from: 'hall/designs/made-up',
+    });
+
+    expect(made.map(({ file }) => file)).toEqual(['hall/designs/made-up/hall.glb']);
+    expect(names(await read('hall', 'designs', 'made-up', 'hall.glb'))).toContain('Light_01');
+  });
+});
+
 describe('a model without an export', () => {
   it('names the file that is missing', async () => {
     await expect(build('no-such-car', 'v1', folders)).rejects.toThrow(

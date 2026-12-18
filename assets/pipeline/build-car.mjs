@@ -24,17 +24,20 @@ const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies(
 /**
  * @param {string} name The folder of the model, "hall" for the hall.
  * @param {string} version The folder of this version, for example "v1".
- * @param {{ sources?: URL, models?: URL, replace?: boolean }} [where] Other folders, for tests.
- *   "replace" allows writing over a file. That is only right before the version's first release.
+ * @param {{ sources?: URL, models?: URL, from?: string, replace?: boolean }} [where] Other folders, for tests.
+ *   "from" is the folder of the export below the sources, when it is not the model's own: a hall to try has
+ *   one for each design. "replace" allows writing over a file. That is only right before the version's first
+ *   release.
  * @returns What was made: for each file its path, size, triangles and draw calls.
  */
 export async function build(name, version, where = {}) {
   const {
     sources = new URL('assets/source/', repository),
     models = new URL('web/public/models/', repository),
+    from = name,
     replace = false,
   } = where;
-  const source = fileURLToPath(new URL(`${name}/export.glb`, sources));
+  const source = fileURLToPath(new URL(`${from}/export.glb`, sources));
   if (!existsSync(source)) {
     throw new Error(
       `${source} is missing. Blender's export.py writes it, and rename-stand-in.mjs the one of the stand-in car.`,

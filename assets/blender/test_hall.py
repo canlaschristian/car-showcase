@@ -1,18 +1,21 @@
-"""Checks hall.py inside Blender: running it twice gives the same hall, not two halls.
+"""Checks hall.py inside Blender, for every design in assets/blender/halls/: running it twice gives the same
+hall, not two halls.
 
     blender --background --python-exit-code 1 --python assets/blender/test_hall.py
 
-It runs only on a computer with Blender, so not on GitHub. The measures of the finished hall are checked
-there, by assets/pipeline/hall-file.spec.mjs.
+It runs only on a computer with Blender, so not on GitHub. The finished halls are checked by
+assets/pipeline/hall-designs.spec.mjs, once build-designs.mjs has made them.
 """
 
+import glob
 import importlib.util
 import os
+import re
 
 import bpy
 
-path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "hall.py")
-spec = importlib.util.spec_from_file_location("hall", path)
+here = os.path.dirname(os.path.abspath(__file__))
+spec = importlib.util.spec_from_file_location("hall", os.path.join(here, "hall.py"))
 hall = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(hall)
 
@@ -37,31 +40,49 @@ def check(condition, message):
         raise AssertionError(message)
 
 
-bpy.ops.wm.read_factory_settings(use_empty=True)
+designs = sorted(glob.glob(os.path.join(here, "halls", "*.json")))
+check(designs, "assets/blender/halls/ holds no design.")
 
-hall.build()
-first = everything()
-meshes, materials = len(bpy.data.meshes), len(bpy.data.materials)
-check(len(first) == 44, f"The hall has {len(first)} objects, and section 3.3 names 44.")
+for path in designs:
+    name = os.path.splitext(os.path.basename(path))[0]
+    # The website loads /models/hall/designs/<name>/hall.glb only for such a name.
+    check(re.fullmatch(r"[a-z0-9-]+", name), f'"{name}" may only have small letters, digits and dashes.')
+    design = hall.read_design(path)
 
-hall.build()
-check(everything() == first, "The second run changed the hall.")
-check(len(bpy.data.meshes) == meshes, "The second run left meshes of the first one behind.")
-check(len(bpy.data.materials) == materials, "The second run made the materials a second time.")
-check(
-    not any("." in thing.name for thing in bpy.data.objects),
-    'A name got a number like ".001", so something exists twice.',
-)
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    hall.build(design)
+    first = everything()
+    meshes, materials = len(bpy.data.meshes), len(bpy.data.materials)
+
+    hall.build(design)
+    check(everything() == first, f"{name}: the second run changed the hall.")
+    check(len(bpy.data.meshes) == meshes, f"{name}: the second run left meshes of the first one behind.")
+    check(len(bpy.data.materials) == materials, f"{name}: the second run made the materials a second time.")
+    check(
+        not any("." in thing.name for thing in bpy.data.objects),
+        f'{name}: a name got a number like ".001", so something exists twice.',
+    )
+    print(f"{name}: {len(first)} objects, built twice alike")
 
 # A part of the same name outside the hall would get the name, and the hall's part a numbered one.
 bpy.data.objects.remove(bpy.data.collections["Hall"].objects["Hall_Shell"], do_unlink=True)
 other = bpy.data.objects.new("Hall_Shell", None)
 bpy.context.scene.collection.objects.link(other)
 try:
-    hall.build()
+    hall.build(design)
 except RuntimeError as problem:
     check("Hall_Shell" in str(problem), f"The message does not name the object: {problem}")
 else:
     raise AssertionError("hall.py built a hall although the name Hall_Shell was taken.")
+bpy.data.objects.remove(other)
+
+# A design file with a kind of lamp that hall.py does not know must not give a hall without lamps.
+design["lamps"]["kind"] = "chandeliers"
+try:
+    hall.build(design)
+except ValueError as problem:
+    check("chandeliers" in str(problem), f"The message does not name the kind: {problem}")
+else:
+    raise AssertionError("hall.py built a hall with a kind of lamp that it does not know.")
 
 print("hall.py: all checks passed")
