@@ -183,6 +183,112 @@ export async function madeUpCar() {
   return doc;
 }
 
+/**
+ * A few parts with the names and the pictures of the Khronos Car Concept, which stands in for a real car in
+ * milestone 3. One object holds all others, as in the download, and it is turned so that Z points up.
+ */
+export async function madeUpConceptCar() {
+  const doc = quietDocument();
+  doc.createBuffer();
+  const picture = async (shade) =>
+    doc
+      .createTexture()
+      .setMimeType('image/png')
+      .setImage(
+        await sharp({
+          create: {
+            width: 64,
+            height: 64,
+            channels: 3,
+            background: { r: shade, g: shade, b: shade },
+            noise: { type: 'gaussian', mean: shade, sigma: 20 },
+          },
+        })
+          .png()
+          .toBuffer(),
+      );
+  // The two pictures with logos have no names in the download. Only their use tells them apart.
+  const logos = await picture(200);
+  const tyreSide = await picture(60);
+  const occlusion = (await picture(120)).setName('occlusion');
+  const dashLights = (await picture(90)).setName('dash');
+
+  const black = [0, 0, 0, 1];
+  const material = (name, colour = black) => {
+    const made = doc.createMaterial(name).setBaseColorFactor(colour).setOcclusionTexture(occlusion);
+    return made;
+  };
+  const glowsWithLogos = (made) => made.setEmissiveFactor([1, 1, 1]).setEmissiveTexture(logos);
+  const materials = {
+    Mechanical: material('Mechanical', [0.05, 0.05, 0.05, 1]),
+    Glass: material('Glass'),
+    // The download has one material without a name. It is on gaskets, handles and wipers.
+    '': glowsWithLogos(material('')),
+    'Interior 1': material('Interior 1'),
+    Hardware: glowsWithLogos(material('Hardware', [0.27, 0.27, 0.27, 1])),
+    Dashboard: material('Dashboard').setEmissiveFactor([1, 0.26, 0]).setEmissiveTexture(dashLights),
+    License: material('License', [1, 1, 1, 1]).setBaseColorTexture(logos),
+    'Paint 1 Carmine': material('Paint 1 Carmine', [0.67, 0, 0, 1]),
+    'Paint 2 Carmine': material('Paint 2 Carmine', [0.04, 0.04, 0.04, 1]),
+    Brakelight: material('Brakelight').setEmissiveFactor([0.7, 0, 0]),
+    Headlight: material('Headlight').setEmissiveFactor([0.54, 0.74, 1]),
+    Mirror: glowsWithLogos(material('Mirror', [1, 1, 1, 1])),
+    Brake: glowsWithLogos(material('Brake', [0.65, 0, 0, 1])),
+    Tireside: material('Tireside', [1, 1, 1, 1]).setBaseColorTexture(tyreSide),
+    Tiretread: material('Tiretread', [0.01, 0.01, 0.01, 1]),
+    Rim2: glowsWithLogos(material('Rim2', [1, 1, 1, 1])),
+    Rim1: glowsWithLogos(material('Rim1')),
+  };
+  const part = (name, parent, at, ...materialNames) => {
+    const mesh = doc.createMesh(name);
+    for (const materialName of materialNames) {
+      const piece = ball(doc, name, 0.1, 8, 4).listPrimitives()[0];
+      mesh.addPrimitive(piece.setMaterial(materials[materialName]));
+    }
+    const node = doc.createNode(name).setTranslation(at);
+    if (materialNames.length > 0) node.setMesh(mesh);
+    parent.addChild(node);
+    return node;
+  };
+
+  const root = doc
+    .createNode('BodyUnderside')
+    .setMatrix([1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1]);
+  root.setMesh(paint(ball(doc, 'BodyUnderside', 0.5, 8, 4), materials.Mechanical));
+  doc.createScene('Scene').addChild(root);
+  part('BodyWindshield', root, [0, -0.5, 1], 'Glass');
+  part('BodyWindshieldWipers', root, [0, -0.8, 0.9], '');
+  part('BodyWindshieldWipersBase', root, [0, -0.8, 0.85], '');
+  part('Engine', root, [0, 1, 0.5], 'Mechanical');
+  part('InteriorCage', root, [0, 0, 0.8], '');
+  const steering = part('InteriorSteeringCylinder', root, [0.4, -0.3, 0.8], '');
+  part('InteriorSteeringEmblem', steering, [0, 0, 0.05], 'Hardware');
+  part('InteriorSteeringDash', root, [0.4, -0.5, 0.9], 'Dashboard');
+  part('InteriorRearPanels', root, [0, 1, 0.8], 'Mechanical', 'Interior 1');
+  part('License Plate', root, [0, 2.2, 0.5], 'License');
+  part('BodyRoofPanel', root, [0, 0, 1.3], 'Paint 2 Carmine');
+  const hood = part('BodyHood', root, [0, -1.5, 0.8], 'Paint 1 Carmine');
+  part('BodyHoodInterior01', hood, [0, 0, -0.1], '');
+  part('BodyHeadlights', hood, [0, -0.6, 0], 'Headlight');
+  const rear = part('BodyRearPanelsColor1', root, [0, 1.8, 0.8], 'Paint 1 Carmine');
+  part('BodyTaillights', rear, [0, 0.3, 0], 'Brakelight');
+  part('BodyDoorLMirror', root, [1, -0.5, 1], 'Mirror');
+  for (const [name, x, y] of [
+    ['WheelFrontL', 0.98, -1.49],
+    ['WheelFrontR', -0.98, -1.49],
+    ['WheelRearL', 0.98, 1.31],
+    ['WheelRearR', -0.98, 1.31],
+  ]) {
+    const wheel = part(name, root, [x, y, 0.38]);
+    part(`${name}Rim`, wheel, [0, 0, 0], 'Rim2', 'Rim1');
+    part(`${name}BrakePad`, wheel, [0, 0.1, 0], 'Brake');
+    // The tyres have no name in the download.
+    part('', wheel, [0, 0, 0], 'Tireside', 'Tiretread');
+  }
+  part('Axles', root, [0, 0, 0.38], 'Mechanical');
+  return doc;
+}
+
 /** A hall with one of everything that the app looks for by name (section 3.3 of PLAN.md). */
 export function madeUpHall() {
   const doc = quietDocument();
