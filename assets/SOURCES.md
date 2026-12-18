@@ -19,7 +19,7 @@ A car model is listed from the day of its download, after the checks in [section
 
 ## BMW M3 E30 (1986)
 
-- **Page, author:** ["[FREE] BMW M3 E30"](https://sketchfab.com/3d-models/ac3c7013434e403e8faff87948caf422), [Martin Trafas](https://sketchfab.com/TinoD2). The `license.txt` in the download still shows an earlier address of the same profile, `sketchfab.com/Bexxie`
+- **Page, author:** ["[FREE] BMW M3 E30"](https://sketchfab.com/3d-models/ac3c7013434e403e8faff87948caf422), [Martin Trafas](https://sketchfab.com/TinoD2). In the download's `license.txt` the same author name stands with the profile address `sketchfab.com/Bexxie`, which no longer exists
 - **Licence:** [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 - **Author's note:** none
 - **Downloaded:** 18 December 2026, screenshots in `assets/source/bmw-m3-1986/` (`page.png`, `page-2.png`)
