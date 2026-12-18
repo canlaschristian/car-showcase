@@ -1,7 +1,7 @@
 # Longhall: a 3D car showroom in the browser
 
 Project plan and step-by-step build plan, written 17 December 2026.
-**Status:** [milestone 1](#milestone-1-a-page-an-api-and-a-database-online) and [milestone 2](#milestone-2-the-catalogue) are built and online. One check is still open in milestone 1: that Azure shows a cost of $0. Next: [milestone 3](#milestone-3-the-hall).
+**Status:** [milestone 1](#milestone-1-a-page-an-api-and-a-database-online) and [milestone 2](#milestone-2-the-catalogue) are built and online. Next: [milestone 3](#milestone-3-the-hall).
 
 Longhall (a working name: check that it is free before you buy a domain) is a dark hall you travel through in the browser. Five real cars stand in their own bays, each in front of a glowing wall with its name in huge letters. You stop at one, change its paint, wheels and lights, watch the price follow, and share the result with a link. Cars, options and prices come from an ASP.NET Core API with SQL Server.
 
@@ -1002,7 +1002,7 @@ WebGPU is left out because Three.js' `Reflector` and the `postprocessing` librar
 
 | # | Milestone | Hours | Really spent | Total | Ends in week at 5 h | at 10 h | at 15 h |
 |---|---|---|---|---|---|---|---|
-| 1 | A page, an API and a database online | 18 | not noted yet | 18 | 4 | 2 | 2 |
+| 1 | A page, an API and a database online | 18 | about 8 | 18 | 4 | 2 | 2 |
 | 2 | The catalogue | 19 | about 15 | 37 | 8 | 4 | 3 |
 | 3 | The hall | 27 | | 64 | 13 | 7 | 5 |
 | 4 | The first real car in its bay | 25 | | 89 | 18 | 9 | 6 |
@@ -1053,7 +1053,7 @@ Open the live site on your phone at the end of every milestone from 3 on.
 - [x] `/models/missing.glb` answers 404, with `curl` and in the address bar. `/cars/anything` opens the app. *Checked online, and the browser tests check it on every push.*
 - [x] Calling `/api/v1/status` at the API's own Azure address answers 403. *Checked online.*
 - [x] Going back to the previous version took less than 5 minutes. *Measured: 1 minute and 53 seconds.*
-- [ ] Azure shows a cost of $0. *Open: on 17 December 2026 Azure had no cost data yet, because the subscription was new.*
+- [x] Azure shows a cost of $0. *Checked on 18 December 2026: Azure lists the use of the first day, 17 December, at 0.00 USD, and the budget shows 0 of 1 USD spent. The API is not in that list. It has used about 2,400 of the 180,000 vCPU-seconds that are free each month.*
 
 **Tests:** status endpoint with and without a database; a call without the secret is refused; Worker routing (API call, missing file, deep link); the page loads and shows the status.
 
