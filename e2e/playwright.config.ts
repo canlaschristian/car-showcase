@@ -26,7 +26,15 @@ const secret = 'only-for-these-tests';
 export default defineConfig({
   forbidOnly: !!process.env['CI'],
   reporter: process.env['CI'] ? [['list'], ['html', { open: 'never' }]] : 'list',
-  use: { ...devices['Desktop Chrome'], baseURL: siteAddress, trace: 'retain-on-failure' },
+  use: {
+    ...devices['Desktop Chrome'],
+    baseURL: siteAddress,
+    trace: 'retain-on-failure',
+    // CI machines have no graphics card. With these, Chromium draws WebGL on the processor (section 2.10 of PLAN.md).
+    launchOptions: {
+      args: ['--use-gl=angle', '--use-angle=swiftshader-webgl', '--enable-unsafe-swiftshader'],
+    },
+  },
   webServer: [
     {
       command: [

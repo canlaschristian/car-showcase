@@ -1,0 +1,56 @@
+import { expect, test } from '@playwright/test';
+import { arrival, errorsOf, showroom } from './showroom';
+
+// CI machines draw without a graphics card. A small picture on the Low level keeps that quick.
+test.use({ viewport: { width: 640, height: 360 } });
+
+test.describe('the hall', () => {
+  test('is drawn, and the engine reports that it arrived there', async ({ page }) => {
+    const errors = errorsOf(page);
+
+    await page.goto('/hall?quality=low');
+    const state = await arrival(page);
+
+    expect(state.place).toEqual({ at: 'hall', position: 0 });
+    expect(state.quality).toBe('low');
+    expect(state.frames).toBeGreaterThan(0);
+    expect(state.problems).toEqual([]);
+    await expect(page.getByRole('progressbar')).toHaveCount(0);
+    await expect(page).toHaveTitle('The hall · Longhall');
+    expect(errors).toEqual([]);
+  });
+
+  test('draws nothing while it stands still, which saves the battery of a phone', async ({
+    page,
+  }) => {
+    await page.goto('/hall?quality=low');
+    await arrival(page);
+    await page.waitForTimeout(500);
+    const before = (await showroom(page))?.frames;
+
+    await page.waitForTimeout(1500);
+
+    expect((await showroom(page))?.frames).toBe(before);
+  });
+
+  test('is not fetched for the list of cars, which needs no 3D', async ({ page }) => {
+    await page.goto('/');
+    await page.waitForLoadState('networkidle');
+
+    expect(await showroom(page)).toBeUndefined();
+  });
+
+  test('says when the 3D engine did not come, and fetches it again on a click', async ({ page }) => {
+    await page.goto('/');
+    await page.route('**/*.js', (route) => route.abort());
+
+    await page.getByRole('link', { name: 'Look into the hall' }).click();
+    await expect(page.getByRole('alert')).toContainText('The hall did not load.');
+
+    await page.unroute('**/*.js');
+    await page.getByRole('button', { name: 'Try again' }).click();
+
+    expect((await arrival(page)).place).toEqual({ at: 'hall', position: 0 });
+    await expect(page.getByRole('alert')).toHaveCount(0);
+  });
+});

@@ -1,7 +1,7 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Observable, tap } from 'rxjs';
-import { CarDto } from './api/models';
+import { BayDto, CarDto } from './api/models';
 import { CatalogueRepository, LatestCar } from './catalogue-repository';
 
 /** The cars of the showroom, with their options, prices, figures and views. */
@@ -22,6 +22,12 @@ export class CatalogueStore {
   readonly cars = computed<readonly CarDto[]>(() => {
     const cars = this.file.hasValue() ? this.file.value().cars : [];
     return cars.map((car) => this.latest().get(car.card.slug) ?? car);
+  });
+
+  /** Which car stands where in the hall. The anchor is the name of a place in the file of the hall. */
+  readonly bays = computed<readonly BayDto[]>(() => {
+    const bays = this.file.hasValue() ? this.file.value().showroom.bays : [];
+    return bays.map((bay) => ({ ...bay, car: this.latest().get(bay.car.slug)?.card ?? bay.car }));
   });
 
   find(slug: string): CarDto | undefined {

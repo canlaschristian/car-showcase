@@ -45,6 +45,14 @@ describe('CarList', () => {
     expect(words).toContain('$148,000');
   });
 
+  it('leads into the hall', async () => {
+    const page = await open();
+
+    const link = page.querySelector('.lead a');
+    expect(link?.textContent.trim()).toBe('Look into the hall');
+    expect(link?.getAttribute('href')).toBe('/hall');
+  });
+
   it('asks the API nothing, so that the database can sleep', async () => {
     await open();
 

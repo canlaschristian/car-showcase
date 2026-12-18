@@ -1,0 +1,65 @@
+import { computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
+import { BayCar, ShowroomEngine } from '../../showroom/contract';
+import { CatalogueStore } from '../data/catalogue-store';
+import { SceneStore } from '../data/scene-store';
+
+/**
+ * The only class that talks to the 3D engine. It turns state into commands, and the engine's events into state.
+ * Options of a car follow with the BuildStore in milestone 4.
+ */
+@Injectable({ providedIn: 'root' })
+export class SceneBridge {
+  private readonly catalogue = inject(CatalogueStore);
+  private readonly scene = inject(SceneStore);
+  private readonly engine = signal<ShowroomEngine | null>(null);
+
+  /** Empty until the catalogue has come. */
+  private readonly cars = computed<readonly BayCar[] | null>(() =>
+    this.catalogue.state() === 'ready'
+      ? this.catalogue.bays().map(({ anchor, car }) => ({
+          anchor,
+          slug: car.slug,
+          assetFolder: car.assetFolder,
+          wallText: car.wallText,
+          effects: [],
+        }))
+      : null,
+  );
+
+  constructor() {
+    effect(() => {
+      const engine = this.engine();
+      const to = this.scene.destination();
+      if (engine && to) {
+        untracked(() => engine.goTo(to));
+      }
+    });
+    effect(() => {
+      const engine = this.engine();
+      const cars = this.cars();
+      // After "Try again" the same call fetches only what is still missing.
+      this.scene.attempts();
+      if (engine && cars) {
+        untracked(() => void engine.load(cars));
+      }
+    });
+  }
+
+  attach(engine: ShowroomEngine): void {
+    engine.on('progress', (progress) => this.scene.progress.set(progress));
+    engine.on('departed', () => this.scene.arrived.set(null));
+    engine.on('arrived', (place) => {
+      this.scene.arrived.set(place);
+      this.scene.ready.set(true);
+    });
+    engine.on('hallPosition', (position) => this.scene.hallPosition.set(position));
+    engine.on('quality', ({ level }) => this.scene.quality.set(level));
+    engine.on('problem', (problem) => this.scene.report(problem));
+    this.engine.set(engine);
+  }
+
+  /** The engine is about to end, so it gets no command any more. */
+  detach(): void {
+    this.engine.set(null);
+  }
+}

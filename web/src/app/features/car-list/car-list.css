@@ -13,6 +13,13 @@ h1 {
   line-height: 1.5;
 }
 
+.lead a {
+  display: block;
+  width: fit-content;
+  margin-top: 1.5rem;
+  color: var(--accent);
+}
+
 ol {
   margin: 4rem 0 0;
   padding: 0;
@@ -52,13 +59,13 @@ h2 {
   font-weight: 400;
 }
 
-a {
+li a {
   color: inherit;
   text-decoration: none;
 }
 
 /* The whole row can be clicked, but a screen reader hears only the name. */
-a::after {
+li a::after {
   content: '';
   position: absolute;
   inset: 0;
