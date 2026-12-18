@@ -1,7 +1,7 @@
 # Longhall: a 3D car showroom in the browser
 
 Project plan and step-by-step build plan, written 17 December 2026.
-**Status:** [milestone 1](#milestone-1-a-page-an-api-and-a-database-online) and [milestone 2](#milestone-2-the-catalogue) are built and online. Next: [milestone 3](#milestone-3-the-hall).
+**Status:** [milestone 1](#milestone-1-a-page-an-api-and-a-database-online), [milestone 2](#milestone-2-the-catalogue) and [milestone 3](#milestone-3-the-hall) are built and online. Next: [milestone 4](#milestone-4-a-hall-of-your-own).
 
 Longhall (a working name: check that it is free before you buy a domain) is a dark hall you travel through in the browser. Five real cars stand in their own bays, each in front of a glowing wall with its name in huge letters. You stop at one, change its paint, wheels and lights, watch the price follow, and share the result with a link. Cars, options and prices come from an ASP.NET Core API with SQL Server.
 
@@ -1099,19 +1099,19 @@ Read the [Three.js manual](https://threejs.org/manual/) first: Fundamentals, Sce
 
 **Tasks**
 
-- [ ] **You:** install Blender 5.2 LTS (`winget install BlenderFoundation.Blender --version 5.2.3`) and try the skills listed in [section 3.4](#34-from-download-to-website) on a cube.
-- [ ] Write `export.py`, and `hall.py` from the numbers in [section 3.3](#33-names). Running `hall.py` twice must give the same hall, not two halls. Until `build-car.mjs` exists, use the exported file as `hall/v1/hall.glb`, without compression.
-- [ ] Build the engine shell: renderer, one drawing loop that runs only when needed, resizing, clean-up, `NullShowroom`, and `window.__showroom`, which can only be read ([section 2.10](#210-tests)).
-- [ ] Load the hall and find its anchors. Merge the strips into one mesh that can switch on rib by rib. Add the hanging light panels. Make the neutral environment map from both ([section 2.4](#24-the-3d-engine)). Until it exists, the hall and the car are black.
-- [ ] Build the floor, then bloom and tone mapping, with the settings from [section 2.4](#24-the-3d-engine). Put what differs between quality levels behind `createStageKit(level)`, with High and Low for now.
-- [ ] Write `rename-stand-in.mjs`. It reads the downloaded Khronos car (`CarConcept.glb`), prepares it and saves it as `assets/source/stand-in/export.glb`:
+- [x] **You:** install Blender 5.2 LTS (`winget install BlenderFoundation.Blender --version 5.2.3`) and try the skills listed in [section 3.4](#34-from-download-to-website) on a cube.
+- [x] Write `export.py`, and `hall.py` from the numbers in [section 3.3](#33-names). Running `hall.py` twice must give the same hall, not two halls. Until `build-car.mjs` exists, use the exported file as `hall/v1/hall.glb`, without compression.
+- [x] Build the engine shell: renderer, one drawing loop that runs only when needed, resizing, clean-up, `NullShowroom`, and `window.__showroom`, which can only be read ([section 2.10](#210-tests)).
+- [x] Load the hall and find its anchors. Merge the strips into one mesh that can switch on rib by rib. Add the hanging light panels. Make the neutral environment map from both ([section 2.4](#24-the-3d-engine)). Until it exists, the hall and the car are black.
+- [x] Build the floor, then bloom and tone mapping, with the settings from [section 2.4](#24-the-3d-engine). Put what differs between quality levels behind `createStageKit(level)`, with High and Low for now.
+- [x] Write `rename-stand-in.mjs`. It reads the downloaded Khronos car (`CarConcept.glb`), prepares it and saves it as `assets/source/stand-in/export.glb`:
   - Give the parts this project's names. The object `WheelFrontL` becomes `Wheel_FL`, and so on. The material `Paint 1 …` becomes `Body_Paint`, `Headlight` becomes `Headlight_Glow`, `Brakelight` becomes `Taillight_Glow`, `Brake` becomes `Caliper_Paint`. Everything called `Interior…`, the engine and the axles get a name starting with `Interior_`.
   - Remove the logos. They sit in three pictures without names: the glow picture of `Rim1`, which five other materials and the number plate also use, and the colour and the bump picture of the tyre material `Tireside`, which shows them printed and raised. Delete all three, then set the glow of those six materials to black, or they light up white, and the tyre's colour to dark grey. Drop the number plate and the wipers.
-- [ ] Write `build-car.mjs` around the script in [section 3.5](#35-export-and-compression) and run it on that file and on the hall. The car needed no Blender work, so any problem with it is in the script. Place the result at `Bay_01` as `stand-in/v1`, and credit it on the page.
-- [ ] Unpublish the four cars without a model, and point the Porsche's `AssetFolder` at `stand-in/v1`. No code changes for that.
-- [ ] Add `ShowroomCanvas`, `SceneStore`, the half of `SceneBridge` that needs no `BuildStore`, and a loading screen that shows real progress.
-- [ ] Move along the hall by scrolling, dragging and arrow keys.
-- [ ] Add the `?perf` panel with the four values of [section 3.6](#36-performance-budget), a switch between High and Low, and buttons that jump to any of the five views (milestone 6 adds the flight and fits the view to the screen). Until milestone 10 every device starts on High; `?quality=low` starts on Low, and the browser tests use it. **You:** write the first numbers from desktop and phone, on both levels, into `docs/performance.md`.
+- [x] Write `build-car.mjs` around the script in [section 3.5](#35-export-and-compression) and run it on that file and on the hall. The car needed no Blender work, so any problem with it is in the script. Place the result at `Bay_01` as `stand-in/v1`, and credit it on the page.
+- [x] Unpublish the four cars without a model, and point the Porsche's `AssetFolder` at `stand-in/v1`. No code changes for that.
+- [x] Add `ShowroomCanvas`, `SceneStore`, the half of `SceneBridge` that needs no `BuildStore`, and a loading screen that shows real progress.
+- [x] Move along the hall by scrolling, dragging and arrow keys.
+- [x] Add the `?perf` panel with the four values of [section 3.6](#36-performance-budget), a switch between High and Low, and buttons that jump to any of the five views (milestone 6 adds the flight and fits the view to the screen). Until milestone 10 every device starts on High; `?quality=low` starts on Low, and the browser tests use it. **You:** write the first numbers from desktop and phone, on both levels, into `docs/performance.md`.
 
 **Accepted when**
 
