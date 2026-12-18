@@ -39,10 +39,10 @@ test.describe('the Worker', () => {
     page.on('pageerror', (error) => errors.push(error.message));
     page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
 
-    const response = await page.goto('/cars/bmw-m3-1986/configure');
+    const response = await page.goto('/cars/porsche-911-turbo-1975/configure');
 
     expect(response?.status()).toBe(200);
-    await expect(page.getByRole('heading', { name: 'BMW M3' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Porsche 911 Turbo' })).toBeVisible();
     expect(errors).toEqual([]);
   });
 
@@ -79,7 +79,9 @@ test.describe('the Worker', () => {
     expect(Object.keys((await response.json()).paths)).toContain('/api/v1/status');
   });
 
-  test('passes on the tag, so that a browser loads the catalogue only once', async ({ request }) => {
+  test('passes on the tag, so that a browser loads the catalogue only once', async ({
+    request,
+  }) => {
     const first = await request.get('/api/v1/showroom');
     expect(first.status()).toBe(200);
 

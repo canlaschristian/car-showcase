@@ -9,7 +9,7 @@
   "basePrice": 171000,
   "bay": "Bay_04",
   "assetFolder": "audi-r8-2015/v1",
-  "isPublished": true,
+  "isPublished": false,
   "specs": [
     { "key": "engine", "label": "Engine", "text": "5.2 V10", "sourceUrl": "https://www.auto-data.net/en/audi-r8-ii-coupe-4s-5.2-fsi-v10-540hp-quattro-s-tronic-21870" },
     { "key": "power", "label": "Power", "number": 540, "unit": "PS", "isHeadline": true, "sourceUrl": "https://www.auto-data.net/en/audi-r8-ii-coupe-4s-5.2-fsi-v10-540hp-quattro-s-tronic-21870" },

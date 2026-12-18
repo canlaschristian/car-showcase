@@ -1,4 +1,4 @@
-import { Color, Mesh, PerspectiveCamera, Scene, Vector3 } from 'three';
+import { Color, Mesh, Object3D, PerspectiveCamera, Scene, Vector3 } from 'three';
 import { listenToVisitor } from './camera/hall-input';
 import { HallPath } from './camera/hall-path';
 import { HallWalk } from './camera/hall-walk';
@@ -11,8 +11,9 @@ import { Light, Painter, webglPainter } from './render/painter';
 import { createStageKit, StageKit } from './render/stage-kit';
 import { watchSize } from './render/watch-size';
 import { Floor } from './stage/floor';
+import { freeModel } from './stage/free-model';
 import { Hall } from './stage/hall';
-import { DETAILED_CAR } from './stage/layers';
+import { DETAILED_CAR, MIRROR_ONLY } from './stage/layers';
 import { loadGlb, LoadModel } from './stage/load-model';
 
 /** The background of the page (section 2.3 of PLAN.md). */
@@ -51,6 +52,20 @@ interface Stage {
   light: Light;
 }
 
+/** A model that has come, and its file below /models/, for example "stand-in/v1/hero.glb". */
+interface Model {
+  file: string;
+  root: Object3D;
+}
+
+/**
+ * Each car stands in its bay twice: the visitor sees the detailed copy (hero or lite, as the level says), and the
+ * floor mirrors the far copy, which is cheaper to draw a second time.
+ */
+type CarCopy = 'detailed' | 'far';
+const COPIES: readonly CarCopy[] = ['detailed', 'far'];
+type ParkedCar = Record<CarCopy, Model | null>;
+
 /** The engine that draws the hall with Three.js. Angular sees only the eight methods of ShowroomEngine. */
 export class ThreeShowroom implements ShowroomEngine {
   private readonly events = new Emitter<EngineEvents>();
@@ -79,6 +94,14 @@ export class ThreeShowroom implements ShowroomEngine {
   private stage: Stage | null = null;
   /** The download of the hall that is under way. */
   private fetching: Promise<void> | null = null;
+  /** The cars that the page asked for last. A new level fetches their detailed copies again. */
+  private cars: readonly BayCar[] = [];
+  /** The cars that stand in the hall, by the name of their bay. */
+  private readonly parked = new Map<string, ParkedCar>();
+  /** The last work for each bay. The next waits for it, so that no file is fetched twice. */
+  private readonly parking = new Map<string, Promise<void>>();
+  /** How much of each file has come, for the loading screen. */
+  private readonly downloads = new Map<string, { loaded: number; total: number }>();
   /** Ends the frames that follow one another while the visitor moves. Empty while everything stands still. */
   private endMoving: (() => void) | null = null;
   private frames = 0;
@@ -113,16 +136,16 @@ export class ThreeShowroom implements ShowroomEngine {
 
   /** It never fails: what could not be loaded is reported as a "problem", and the next call tries again. */
   async load(cars: readonly BayCar[]): Promise<void> {
-    void cars; // The cars follow in the next task.
-
+    this.cars = cars;
     if (!this.levelAnnounced) {
       this.levelAnnounced = true;
       this.events.emit('quality', { level: this.level, reason: 'start' });
     }
     if (!this.stage) {
       this.fetching ??= this.fetchHall().finally(() => (this.fetching = null));
-      await this.fetching;
     }
+    // The cars come together with the hall, so that the loading screen soon knows how much is to come.
+    await Promise.all([this.fetching, ...cars.map((car) => this.park(car))]);
     this.arriveWhenLoaded();
   }
 
@@ -163,6 +186,10 @@ export class ThreeShowroom implements ShowroomEngine {
   setQuality(level: Quality | 'auto'): void {
     this.level = level === 'auto' ? 'high' : level;
     this.useKit(createStageKit(this.level));
+    // The level may want other detailed cars. The old ones stay until the new ones have come.
+    for (const car of this.cars) {
+      void this.park(car);
+    }
     this.events.emit('quality', {
       level: this.level,
       reason: level === 'auto' ? 'start' : 'visitor',
@@ -186,6 +213,14 @@ export class ThreeShowroom implements ShowroomEngine {
     this.stopListening();
     this.hideState();
     this.events.clear();
+    // The cars first, while they still stand in the hall: the hall would free only their shapes.
+    for (const car of this.parked.values()) {
+      for (const model of [car.detailed, car.far]) {
+        model?.root.removeFromParent();
+        if (model) freeModel(model.root);
+      }
+    }
+    this.parked.clear();
     this.stage?.light.dispose();
     this.stage?.floor.dispose();
     this.stage?.hall.dispose();
@@ -194,16 +229,11 @@ export class ThreeShowroom implements ShowroomEngine {
   }
 
   private async fetchHall(): Promise<void> {
-    let file;
-    try {
-      file = await this.loadModel(MODELS + HALL_FILE, (loaded, total) =>
-        this.events.emit('progress', { loaded, total }),
-      );
-    } catch {
-      this.report('model-failed', HALL_FILE);
+    const file = await this.fetchModel(HALL_FILE);
+    if (!file) {
       return;
     }
-    const hall = new Hall(file, (name) => this.report('missing-target', name));
+    const hall = new Hall(file.root, (name) => this.report('missing-target', name));
     if (this.disposed) {
       // The visitor left the page while the file was on its way.
       hall.dispose();
@@ -224,6 +254,88 @@ export class ThreeShowroom implements ShowroomEngine {
     walk.cutTo(this.hallPosition);
     this.walkedTo(walk.position);
     this.loop.invalidate();
+  }
+
+  /** Puts a car into its bay. A call for a bay waits for the one before it, and then does what is left. */
+  private park(car: BayCar): Promise<void> {
+    const parking = (this.parking.get(car.anchor) ?? Promise.resolve()).then(() =>
+      this.parkNow(car),
+    );
+    this.parking.set(car.anchor, parking);
+    return parking;
+  }
+
+  private async parkNow(car: BayCar): Promise<void> {
+    const wanted = this.filesOf(car.assetFolder);
+    const parked = this.parked.get(car.anchor);
+    const missing = COPIES.filter((copy) => parked?.[copy]?.file !== wanted[copy]);
+    if (missing.length === 0 || this.disposed) {
+      return;
+    }
+    const models = await Promise.all(missing.map((copy) => this.fetchModel(wanted[copy])));
+    // Only the hall knows where the bay is, and it may still be on its way.
+    await this.fetching;
+    const bay = this.stage && this.stage.hall.anchor(car.anchor);
+    missing.forEach((copy, index) => {
+      const model = models[index];
+      if (model) {
+        this.put(model, copy, car.anchor, bay);
+      }
+    });
+  }
+
+  /** Puts a copy of a car into its bay if it is still wanted there, and frees the copy it replaces. */
+  private put(model: Model, copy: CarCopy, anchor: string, bay: Object3D | null): void {
+    const folder = model.file.slice(0, model.file.lastIndexOf('/'));
+    if (!bay || this.filesOf(folder)[copy] !== model.file) {
+      // The bay is missing, the visitor has left, or the visitor has changed the level meanwhile.
+      freeModel(model.root);
+      return;
+    }
+    model.root.name = model.file;
+    model.root.traverse((part) =>
+      part.layers.set(copy === 'detailed' ? DETAILED_CAR : MIRROR_ONLY),
+    );
+    // A child of the bay stands where the bay is, turned as the bay is turned.
+    bay.add(model.root);
+
+    const parked = this.parked.get(anchor) ?? { detailed: null, far: null };
+    const replaced = parked[copy];
+    replaced?.root.removeFromParent();
+    if (replaced) freeModel(replaced.root);
+    parked[copy] = model;
+    this.parked.set(anchor, parked);
+    this.loop.invalidate();
+  }
+
+  /** The two files of a car on the current level. */
+  private filesOf(folder: string): Record<CarCopy, string> {
+    return { detailed: `${folder}/${this.kit.car}.glb`, far: `${folder}/far.glb` };
+  }
+
+  /** Fetches a model. One that does not come is reported, and the answer is empty. */
+  private async fetchModel(file: string): Promise<Model | null> {
+    try {
+      const root = await this.loadModel(MODELS + file, (loaded, total) =>
+        this.downloaded(file, loaded, total),
+      );
+      return { file, root };
+    } catch {
+      this.report('model-failed', file);
+      return null;
+    }
+  }
+
+  /** Tells the loading screen how much of all files has come. While one file does not know its size, nobody does. */
+  private downloaded(file: string, loaded: number, total: number): void {
+    this.downloads.set(file, { loaded, total });
+    const all = [...this.downloads.values()];
+    const sum = (part: 'loaded' | 'total') =>
+      all.reduce((sum, download) => sum + download[part], 0);
+    this.events.emit('progress', {
+      loaded: sum('loaded'),
+      total: all.some((download) => download.total === 0) ? 0 : sum('total'),
+    });
   }
 
   /** The picture of strips and panels that lights the hall, seen from its middle at the height of the eye. */
@@ -337,6 +449,14 @@ export class ThreeShowroom implements ShowroomEngine {
     this.events.emit('problem', { kind, detail });
   }
 
+  /** The model files in the picture. */
+  private models(): string[] {
+    const cars = [...this.parked.values()].flatMap((car) => [car.detailed?.file, car.far?.file]);
+    return [this.stage ? HALL_FILE : undefined, ...cars]
+      .filter((file) => file !== undefined)
+      .sort();
+  }
+
   private state(): ShowroomState {
     return {
       place: this.place,
@@ -345,6 +465,7 @@ export class ThreeShowroom implements ShowroomEngine {
       quality: this.level,
       frames: this.frames,
       memory: this.painter.memory(),
+      models: this.models(),
       problems: this.problems,
     };
   }

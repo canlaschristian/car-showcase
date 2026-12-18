@@ -5,7 +5,9 @@ import { arrival, errorsOf, showroom } from './showroom';
 test.use({ viewport: { width: 640, height: 360 } });
 
 test.describe('the hall', () => {
-  test('is drawn, and the engine reports that it arrived there', async ({ page }) => {
+  test('is drawn with the stand-in car, and the engine reports that it arrived there', async ({
+    page,
+  }) => {
     const errors = errorsOf(page);
 
     await page.goto('/hall?quality=low');
@@ -14,6 +16,12 @@ test.describe('the hall', () => {
     expect(state.place).toEqual({ at: 'hall', position: 0 });
     expect(state.quality).toBe('low');
     expect(state.frames).toBeGreaterThan(0);
+    // Low brings the lighter car. The floor mirrors the far one.
+    expect(state.models).toEqual([
+      'hall/v1/hall.glb',
+      'stand-in/v1/far.glb',
+      'stand-in/v1/lite.glb',
+    ]);
     expect(state.problems).toEqual([]);
     await expect(page.getByRole('progressbar')).toHaveCount(0);
     await expect(page).toHaveTitle('The hall · Longhall');

@@ -9,6 +9,8 @@ export interface ShowroomState {
   /** Frames drawn since the start. */
   frames: number;
   memory: { geometries: number; textures: number };
+  /** The model files in the picture, sorted. */
+  models: string[];
   problems: string[];
 }
 

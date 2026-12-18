@@ -10,6 +10,8 @@ export interface ShowroomState {
   /** Frames drawn since the start. In a hall that stands still the number stays. */
   frames: number;
   memory: { geometries: number; textures: number };
+  /** The model files in the picture, sorted, for example "stand-in/v1/hero.glb". */
+  models: string[];
   problems: string[];
 }
 

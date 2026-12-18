@@ -1,10 +1,11 @@
-import { Camera, Group, Mesh, Scene, Texture, Vector3 } from 'three';
+import { Camera, Group, Mesh, Quaternion, Scene, Texture, Vector3 } from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { Destination, EngineEvents, Quality } from './contract';
+import { BayCar, Destination, EngineEvents, Quality } from './contract';
 import { DrawingSize } from './render/drawing-size';
 import { HandClock } from './render/hand-clock.testing';
 import { Light, Painter } from './render/painter';
 import { DETAILED_CAR, HALL, LAMPS, MIRROR_ONLY } from './stage/layers';
+import { ALL_OF_A_CAR, madeUpCar, watchFreed } from './stage/made-up-car.testing';
 import { madeUpHall, without } from './stage/made-up-hall.testing';
 import { ThreeShowroom } from './three-showroom';
 
@@ -103,6 +104,8 @@ describe('ThreeShowroom', () => {
   let asked: string[];
   /** How the hall's file comes. A test may put its own answer here. */
   let fetchHall: (progress: (loaded: number, total: number) => void) => Promise<Group>;
+  /** How the file of a car comes. */
+  let fetchCar: (url: string, progress: (loaded: number, total: number) => void) => Promise<Group>;
 
   const start = (quality?: Quality) => {
     canvas = document.createElement('canvas');
@@ -118,7 +121,7 @@ describe('ThreeShowroom', () => {
       },
       loadModel: (url, progress) => {
         asked.push(url);
-        return fetchHall(progress);
+        return url === '/models/hall/v1/hall.glb' ? fetchHall(progress) : fetchCar(url, progress);
       },
     });
   };
@@ -142,6 +145,7 @@ describe('ThreeShowroom', () => {
     heard = [];
     asked = [];
     fetchHall = () => Promise.resolve(madeUpHall());
+    fetchCar = () => Promise.resolve(madeUpCar());
     start();
   });
 
@@ -347,6 +351,7 @@ describe('ThreeShowroom', () => {
         quality: 'high',
         frames: 1,
         memory: { geometries: 4, textures: 2 },
+        models: ['hall/v1/hall.glb'],
         problems: [],
       });
     });
@@ -517,6 +522,259 @@ describe('ThreeShowroom', () => {
 
       expect(asked).toHaveLength(2);
       expect(heard).toEqual(['arrived hall 0']);
+    });
+  });
+
+  describe('cars', () => {
+    const porsche: BayCar = {
+      anchor: 'Bay_01',
+      slug: 'porsche-911-turbo-1975',
+      assetFolder: 'stand-in/v1',
+      wallText: '911 TURBO',
+      effects: [],
+    };
+    const HALL_FILE = '/models/hall/v1/hall.glb';
+    const HERO = '/models/stand-in/v1/hero.glb';
+    const FAR = '/models/stand-in/v1/far.glb';
+    /** The model files that stand at a point of the hall, in the last picture. */
+    const modelsAt = (anchor: string) =>
+      painter.scene
+        ?.getObjectByName(anchor)
+        ?.children.map((model) => model.name)
+        .sort();
+    /** The layers that the parts of a model are on, in the last picture. */
+    const layersIn = (file: string) => {
+      const layers = new Set<number>();
+      painter.scene?.getObjectByName(file)?.traverse((part) => {
+        for (const layer of [HALL, DETAILED_CAR, MIRROR_ONLY, LAMPS]) {
+          if (part.layers.isEnabled(layer)) layers.add(layer);
+        }
+      });
+      return [...layers].sort();
+    };
+    /** Lets everything that waits for a file that has come go on. */
+    const settle = () => new Promise((resolve) => setTimeout(resolve));
+
+    it('fetches the detailed car and a simple one for the mirror image, together with the hall', async () => {
+      await engine.load([porsche]);
+
+      expect(asked).toEqual([HALL_FILE, HERO, FAR]);
+    });
+
+    it('fetches the lighter car on Low', async () => {
+      engine.dispose();
+      start('low');
+
+      await engine.load([porsche]);
+
+      expect(asked).toEqual([HALL_FILE, '/models/stand-in/v1/lite.glb', FAR]);
+    });
+
+    it('puts both where the middle of the bay is, turned as the hall is turned', async () => {
+      const hall = madeUpHall();
+      hall.rotation.y = Math.PI / 2;
+      fetchHall = () => Promise.resolve(hall);
+      canvasIs(1280, 720);
+
+      await engine.load([porsche]);
+      clock.tick();
+
+      expect(modelsAt('Bay_01')).toEqual(['stand-in/v1/far.glb', 'stand-in/v1/hero.glb']);
+      for (const model of painter.scene?.getObjectByName('Bay_01')?.children ?? []) {
+        // Turned by 90°, the bay at (3.5, 0, -18) lies at (-18, 0, -3.5), and the nose points to +X.
+        const nose = new Vector3(0, 0, 1).applyQuaternion(
+          model.getWorldQuaternion(new Quaternion()),
+        );
+        expect(round(model.getWorldPosition(new Vector3()).toArray())).toEqual([-18, 0, -3.5]);
+        expect(round(nose.toArray())).toEqual([1, 0, 0]);
+      }
+    });
+
+    it('shows the visitor the detailed car, and the mirror image only the simple one', async () => {
+      canvasIs(1280, 720);
+
+      await engine.load([porsche]);
+      clock.tick();
+
+      expect(layersIn('stand-in/v1/hero.glb')).toEqual([DETAILED_CAR]);
+      expect(layersIn('stand-in/v1/far.glb')).toEqual([MIRROR_ONLY]);
+    });
+
+    it('tells the tests which model files are in the picture', async () => {
+      await engine.load([porsche]);
+
+      expect(window.__showroom?.models).toEqual([
+        'hall/v1/hall.glb',
+        'stand-in/v1/far.glb',
+        'stand-in/v1/hero.glb',
+      ]);
+    });
+
+    it('lets the visitor arrive only when the cars are there too', async () => {
+      let deliver!: (car: Group) => void;
+      fetchCar = (url) =>
+        url === HERO ? new Promise((resolve) => (deliver = resolve)) : Promise.resolve(madeUpCar());
+      listen('arrived', place);
+      engine.goTo({ at: 'hall', position: 0 });
+
+      const loading = engine.load([porsche]);
+      await settle();
+      expect(heard).toEqual([]);
+
+      deliver(madeUpCar());
+      await loading;
+      expect(heard).toEqual(['arrived hall 0']);
+    });
+
+    it('swaps the detailed car when the visitor changes the level, and frees the one it replaces', async () => {
+      const hero = madeUpCar();
+      const freed = watchFreed(hero);
+      fetchCar = (url) => Promise.resolve(url === HERO ? hero : madeUpCar());
+      canvasIs(1280, 720);
+      await engine.load([porsche]);
+
+      engine.setQuality('low');
+      await settle();
+      clock.tick();
+
+      expect(asked.at(-1)).toBe('/models/stand-in/v1/lite.glb');
+      expect(modelsAt('Bay_01')).toEqual(['stand-in/v1/far.glb', 'stand-in/v1/lite.glb']);
+      expect(freed.sort()).toEqual(ALL_OF_A_CAR);
+    });
+
+    it('frees a car that comes after the visitor has changed the level back', async () => {
+      canvasIs(1280, 720);
+      await engine.load([porsche]);
+      const lite = madeUpCar();
+      const freed = watchFreed(lite);
+      let deliver!: (car: Group) => void;
+      fetchCar = () => new Promise((resolve) => (deliver = resolve));
+
+      engine.setQuality('low');
+      await settle();
+      engine.setQuality('high');
+      deliver(lite);
+      await settle();
+      clock.tick();
+
+      expect(modelsAt('Bay_01')).toEqual(['stand-in/v1/far.glb', 'stand-in/v1/hero.glb']);
+      expect(freed.sort()).toEqual(ALL_OF_A_CAR);
+    });
+
+    it('reports a bay that the hall does not have, frees what it fetched for it, and still arrives', async () => {
+      const hero = madeUpCar();
+      const freed = watchFreed(hero);
+      fetchCar = (url) => Promise.resolve(url === HERO ? hero : madeUpCar());
+      listen('problem', ({ kind, detail }) => `${kind} ${detail}`);
+      listen('arrived', place);
+      engine.goTo({ at: 'hall', position: 0 });
+
+      await engine.load([{ ...porsche, anchor: 'Bay_09' }]);
+
+      expect(heard).toEqual(['problem missing-target Bay_09', 'arrived hall 0']);
+      expect(window.__showroom?.models).toEqual(['hall/v1/hall.glb']);
+      expect(freed.sort()).toEqual(ALL_OF_A_CAR);
+    });
+
+    it('says which file of a car did not come, and arrives with what came', async () => {
+      fetchCar = (url) =>
+        url === HERO ? Promise.reject(new Error('404')) : Promise.resolve(madeUpCar());
+      listen('problem', ({ kind, detail }) => `${kind} ${detail}`);
+      listen('arrived', place);
+      engine.goTo({ at: 'hall', position: 0 });
+
+      await engine.load([porsche]);
+
+      expect(heard).toEqual(['problem model-failed stand-in/v1/hero.glb', 'arrived hall 0']);
+      expect(window.__showroom?.models).toEqual(['hall/v1/hall.glb', 'stand-in/v1/far.glb']);
+    });
+
+    it('fetches only what is missing when it is asked again', async () => {
+      fetchCar = (url) =>
+        url === HERO ? Promise.reject(new Error('offline')) : Promise.resolve(madeUpCar());
+      await engine.load([porsche]);
+
+      fetchCar = () => Promise.resolve(madeUpCar());
+      await engine.load([porsche]);
+
+      expect(asked).toEqual([HALL_FILE, HERO, FAR, HERO]);
+      expect(window.__showroom?.models).toEqual([
+        'hall/v1/hall.glb',
+        'stand-in/v1/far.glb',
+        'stand-in/v1/hero.glb',
+      ]);
+    });
+
+    it('fetches each file once when the second call comes before the files', async () => {
+      await Promise.all([engine.load([porsche]), engine.load([porsche])]);
+
+      expect(asked).toEqual([HALL_FILE, HERO, FAR]);
+    });
+
+    it('adds up all files for the loading screen', async () => {
+      fetchHall = (progress) => {
+        progress(100, 300);
+        return Promise.resolve(madeUpHall());
+      };
+      fetchCar = (url, progress) => {
+        progress(url === FAR ? 50 : 1_000, url === FAR ? 400 : 2_000);
+        return Promise.resolve(madeUpCar());
+      };
+      listen('progress', ({ loaded, total }) => `${loaded} of ${total}`);
+
+      await engine.load([porsche]);
+
+      expect(heard).toEqual([
+        'progress 100 of 300',
+        'progress 1100 of 2300',
+        'progress 1150 of 2700',
+      ]);
+    });
+
+    it('names no total while one of the files does not know its size', async () => {
+      fetchHall = (progress) => {
+        progress(100, 0);
+        return Promise.resolve(madeUpHall());
+      };
+      fetchCar = (url, progress) => {
+        progress(1_000, 2_000);
+        return Promise.resolve(madeUpCar());
+      };
+      listen('progress', ({ loaded, total }) => `${loaded} of ${total}`);
+
+      await engine.load([porsche]);
+
+      expect(heard).toEqual(['progress 100 of 0', 'progress 1100 of 0', 'progress 2100 of 0']);
+    });
+
+    it('gives back the memory of its cars', async () => {
+      const hero = madeUpCar();
+      const far = madeUpCar();
+      const heroFreed = watchFreed(hero);
+      const farFreed = watchFreed(far);
+      fetchCar = (url) => Promise.resolve(url === FAR ? far : hero);
+      await engine.load([porsche]);
+
+      engine.dispose();
+
+      expect(heroFreed.sort()).toEqual(ALL_OF_A_CAR);
+      expect(farFreed.sort()).toEqual(ALL_OF_A_CAR);
+    });
+
+    it('gives back a car that arrives after the visitor has left the page', async () => {
+      const hero = madeUpCar();
+      const freed = watchFreed(hero);
+      let deliver!: (car: Group) => void;
+      fetchCar = (url) =>
+        url === HERO ? new Promise((resolve) => (deliver = resolve)) : Promise.resolve(madeUpCar());
+      const loading = engine.load([porsche]);
+      await settle();
+
+      engine.dispose();
+      deliver(hero);
+      await loading;
+
+      expect(freed.sort()).toEqual(ALL_OF_A_CAR);
     });
   });
 

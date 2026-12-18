@@ -9,7 +9,7 @@
   "basePrice": 88000,
   "bay": "Bay_05",
   "assetFolder": "lancia-delta-integrale-1993/v1",
-  "isPublished": true,
+  "isPublished": false,
   "specs": [
     { "key": "engine", "label": "Engine", "text": "2.0 inline four, turbo", "sourceUrl": "https://auto-data.net/en/lancia-delta-i-831-facelift-1991-hf-integrale-evo-2.0-16v-215hp-4wd-5072" },
     { "key": "power", "label": "Power", "number": 215, "unit": "PS", "isHeadline": true, "sourceUrl": "https://auto-data.net/en/lancia-delta-i-831-facelift-1991-hf-integrale-evo-2.0-16v-215hp-4wd-5072" },
