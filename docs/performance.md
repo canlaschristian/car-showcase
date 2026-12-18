@@ -19,7 +19,7 @@ The heaviest view is the front of the first car with the whole hall behind it: a
 
 What the panel shows:
 
-- **Frame**: the middle frame time of the last second, and the slowest. A screen that shows 60 frames a second gives about 16.7 ms even when the computer could do more. The slowest frame is what the goal of the desktop is about.
+- **Frame**: the middle frame time of the last second, and the slowest. A screen that shows 60 frames a second gives about 16.7 ms even when the computer could do more. The slowest frame is what the goal of the desktop is about. A frame that misses its turn takes twice the screen's time, 33.3 ms at 60 frames a second, so a slowest frame of 16.8 ms on such a screen is its own time plus a little measuring noise.
 - **Graphics**: how long the graphics card worked on a frame. Many phones, and the browser of the tests, cannot measure it. The panel then says "not available", and the cell here stays empty.
 - **Draw calls** and **triangles**: everything the last frame drew, in all its passes, the floor's mirror image included.
 
@@ -39,3 +39,5 @@ Made by `assets/pipeline/build-car.mjs`. The budgets are those of section 3.6.
 
 | Date | Commit | Device | Screen | Level | Place | Frame, middle and slowest | Graphics | Draw calls | Triangles |
 |---|---|---|---|---|---|---|---|---|---|
+| 2026-12-18 | `f7955b1` | Desktop, AMD Radeon RX 9060 XT | 1920 × 1080, 60 Hz | High | Doorway | 16.7 / 16.8 ms | 3.1 ms | 86 | 190,359 |
+| 2026-12-18 | `f7955b1` | Desktop, AMD Radeon RX 9060 XT | 1920 × 1080, 60 Hz | High | Front | 16.7 / 16.8 ms | 3.1 ms | 84 | 190,355 |
