@@ -104,6 +104,26 @@ describe('SceneBridge', () => {
       expect(told('load')).toEqual([threeCars, threeCars]);
     });
 
+    it('leaves the level to the engine until one is chosen', () => {
+      start();
+      bridge.attach(engine);
+      TestBed.tick();
+
+      expect(told('quality')).toEqual([]);
+    });
+
+    it('sends the level that was chosen, also to an engine that comes later', () => {
+      start();
+      scene.chosenQuality.set('low');
+      bridge.attach(engine);
+      TestBed.tick();
+
+      scene.chosenQuality.set('high');
+      TestBed.tick();
+
+      expect(told('quality')).toEqual(['quality low', 'quality high']);
+    });
+
     it('tells an engine nothing more after it was taken away', () => {
       start();
       bridge.attach(engine);
@@ -152,6 +172,20 @@ describe('SceneBridge', () => {
       engine.say('quality', { level: 'low', reason: 'start' });
 
       expect(scene.quality()).toBe('low');
+    });
+
+    it('writes down what the frames cost, for the ?perf panel', () => {
+      const second = {
+        frameMs: 6.9,
+        slowestFrameMs: 8.3,
+        graphicsMs: null,
+        drawCalls: 187,
+        triangles: 402_113,
+      };
+
+      engine.say('measured', second);
+
+      expect(scene.measured()).toEqual(second);
     });
 
     it('collects the problems', () => {

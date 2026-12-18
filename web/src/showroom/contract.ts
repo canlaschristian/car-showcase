@@ -56,6 +56,17 @@ export interface EngineEvents {
   clicked: { thing: 'doors' } | { thing: 'car'; slug: string };
   quality: { level: Quality; reason: 'start' | 'slow' | 'visitor' };
   problem: { kind: 'missing-target' | 'model-failed' | 'context-lost'; detail: string };
+  /** Only for the ?perf panel, from an engine started to measure: what the frames of the last second cost. */
+  measured: {
+    /** The middle frame time and the longest, in ms. */
+    frameMs: number;
+    slowestFrameMs: number;
+    /** How long the graphics card worked on a frame, in ms. Empty where the browser cannot measure it. */
+    graphicsMs: number | null;
+    /** In the last frame, all passes together, the floor's mirror image included. */
+    drawCalls: number;
+    triangles: number;
+  };
 }
 
 export interface ShowroomEngine {

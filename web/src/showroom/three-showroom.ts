@@ -1,12 +1,14 @@
 import { Color, Mesh, Object3D, PerspectiveCamera, Scene, Vector3 } from 'three';
+import { carPlace, CarPose, carPose } from './camera/car-view';
 import { listenToVisitor } from './camera/hall-input';
 import { HallPath } from './camera/hall-path';
 import { HallWalk } from './camera/hall-walk';
-import { BayCar, Destination, EngineEvents, Quality, ShowroomEngine } from './contract';
+import { BayCar, CarView, Destination, EngineEvents, Quality, ShowroomEngine } from './contract';
 import { Emitter } from './events';
 import { exposeState, ShowroomState } from './probe';
 import { pixelRatioFor } from './render/drawing-size';
 import { browserClock, FrameClock, FrameLoop } from './render/frame-loop';
+import { FrameMeter } from './render/frame-meter';
 import { Light, Painter, webglPainter } from './render/painter';
 import { createStageKit, StageKit } from './render/stage-kit';
 import { watchSize } from './render/watch-size';
@@ -26,10 +28,15 @@ const HALL_FILE = 'hall/v1/hall.glb';
 /** How strongly the picture of the lamps lights the hall. With 2 the walls are about as bright as in the video. */
 const LIGHT_STRENGTH = 2;
 
+/** The lens in the hall, in degrees (section 3.3 of PLAN.md). Every view of a car brings its own. */
+const HALL_LENS = 38;
+
 /** What the engine takes from the browser. Tests hand in their own parts. */
 export interface ShowroomParts {
   /** The level to start on. */
   quality: Quality;
+  /** Draws frame after frame and reports what the frames cost, for the ?perf panel. */
+  measure: boolean;
   painter: (canvas: HTMLCanvasElement) => Painter;
   clock: FrameClock;
   /** Pixels of the screen per CSS pixel. */
@@ -70,8 +77,8 @@ type ParkedCar = Record<CarCopy, Model | null>;
 export class ThreeShowroom implements ShowroomEngine {
   private readonly events = new Emitter<EngineEvents>();
   private readonly scene = new Scene();
-  /** The lens of the hall is 38 degrees, and the eye is 1.9 m above the floor (section 3.3 of PLAN.md). */
-  private readonly camera = new PerspectiveCamera(38, 1, 0.1, 200);
+  /** The eye is 1.9 m above the floor (section 3.3 of PLAN.md). */
+  private readonly camera = new PerspectiveCamera(HALL_LENS, 1, 0.1, 200);
   private readonly painter: Painter;
   private readonly loop: FrameLoop;
   private readonly deviceRatio: () => number;
@@ -79,6 +86,8 @@ export class ThreeShowroom implements ShowroomEngine {
   private readonly stopWatching: () => void;
   private readonly stopListening: () => void;
   private readonly hideState: () => void;
+  /** Sums up the frames of each second. Only when the engine measures, for the ?perf panel. */
+  private readonly meter: FrameMeter | null;
 
   private level: Quality;
   /** What the level changes: bloom, the floor's mirror image, the glow of the strips, the detailed car. */
@@ -116,6 +125,12 @@ export class ThreeShowroom implements ShowroomEngine {
     this.painter = (parts.painter ?? webglPainter)(canvas);
     this.painter.setBloom(this.kit.bloom);
     this.loop = new FrameLoop((elapsedMs) => this.frame(elapsedMs), parts.clock ?? browserClock);
+    this.meter = parts.measure ? new FrameMeter() : null;
+    if (this.meter) {
+      this.painter.startTiming();
+      // A hall at rest shows nothing to measure. So it is drawn frame after frame, as long as the engine lives.
+      this.loop.keepRunning();
+    }
 
     this.scene.background = new Color(NIGHT);
     this.camera.position.set(0, 1.9, 0);
@@ -149,7 +164,7 @@ export class ThreeShowroom implements ShowroomEngine {
     this.arriveWhenLoaded();
   }
 
-  /** Cuts to the place. The flight between two places follows in milestone 5. */
+  /** Cuts to the place. The flight between two places, and fitting the car to the screen, follow in milestone 5. */
   goTo(destination: Destination): void {
     this.place = destination;
     this.arrived = false;
@@ -163,9 +178,9 @@ export class ThreeShowroom implements ShowroomEngine {
     if (destination.at === 'hall') {
       // Before the hall is there, nobody knows where it ends. The position is corrected when it comes.
       this.hallPosition = walk?.position ?? destination.position;
-      this.aimCamera();
       this.events.emit('hallPosition', this.hallPosition);
     }
+    this.aimCamera();
     this.loop.invalidate();
     this.arriveWhenLoaded();
   }
@@ -395,13 +410,39 @@ export class ThreeShowroom implements ShowroomEngine {
     }
   }
 
-  /** Puts the camera where the hall position says. Until the hall is there, it waits in the doorway. */
+  /**
+   * Puts the camera where the place says: at a view of a car, or at the hall position. Until the hall is there,
+   * it waits in the doorway.
+   */
   private aimCamera(): void {
-    if (this.stage) {
-      const pose = this.stage.path.poseAt(this.hallPosition);
-      this.camera.position.copy(pose.at);
-      this.camera.quaternion.copy(pose.quaternion);
+    if (!this.stage) {
+      return;
     }
+    const place = this.place;
+    const atCar = place?.at === 'car' || place?.at === 'configure';
+    const pose = (atCar ? this.viewOf(place.slug, place.view) : null) ?? {
+      ...this.stage.path.poseAt(this.hallPosition),
+      fovDeg: HALL_LENS,
+    };
+    this.camera.position.copy(pose.at);
+    this.camera.quaternion.copy(pose.quaternion);
+    if (this.camera.fov !== pose.fovDeg) {
+      this.camera.fov = pose.fovDeg;
+      this.camera.updateProjectionMatrix();
+    }
+  }
+
+  /** Where the camera stands for a view of a car. Empty when the car or its points are not in the hall. */
+  private viewOf(slug: string, view: CarView): CarPose | null {
+    const car = this.cars.find((asked) => asked.slug === slug);
+    const hall = this.stage?.hall;
+    if (!car || !hall) {
+      return null;
+    }
+    // Each bay has its light wall, by the names of section 3.3 of PLAN.md: Bay_01 and Wall_Bay_01.
+    const bay = hall.anchor(car.anchor);
+    const wall = hall.anchor(car.anchor.replace('Bay_', 'Wall_Bay_'));
+    return bay && wall ? carPose(carPlace(bay, wall), view) : null;
   }
 
   private frame(elapsedMs: number): void {
@@ -418,6 +459,10 @@ export class ThreeShowroom implements ShowroomEngine {
       }
     }
     this.draw();
+    const second = this.meter?.add(elapsedMs);
+    if (second) {
+      this.events.emit('measured', { ...second, ...this.painter.cost() });
+    }
   }
 
   private draw(): void {

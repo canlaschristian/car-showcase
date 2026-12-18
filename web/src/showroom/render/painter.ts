@@ -16,6 +16,7 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three';
+import type { StatsProfiler } from 'stats-gl';
 import { DrawingSize } from './drawing-size';
 
 /**
@@ -39,7 +40,20 @@ export interface Painter {
   makeLight(lamps: Scene, from: Vector3): Light;
   /** How many shapes and pictures the graphics card holds at this moment. */
   memory(): { geometries: number; textures: number };
+  /** From now on the time of the graphics card is measured too. It costs a little, so only the ?perf panel asks. */
+  startTiming(): void;
+  /** What the last picture took. */
+  cost(): PictureCost;
   dispose(): void;
+}
+
+/** What a picture takes. */
+export interface PictureCost {
+  /** All passes of the picture together, the floor's mirror image included. */
+  drawCalls: number;
+  triangles: number;
+  /** The graphics card's time for one picture, over the last ones. Empty until it is known, or where it cannot be. */
+  graphicsMs: number | null;
 }
 
 /** A picture of lamps, ready to light surfaces. It holds memory on the graphics card until it is disposed. */
@@ -70,6 +84,9 @@ export function webglPainter(canvas: HTMLCanvasElement): Painter {
   });
   // The last pass does the tone mapping, so that bloom still sees how bright each pixel really is.
   renderer.toneMapping = NoToneMapping;
+  // A picture takes several passes, and Three.js would count only the last one. So the counts are reset once
+  // for each picture instead, before its first pass (section 3.6 of PLAN.md).
+  renderer.info.autoReset = false;
   // Half floats keep brightness above 1, which bloom needs. 4 samples smooth the edges.
   const composer = new EffectComposer(renderer, {
     frameBufferType: HalfFloatType,
@@ -81,6 +98,10 @@ export function webglPainter(canvas: HTMLCanvasElement): Painter {
   let last: { pass: EffectPass; bloom: boolean } | null = null;
   /** Made with the first light. The first use takes about a quarter of a second, so it happens while loading. */
   let lightMaker: PMREMGenerator | null = null;
+  /** What the last picture drew. */
+  let drawn = { drawCalls: 0, triangles: 0 };
+  /** Times the graphics card, once the ?perf panel has asked for it. */
+  let timer: StatsProfiler | null = null;
 
   const finish = (camera: Camera): EffectPass => {
     // Tone mapping turns brightness above 1 into colours a screen can show, and dark colours much darker.
@@ -115,7 +136,13 @@ export function webglPainter(canvas: HTMLCanvasElement): Painter {
         last = { pass: finish(camera), bloom };
         composer.addPass(last.pass);
       }
+      renderer.info.reset();
+      timer?.begin();
       composer.render();
+      timer?.end();
+      // Takes in the times of earlier pictures: the graphics card answers a few pictures late.
+      timer?.update();
+      drawn = { drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
     },
     makeLight(lamps, from) {
       lightMaker ??= new PMREMGenerator(renderer);
@@ -124,7 +151,24 @@ export function webglPainter(canvas: HTMLCanvasElement): Painter {
       return { texture: made.texture, dispose: () => made.dispose() };
     },
     memory: () => ({ ...renderer.info.memory }),
+    startTiming() {
+      // stats-gl comes only now, as a file of its own: no visitor needs it.
+      void import('stats-gl').then(async ({ StatsProfiler }) => {
+        const profiler = new StatsProfiler({ trackGPU: true });
+        await profiler.init(renderer.getContext());
+        timer = profiler;
+      });
+    },
+    cost() {
+      // Without the browser's timer extension there are no times. Most phones and the browser of the tests lack it.
+      const times = timer?.ext ? timer.averageGpu.logs : [];
+      // One number for each picture, 0 for one in which no time came back. Their average is the time per picture.
+      const graphicsMs =
+        times.length > 0 ? times.reduce((sum, time) => sum + time, 0) / times.length : null;
+      return { ...drawn, graphicsMs };
+    },
     dispose() {
+      timer?.dispose();
       composer.dispose();
       lightMaker?.dispose();
       renderer.dispose();

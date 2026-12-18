@@ -7,8 +7,8 @@ export type Problem = EngineEvents['problem'];
 @Injectable({ providedIn: 'root' })
 export class SceneStore {
   /**
-   * Where the address says the visitor is. Empty on a page without the hall.
-   * Compared by value, so an address that only repeats the place moves nothing.
+   * Where the visitor is meant to be: where the address says, or a view that the ?perf panel jumped to. Empty on
+   * a page without the hall. Compared by value, so an address that only repeats the place moves nothing.
    */
   readonly destination = signal<Destination | null>(null, {
     equal: (one, other) => JSON.stringify(one) === JSON.stringify(other),
@@ -26,7 +26,14 @@ export class SceneStore {
   /** 0 = doors, 1 = first bay, 2 = second bay. 1.5 lies halfway between them. */
   readonly hallPosition = signal(0);
 
+  /** The level that the engine is on. */
   readonly quality = signal<Quality | null>(null);
+
+  /** The level that was chosen in the ?perf panel. Empty: the engine keeps the level that it started on. */
+  readonly chosenQuality = signal<Quality | null>(null);
+
+  /** What the frames of the last second cost. Only while the engine measures them for the ?perf panel. */
+  readonly measured = signal<EngineEvents['measured'] | null>(null);
 
   readonly problems = signal<readonly Problem[]>([]);
 

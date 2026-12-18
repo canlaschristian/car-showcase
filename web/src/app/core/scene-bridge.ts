@@ -43,6 +43,13 @@ export class SceneBridge {
         untracked(() => void engine.load(cars));
       }
     });
+    effect(() => {
+      const engine = this.engine();
+      const level = this.scene.chosenQuality();
+      if (engine && level) {
+        untracked(() => engine.setQuality(level));
+      }
+    });
   }
 
   attach(engine: ShowroomEngine): void {
@@ -55,6 +62,7 @@ export class SceneBridge {
     engine.on('hallPosition', (position) => this.scene.hallPosition.set(position));
     engine.on('quality', ({ level }) => this.scene.quality.set(level));
     engine.on('problem', (problem) => this.scene.report(problem));
+    engine.on('measured', (second) => this.scene.measured.set(second));
     this.engine.set(engine);
   }
 

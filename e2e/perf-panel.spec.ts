@@ -1,0 +1,100 @@
+import { expect, Page, test } from '@playwright/test';
+import { arrival, errorsOf, showroom } from './showroom';
+
+// CI machines draw without a graphics card. A small picture keeps that quick.
+test.use({ viewport: { width: 640, height: 360 } });
+
+/** The model files in the picture on each level. The floor mirrors the far car on both. */
+const models = {
+  high: ['hall/v1/hall.glb', 'stand-in/v1/far.glb', 'stand-in/v1/hero.glb'],
+  low: ['hall/v1/hall.glb', 'stand-in/v1/far.glb', 'stand-in/v1/lite.glb'],
+};
+
+/** With ?perf the engine draws frame after frame. A few more, and everything new is on the graphics card. */
+async function fewMoreFrames(page: Page): Promise<void> {
+  const before = (await showroom(page))?.frames ?? 0;
+  await expect
+    .poll(async () => (await showroom(page))?.frames ?? 0, { timeout: 30_000 })
+    .toBeGreaterThanOrEqual(before + 5);
+}
+
+/** Clicks a level in the panel, and waits until the engine is on it, with the car of that level. */
+async function switchTo(page: Page, level: 'high' | 'low'): Promise<void> {
+  await page
+    .getByRole('group', { name: 'Level' })
+    .getByRole('button', { name: level === 'high' ? 'High' : 'Low' })
+    .click();
+  await expect
+    .poll(
+      async () => {
+        const state = await showroom(page);
+        return [state?.quality, state?.models];
+      },
+      { timeout: 30_000 },
+    )
+    .toEqual([level, models[level]]);
+}
+
+test.describe('the ?perf panel', () => {
+  test('switches ten times between High and Low, and the graphics card holds as much as before', async ({
+    page,
+  }) => {
+    // Without a graphics card a frame takes about 0.2 s, and ?perf draws them without a pause. Each switch
+    // fetches the other car and puts it on the graphics card in between.
+    test.setTimeout(120_000);
+    const errors = errorsOf(page);
+    await page.goto('/hall?perf&quality=low');
+    await arrival(page);
+    await expect
+      .poll(async () => (await showroom(page))?.models, { timeout: 30_000 })
+      .toEqual(models.low);
+    // Low does not mirror the far car. So the graphics card gets it on the first visit to High, and keeps it,
+    // because both levels share that file. The count starts after that first round.
+    await switchTo(page, 'high');
+    await switchTo(page, 'low');
+    await fewMoreFrames(page);
+    const before = (await showroom(page))?.memory;
+
+    for (let round = 1; round <= 5; round++) {
+      await switchTo(page, 'high');
+      await switchTo(page, 'low');
+    }
+    await fewMoreFrames(page);
+
+    expect((await showroom(page))?.memory).toEqual(before);
+    expect(errors).toEqual([]);
+  });
+
+  test('shows what the frames of the last second cost', async ({ page }) => {
+    await page.goto('/hall?perf&quality=low');
+    await arrival(page);
+    const panel = page.getByRole('region', { name: 'Performance' });
+
+    const value = (name: string) => panel.locator('dt', { hasText: name }).locator('+ dd');
+    await expect(value('Frame')).toHaveText(/^\d+\.\d ms, slowest \d+\.\d ms$/, {
+      timeout: 30_000,
+    });
+    await expect(value('Draw calls')).toHaveText(/^[1-9][\d,]*$/);
+    await expect(value('Triangles')).toHaveText(/^[1-9][\d,]*$/);
+  });
+
+  test('cuts to a view of the car, and goes back to the hall', async ({ page }) => {
+    await page.goto('/hall?perf&quality=low');
+    await arrival(page);
+
+    await page
+      .getByRole('group', { name: 'Porsche 911 Turbo' })
+      .getByRole('button', { name: 'Front' })
+      .click();
+    await expect
+      .poll(async () => (await showroom(page))?.place)
+      .toMatchObject({ at: 'car', slug: 'porsche-911-turbo-1975', view: { code: 'front' } });
+    expect((await showroom(page))?.arrived).toBe(true);
+
+    await page.getByRole('button', { name: 'Hall', exact: true }).click();
+
+    await expect
+      .poll(async () => (await showroom(page))?.place)
+      .toEqual({ at: 'hall', position: 0 });
+  });
+});

@@ -20,6 +20,7 @@
     "@angular/router": "^22.3.0",
     "postprocessing": "6.39.6",
     "rxjs": "~7.8.0",
+    "stats-gl": "4.2.3",
     "three": "0.187.0",
     "tslib": "^2.3.0"
   },

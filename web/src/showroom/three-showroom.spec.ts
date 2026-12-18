@@ -1,9 +1,9 @@
-import { Camera, Group, Mesh, Quaternion, Scene, Texture, Vector3 } from 'three';
+import { Camera, Group, MathUtils, Mesh, Quaternion, Scene, Texture, Vector3 } from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { BayCar, Destination, EngineEvents, Quality } from './contract';
+import { BayCar, CarView, Destination, EngineEvents, Quality } from './contract';
 import { DrawingSize } from './render/drawing-size';
 import { HandClock } from './render/hand-clock.testing';
-import { Light, Painter } from './render/painter';
+import { Light, Painter, PictureCost } from './render/painter';
 import { DETAILED_CAR, HALL, LAMPS, MIRROR_ONLY } from './stage/layers';
 import { ALL_OF_A_CAR, madeUpCar, watchFreed } from './stage/made-up-car.testing';
 import { madeUpHall, without } from './stage/made-up-hall.testing';
@@ -24,12 +24,18 @@ class CountingPainter implements Painter {
   disposed = 0;
   /** Whether the finished picture gets a glow around very bright things. Empty until it is told. */
   bloom: boolean | null = null;
+  /** Whether the engine asked to time the graphics card. */
+  timing = false;
+  /** What every picture costs, as a real painter would measure it. */
+  costs: PictureCost = { drawCalls: 0, triangles: 0, graphicsMs: null };
   /** The scene of the last picture. */
   scene: Scene | null = null;
   /** What the last picture showed. */
   view: {
     from: number[];
     looks: number[];
+    /** The lens in degrees, as the projection of the camera has it. */
+    lens: number;
     /** The meshes that the graphics card would draw. */
     shapes: string[];
     sees: number[];
@@ -58,6 +64,7 @@ class CountingPainter implements Painter {
     this.view = {
       from: round(camera.position.toArray()),
       looks: round(new Vector3(0, 0, -1).applyQuaternion(camera.quaternion).toArray()),
+      lens: round([MathUtils.radToDeg(2 * Math.atan(1 / camera.projectionMatrix.elements[5]))])[0],
       shapes: shapes.sort(),
       sees: layersOf(camera),
       litBy: scene.environment,
@@ -86,6 +93,14 @@ class CountingPainter implements Painter {
     return { geometries: 4, textures: 2 };
   }
 
+  startTiming(): void {
+    this.timing = true;
+  }
+
+  cost(): PictureCost {
+    return this.costs;
+  }
+
   dispose(): void {
     this.disposed++;
   }
@@ -107,10 +122,11 @@ describe('ThreeShowroom', () => {
   /** How the file of a car comes. */
   let fetchCar: (url: string, progress: (loaded: number, total: number) => void) => Promise<Group>;
 
-  const start = (quality?: Quality) => {
+  const start = (quality?: Quality, measure = false) => {
     canvas = document.createElement('canvas');
     engine = new ThreeShowroom(canvas, {
       quality,
+      measure,
       painter: () => painter,
       clock,
       deviceRatio: () => 1,
@@ -775,6 +791,133 @@ describe('ThreeShowroom', () => {
       await loading;
 
       expect(freed.sort()).toEqual(ALL_OF_A_CAR);
+    });
+  });
+
+  describe('views of a car', () => {
+    const porsche: BayCar = {
+      anchor: 'Bay_01',
+      slug: 'porsche-911-turbo-1975',
+      assetFolder: 'stand-in/v1',
+      wallText: '911 TURBO',
+      effects: [],
+    };
+    const bmw: BayCar = { ...porsche, anchor: 'Bay_02', slug: 'bmw-m3-1986' };
+    const side: CarView = {
+      code: 'side',
+      azimuthDeg: 0,
+      elevationDeg: 0,
+      distanceM: 7,
+      targetHeightM: 1,
+      fovDeg: 42,
+    };
+
+    it('cuts to a view: the camera stands where it says, looks at the car and takes its lens', async () => {
+      canvasIs(1280, 720);
+      await engine.load([porsche]);
+
+      engine.goTo({ at: 'car', slug: porsche.slug, view: side });
+      clock.tick();
+
+      // Bay_01 lies on the right at (3.5, 0, -18), and its light wall behind it at x = 7.65.
+      expect(painter.view?.from).toEqual([-3.5, 1, -18]);
+      expect(painter.view?.looks).toEqual([1, 0, 0]);
+      expect(painter.view?.lens).toBe(42);
+    });
+
+    it('turns towards the nose with a positive angle, on both sides of the hall', async () => {
+      canvasIs(1280, 720);
+      await engine.load([porsche, bmw]);
+      const front = { ...side, code: 'front', azimuthDeg: 90 };
+
+      engine.goTo({ at: 'car', slug: porsche.slug, view: front });
+      clock.tick();
+      const right = painter.view?.from;
+      engine.goTo({ at: 'car', slug: bmw.slug, view: front });
+      clock.tick();
+
+      // The noses point to the doors, at +Z. Bay_02 lies on the left at (-3.5, 0, -28).
+      expect(right).toEqual([3.5, 1, -11]);
+      expect(painter.view?.from).toEqual([-3.5, 1, -21]);
+    });
+
+    it('takes the place and the lens of the hall again on the way back', async () => {
+      canvasIs(1280, 720);
+      await engine.load([porsche]);
+      engine.goTo({ at: 'car', slug: porsche.slug, view: side });
+      clock.tick();
+
+      engine.goTo({ at: 'hall', position: 1 });
+      clock.tick();
+
+      expect(painter.view?.from).toEqual([0, 1.9, -6]);
+      expect(painter.view?.lens).toBe(38);
+    });
+
+    it('waits for the hall, and then stands at the view', async () => {
+      canvasIs(1280, 720);
+      engine.goTo({ at: 'car', slug: porsche.slug, view: side });
+
+      await engine.load([porsche]);
+      clock.tick();
+
+      expect(painter.view?.from).toEqual([-3.5, 1, -18]);
+    });
+  });
+
+  describe('measuring, for the ?perf panel', () => {
+    const startMeasuring = () => {
+      engine.dispose();
+      start(undefined, true);
+    };
+
+    it('draws frame after frame, and reports once a second what the frames cost', async () => {
+      startMeasuring();
+      canvasIs(1280, 720);
+      await engine.load([]);
+      const reports: EngineEvents['measured'][] = [];
+      engine.on('measured', (report) => reports.push(report));
+      painter.costs = { drawCalls: 21, triangles: 4500, graphicsMs: 2.5 };
+
+      // The first frame has no frame before it. Then 63 frames of 16 ms fill a second.
+      for (let frame = 0; frame <= 63; frame++) {
+        clock.tick(16);
+      }
+
+      expect(reports).toEqual([
+        { frameMs: 16, slowestFrameMs: 16, drawCalls: 21, triangles: 4500, graphicsMs: 2.5 },
+      ]);
+      expect(clock.waiting).toBe(1);
+    });
+
+    it('asks the painter to time the graphics card too', () => {
+      startMeasuring();
+
+      expect(painter.timing).toBe(true);
+    });
+
+    it('neither measures nor keeps drawing without ?perf', async () => {
+      canvasIs(1280, 720);
+      await engine.load([]);
+      const reports: EngineEvents['measured'][] = [];
+      engine.on('measured', (report) => reports.push(report));
+
+      for (let frame = 0; frame < 100; frame++) {
+        clock.tick(16);
+      }
+
+      expect(reports).toEqual([]);
+      expect(clock.waiting).toBe(0);
+      expect(painter.timing).toBe(false);
+    });
+
+    it('stops with the engine', () => {
+      startMeasuring();
+      expect(clock.waiting).toBe(1);
+
+      engine.dispose();
+
+      expect(clock.waiting).toBe(0);
     });
   });
 

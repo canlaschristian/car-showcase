@@ -13,8 +13,8 @@ import { START_ENGINE, StartEngine } from './showroom-engine';
 
 describe('ShowroomCanvas', () => {
   let engine: ScriptedShowroom;
-  /** Every time the page asked for an engine: with which canvas, and on which quality level. */
-  let starts: { canvas: HTMLCanvasElement; quality: Quality | undefined }[];
+  /** Every time the page asked for an engine: with which canvas, on which quality level, and whether to measure. */
+  let starts: { canvas: HTMLCanvasElement; quality?: Quality; measure?: boolean }[];
   let app: ComponentFixture<App>;
 
   beforeEach(() => {
@@ -28,7 +28,7 @@ describe('ShowroomCanvas', () => {
     file: () => Observable<Catalogue> = () => of(catalogue),
   ) => {
     const counting: StartEngine = (canvas, start) => {
-      starts.push({ canvas, quality: start.quality });
+      starts.push({ canvas, ...start });
       return startEngine(canvas, start);
     };
     TestBed.configureTestingModule({
@@ -75,7 +75,7 @@ describe('ShowroomCanvas', () => {
     it('is started with the canvas of the page when a page shows the hall', async () => {
       await open('/hall');
 
-      expect(starts).toEqual([{ canvas: canvas(), quality: undefined }]);
+      expect(starts).toEqual([{ canvas: canvas(), quality: undefined, measure: false }]);
       expect(canvas().hidden).toBe(false);
       expect(told('go to')).toEqual(['go to hall 0']);
     });
@@ -104,7 +104,13 @@ describe('ShowroomCanvas', () => {
     ])('starts at %s on the level %s', async (address, quality) => {
       await open(address);
 
-      expect(starts).toEqual([{ canvas: canvas(), quality }]);
+      expect(starts).toEqual([{ canvas: canvas(), quality, measure: false }]);
+    });
+
+    it('is started to measure when the address asks with ?perf', async () => {
+      await open('/hall?perf&quality=low');
+
+      expect(starts).toEqual([{ canvas: canvas(), quality: 'low', measure: true }]);
     });
 
     it('is taken down with the page', async () => {
@@ -113,6 +119,30 @@ describe('ShowroomCanvas', () => {
       app.destroy();
 
       expect(told('dispose')).toEqual(['dispose']);
+    });
+  });
+
+  describe('the ?perf panel', () => {
+    const panel = () => page().querySelector('app-perf-panel');
+
+    it('lies over the hall when the address asks for it', async () => {
+      await open('/hall?perf');
+
+      expect(panel()).not.toBeNull();
+    });
+
+    it('is not there without ?perf', async () => {
+      await open('/hall');
+
+      expect(panel()).toBeNull();
+    });
+
+    it('goes with the hall', async () => {
+      await open('/hall?perf');
+
+      await go('/?perf');
+
+      expect(panel()).toBeNull();
     });
   });
 

@@ -1,10 +1,13 @@
 import { InjectionToken } from '@angular/core';
 import { Quality, ShowroomEngine } from '../../showroom/contract';
 
-/** Makes the engine for a canvas. The answer is empty when this browser cannot draw 3D. */
+/**
+ * Makes the engine for a canvas, on a quality level, and measuring the frames for the ?perf panel if asked to.
+ * The answer is empty when this browser cannot draw 3D.
+ */
 export type StartEngine = (
   canvas: HTMLCanvasElement,
-  start: { quality?: Quality },
+  start: { quality?: Quality; measure?: boolean },
 ) => Promise<ShowroomEngine | null>;
 
 export const START_ENGINE = new InjectionToken<StartEngine>('START_ENGINE', {

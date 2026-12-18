@@ -2,7 +2,7 @@ import { expect, Page } from '@playwright/test';
 
 /** What the 3D engine tells about itself as window.__showroom (section 2.10 of PLAN.md). */
 export interface ShowroomState {
-  place: { at: string; position?: number } | null;
+  place: { at: string; position?: number; slug?: string; view?: { code: string } } | null;
   arrived: boolean;
   hallPosition: number;
   quality: string;
