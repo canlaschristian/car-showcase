@@ -1,0 +1,239 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
+import { Observable, of, throwError } from 'rxjs';
+import { EngineEvents, Quality } from '../../showroom/contract';
+import { NullShowroom } from '../../showroom/null-showroom';
+import { ScriptedShowroom } from '../../showroom/scripted-showroom.testing';
+import { App } from '../app';
+import { routes } from '../app.routes';
+import { catalogue } from '../data/catalogue.testing';
+import { Catalogue, CatalogueRepository } from '../data/catalogue-repository';
+import { PAGE_COMMIT } from '../data/page-commit';
+import { START_ENGINE, StartEngine } from './showroom-engine';
+
+describe('ShowroomCanvas', () => {
+  let engine: ScriptedShowroom;
+  /** Every time the page asked for an engine: with which canvas, on which quality level, and whether to measure. */
+  let starts: { canvas: HTMLCanvasElement; quality?: Quality; measure?: boolean }[];
+  let app: ComponentFixture<App>;
+
+  beforeEach(() => {
+    engine = new ScriptedShowroom();
+    starts = [];
+  });
+
+  const open = async (
+    address: string,
+    startEngine: StartEngine = () => Promise.resolve(engine),
+    file: () => Observable<Catalogue> = () => of(catalogue),
+  ) => {
+    const counting: StartEngine = (canvas, start) => {
+      starts.push({ canvas, ...start });
+      return startEngine(canvas, start);
+    };
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(routes),
+        { provide: CatalogueRepository, useValue: { load: () => file() } },
+        { provide: PAGE_COMMIT, useValue: '3ff66f4' },
+        { provide: START_ENGINE, useValue: counting },
+      ],
+    });
+    app = TestBed.createComponent(App);
+    await go(address);
+  };
+  const go = async (address: string) => {
+    await TestBed.inject(Router).navigateByUrl(address);
+    await app.whenStable();
+  };
+  const say = async <K extends keyof EngineEvents>(type: K, event: EngineEvents[K]) => {
+    engine.say(type, event);
+    await app.whenStable();
+  };
+  const click = async (button: string) => {
+    const buttons = [...page().querySelectorAll('button')];
+    buttons.find(({ textContent }) => textContent.trim() === button)?.click();
+    await app.whenStable();
+  };
+  const page = () => app.nativeElement as HTMLElement;
+  const canvas = () => page().querySelector('canvas') as HTMLCanvasElement;
+  const bar = () => page().querySelector('[role=progressbar]');
+  const alerts = () =>
+    [...page().querySelectorAll('[role=alert]')].map(({ textContent }) =>
+      textContent.replace(/\s+/g, ' ').trim(),
+    );
+  const told = (start: string) => engine.told.filter((command) => command.startsWith(start));
+
+  describe('the engine', () => {
+    it('is not started for the list of cars, which needs no 3D', async () => {
+      await open('/');
+
+      expect(starts).toEqual([]);
+      expect(canvas().hidden).toBe(true);
+    });
+
+    it('is started with the canvas of the page when a page shows the hall', async () => {
+      await open('/hall');
+
+      expect(starts).toEqual([{ canvas: canvas(), quality: undefined, measure: false }]);
+      expect(canvas().hidden).toBe(false);
+      expect(told('go to')).toEqual(['go to hall 0']);
+    });
+
+    it('is started only once, however often the visitor comes back', async () => {
+      await open('/hall');
+
+      await go('/');
+      await go('/hall');
+
+      expect(starts).toHaveLength(1);
+    });
+
+    it('rests behind a page without the hall', async () => {
+      await open('/hall');
+
+      await go('/');
+
+      expect(canvas().hidden).toBe(true);
+    });
+
+    it.each([
+      ['/hall?quality=low', 'low'],
+      ['/hall?quality=high', 'high'],
+      ['/hall?quality=best', undefined],
+    ])('starts at %s on the level %s', async (address, quality) => {
+      await open(address);
+
+      expect(starts).toEqual([{ canvas: canvas(), quality, measure: false }]);
+    });
+
+    it('is started to measure when the address asks with ?perf', async () => {
+      await open('/hall?perf&quality=low');
+
+      expect(starts).toEqual([{ canvas: canvas(), quality: 'low', measure: true }]);
+    });
+
+    it('is taken down with the page', async () => {
+      await open('/hall');
+
+      app.destroy();
+
+      expect(told('dispose')).toEqual(['dispose']);
+    });
+  });
+
+  describe('the ?perf panel', () => {
+    const panel = () => page().querySelector('app-perf-panel');
+
+    it('lies over the hall when the address asks for it', async () => {
+      await open('/hall?perf');
+
+      expect(panel()).not.toBeNull();
+    });
+
+    it('is not there without ?perf', async () => {
+      await open('/hall');
+
+      expect(panel()).toBeNull();
+    });
+
+    it('goes with the hall', async () => {
+      await open('/hall?perf');
+
+      await go('/?perf');
+
+      expect(panel()).toBeNull();
+    });
+  });
+
+  describe('the loading screen', () => {
+    it('stays until the engine has arrived, and shows how far it is', async () => {
+      await open('/hall');
+      expect(bar()).not.toBeNull();
+      expect(bar()?.hasAttribute('aria-valuenow')).toBe(false);
+
+      await say('progress', { loaded: 50, total: 200 });
+      expect(bar()?.getAttribute('aria-valuenow')).toBe('25');
+
+      await say('arrived', { at: 'hall', position: 0 });
+      expect(bar()).toBeNull();
+    });
+
+    it('is not needed for an engine that draws nothing and arrives at once', async () => {
+      await open('/hall', () => Promise.resolve(new NullShowroom()));
+
+      expect(bar()).toBeNull();
+      expect(alerts()).toEqual([]);
+    });
+
+    it('does not come back when the camera travels on', async () => {
+      await open('/hall');
+      await say('arrived', { at: 'hall', position: 0 });
+
+      await say('departed', { at: 'hall', position: 2 });
+
+      expect(bar()).toBeNull();
+    });
+
+    it('is not shown on a page without the hall', async () => {
+      await open('/hall');
+
+      await go('/');
+
+      expect(bar()).toBeNull();
+    });
+  });
+
+  describe('when something goes wrong', () => {
+    it('says that the hall did not load, and asks for the files again on a click', async () => {
+      await open('/hall');
+
+      await say('problem', { kind: 'model-failed', detail: 'hall/v1/hall.glb' });
+      expect(alerts()).toEqual(['The hall did not load. Try again']);
+      expect(bar()).toBeNull();
+
+      await click('Try again');
+      expect(alerts()).toEqual([]);
+      expect(bar()).not.toBeNull();
+      expect(told('load')).toHaveLength(2);
+    });
+
+    it('asks for the engine itself again when that did not come', async () => {
+      let offline = true;
+      await open('/hall', () =>
+        offline ? Promise.reject(new Error('offline')) : Promise.resolve(engine),
+      );
+      expect(alerts()).toEqual(['The hall did not load. Try again']);
+
+      offline = false;
+      await click('Try again');
+
+      expect(starts).toHaveLength(2);
+      expect(alerts()).toEqual([]);
+      expect(told('go to')).toEqual(['go to hall 0']);
+    });
+
+    it('says so when this browser cannot draw the hall', async () => {
+      await open('/hall', () => Promise.resolve(null));
+
+      expect(page().textContent).toContain('This browser cannot draw the hall');
+      expect(bar()).toBeNull();
+    });
+
+    it('leaves the word to the message about the cars when the catalogue did not come', async () => {
+      let offline = true;
+      await open('/hall', undefined, () =>
+        offline ? throwError(() => new Error('offline')) : of(catalogue),
+      );
+      expect(alerts()).toEqual(['The cars did not load. Try again']);
+      expect(bar()).toBeNull();
+
+      offline = false;
+      await click('Try again');
+
+      expect(alerts()).toEqual([]);
+      expect(bar()).not.toBeNull();
+      expect(told('load')).toHaveLength(1);
+    });
+  });
+});

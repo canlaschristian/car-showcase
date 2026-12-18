@@ -1,13 +1,17 @@
 import { Component, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
+import { ShowroomCanvas } from './core/showroom-canvas';
 import { CatalogueStore } from './data/catalogue-store';
 import { PAGE_COMMIT } from './data/page-commit';
+import { SceneStore } from './data/scene-store';
 
 /** The frame around every page. */
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet],
+  imports: [RouterOutlet, ShowroomCanvas],
+  host: { '[class.over-hall]': 'scene.destination() !== null' },
   template: `
+    <app-showroom-canvas />
     <div class="light-strip"></div>
     <main>
       @if (catalogue.state() === 'failed') {
@@ -25,6 +29,13 @@ import { PAGE_COMMIT } from './data/page-commit';
         <a href="https://github.com/canlaschristian/car-showcase/issues">Issues page</a> of the
         repository.
       </p>
+      @for (credit of catalogue.sharedCredits(); track credit.sourceUrl) {
+        <p class="credit">
+          3D model: <a [href]="credit.sourceUrl">{{ credit.title }}</a> by {{ credit.author }},
+          <a [href]="credit.licenceUrl">{{ credit.licence.replaceAll('-', ' ') }}</a>.
+          {{ credit.changesMade }}
+        </p>
+      }
       <p>Commit {{ commit }}</p>
     </footer>
   `,
@@ -46,6 +57,13 @@ import { PAGE_COMMIT } from './data/page-commit';
       margin-right: calc(-1 * var(--edge));
       background: var(--accent);
       box-shadow: 0 0 2rem 0.125rem rgb(from var(--accent) r g b / 45%);
+    }
+
+    /* The canvas lies behind the whole page. Everything else stands in front of it. */
+    .light-strip,
+    main,
+    footer {
+      position: relative;
     }
 
     [role='alert'] {
@@ -74,9 +92,41 @@ import { PAGE_COMMIT } from './data/page-commit';
       max-width: 70ch;
       margin: 0 0 0.75rem;
     }
+
+    /* Over the hall the picture is the page. So the frame takes less room and lets clicks through to it. */
+    :host(.over-hall) {
+      --edge: clamp(1rem, 3vw, 2.5rem);
+    }
+
+    :host(.over-hall) .light-strip {
+      visibility: hidden;
+    }
+
+    :host(.over-hall) :is(main, footer) {
+      pointer-events: none;
+    }
+
+    /* Only its links, so that a visitor can still open the source of a model and its licence. */
+    :host(.over-hall) footer a {
+      pointer-events: auto;
+    }
+
+    :host(.over-hall) footer {
+      margin: 0 calc(-1 * var(--edge)) calc(-1 * var(--edge));
+      padding: 3rem var(--edge) 1rem;
+      background: linear-gradient(to top, rgb(from var(--night) r g b / 85%), transparent);
+      font-size: 0.75rem;
+      line-height: 1.5;
+    }
+
+    :host(.over-hall) footer p {
+      max-width: 110ch;
+      margin: 0;
+    }
   `,
 })
 export class App {
   protected readonly catalogue = inject(CatalogueStore);
+  protected readonly scene = inject(SceneStore);
   protected readonly commit = inject(PAGE_COMMIT);
 }

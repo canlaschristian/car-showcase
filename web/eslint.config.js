@@ -7,14 +7,20 @@ const angular = require('angular-eslint');
 /**
  * Forbids a module for a part of the code, in every way to import it.
  * ESLint's own rule does not look at import(), so that needs a second one.
+ * A border can have another pattern for import(), because that fetches the module only when it is needed.
  */
-function forbidImports(/** @type {{ regex: string, message: string }[]} */ borders) {
+function forbidImports(
+  /** @type {{ regex: string, regexForImportCall?: string, message: string }[]} */ borders,
+) {
   return /** @type {const} */ ({
-    'no-restricted-imports': ['error', { patterns: borders }],
+    'no-restricted-imports': [
+      'error',
+      { patterns: borders.map(({ regex, message }) => ({ regex, message })) },
+    ],
     'no-restricted-syntax': [
       'error',
-      ...borders.map(({ regex, message }) => ({
-        selector: `ImportExpression[source.value=/${regex.replaceAll('/', '\\u002F')}/]`,
+      ...borders.map(({ regex, regexForImportCall = regex, message }) => ({
+        selector: `ImportExpression[source.value=/${regexForImportCall.replaceAll('/', '\\u002F')}/]`,
         message,
       })),
     ],
@@ -51,6 +57,13 @@ module.exports = defineConfig([
         regex: '^three(/|$)',
         message:
           'Only the engine in src/showroom/ may use Three.js. Talk to it through contract.ts.',
+      },
+      {
+        // A file with ".testing" in its name is an engine for tests.
+        regex: '(^|/)showroom/(?!(contract|null-showroom|[\\w-]+\\.testing)$)',
+        regexForImportCall: '(^|/)showroom/(?!three-showroom$)',
+        message:
+          'Of the engine, Angular code may use contract.ts and null-showroom.ts. The engine itself comes with import("…/three-showroom"), so that Three.js stays out of the first download.',
       },
     ]),
   },

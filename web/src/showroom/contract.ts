@@ -1,0 +1,85 @@
+/**
+ * Everything that Angular and the 3D engine share (section 2.5 of PLAN.md). Angular sends commands, the engine
+ * answers with events. Neither side imports the other's code, and ESLint checks that.
+ */
+
+export type Quality = 'high' | 'medium' | 'low';
+export type TargetKind = 'material' | 'node' | 'light' | 'wall' | 'slot';
+export type EffectAction =
+  'color' | 'texture' | 'visibility' | 'intensity' | 'model-swap' | 'number';
+
+/** One row of OptionEffects: what to change on the car, and how. */
+export interface OptionEffect {
+  targetKind: TargetKind;
+  targetName: string;
+  action: EffectAction;
+  property: string | null;
+  color: string | null;
+  number: number | null;
+  assetPath: string | null;
+}
+
+/** One row of CameraPresets. */
+export interface CarView {
+  /** 'three-quarter' | 'front' | 'side' | 'rear' | 'top' */
+  code: string;
+  /** 0 looks straight at the light wall, positive turns towards the car's nose. */
+  azimuthDeg: number;
+  elevationDeg: number;
+  distanceM: number;
+  targetHeightM: number;
+  fovDeg: number;
+}
+
+export interface BayCar {
+  anchor: string;
+  slug: string;
+  assetFolder: string;
+  wallText: string;
+  effects: readonly OptionEffect[];
+}
+
+export type Destination =
+  | { at: 'entrance' }
+  /** 0 = doors, 1 = first bay, 2 = second bay. 1.5 lies halfway between them. */
+  | { at: 'hall'; position: number }
+  | { at: 'car'; slug: string; view: CarView }
+  | { at: 'configure'; slug: string; view: CarView };
+
+export interface EngineEvents {
+  progress: { loaded: number; total: number };
+  departed: Destination;
+  arrived: Destination;
+  /** The same unit as in Destination. It moves the needle on the dial. */
+  hallPosition: number;
+  /** The engine reports, Angular decides. */
+  clicked: { thing: 'doors' } | { thing: 'car'; slug: string };
+  quality: { level: Quality; reason: 'start' | 'slow' | 'visitor' };
+  problem: { kind: 'missing-target' | 'model-failed' | 'context-lost'; detail: string };
+  /** Only for the ?perf panel, from an engine started to measure: what the frames of the last second cost. */
+  measured: {
+    /** The middle frame time and the longest, in ms. */
+    frameMs: number;
+    slowestFrameMs: number;
+    /** How long the graphics card worked on a frame, in ms. Empty where the browser cannot measure it. */
+    graphicsMs: number | null;
+    /** In the last frame, all passes together, the floor's mirror image included. */
+    drawCalls: number;
+    triangles: number;
+  };
+}
+
+export interface ShowroomEngine {
+  /** Called again with the same cars, it fetches only what is missing. */
+  load(cars: readonly BayCar[]): Promise<void>;
+  /** From the entrance to the hall it plays the opening. */
+  goTo(destination: Destination, how?: 'fly' | 'cut'): void;
+  skipOpening(): void;
+  applyEffects(slug: string, effects: readonly OptionEffect[]): void;
+  /** The space that the panel takes. */
+  setCoveredArea(pixels: { right: number; bottom: number }): void;
+  setQuality(level: Quality | 'auto'): void;
+  /** The answer is a function that stops the listening. */
+  on<K extends keyof EngineEvents>(type: K, listener: (event: EngineEvents[K]) => void): () => void;
+  dispose(): void;
+}

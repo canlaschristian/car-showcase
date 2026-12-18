@@ -16,7 +16,7 @@ A 3D car showroom in the browser: Angular and Three.js in front, ASP.NET Core an
 
 ## Start it on your machine
 
-SQL Server must run on `localhost` and accept your Windows sign-in. After cloning, run `npm ci` in `web/` and in `e2e/`. Then, each in its own terminal:
+SQL Server must run on `localhost` and accept your Windows sign-in. After cloning, run `npm ci` in `web/`, in `e2e/` and in `assets/pipeline/`. Then, each in its own terminal:
 
 ```powershell
 dotnet run --project api/src/Showroom.Api -- --migrate
@@ -39,6 +39,7 @@ Some files are made by a program. Make them again after such a change:
 |---|---|
 | API, with the local SQL Server | `dotnet test --solution api/Showroom.slnx` |
 | Page and Worker | in `web/`: `npm run lint`, `npm test` and `npm run build` |
+| Model scripts, on a made-up car | in `assets/pipeline/`: `npm run lint` and `npm test` |
 | Everything together in a browser | in `e2e/`: `npm test`. It starts the real Worker and the API by itself. |
 
 GitHub runs all of them on every push. Look at the result each time (`gh run list --limit 3`), also when only text has changed: a test that fails by chance shows up there.

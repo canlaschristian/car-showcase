@@ -4,6 +4,8 @@ Everything in this repository that somebody else made is listed here, with its a
 
 A car model is listed from the day of its download, after the checks in [section 3.2 of the plan](../PLAN.md#32-check-a-model-before-you-download-it). The downloads stay outside git, in `assets/source/`. A model's files enter the repository when the car has been prepared for the hall, and "Changes" then says what was done to it.
 
+The hall in `web/public/models/hall/` is the one model that this project makes itself. Nobody else made a part of it, so the MIT licence covers it like the code. `assets/blender/hall.py` builds it in Blender from the numbers in [section 3.3 of the plan](../PLAN.md#33-names), `assets/blender/export.py` exports it, and `build-car.mjs` compresses it. The Blender file and the export stay outside git, in `assets/source/hall/`, because the script can make them again at any time.
+
 ## Porsche 911 Turbo 3.0 (1975)
 
 - **Page, author:** ["FREE 1975 Porsche 911 (930) Turbo"](https://sketchfab.com/3d-models/8568d9d14a994b9cae59499f0dbed21e), [Lionsharp Studios](https://sketchfab.com/lionsharp)
@@ -68,3 +70,16 @@ A car model is listed from the day of its download, after the checks in [section
 - **Made by the author:** the page says that the car was modelled in Blender 3.1.2 and textured in Substance Painter and Photoshop
 - **NoAI mark:** none on 18 December 2026
 - **Changes:** none yet
+
+## Stand-in car: Car Concept
+
+It stands in the Porsche's bay until the Porsche's own model is ready in milestone 4.
+
+- **Page, author:** ["Car Concept"](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept) in the glTF sample models of the Khronos Group. Its `metadata.json` names Eric Chadwick as the artist of model and textures, and Darmstadt Graphics Group GmbH as the owner, 2024
+- **Licence:** [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). It leaves out the Khronos and 3D Commerce logos on the car, which are trademarks of the Khronos Group
+- **Author's note:** none
+- **Downloaded:** 18 December 2026, into `assets/source/stand-in/`, from commit `7d4ba189827916452eeadc82d4b712dbc6280a6f` of the repository, the last one that changed the model's folder (26 September 2026). That commit also keeps `LICENSE.md` and `metadata.json` as they were on the day
+- **Files:** `CarConcept.glb` from the folder `glTF-Binary`, 11,778,688 bytes. SHA-256 `c272098089d78c5cd9fd9f24ff50ee8acf8d932c55f2d55fc10adb6c8998966b`
+- **Made by the author:** a sample model that the Khronos Group publishes to show what glTF can do
+- **NoAI mark:** does not apply, because the model is not on Sketchfab
+- **Changes:** `rename-stand-in.mjs` gives the parts the names of this project and removes the three pictures with logos (the glow picture of `Rim1`, and the colour and the bump picture of the tyre sides), the number plate and the wipers. `build-car.mjs` then makes `web/public/models/stand-in/v1/` with fewer triangles and smaller pictures

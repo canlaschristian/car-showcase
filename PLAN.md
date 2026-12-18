@@ -410,6 +410,7 @@ export interface EngineEvents {
   clicked: { thing: 'doors' } | { thing: 'car'; slug: string };   // the engine reports, Angular decides
   quality: { level: Quality; reason: 'start' | 'slow' | 'visitor' };
   problem: { kind: 'missing-target' | 'model-failed' | 'context-lost'; detail: string };
+  measured: { frameMs: number; slowestFrameMs: number; graphicsMs: number | null; drawCalls: number; triangles: number };   // only with ?perf, once a second
 }
 
 export interface ShowroomEngine {
@@ -713,7 +714,7 @@ GitHub signs in to Azure without a stored password (OIDC), and the API signs in 
 | Agreement between parts | Node scripts in CI | Same prices on both sides, client matches the API, every effect target exists in the car files, file budgets |
 | Whole site | Playwright | Main journeys, keyboard only, with the API blocked, accessibility (axe) |
 
-**The 3D part is tested through its state, not through screenshots.** Test builds expose `window.__showroom` with the current place, view, quality and material colours, and tests wait until those match. CI machines have no graphics card, so Chromium needs `--use-gl=angle --use-angle=swiftshader-webgl --enable-unsafe-swiftshader`, a small window and the Low level. Pictures are compared by eye on a real machine.
+**The 3D part is tested through its state, not through screenshots.** Every build exposes `window.__showroom` with the current place, view, quality and material colours, and tests wait until those match. It can only be read. There is no separate build for tests, because the build that the browser tests use is the one that goes online. CI machines have no graphics card, so Chromium needs `--use-gl=angle --use-angle=swiftshader-webgl --enable-unsafe-swiftshader`, a small window and the Low level. Pictures are compared by eye on a real machine.
 
 ---
 
@@ -785,6 +786,7 @@ Colour and glow are set on the **material**, so one database row covers all four
 | Object | Meaning |
 |---|---|
 | `Hall_Shell`, `Hall_Ribs` | Walls and roof; ribs |
+| `Gable_Front`, `Gable_End` | The dark triangles between the top of the front or end wall and the roof |
 | `Strip_01` … `Strip_18` | Light strips of one rib each, numbered from the doors |
 | `Softbox_01` … `Softbox_06` | Hanging light panels |
 | `Bay_01` … `Bay_05` | Empties on the floor where the middle of a car stands. The car is parallel to its wall, nose towards the doors |
@@ -911,7 +913,7 @@ export async function buildLevel(doc, level, encoder) {
 
 | Device | Level | Goal | Not acceptable |
 |---|---|---|---|
-| Desktop with graphics card, 1440p | High | 60 frames a second | Below 60 |
+| Desktop with graphics card, 1080p | High | 60 frames a second. Its screen can show 180, so the proof is the frame time: no frame longer than 16.7 ms | Below 60 |
 | Mid-range laptop, 1080p | High or Medium | 60 | Below 45 |
 | Mid-range phone | Medium or Low | 45 | Below 30 |
 
@@ -932,7 +934,7 @@ So never use refracting glass, lower the pixel ratio first, switch off bloom sec
 
 **How to measure**
 
-1. A developer panel (`?perf`) shows frame time, graphics time, draw calls and triangles (`stats-gl` and `renderer.info`). A frame is drawn in several passes, so set `renderer.info.autoReset = false` and call `reset()` once per frame. Otherwise you only see the last pass.
+1. A developer panel (`?perf`) shows frame time, graphics time, draw calls and triangles (`stats-gl` and `renderer.info`). A frame is drawn in several passes, so set `renderer.info.autoReset = false` and call `reset()` once per frame. Otherwise you only see the last pass. Not every browser can measure the graphics time: the browser of the tests cannot, and most phones cannot either. The panel then says "not available", and that cell in `docs/performance.md` stays empty.
 2. `/?bench` plays a fixed tour: hall, every car, every view. It prints the median, the slowest 5% and the worst frame.
 3. For the phone, connect it by USB and use Chrome's remote debugging.
 4. Write every run into `docs/performance.md`: date, commit, device, level, numbers. Start in milestone 3, not in milestone 9.
@@ -1097,12 +1099,12 @@ Read the [Three.js manual](https://threejs.org/manual/) first: Fundamentals, Sce
 
 - [ ] **You:** install Blender 5.2 LTS (`winget install BlenderFoundation.Blender --version 5.2.3`) and try the skills listed in [section 3.4](#34-from-download-to-website) on a cube.
 - [ ] Write `export.py`, and `hall.py` from the numbers in [section 3.3](#33-names). Running `hall.py` twice must give the same hall, not two halls. Until `build-car.mjs` exists, use the exported file as `hall/v1/hall.glb`, without compression.
-- [ ] Build the engine shell: renderer, one drawing loop that runs only when needed, resizing, clean-up, `NullShowroom`, and in test builds `window.__showroom` ([section 2.10](#210-tests)).
+- [ ] Build the engine shell: renderer, one drawing loop that runs only when needed, resizing, clean-up, `NullShowroom`, and `window.__showroom`, which can only be read ([section 2.10](#210-tests)).
 - [ ] Load the hall and find its anchors. Merge the strips into one mesh that can switch on rib by rib. Add the hanging light panels. Make the neutral environment map from both ([section 2.4](#24-the-3d-engine)). Until it exists, the hall and the car are black.
 - [ ] Build the floor, then bloom and tone mapping, with the settings from [section 2.4](#24-the-3d-engine). Put what differs between quality levels behind `createStageKit(level)`, with High and Low for now.
 - [ ] Write `rename-stand-in.mjs`. It reads the downloaded Khronos car (`CarConcept.glb`), prepares it and saves it as `assets/source/stand-in/export.glb`:
   - Give the parts this project's names. The object `WheelFrontL` becomes `Wheel_FL`, and so on. The material `Paint 1 …` becomes `Body_Paint`, `Headlight` becomes `Headlight_Glow`, `Brakelight` becomes `Taillight_Glow`, `Brake` becomes `Caliper_Paint`. Everything called `Interior…`, the engine and the axles get a name starting with `Interior_`.
-  - Remove the logos. They sit in two pictures without names: the glow picture of `Rim1`, which five other materials and the number plate also use, and the colour picture of the tyre material `Tireside`. Delete both pictures, then set the glow of those six materials to black, or they light up white, and the tyre's colour to dark grey. Drop the number plate and the wipers.
+  - Remove the logos. They sit in three pictures without names: the glow picture of `Rim1`, which five other materials and the number plate also use, and the colour and the bump picture of the tyre material `Tireside`, which shows them printed and raised. Delete all three, then set the glow of those six materials to black, or they light up white, and the tyre's colour to dark grey. Drop the number plate and the wipers.
 - [ ] Write `build-car.mjs` around the script in [section 3.5](#35-export-and-compression) and run it on that file and on the hall. The car needed no Blender work, so any problem with it is in the script. Place the result at `Bay_01` as `stand-in/v1`, and credit it on the page.
 - [ ] Unpublish the four cars without a model, and point the Porsche's `AssetFolder` at `stand-in/v1`. No code changes for that.
 - [ ] Add `ShowroomCanvas`, `SceneStore`, the half of `SceneBridge` that needs no `BuildStore`, and a loading screen that shows real progress.

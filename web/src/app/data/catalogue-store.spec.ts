@@ -54,6 +54,18 @@ describe('CatalogueStore', () => {
     expect(store.cars()).toEqual([porsche, bmw, mazda]);
   });
 
+  it('knows in which bay each car stands', async () => {
+    expect(store.bays()).toEqual([]);
+
+    await open();
+
+    expect(store.bays().map(({ anchor, car }) => `${car.slug} at ${anchor}`)).toEqual([
+      'porsche-911-turbo-1975 at Bay_01',
+      'bmw-m3-1986 at Bay_02',
+      'mazda-rx7-1992 at Bay_03',
+    ]);
+  });
+
   it('finds a car by its name in the address', async () => {
     await open();
 
@@ -83,5 +95,6 @@ describe('CatalogueStore', () => {
     expect(states).toEqual(['asking', 'here']);
     expect(store.find('bmw-m3-1986')).toEqual(dearer);
     expect(store.cars()).toEqual([porsche, dearer, mazda]);
+    expect(store.bays()[1].car).toEqual(dearer.card);
   });
 });

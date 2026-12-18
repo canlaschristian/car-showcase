@@ -3,6 +3,7 @@ import { provideRouter, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { App } from './app';
 import { routes } from './app.routes';
+import { CreditDto } from './data/api/models';
 import { catalogue } from './data/catalogue.testing';
 import { CatalogueRepository } from './data/catalogue-repository';
 import { PAGE_COMMIT } from './data/page-commit';
@@ -46,6 +47,37 @@ describe('App', () => {
       'https://github.com/canlaschristian/car-showcase/issues',
     );
     expect(footer?.textContent).toContain('3ff66f4');
+  });
+
+  it('credits on every page the models that stand for no car of their own, with source and licence', async () => {
+    const standIn: CreditDto = {
+      carSlug: null,
+      title: 'Car Concept',
+      author: 'Eric Chadwick, Darmstadt Graphics Group GmbH',
+      sourceUrl: 'https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept',
+      licence: 'CC-BY-4.0',
+      licenceUrl: 'https://creativecommons.org/licenses/by/4.0/',
+      changesMade: 'Parts renamed, logos removed.',
+    };
+    // The model of a car is credited on the car's page and on the Credits page of milestone 4.
+    const porsche: CreditDto = {
+      ...standIn,
+      carSlug: 'porsche-911-turbo-1975',
+      title: 'FREE 1975 Porsche 911 (930) Turbo',
+      author: 'Lionsharp Studios',
+    };
+    load.mockReturnValue(of({ ...catalogue, credits: [standIn, porsche] }));
+
+    const credit = (await open('/')).querySelector('footer .credit');
+
+    expect(credit?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      '3D model: Car Concept by Eric Chadwick, Darmstadt Graphics Group GmbH, CC BY 4.0. Parts renamed, logos removed.',
+    );
+    expect([...(credit?.querySelectorAll('a') ?? [])].map((link) => link.href)).toEqual([
+      'https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept',
+      'https://creativecommons.org/licenses/by/4.0/',
+    ]);
+    expect(document.body.textContent).not.toContain('Lionsharp');
   });
 
   it('says when the cars did not load, and tries again on a click', async () => {

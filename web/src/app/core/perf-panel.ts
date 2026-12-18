@@ -1,0 +1,137 @@
+import { Component, computed, inject } from '@angular/core';
+import { Quality } from '../../showroom/contract';
+import { CarViewDto } from '../data/api/models';
+import { CatalogueStore } from '../data/catalogue-store';
+import { SceneStore } from '../data/scene-store';
+
+/**
+ * The developer panel of "?perf" (section 3.6 of PLAN.md). It shows what the frames cost, switches the level,
+ * and jumps to every view of every car. Milestone 5 adds the flight there and fits the car to the screen.
+ */
+@Component({
+  selector: 'app-perf-panel',
+  template: `
+    <section aria-label="Performance">
+      @if (scene.measured(); as second) {
+        <dl>
+          <dt>Frame</dt>
+          <dd>{{ ms(second.frameMs) }}, slowest {{ ms(second.slowestFrameMs) }}</dd>
+          <dt>Graphics</dt>
+          <dd>{{ second.graphicsMs === null ? 'not available' : ms(second.graphicsMs) }}</dd>
+          <dt>Draw calls</dt>
+          <dd>{{ count(second.drawCalls) }}</dd>
+          <dt>Triangles</dt>
+          <dd>{{ count(second.triangles) }}</dd>
+        </dl>
+      } @else {
+        <p>Measuring…</p>
+      }
+      <div role="group" aria-label="Level">
+        @for (level of levels; track level.value) {
+          <button
+            type="button"
+            [attr.aria-pressed]="scene.quality() === level.value"
+            (click)="scene.chosenQuality.set(level.value)"
+          >
+            {{ level.label }}
+          </button>
+        }
+      </div>
+      @for (car of cars(); track car.card.slug) {
+        <div role="group" [attr.aria-label]="car.card.make + ' ' + car.card.model">
+          @for (view of car.views; track view.code) {
+            <button type="button" (click)="show(car.card.slug, view)">{{ view.label }}</button>
+          }
+        </div>
+      }
+      <button type="button" (click)="backToHall()">Hall</button>
+    </section>
+  `,
+  styles: `
+    :host {
+      position: absolute;
+      top: 1rem;
+      right: 1rem;
+      max-width: calc(100% - 2rem);
+    }
+
+    section {
+      display: grid;
+      gap: 0.5rem;
+      padding: 0.75rem;
+      border: 1px solid var(--lines);
+      border-radius: 0.25rem;
+      background: rgb(from var(--panel) r g b / 85%);
+      font-size: 0.75rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    dl {
+      display: grid;
+      grid-template-columns: auto auto;
+      gap: 0.125rem 1rem;
+      margin: 0;
+    }
+
+    dt {
+      color: var(--muted);
+    }
+
+    dd,
+    p {
+      margin: 0;
+    }
+
+    [role='group'] {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.25rem;
+    }
+
+    button {
+      padding: 0.25rem 0.5rem;
+      border: 1px solid var(--lines);
+      border-radius: 0.25rem;
+      background: var(--panel);
+      color: var(--text);
+      font: inherit;
+      cursor: pointer;
+    }
+
+    [aria-pressed='true'] {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+  `,
+})
+export class PerfPanel {
+  protected readonly scene = inject(SceneStore);
+  private readonly catalogue = inject(CatalogueStore);
+
+  /** Medium follows in milestone 9, together with the rule that steps down by itself. */
+  protected readonly levels: readonly { value: Quality; label: string }[] = [
+    { value: 'high', label: 'High' },
+    { value: 'low', label: 'Low' },
+  ];
+
+  protected readonly cars = computed(() =>
+    this.catalogue.cars().filter((car) => car.views.length > 0),
+  );
+
+  protected show(slug: string, view: CarViewDto): void {
+    this.scene.destination.set({ at: 'car', slug, view });
+  }
+
+  /** At a car the wheel does not move the visitor. This is the way back to where they left the hall. */
+  protected backToHall(): void {
+    this.scene.destination.set({ at: 'hall', position: this.scene.hallPosition() });
+  }
+
+  protected ms(value: number): string {
+    return `${value.toFixed(1)} ms`;
+  }
+
+  protected count(value: number): string {
+    return value.toLocaleString('en-US');
+  }
+}
