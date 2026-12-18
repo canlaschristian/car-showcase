@@ -1,0 +1,79 @@
+/** Where the next frame comes from. In the browser it is requestAnimationFrame, in tests a clock turned by hand. */
+export interface FrameClock {
+  request(frame: (now: number) => void): number;
+  cancel(handle: number): void;
+}
+
+/** The browser calls a frame just before it shows the next picture, 60 times a second or more. */
+export const browserClock: FrameClock = {
+  request: (frame) => requestAnimationFrame(frame),
+  cancel: (handle) => cancelAnimationFrame(handle),
+};
+
+/**
+ * The one drawing loop of the engine. It draws only when something has changed: a new size, a finished download,
+ * a camera that moves. A hall that stands still then costs nothing, which saves the battery of a phone.
+ */
+export class FrameLoop {
+  private handle: number | null = null;
+  /** When the frame before was drawn. Empty after a rest. */
+  private before: number | null = null;
+  private moves = 0;
+  private stopped = false;
+
+  /** @param frame Draws one picture. It learns how long the picture before was on the screen, in milliseconds. */
+  constructor(
+    private readonly frame: (elapsedMs: number) => void,
+    private readonly clock: FrameClock = browserClock,
+  ) {}
+
+  /** Something has changed: draw one frame. */
+  invalidate(): void {
+    this.request();
+  }
+
+  /** Something moves: draw frame after frame, until the function in the answer is called. */
+  keepRunning(): () => void {
+    this.moves++;
+    this.request();
+
+    let ended = false;
+    return () => {
+      if (!ended) {
+        ended = true;
+        this.moves--;
+      }
+    };
+  }
+
+  /** For good. The frame that waits is dropped too. */
+  stop(): void {
+    this.stopped = true;
+    if (this.handle !== null) {
+      this.clock.cancel(this.handle);
+      this.handle = null;
+    }
+  }
+
+  private request(): void {
+    if (!this.stopped && this.handle === null) {
+      this.handle = this.clock.request((now) => this.run(now));
+    }
+  }
+
+  private run(now: number): void {
+    this.handle = null;
+    const elapsedMs = this.before === null ? 0 : now - this.before;
+    this.before = now;
+
+    this.frame(elapsedMs);
+
+    if (this.moves > 0) {
+      this.request();
+    }
+    if (this.handle === null) {
+      // A rest begins. Its length must not count, or the next move would start with a jump.
+      this.before = null;
+    }
+  }
+}

@@ -1,0 +1,38 @@
+import { Destination, Quality } from './contract';
+
+/** What the engine tells the browser tests about itself (section 2.10 of PLAN.md). */
+export interface ShowroomState {
+  /** Where the visitor is, or is going. Empty before the first move. */
+  place: Destination | null;
+  arrived: boolean;
+  hallPosition: number;
+  quality: Quality;
+  /** Frames drawn since the start. In a hall that stands still the number stays. */
+  frames: number;
+  memory: { geometries: number; textures: number };
+  problems: string[];
+}
+
+declare global {
+  interface Window {
+    __showroom?: ShowroomState;
+  }
+}
+
+/**
+ * Shows the state as window.__showroom. The 3D part is tested through this state and not through pictures,
+ * because machines without a graphics card draw slowly and a little differently. Every build has it, because
+ * the build that the browser tests use is the one that goes online. It hands out copies, so nothing can change
+ * the engine through it.
+ *
+ * @returns A function that takes it away again.
+ */
+export function exposeState(read: () => ShowroomState): () => void {
+  Object.defineProperty(window, '__showroom', {
+    configurable: true,
+    get: () => structuredClone(read()),
+  });
+  return () => {
+    delete window.__showroom;
+  };
+}
