@@ -59,7 +59,7 @@ describe('App', () => {
       licenceUrl: 'https://creativecommons.org/licenses/by/4.0/',
       changesMade: 'Parts renamed, logos removed.',
     };
-    // The model of a car is credited on the car's page and on the Credits page of milestone 4.
+    // The model of a car is credited on the car's page and on the Credits page of milestone 5.
     const porsche: CreditDto = {
       ...standIn,
       carSlug: 'porsche-911-turbo-1975',

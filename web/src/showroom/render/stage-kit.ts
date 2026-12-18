@@ -29,7 +29,7 @@ export function createStageKit(level: Quality): StageKit {
       car: 'lite',
     };
   }
-  // Medium gets its own set in milestone 9, with the phones.
+  // Medium gets its own set in milestone 10, with the phones.
   return {
     bloom: true,
     paintedGlow: false,

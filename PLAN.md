@@ -5,7 +5,7 @@ Project plan and step-by-step build plan, written 17 December 2026.
 
 Longhall (a working name: check that it is free before you buy a domain) is a dark hall you travel through in the browser. Five real cars stand in their own bays, each in front of a glowing wall with its name in huge letters. You stop at one, change its paint, wheels and lights, watch the price follow, and share the result with a link. Cars, options and prices come from an ASP.NET Core API with SQL Server.
 
-The look follows [Bayline](https://github.com/alagappan567/bayline-showcase), the site in the reference video. Its repository has no licence, so this project borrows ideas and techniques, never its code, text, name or pictures, and credits it on the About page.
+The look follows [Bayline](https://github.com/alagappan567/bayline-showcase), the site in the reference video. Its repository has no licence, so this project borrows ideas and techniques, never its code, text, name or pictures, and credits it on the About page. From milestone 4 on, the room is simpler than the video's hall: you choose it from generated designs, and its floor no longer mirrors the lights.
 
 | Section | Read it for |
 |---|---|
@@ -23,7 +23,7 @@ Build one milestone at a time, each on its own branch and in its own Claude Code
 
 > Read PLAN.md: "Rules for every milestone", sections 1 to 4, and milestone N. Write a task list for milestone N, with the tests for each task, and show it to me before you build anything. Do not start work from a later milestone.
 
-Split a long milestone into one session per task. Merge the branch when everything you can check on your own machine passes. The merge deploys, so check the lines that need the live site after it. A milestone is done when every acceptance line is ticked with evidence: a passing test, a number or a screenshot. Then tag the commit (`m1` to `m10`) and write down the hours it really took. Milestone 1 builds the deploy itself, so it needs several merges.
+Split a long milestone into one session per task. Merge the branch when everything you can check on your own machine passes. The merge deploys, so check the lines that need the live site after it. A milestone is done when every acceptance line is ticked with evidence: a passing test, a number or a screenshot. Then tag the commit (`m1` to `m11`) and write down the hours it really took. Milestone 1 builds the deploy itself, so it needs several merges.
 
 Tasks marked **You** need your accounts, your eyes or your hands. Claude Code can do the others, and you review them.
 
@@ -69,7 +69,7 @@ Copy these into `CLAUDE.md` in milestone 1.
 - **No accounts in the MVP.** A saved build holds a car, options, a view and a price, and nothing about the person.
 - **Running cost: $0 a month** on free tiers. A domain for $10 to $12 a year is the one expense worth making.
 - **Browsers.** Current Chrome, Edge, Firefox and Safari with WebGL 2. Older devices get still pictures instead of 3D.
-- **Test devices.** Your desktop, one mid-range laptop without a separate graphics card, and one mid-range Android phone. Safari needs an Apple device, so borrow an iPhone for an hour in milestones 4 and 9. Write down the exact models, because the numbers mean nothing without them.
+- **Test devices.** Your desktop, one mid-range laptop without a separate graphics card, and one mid-range Android phone. Safari needs an Apple device, so borrow an iPhone for an hour in milestones 5 and 10. Write down the exact models, because the numbers mean nothing without them.
 
 ### 1.4 Where this plan departs from the brief
 
@@ -77,7 +77,7 @@ Copy these into `CLAUDE.md` in milestone 1.
 |---|---|---|
 | HDRI environment | Lights each car from the hall itself: a small scene with the light strips, hanging light panels and light wall becomes the car's environment map | The paint then mirrors this hall, and a new wall colour changes the light on the car, as in the video. If a real car looks flat, add a CC0 studio HDRI from [Poly Haven](https://polyhaven.com/license) at low strength |
 | `KHR_materials_variants` | Paints exist only as database rows | Variants would store a second copy of the paints inside every model file |
-| KTX2 textures | WebP first, KTX2 as a switch in the same script | WebP needs no extra tool and was tested. KTX2 saves graphics memory, so milestone 9 compares both on a real phone |
+| KTX2 textures | WebP first, KTX2 as a switch in the same script | WebP needs no extra tool and was tested. KTX2 saves graphics memory, so milestone 10 compares both on a real phone |
 | `gltf-transform` in one command | A script of about 50 lines | The steps of the usual `optimize` command kept only 4 of 8 named parts |
 | Bay colour from the API | The wall colour belongs to the paint option | In the video the wall follows the paint. It still comes from the API |
 | Camera presets as named data | Bay positions are named objects in the hall file; views are numbers in the database | You can tune a view without opening Blender |
@@ -111,7 +111,7 @@ All five models were marked CC Attribution 4.0 and downloadable in December 2026
 | 4 | Audi R8 V10 (2015) | [wallon](https://sketchfab.com/3d-models/e17e438f076f4427a58d93aa779edaed) | 447,000 | Describes the work and invites any use | The same. The page names no year or version. The model is a modified second-generation car without the fixed wing of the V10 plus, so the figures are those of the V10 |
 | 5 | Lancia Delta HF Integrale Evo 2 (1993) | [TARANTULA](https://sketchfab.com/3d-models/85614131e0dc4613a948472aaa935fc7) | 150,000 | Modelled in Blender, textured in Substance, changes allowed with credit | The author mentions hidden hints at another car in the model. Remove them |
 
-Three of the models are not as the cars left the factory. The Mazda and the Audi stand on wide wheels that lean inwards, and the Audi also has a bonnet with vents and a front lip with fins. The Lancia carries rally parts: four extra lamps, mud flaps and an aerial. The figures below describe the factory cars. When you prepare these three in [milestone 8](#milestone-8-all-five-cars-and-the-opening), decide which of these parts stay.
+Three of the models are not as the cars left the factory. The Mazda and the Audi stand on wide wheels that lean inwards, and the Audi also has a bonnet with vents and a front lip with fins. The Lancia carries rally parts: four extra lamps, mud flaps and an aerial. The figures below describe the factory cars. When you prepare these three in [milestone 9](#milestone-9-all-five-cars-and-the-opening), decide which of these parts stay.
 
 Substitutes if one fails the checks: [Ford Mustang Shelby GT500](https://sketchfab.com/3d-models/0eaa7a16796540f29461ddae05ecdeb3) or [Lotus Elise](https://sketchfab.com/3d-models/75e9045ac1af4cdbb69318108c81edfd).
 
@@ -142,7 +142,7 @@ Tests ran in throwaway pages and a throwaway database on 16 and 17 December 2026
 | Can EF Core create that schema? | Yes, with the mappings in [section 2.8](#28-database). Without the delete rules SQL Server refused to create `Builds`. Swapping the bays of two cars worked only after clearing the old values first (EF Core 9; version 10 is not installed yet) |
 | Do the code samples here work? | The contract, the effect handlers and the C# types compile, and so does `SceneBridge` against stand-ins for Angular's functions. Leaving out a handler is a compile error, as intended. The renderer settings and both shaders ran in the test page |
 
-**Not tested, and where it gets settled:** speed on a phone (milestone 3) and on a laptop (milestone 9), the real car files, which need your own Sketchfab login (from milestone 2 on), Safari (milestone 4), Blender scripts (milestones 3 and 4), `build-car.mjs` in Node (milestone 3; its steps ran in a browser), and everything on Cloudflare, Azure and GitHub Actions (milestone 1).
+**Not tested, and where it gets settled:** speed on a phone (milestone 3) and on a laptop (milestone 10), the real car files, which need your own Sketchfab login (from milestone 2 on), Safari (milestone 5), Blender scripts (milestones 3 and 5), `build-car.mjs` in Node (milestone 3; its steps ran in a browser), and everything on Cloudflare, Azure and GitHub Actions (milestone 1).
 
 ### 1.8 Words used in this plan
 
@@ -937,7 +937,7 @@ So never use refracting glass, lower the pixel ratio first, switch off bloom sec
 1. A developer panel (`?perf`) shows frame time, graphics time, draw calls and triangles (`stats-gl` and `renderer.info`). A frame is drawn in several passes, so set `renderer.info.autoReset = false` and call `reset()` once per frame. Otherwise you only see the last pass. Not every browser can measure the graphics time: the browser of the tests cannot, and most phones cannot either. The panel then says "not available", and that cell in `docs/performance.md` stays empty.
 2. `/?bench` plays a fixed tour: hall, every car, every view. It prints the median, the slowest 5% and the worst frame.
 3. For the phone, connect it by USB and use Chrome's remote debugging.
-4. Write every run into `docs/performance.md`: date, commit, device, level, numbers. Start in milestone 3, not in milestone 9.
+4. Write every run into `docs/performance.md`: date, commit, device, level, numbers. Start in milestone 3, not in milestone 10.
 
 ### 3.7 Checks that run by themselves
 
@@ -988,13 +988,14 @@ One file each in `docs/adr/`, half a page: context, decision, alternatives, cons
 | 9 | Mirrored floor with distance blur | 3 |
 | 10 | 3D tested through state, not screenshots | 3 |
 | 11 | Own model script instead of `gltf-transform optimize`; Meshopt and WebP | 3 |
-| 12 | Cars lit by the hall, not by an HDRI | 4 |
-| 13 | Real cars: licence and brand rules | 4 |
-| 14 | The address decides where the visitor is | 5 |
-| 15 | Bay positions in the hall file, camera views in the database | 5 |
-| 16 | Signals in three small stores, no NgRx | 6 |
-| 17 | Two kinds of share link, and build ids made by the browser | 7 |
-| 18 | Quality levels, the step-down rule, and WebP or KTX2 | 9 |
+| 12 | A simpler room, and a floor that mirrors no lights | 4 |
+| 13 | Cars lit by the hall, not by an HDRI | 5 |
+| 14 | Real cars: licence and brand rules | 5 |
+| 15 | The address decides where the visitor is | 6 |
+| 16 | Bay positions in the hall file, camera views in the database | 6 |
+| 17 | Signals in three small stores, no NgRx | 7 |
+| 18 | Two kinds of share link, and build ids made by the browser | 8 |
+| 19 | Quality levels, the step-down rule, and WebP or KTX2 | 10 |
 
 WebGPU is left out because Three.js' `Reflector` and the `postprocessing` library work only with `WebGLRenderer`, and [users report slower frames with many objects](https://discourse.threejs.org/t/webgpurenderer-2x-slower-cpu-and-5-10x-slower-first-frame-than-webglrenderer-on-many-mesh-scenes-r183-same-on-both-backends/91904).
 
@@ -1007,17 +1008,18 @@ WebGPU is left out because Three.js' `Reflector` and the `postprocessing` librar
 | 1 | A page, an API and a database online | 18 | about 8 | 18 | 4 | 2 | 2 |
 | 2 | The catalogue | 19 | about 15 | 37 | 8 | 4 | 3 |
 | 3 | The hall | 27 | | 64 | 13 | 7 | 5 |
-| 4 | The first real car in its bay | 25 | | 89 | 18 | 9 | 6 |
-| 5 | Camera and navigation | 20 | | 109 | 22 | 11 | 8 |
-| 6 | The configurator | 26 | | 135 | 27 | 14 | 9 |
-| 7 | Save and share | 14 | | 149 | 30 | 15 | 10 |
-| 8 | All five cars and the opening | 31 | | 180 | 36 | 18 | 12 |
-| 9 | Speed, phones, accessibility | 22 | | 202 | 41 | 21 | 14 |
-| 10 | Launch | 14 | | 216 | 44 | 22 | 15 |
+| 4 | A simpler room | 14 | | 78 | 16 | 8 | 6 |
+| 5 | The first real car in its bay | 25 | | 103 | 21 | 11 | 7 |
+| 6 | Camera and navigation | 20 | | 123 | 25 | 13 | 9 |
+| 7 | The configurator | 26 | | 149 | 30 | 15 | 10 |
+| 8 | Save and share | 14 | | 163 | 33 | 17 | 11 |
+| 9 | All five cars and the opening | 31 | | 194 | 39 | 20 | 13 |
+| 10 | Speed, phones, accessibility | 22 | | 216 | 44 | 22 | 15 |
+| 11 | Launch | 14 | | 230 | 46 | 23 | 16 |
 
-These are your hours: deciding, reviewing, accounts, Blender, testing on devices. The time Claude Code needs to write the code is small next to them and is not counted. They are estimates, so compare them with the hours you really spent after milestones 2 and 4, and adjust the rest.
+These are your hours: deciding, reviewing, accounts, Blender, testing on devices. The time Claude Code needs to write the code is small next to them and is not counted. They are estimates, so compare them with the hours you really spent after milestones 2 and 5, and adjust the rest.
 
-**You can show the site on a computer from the end of milestone 6:** two real cars, fully configurable, with a working link. Phones follow in milestone 9. Milestone 7 adds the part that shows most .NET skill. If time runs short, cut in this order: end wall, the fifth car, the fourth car, accent light. Three cars are enough for the MVP.
+**You can show the site on a computer from the end of milestone 7:** two real cars, fully configurable, with a working link. Phones follow in milestone 10. Milestone 8 adds the part that shows most .NET skill. If time runs short, cut in this order: end wall, the fifth car, the fourth car, accent light. Three cars are enough for the MVP.
 
 Open the live site on your phone at the end of every milestone from 3 on.
 
@@ -1067,7 +1069,7 @@ Open the live site on your phone at the end of every milestone from 3 on.
 
 **Tasks**
 
-- [x] Add the entities and mappings from [section 2.8](#28-database), all but `Builds` and `BuildOptions`, which follow in milestone 7. Compare the generated migration with [Appendix A](#appendix-a-tested-database-schema).
+- [x] Add the entities and mappings from [section 2.8](#28-database), all but `Builds` and `BuildOptions`, which follow in milestone 8. Compare the generated migration with [Appendix A](#appendix-a-tested-database-schema).
 - [x] **You:** run the checks of [section 3.2](#32-check-a-model-before-you-download-it) on all five models, download them now and add them to `SOURCES.md`, because models disappear from the web. Find out which R8 the Audi is (year, version, power) and correct its row. Replace a car that fails.
 - [x] Write the seed files: all bays, groups, options, effects and credits, and the five cars with their figures, views and option prices. The other four cars start with the Porsche's prices. On the BMW, `rims-turbo` takes the place of `rims-mesh` at the same price. Set `IsHeadline` on the four figures of the info card: power, 0 to 100 km/h, top speed and weight. Publish all five for now, because the page is only a list.
 - [x] **You:** check every figure against its source.
@@ -1085,7 +1087,7 @@ Open the live site on your phone at the end of every milestone from 3 on.
 - [x] With the API stopped, the page still lists the cars. *Checked online with every call of the API cut off: all five cars are listed, and the list asks the API nothing. The browser tests check both on every push.*
 - [x] A warm `GET /api/v1/showroom` takes less than 100 ms on your own machine. A second request with the ETag answers 304. *Measured: a median of 0.4 ms over 200 calls, and 6.6 ms for the slowest of 400. With the ETag the answer is 304, on this machine and online.*
 
-**Tests:** nine of the 13 bad writes in [Appendix A](#appendix-a-tested-database-schema) are refused (the four about builds follow in milestone 7), and so are the four about effects that were added there; all options in a group change the same settings, and no two groups change the same setting of the same target; an older seed set followed by the current one leaves the same rows as the current one alone; each car has exactly one default per group and all five views; every specification has a source; prices are whole dollars; all price cases; nothing in `Pricing/` uses EF Core or web types.
+**Tests:** nine of the 13 bad writes in [Appendix A](#appendix-a-tested-database-schema) are refused (the four about builds follow in milestone 8), and so are the four about effects that were added there; all options in a group change the same settings, and no two groups change the same setting of the same target; an older seed set followed by the current one leaves the same rows as the current one alone; each car has exactly one default per group and all five views; every specification has a source; prices are whole dollars; all price cases; nothing in `Pricing/` uses EF Core or web types.
 
 **Deployed:** the public API with its reference page, and a list of cars.
 
@@ -1109,7 +1111,7 @@ Read the [Three.js manual](https://threejs.org/manual/) first: Fundamentals, Sce
 - [ ] Unpublish the four cars without a model, and point the Porsche's `AssetFolder` at `stand-in/v1`. No code changes for that.
 - [ ] Add `ShowroomCanvas`, `SceneStore`, the half of `SceneBridge` that needs no `BuildStore`, and a loading screen that shows real progress.
 - [ ] Move along the hall by scrolling, dragging and arrow keys.
-- [ ] Add the `?perf` panel with the four values of [section 3.6](#36-performance-budget), a switch between High and Low, and buttons that jump to any of the five views (milestone 5 adds the flight and fits the view to the screen). Until milestone 9 every device starts on High; `?quality=low` starts on Low, and the browser tests use it. **You:** write the first numbers from desktop and phone, on both levels, into `docs/performance.md`.
+- [ ] Add the `?perf` panel with the four values of [section 3.6](#36-performance-budget), a switch between High and Low, and buttons that jump to any of the five views (milestone 6 adds the flight and fits the view to the screen). Until milestone 10 every device starts on High; `?quality=low` starts on Low, and the browser tests use it. **You:** write the first numbers from desktop and phone, on both levels, into `docs/performance.md`.
 
 **Accepted when**
 
@@ -1122,7 +1124,36 @@ Read the [Three.js manual](https://threejs.org/manual/) first: Fundamentals, Sce
 
 **Deployed:** the hall with a stand-in car.
 
-### Milestone 4: The first real car in its bay
+### Milestone 4: A simpler room
+
+**Goal:** the hall becomes a simpler room that you choose from generated designs, and its floor no longer mirrors the lights.
+
+Milestone 3 built the hall of the video, and its tag `m3` keeps it. This milestone changes only the room and the floor. The doors, the bays on both sides, the walk, and the light walls, blades and dial of the later milestones stay.
+
+**Tasks**
+
+- [ ] **You:** write the brief with Claude: what "simpler" means to you, what stays, and three or four directions to try, for example a flat ceiling with rows of light panels, or a dark studio with soft lights above each car. Photos of real showrooms help; keep them out of the repository.
+- [ ] Teach `hall.py` to build a hall from a design: a set of numbers and shapes. Build one hall for each direction into a folder that git ignores. Each keeps the names of [section 3.3](#33-names) that the engine looks for, so every one works without changes to the engine.
+- [ ] Show any of them with the stand-in car at `/hall?design=<name>` on your machine, with two floors: `&floor=matte` mirrors nothing, `&floor=cars` mirrors only the cars. Put pictures of all of them, from the same three places, side by side on one page.
+- [ ] **You:** walk through the halls on High and Low, and pick one hall and one floor. Or say what to change, and get one more round.
+- [ ] Build the chosen design as `hall/v2`; `hall/v1` stays for one more release. Then remove `?design`, `&floor` and the halls that were not chosen.
+- [ ] Build the chosen floor. A matte floor gets a soft shadow under each car, or the car seems to float. A glossy floor leaves the room and the lamps out of its mirror image.
+- [ ] Make the environment map ([section 2.4](#24-the-3d-engine)) and the painted glow of Low from the lights of the new room.
+- [ ] Write ADR 12 on the simpler room and the floor. If the mirror goes, ADR 12 replaces ADR 9. Adjust the tasks of milestones 5 to 9 that assume the arches and the strips, above all the opening in milestone 9.
+
+**Accepted when**
+
+- The room on the live site looks like the design you picked.
+- No light shows in the floor, and the cars still mirror the lights.
+- Only light sources glow.
+- The desktop holds 60 frames a second. Desktop and phone numbers are written down next to those of milestone 3.
+- Switching ten times between High and Low leaves `renderer.info.memory` where it started.
+
+**Tests:** the new hall file has every name the engine looks for; the floor shows no part of the room; the browser tests of milestone 3 pass in the new room.
+
+**Deployed:** the simpler room with the stand-in car.
+
+### Milestone 5: The first real car in its bay
 
 **Goal:** the Porsche stands in front of its light wall, credited and within budget.
 
@@ -1134,7 +1165,7 @@ Read the [Three.js manual](https://threejs.org/manual/) first: Fundamentals, Sce
 - [ ] Replace `Body_Paint` at load with the app's own paint material (`MeshPhysicalMaterial` with clearcoat). Write the colour handler now, with two test paints as buttons in the `?perf` panel.
 - [ ] Light the car from the bay, and rebuild that light when the wall colour changes.
 - [ ] Build `BladeWall` and the light wall. Load the font before drawing the name, or the first wall shows a substitute. Declare the wide version of the font as a family of its own (`@font-face` with `font-stretch: 125%`) and draw with that name, because Safari has [not released](https://developer.mozilla.org/en-US/docs/Web/API/CanvasRenderingContext2D/fontStretch) the canvas setting for wide text.
-- [ ] Let the blades open and close, and open them in the hall. Nothing closes them before milestone 5, so add a button for both to the `?perf` panel.
+- [ ] Let the blades open and close, and open them in the hall. Nothing closes them before milestone 6, so add a button for both to the `?perf` panel.
 - [ ] Add the contact shadow, the accent light on the floor and the Credits page. The footer text from [section 1.5](#15-using-real-cars) is on the page since milestone 2.
 
 **Accepted when**
@@ -1149,7 +1180,7 @@ Read the [Three.js manual](https://threejs.org/manual/) first: Fundamentals, Sce
 
 **Deployed:** the hall with the Porsche, and the Credits page.
 
-### Milestone 5: Camera and navigation
+### Milestone 6: Camera and navigation
 
 **Goal:** fly to a car, see it from five sides, go on to the next, go back. The address always matches.
 
@@ -1160,7 +1191,7 @@ Read the [Three.js manual](https://threejs.org/manual/) first: Fundamentals, Sce
 - [ ] Build both kinds of path: around a car, and along the hall.
 - [ ] Open and close the light walls by the rule in [section 2.4](#24-the-3d-engine).
 - [ ] Let the visitor turn the car by dragging and zoom, within the limits of [section 2.4](#24-the-3d-engine).
-- [ ] Add the routes and connect them through `SceneBridge`. Until milestone 6, `/cars/:slug/configure` shows only the view buttons. Until milestone 8, `/` leads to `/hall`.
+- [ ] Add the routes and connect them through `SceneBridge`. Until milestone 7, `/cars/:slug/configure` shows only the view buttons. Until milestone 9, `/` leads to `/hall`.
 - [ ] Build the info card with the rolling counter, the dial, previous and next (inactive at the ends of the hall), back to the hall, and the view buttons. A click on a car in the hall, or on its name on the dial, goes there.
 - [ ] Add keys. At a car and in the configurator: arrows for the neighbouring car, unless a control in the panel has the focus, and Escape to go back. In the configurator also 1 to 5 for the views. In the hall the arrows keep moving the camera.
 - [ ] Respect "reduce motion": cut with a short fade.
@@ -1178,7 +1209,7 @@ Read the [Three.js manual](https://threejs.org/manual/) first: Fundamentals, Sce
 
 **Deployed:** two cars with full navigation.
 
-### Milestone 6: The configurator
+### Milestone 7: The configurator
 
 **Goal:** every option works, the price follows, and the address can be shared. **The site is now worth showing.**
 
@@ -1210,7 +1241,7 @@ Read the [Three.js manual](https://threejs.org/manual/) first: Fundamentals, Sce
 
 **Deployed:** two cars, fully configurable, with long links.
 
-### Milestone 7: Save and share
+### Milestone 8: Save and share
 
 **Goal:** *Save* gives a short link that reopens the same build. The server never trusts a price from the browser.
 
@@ -1234,7 +1265,7 @@ Read the [Three.js manual](https://threejs.org/manual/) first: Fundamentals, Sce
 
 **Deployed:** the complete journey with two cars.
 
-### Milestone 8: All five cars and the opening
+### Milestone 9: All five cars and the opening
 
 **Goal:** the full hall, and the entrance from the video.
 
@@ -1259,7 +1290,7 @@ Read the [Three.js manual](https://threejs.org/manual/) first: Fundamentals, Sce
 
 **Deployed:** the full showroom.
 
-### Milestone 9: Speed, phones, accessibility
+### Milestone 10: Speed, phones, accessibility
 
 **Goal:** good on a mid-range laptop and a mid-range phone, and usable without a mouse.
 
@@ -1285,7 +1316,7 @@ Read the [Three.js manual](https://threejs.org/manual/) first: Fundamentals, Sce
 
 **Deployed:** the same site, now good on phones.
 
-### Milestone 10: Launch
+### Milestone 11: Launch
 
 **Goal:** someone who has never heard of the project understands it in a minute.
 

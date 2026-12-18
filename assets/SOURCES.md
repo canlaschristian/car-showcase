@@ -73,7 +73,7 @@ The hall in `web/public/models/hall/` is the one model that this project makes i
 
 ## Stand-in car: Car Concept
 
-It stands in the Porsche's bay until the Porsche's own model is ready in milestone 4.
+It stands in the Porsche's bay until the Porsche's own model is ready in milestone 5.
 
 - **Page, author:** ["Car Concept"](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept) in the glTF sample models of the Khronos Group. Its `metadata.json` names Eric Chadwick as the artist of model and textures, and Darmstadt Graphics Group GmbH as the owner, 2024
 - **Licence:** [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). It leaves out the Khronos and 3D Commerce logos on the car, which are trademarks of the Khronos Group

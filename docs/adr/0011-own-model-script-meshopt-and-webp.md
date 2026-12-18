@@ -8,13 +8,13 @@ A downloaded car is too heavy for a web page: the Khronos car that stands in for
 
 ## Decision
 
-`assets/pipeline/build-car.mjs` builds the three files with single steps of glTF Transform: it removes what the app never uses, groups the meshes by part, joins them only within a part, simplifies to the triangles of each level, shrinks the pictures and stores them as WebP, and compresses the shapes with Meshopt. It refuses to overwrite a file that exists, and prints the size, triangles and draw calls of every file. From milestone 4 on, `check-models.mjs` holds them against the budget. The hall goes through the same script, only compressed.
+`assets/pipeline/build-car.mjs` builds the three files with single steps of glTF Transform: it removes what the app never uses, groups the meshes by part, joins them only within a part, simplifies to the triangles of each level, shrinks the pictures and stores them as WebP, and compresses the shapes with Meshopt. It refuses to overwrite a file that exists, and prints the size, triangles and draw calls of every file. From milestone 5 on, `check-models.mjs` holds them against the budget. The hall goes through the same script, only compressed.
 
 ## Alternatives
 
 - **`gltf-transform optimize`** runs a fixed chain with one setting for the whole file. It joins meshes across parts, which loses the names the app needs, and it makes one file, not three.
 - **Draco** compresses only the shapes, and its decoder is a further 286 KB of WebAssembly plus 59 KB of code, fetched while loading. Meshopt's decoder is 29 KB and part of the engine.
-- **KTX2 pictures** stay compressed on the graphics card and so need less of its memory, but the files are larger than WebP, and they need a decoder of their own. Milestone 9 decides between WebP and KTX2 for phones (ADR 18).
+- **KTX2 pictures** stay compressed on the graphics card and so need less of its memory, but the files are larger than WebP, and they need a decoder of their own. Milestone 10 decides between WebP and KTX2 for phones (ADR 19).
 
 ## Consequences
 

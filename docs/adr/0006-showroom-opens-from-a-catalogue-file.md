@@ -8,7 +8,7 @@ API and database cost nothing because they sleep when nobody needs them. After a
 
 ## Decision
 
-The page opens with one file, `catalogue/catalogue.json`. It holds the API's own answers: the showroom, every car and the credits. `web/tools/make-catalogue.mjs` saves them from a running API, and every build of the page that goes online was made and tested with it. The page calls the API only when a visitor configures a car, and from milestone 7 on also to save a car or to open a short link.
+The page opens with one file, `catalogue/catalogue.json`. It holds the API's own answers: the showroom, every car and the credits. `web/tools/make-catalogue.mjs` saves them from a running API, and every build of the page that goes online was made and tested with it. The page calls the API only when a visitor configures a car, and from milestone 8 on also to save a car or to open a short link.
 
 ## Alternatives
 

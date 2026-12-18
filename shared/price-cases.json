@@ -1,5 +1,5 @@
 {
-  "about": "Price examples for the API (Pricing/PriceCalculator.cs) and, from milestone 6 on, for the page. Both have to get the same totals. The prices stand here, so that a new price in the catalogue does not change the examples.",
+  "about": "Price examples for the API (Pricing/PriceCalculator.cs) and, from milestone 7 on, for the page. Both have to get the same totals. The prices stand here, so that a new price in the catalogue does not change the examples.",
   "cars": {
     "porsche": {
       "basePrice": 148000,
