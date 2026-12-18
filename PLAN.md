@@ -69,7 +69,7 @@ Copy these into `CLAUDE.md` in milestone 1.
 - **No accounts in the MVP.** A saved build holds a car, options, a view and a price, and nothing about the person.
 - **Running cost: $0 a month** on free tiers. A domain for $10 to $12 a year is the one expense worth making.
 - **Browsers.** Current Chrome, Edge, Firefox and Safari with WebGL 2. Older devices get still pictures instead of 3D.
-- **Test devices.** Your desktop, one mid-range laptop without a separate graphics card, and one mid-range Android phone. Safari needs an Apple device, so borrow an iPhone for an hour in milestones 5 and 10. Write down the exact models, because the numbers mean nothing without them.
+- **Test devices.** Your desktop, one mid-range laptop without a separate graphics card, and one mid-range Android phone. Safari needs an Apple device, and your iPhone 14 is one: test Safari on it in milestones 5 and 10. Write down the exact models, because the numbers mean nothing without them.
 
 ### 1.4 Where this plan departs from the brief
 
@@ -1171,7 +1171,7 @@ Milestone 3 built a hall after the video, and its tag `m3` keeps it. This milest
 **Accepted when**
 
 - The car passes `check-models.mjs` and looks right from all five views (jump to them from the `?perf` panel).
-- Any wall text of up to 16 characters fits its wall, in Chrome, Firefox and Safari (**You:** on the borrowed iPhone).
+- Any wall text of up to 16 characters fits its wall, in Chrome, Firefox and Safari (**You:** on your iPhone 14).
 - Switching from red to white clearly changes the light on the car. White paint looks white from all five views and does not glow.
 - The Credits page shows author, source, licence and changes.
 - With `hero.glb` blocked, the `far` car stays and a *Try again* button appears.
@@ -1310,7 +1310,7 @@ Milestone 3 built a hall after the video, and its tag `m3` keeps it. This milest
 - The goals of [section 3.6](#36-performance-budget) are met, or `docs/performance.md` says which one is not and why.
 - The headline shows within 2.5 seconds on the phone over 4G.
 - Lighthouse gives accessibility and best practices at least 95.
-- A full configuration and save works on the phone with one hand, and in Safari on the borrowed iPhone.
+- A full configuration and save works on the phone with one hand, and in Safari on your iPhone 14.
 
 **Tests:** step-down rule; each level starts; a simulated lost context; accessibility check on every route; page weight in CI.
 
