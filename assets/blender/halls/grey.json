@@ -6,10 +6,10 @@
   "floor": { "colour": "#3B3D41", "roughness": 0.9 },
   "lamps": {
     "kind": "panels",
-    "brightness": 2.5,
+    "brightness": 4.5,
     "over_cars_m": [7.0, 4.5]
   },
-  "pools": { "brightness": 6.0, "spread": 1.4 },
+  "pools": { "brightness": 5.0, "spread": 1.4 },
   "front": {
     "colour": "#F2F1EE",
     "roughness": 0.9,
