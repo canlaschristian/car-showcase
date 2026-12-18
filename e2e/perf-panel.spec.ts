@@ -40,8 +40,9 @@ test.describe('the ?perf panel', () => {
     page,
   }) => {
     // Without a graphics card a frame takes about 0.2 s, and ?perf draws them without a pause. Each switch
-    // fetches the other car and puts it on the graphics card in between.
-    test.setTimeout(120_000);
+    // fetches the other car and puts it on the graphics card in between. On GitHub that takes about a minute,
+    // and on a slow machine there nearly twice as long.
+    test.setTimeout(240_000);
     const errors = errorsOf(page);
     await page.goto('/hall?perf&quality=low');
     await arrival(page);
