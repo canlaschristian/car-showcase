@@ -9,7 +9,6 @@ import {
   PlaneGeometry,
 } from 'three';
 import { Footprint, heightsBelow } from './car-footprint';
-import { SHADOWS } from './layers';
 
 /** How far the shadow reaches beyond the car on every side, in metres: far enough for its soft edge to fade out. */
 const MARGIN = 0.55;
@@ -76,7 +75,6 @@ export class ContactShadows {
       shadow.name = 'Contact_Shadow';
       // A plane stands upright and faces +Z. Laid down, it faces up, and its picture's first row lies at +Z.
       shadow.rotation.x = -Math.PI / 2;
-      shadow.layers.set(SHADOWS);
       bay.add(shadow);
       this.laid.set(bay, shadow);
     }

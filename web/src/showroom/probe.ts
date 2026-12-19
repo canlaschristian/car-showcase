@@ -1,5 +1,4 @@
 import { Destination, Quality } from './contract';
-import { FloorKind } from './stage/floor';
 
 /** What the engine tells the browser tests about itself (section 2.10 of PLAN.md). */
 export interface ShowroomState {
@@ -13,11 +12,6 @@ export interface ShowroomState {
   memory: { geometries: number; textures: number };
   /** The model files in the picture, sorted, for example "stand-in/v1/hero.glb". */
   models: string[];
-  /**
-   * The floor, and what its mirror image shows to the visitor, by the names of the layers: "hall", "cars",
-   * "lamps". Empty until the hall is there.
-   */
-  floor: { kind: FloorKind; mirrors: string[] } | null;
   problems: string[];
 }
 

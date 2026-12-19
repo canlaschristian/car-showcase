@@ -16,40 +16,11 @@ test.describe('the hall', () => {
     expect(state.place).toEqual({ at: 'hall', position: 0 });
     expect(state.quality).toBe('low');
     expect(state.frames).toBeGreaterThan(0);
-    // Low brings the lighter car. The floor mirrors the far one.
-    expect(state.models).toEqual([
-      'hall/v1/hall.glb',
-      'stand-in/v1/far.glb',
-      'stand-in/v1/lite.glb',
-    ]);
-    // Without ?floor the floor is the polished one of milestone 3, which mirrors the lamps on Low.
-    expect(state.floor).toEqual({ kind: 'polished', mirrors: ['lamps'] });
+    // Low brings the lighter car. A picture of light that did not come would be a problem.
+    expect(state.models).toEqual(['hall/v2/hall.glb', 'stand-in/v1/lite.glb']);
     expect(state.problems).toEqual([]);
     await expect(page.getByRole('progressbar')).toHaveCount(0);
     await expect(page).toHaveTitle('The hall · Longhall');
-    expect(errors).toEqual([]);
-  });
-
-  // The floors to try in milestone 4. Task 7 keeps the one that is picked, and these tests with it.
-  test('mirrors only the cars on the floor "cars", and nothing of the room', async ({ page }) => {
-    const errors = errorsOf(page);
-
-    await page.goto('/hall?quality=low&floor=cars');
-    const state = await arrival(page);
-
-    expect(state.floor).toEqual({ kind: 'cars', mirrors: ['cars'] });
-    expect(state.problems).toEqual([]);
-    expect(errors).toEqual([]);
-  });
-
-  test('mirrors nothing on the floor "matte"', async ({ page }) => {
-    const errors = errorsOf(page);
-
-    await page.goto('/hall?quality=low&floor=matte');
-    const state = await arrival(page);
-
-    expect(state.floor).toEqual({ kind: 'matte', mirrors: [] });
-    expect(state.problems).toEqual([]);
     expect(errors).toEqual([]);
   });
 

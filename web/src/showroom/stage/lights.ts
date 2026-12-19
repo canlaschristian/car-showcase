@@ -1,9 +1,9 @@
 import { BufferGeometry, Float32BufferAttribute, Mesh, MeshBasicMaterial, Vector3 } from 'three';
 
 /**
- * Many lamps as one mesh: the light strips of all ribs, all hanging light panels, or all lamps of a factory. One
- * mesh is one order to the graphics card (a draw call) instead of one for each lamp. Every lamp can still be
- * switched alone, because each corner of the mesh carries the brightness of its lamp as its colour.
+ * Many lamps as one mesh: all lamps of the hall. One mesh is one order to the graphics card (a draw call) instead
+ * of one for each lamp. Every lamp can still be switched alone, because each corner of the mesh carries the
+ * brightness of its lamp as its colour.
  *
  * In Three.js a glowing shape lights nothing around it. It only looks bright, and with a brightness above 1
  * the bloom effect draws a glow around it.
@@ -21,8 +21,8 @@ export class LightBank {
 
   /**
    * @param lamps The shapes from the hall's file. They are read here and not drawn any more.
-   * @param brightness 1 is white. One number for all lamps, as the strips have 3.2 (section 2.4 of PLAN.md), or
-   *   one for each lamp, as the file of a factory gives them.
+   * @param brightness 1 is white. One number for all lamps, or one for each lamp, as the file of the hall gives
+   *   them.
    */
   constructor(lamps: readonly Mesh[], brightness: number | readonly number[], name: string) {
     const places: number[] = [];

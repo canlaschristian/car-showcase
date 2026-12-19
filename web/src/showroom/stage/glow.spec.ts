@@ -1,6 +1,5 @@
 import { AdditiveBlending, BoxGeometry, FrontSide, Mesh, Vector3 } from 'three';
 import { paintedGlow } from './glow';
-import { HALL } from './layers';
 import { LightBank } from './lights';
 
 const strips = () => new LightBank([new Mesh(new BoxGeometry(16, 0.07, 0.07))], 3.2, 'Strips');
@@ -37,12 +36,6 @@ describe('paintedGlow', () => {
 
   it('shows the side that faces the visitor, like every other surface', () => {
     expect(paintedGlow(strips(), intoTheHall).material.side).toBe(FrontSide);
-  });
-
-  it('stays out of the mirror image and out of the picture that lights the hall', () => {
-    const glow = paintedGlow(strips(), intoTheHall);
-
-    expect(glow.layers.mask).toBe(1 << HALL);
   });
 
   it('is hidden until it is asked for', () => {

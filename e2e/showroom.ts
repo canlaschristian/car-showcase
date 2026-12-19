@@ -11,8 +11,6 @@ export interface ShowroomState {
   memory: { geometries: number; textures: number };
   /** The model files in the picture, sorted. */
   models: string[];
-  /** The floor, and the layers that its mirror image shows: "hall", "cars", "lamps". Empty before the hall. */
-  floor: { kind: 'polished' | 'matte' | 'cars'; mirrors: string[] } | null;
   problems: string[];
 }
 

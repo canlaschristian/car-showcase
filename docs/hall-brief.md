@@ -1,6 +1,6 @@
 # Brief: a hall of your own
 
-Date: 2026-12-19. Milestone 4 of [the plan](../PLAN.md#milestone-4-a-hall-of-your-own). Status: round 2, approved on 2026-12-19.
+Date: 2026-12-19. Milestone 4 of [the plan](../PLAN.md#milestone-4-a-hall-of-your-own). Status: round 2, approved on 2026-12-19. Picked on 2026-12-19: [E, white brick](#what-was-picked).
 
 ## Why
 
@@ -56,6 +56,12 @@ Three things make a room look real, and the galleries had none of them.
 3. **Details.** Columns and beams with the profile of real steel, windows with small panes between steel bars, joints in the concrete floor every 5 m, shades on the lamps.
 
 The cars are not baked, because they change. They get their light from a picture of the lit hall, so their paint reflects the real lamps, windows and brick. The soft shadow under each car stays.
+
+## What was picked
+
+E, white brick, on a matte floor that mirrors nothing and shows only the soft shadow of each car. Two changes came with the pick: E's front got the depth and the night sky that its row in the table below describes, and the camera's walk from car to car lands softly, without a jolt at its end.
+
+E is now the hall of the website, `hall/v2`. Its design file is `assets/blender/hall.json`, and `node assets/pipeline/build-hall.mjs <version>` builds it. The trial halls D and F, the addresses `?design` and `&floor`, the mirror floor and the far copy of each car are gone. Git keeps them: the design files of all three factories are in the commit "Give hall E a front with depth and a night sky".
 
 ## The three factories
 
@@ -115,7 +121,7 @@ Ten files, 15.3 MB together. A *diff* file is the colour of the surface. An *arm
 
 ## How you will see them
 
-As in round 1: each hall with the stand-in car at `/hall?design=<name>`, with `&floor=matte` (mirrors nothing) or `&floor=cars` (mirrors only the cars). Pictures of all six, taken on High from the same three places, lie side by side on one page, and a film of each, about 30 seconds, goes to your phone. The measured sizes come with them. Then you pick one hall and one floor, or ask for one more round.
+As in round 1: each hall with the stand-in car at `/hall?design=<name>`, with `&floor=matte` (mirrors nothing) or `&floor=cars` (mirrors only the cars). These addresses were removed once E was picked. Pictures of all six, taken on High from the same three places, lie side by side on one page, and a film of each, about 30 seconds, goes to your phone. The measured sizes come with them. Then you pick one hall and one floor, or ask for one more round.
 
 ## Decided by Claude, to check
 

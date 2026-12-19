@@ -50,7 +50,7 @@ export interface Painter {
 
 /** What a picture takes. */
 export interface PictureCost {
-  /** All passes of the picture together, the floor's mirror image included. */
+  /** All passes of the picture together. */
   drawCalls: number;
   triangles: number;
   /** The graphics card's time for one picture, over the last ones. Empty until it is known, or where it cannot be. */

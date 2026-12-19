@@ -113,22 +113,11 @@ describe('ShowroomCanvas', () => {
       expect(starts).toEqual([{ canvas: canvas(), quality: 'low', measure: true }]);
     });
 
-    it('is handed the hall and the floor to try that the address names', async () => {
-      await open('/hall?design=long-ribs-2&floor=cars');
+    it('hands on nothing of the addresses that tried halls and floors in milestone 4', async () => {
+      await open('/hall?design=red-brick&floor=cars');
 
-      expect(starts).toEqual([
-        { canvas: canvas(), measure: false, design: 'long-ribs-2', floor: 'cars' },
-      ]);
-    });
-
-    it.each([
-      ['/hall?floor=matte', 'matte'],
-      ['/hall?floor=cars', 'cars'],
-      ['/hall?floor=glass', undefined],
-    ])('starts at %s on the floor %s', async (address, floor) => {
-      await open(address);
-
-      expect(starts).toEqual([{ canvas: canvas(), measure: false, floor }]);
+      expect(starts).toHaveLength(1);
+      expect(Object.keys(starts[0]).sort()).toEqual(['canvas', 'measure', 'quality']);
     });
 
     it('is taken down with the page', async () => {

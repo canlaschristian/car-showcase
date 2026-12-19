@@ -10,7 +10,6 @@ import {
   Vector3,
 } from 'three';
 import { ContactShadows } from './contact-shadow';
-import { HALL, SHADOWS } from './layers';
 
 type Shadow = Mesh<PlaneGeometry, MeshBasicMaterial>;
 
@@ -201,13 +200,6 @@ describe('ContactShadows', () => {
     expect(round([box.min.x, box.max.x, box.min.z, box.max.z])).toEqual([-1.55, 1.55, -3.05, 3.05]);
     expect(second.material.map).not.toBe(before);
     expect(freed).toEqual(['picture']);
-  });
-
-  it('lies on a layer of its own, which the mirror image can leave out', () => {
-    const shadow = shadows.lay(new Group(), car());
-
-    expect(shadow.layers.isEnabled(SHADOWS)).toBe(true);
-    expect(shadow.layers.isEnabled(HALL)).toBe(false);
   });
 
   it('gives its memory back, and leaves the bays', () => {
