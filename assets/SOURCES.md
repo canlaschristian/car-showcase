@@ -4,7 +4,7 @@ Everything in this repository that somebody else made is listed here, with its a
 
 A car model is listed from the day of its download, after the checks in [section 3.2 of the plan](../PLAN.md#32-check-a-model-before-you-download-it). The downloads stay outside git, in `assets/source/`. A model's files enter the repository when the car has been prepared for the hall, and "Changes" then says what was done to it.
 
-The hall in `web/public/models/hall/` is the one model that this project makes itself. Nobody else made a part of it, so the MIT licence covers it like the code. `assets/blender/hall.py` builds it in Blender from the numbers in [section 3.3 of the plan](../PLAN.md#33-names), `assets/blender/export.py` exports it, and `build-car.mjs` compresses it. The Blender file and the export stay outside git, in `assets/source/hall/`, because the script can make them again at any time.
+The hall in `web/public/models/hall/` is the one model that this project makes itself. Its shapes and its baked light are this project's own, so the MIT licence covers them like the code. From milestone 4 on its surfaces also show photos of brick, concrete and asphalt, which are listed under [Surface pictures of the hall](#surface-pictures-of-the-hall). `assets/blender/hall.py` builds the hall in Blender from its design file, `assets/blender/hall.json`, `assets/blender/bake.py` bakes its light, `assets/blender/export.py` exports it, and `build-car.mjs` compresses it. `assets/pipeline/build-hall.mjs` does all four. The Blender file and the export stay outside git, in `assets/source/hall/`, because the scripts can make them again at any time.
 
 ## Porsche 911 Turbo 3.0 (1975)
 
@@ -83,3 +83,40 @@ It stands in the Porsche's bay until the Porsche's own model is ready in milesto
 - **Made by the author:** a sample model that the Khronos Group publishes to show what glTF can do
 - **NoAI mark:** does not apply, because the model is not on Sketchfab
 - **Changes:** `rename-stand-in.mjs` gives the parts the names of this project and removes the three pictures with logos (the glow picture of `Rim1`, and the colour and the bump picture of the tyre sides), the number plate and the wipers. `build-car.mjs` then makes `web/public/models/stand-in/v1/` with fewer triangles and smaller pictures
+
+## Surface pictures of the hall
+
+Photos of real surfaces from [Poly Haven](https://polyhaven.com/license), for the factory halls of milestone 4 ([the brief](../docs/hall-brief.md)). Poly Haven publishes them under [CC0](https://creativecommons.org/publicdomain/zero/1.0/): anyone may use them for anything, without credit. This list names the authors anyway.
+
+- **Downloaded:** 19 December 2026, from each page's files, into `assets/source/textures/<name>/`. Each set is the colour picture (`diff`) and one picture of ambient occlusion, roughness and metal (`arm`), as JPG at 2048 pixels, the asphalt at 1024. Every file matched the MD5 checksum that Poly Haven gives for it
+- **Changes:** none yet. `build-car.mjs` puts them into the hall file as WebP of at most 1024 pixels
+
+### Brick Wall 001: red brick
+
+- **Page, authors:** [Brick Wall 001](https://polyhaven.com/a/brick_wall_001), photographed by Dimitrios Savva and processed by Rob Tuytel
+- **Real width:** 3 m
+- **Files:** `brick_wall_001_diffuse_2k.jpg`, SHA-256 `aefa7f3743282de2c7df4e4282c868de204239ac3c94e818b1ef74f2a2d74f1a`, and `brick_wall_001_arm_2k.jpg`, SHA-256 `0d6c6a14399c34350e4152680d95ed636a9bbd36db8e5ae05f68272d3f9520e2`
+
+### Whitewashed Brick: white brick
+
+- **Page, author:** [Whitewashed Brick](https://polyhaven.com/a/whitewashed_brick), by Charlotte Baglioni
+- **Real width:** 2 m
+- **Files:** `whitewashed_brick_diff_2k.jpg`, SHA-256 `9df7f0c55f147a4866f38507d468bf2a499990e29daccaf6c16d09b8f963e728`, and `whitewashed_brick_arm_2k.jpg`, SHA-256 `e9c8c27443774f83459ede1b806a2395d30dd4a8987072b562c0036318d7d599`
+
+### Brick Wall 10: dark brick
+
+- **Page, author:** [Brick Wall 10](https://polyhaven.com/a/brick_wall_10), by Dimitrios Savva
+- **Real width:** 1.9 m
+- **Files:** `brick_wall_10_diff_2k.jpg`, SHA-256 `7a01acd1f4ecd0de5e7755bc411e7f43278327513a0712002c2ead3aa24c8444`, and `brick_wall_10_arm_2k.jpg`, SHA-256 `4c25ab8541cedd28f07672970e5e8eecd25c506f5e4a9d53d1b0a636e35a2946`
+
+### Concrete Floor Worn 001: the floors
+
+- **Page, authors:** [Concrete Floor Worn 001](https://polyhaven.com/a/concrete_floor_worn_001), photographed by Dimitrios Savva and processed by Rico Cilliers
+- **Real width:** 3 m
+- **Files:** `concrete_floor_worn_001_diff_2k.jpg`, SHA-256 `e29b45cdcd6d02fae3c087c456196ffa750779a9b62e7071aa3831dc322a0cc4`, and `concrete_floor_worn_001_arm_2k.jpg`, SHA-256 `f239a75b8b816ceb85058933b6115e0fcd92e4709e9210e2b4f834f47d9fa7c6`
+
+### Clean Asphalt: the ground outside
+
+- **Page, author:** [Clean Asphalt](https://polyhaven.com/a/clean_asphalt), by Dimitrios Savva
+- **Real width:** 2.1 m
+- **Files:** `clean_asphalt_diff_1k.jpg`, SHA-256 `ddf9224e9cfa3eb2998d9097e4cd34bd3630c85e0e6798e5a0a000415a684083`, and `clean_asphalt_arm_1k.jpg`, SHA-256 `dedb9a28ebadd2848856af8672eeabed1286b5729c3387c0734efa66819dbed3`

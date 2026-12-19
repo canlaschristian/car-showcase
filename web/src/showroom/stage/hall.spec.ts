@@ -1,7 +1,19 @@
-import { BufferAttribute, Group, Mesh, MeshStandardMaterial, Object3D } from 'three';
+import {
+  BoxGeometry,
+  BufferAttribute,
+  Group,
+  LinearFilter,
+  Mesh,
+  MeshBasicMaterial,
+  MeshStandardMaterial,
+  Object3D,
+  Quaternion,
+  SRGBColorSpace,
+  Texture,
+  Vector3,
+} from 'three';
 import { Hall } from './hall';
-import { LAMPS } from './layers';
-import { madeUpHall, without } from './made-up-hall.testing';
+import { madeUpHall, withSpotlights, without } from './made-up-hall.testing';
 
 // "+ 0" turns the -0 that rounding can give into 0.
 const round = (numbers: number[]) => numbers.map((number) => Math.round(number * 1000) / 1000 + 0);
@@ -12,6 +24,8 @@ const meshesIn = (root: Object3D) => {
   });
   return found;
 };
+/** Where a camera turned like this looks. A camera looks along its own -Z. */
+const lookOf = (turn: Quaternion) => new Vector3(0, 0, -1).applyQuaternion(turn).toArray();
 /** What the graphics card is asked to draw: a hidden mesh costs nothing. */
 const drawnIn = (root: Object3D) => {
   const found: Mesh[] = [];
@@ -20,6 +34,12 @@ const drawnIn = (root: Object3D) => {
   });
   return found;
 };
+/** The material of a part of a hall, as the file has it. */
+const materialOf = (hall: Hall, name: string) =>
+  (hall.root.getObjectByName(name) as Mesh).material as MeshStandardMaterial;
+/** The material of a part as it is drawn once the picture of light has come. */
+const shownAs = (hall: Hall, name: string) =>
+  (hall.root.getObjectByName(name) as Mesh).material as MeshBasicMaterial;
 
 describe('Hall', () => {
   let missing: string[];
@@ -28,102 +48,312 @@ describe('Hall', () => {
   beforeEach(() => (missing = []));
 
   describe('what is drawn', () => {
-    it('needs six draw calls instead of 28, because all strips are one mesh and all panels another', () => {
-      expect(meshesIn(madeUpHall())).toHaveLength(28);
+    it('misses no part when a part comes as a group of meshes, one for each of its materials', () => {
+      const hall = build();
 
-      expect(
-        drawnIn(build().root)
-          .map((mesh) => mesh.name)
-          .sort(),
-      ).toEqual(['Gable_End', 'Gable_Front', 'Hall_Ribs', 'Hall_Shell', 'Panels', 'Strips']);
+      expect(hall.root.getObjectByName('Hall_Shell')).toBeInstanceOf(Group);
       expect(missing).toEqual([]);
     });
 
-    it('still knows each of the 18 strips and each of the six panels', () => {
+    it('draws all its lamps as one mesh, instead of the lamps of the file', () => {
       const hall = build();
 
-      expect(hall.strips.count).toBe(18);
-      expect(hall.panels.count).toBe(6);
+      expect(`${hall.lamps.mesh.name} ${hall.lamps.count}`).toBe('Lamps 3');
+      expect(hall.root.getObjectByName('Light_01')).toBeUndefined();
+      expect(
+        drawnIn(hall.root)
+          .map((mesh) => mesh.name)
+          .sort(),
+      ).toEqual([
+        'Door_01',
+        'Floor',
+        'Ground',
+        'Ground_Far',
+        'Hall_Ceiling',
+        'Hall_Lamps',
+        'Hall_Outside',
+        'Hall_Shell_1',
+        'Hall_Shell_2',
+        'Hall_Steelwork',
+        'Lamps',
+        'Neighbours',
+      ]);
     });
 
-    it('numbers the strips from the doors, whatever their order in the file', () => {
+    it('gives each lamp the brightness that the file gives it', () => {
+      const { lamps } = build();
+      const colours = lamps.mesh.geometry.getAttribute('color') as BufferAttribute;
+      // A flat lamp is two triangles: six corners.
+      const lampAt = (lamp: number) => colours.getX(lamp * 6);
+
+      expect(lamps.mesh.material.color.r).toBe(2.5);
+      expect([0, 1, 2].map(lampAt)).toEqual([1, 0.5, 1]);
+    });
+
+    it('gives each lamp the colour of its light that the file gives it, or white', () => {
       const file = madeUpHall();
-      const strip7 = file.getObjectByName('Strip_07')!;
-      file.remove(strip7).children.unshift(strip7);
-      strip7.parent = file;
+      // As hall.py writes it: a lamp of 3000 K, as bright as white light. The third lamp has none.
+      (file.getObjectByName('Light_01') as Mesh).userData['colour'] = [1.17, 0.98, 0.7];
+      (file.getObjectByName('Light_02') as Mesh).userData['colour'] = [1, 1, 1];
+      (file.getObjectByName('Light_03') as Mesh).userData['colour'] = 'warm';
+      const colours = build(file).lamps.mesh.geometry.getAttribute('color') as BufferAttribute;
+      const lampAt = (lamp: number) =>
+        [colours.getX(lamp * 6), colours.getY(lamp * 6), colours.getZ(lamp * 6)].map(
+          (value) => Math.round(value * 1000) / 1000,
+        );
+
+      expect([0, 1, 2].map(lampAt)).toEqual([
+        [1.17, 0.98, 0.7],
+        [0.5, 0.5, 0.5],
+        [1, 1, 1],
+      ]);
+    });
+
+    it('dims the light around the steel in its channels, as the file says, and keeps any other steel as it is', () => {
+      const file = madeUpHall();
+      const steel = (file.getObjectByName('Hall_Steelwork') as Mesh)
+        .material as MeshStandardMaterial;
+      // A door's frame of the same steel, for which the file gives no shares.
+      const frame = new Mesh(new BoxGeometry(0.1, 4, 0.1), steel);
+      frame.name = 'Door_02';
+      file.add(frame);
+
       const hall = build(file);
-
-      hall.strips.set(6, 0);
-
-      const places = hall.strips.mesh.geometry.getAttribute('position');
-      const colours = hall.strips.mesh.geometry.getAttribute('color') as BufferAttribute;
-      const dark = new Set<number>();
-      for (let corner = 0; corner < places.count; corner++) {
-        if (colours.getX(corner) === 0) dark.add(Math.round(places.getZ(corner)));
-      }
-      // The seventh rib stands 24 m behind the doors.
-      expect([...dark]).toEqual([-24]);
-    });
-
-    it('makes the strips brighter than the panels: 3.2 and 2.2', () => {
-      const hall = build();
-
-      expect(hall.strips.mesh.material.color.r).toBe(3.2);
-      expect(hall.panels.mesh.material.color.r).toBe(2.2);
-    });
-
-    it('marks strips and panels as lamps, for the picture of the lamps that lights everything else', () => {
-      const hall = build();
-
-      expect(hall.strips.mesh.layers.isEnabled(LAMPS)).toBe(true);
-      expect(hall.panels.mesh.layers.isEnabled(LAMPS)).toBe(true);
-      expect((hall.root.getObjectByName('Hall_Shell') as Mesh).layers.isEnabled(LAMPS)).toBe(false);
-    });
-
-    it('gives walls, roof and ribs the grey of the plan, which only the tone mapping makes dark', () => {
-      const hall = build();
-
-      for (const name of ['Hall_Shell', 'Hall_Ribs']) {
-        const material = (hall.root.getObjectByName(name) as Mesh).material as MeshStandardMaterial;
-        expect(material.color.getHexString(), name).toBe('6a6f78');
-        expect([material.roughness, material.metalness], name).toEqual([0.75, 0.2]);
-      }
-    });
-
-    it('makes the triangles above the end walls darker than the walls', () => {
-      const hall = build();
-      const wall = (hall.root.getObjectByName('Hall_Shell') as Mesh)
+      const shaded = (hall.root.getObjectByName('Hall_Steelwork') as Mesh)
         .material as MeshStandardMaterial;
 
-      for (const name of ['Gable_Front', 'Gable_End']) {
-        const gable = (hall.root.getObjectByName(name) as Mesh).material as MeshStandardMaterial;
-        expect(gable.color.r, name).toBeLessThan(wall.color.r / 4);
-      }
+      expect([shaded === steel, shaded.name, shaded.customProgramCacheKey()]).toEqual([
+        false,
+        'Hall_Steel',
+        'occlusion',
+      ]);
+      expect(frame.material).toBe(steel);
+    });
+
+    it('smooths the edges of the leaves of its trees, with the samples that the picture has at each pixel', () => {
+      const file = madeUpHall();
+      // As the loader makes the trees of the file: a picture whose clear parts are cut away.
+      const leaves = new MeshBasicMaterial({ name: 'Hall_Trees', alphaTest: 0.5 });
+      const trees = new Mesh(new BoxGeometry(4, 6, 4), leaves);
+      trees.name = 'Trees';
+      file.add(trees);
+
+      build(file);
+
+      expect(leaves.alphaToCoverage).toBe(true);
+    });
+
+    it('frees the steel that no part shows any more, once each part has its dimmed copy', () => {
+      const file = madeUpHall();
+      const steel = (file.getObjectByName('Hall_Steelwork') as Mesh)
+        .material as MeshStandardMaterial;
+      const freed: string[] = [];
+      steel.addEventListener('dispose', () => freed.push(steel.name));
+
+      build(file);
+
+      expect(freed).toEqual(['Hall_Steel']);
+    });
+
+    it('stands in for the spotlights of a bay with discs 45 cm wide, each as strong as its spotlight', () => {
+      const hall = build(withSpotlights(madeUpHall()));
+
+      const { discs, keys } = hall.keyDiscs('Bay_01') ?? { discs: null, keys: [] };
+      const corners = discs?.cornersOf(0) ?? [];
+      const middle = corners
+        .reduce((sum: Vector3, corner: Vector3) => sum.add(corner), new Vector3())
+        .divideScalar(corners.length);
+      const widest = Math.max(...corners.map((corner: Vector3) => corner.distanceTo(middle))) * 2;
+      const material = discs?.mesh.material;
+      const colours = discs?.mesh.geometry.getAttribute('color');
+
+      expect(keys).toEqual([0, 1]);
+      // Where the lens is, as wide as the brief says.
+      expect([round(middle.toArray()), round([widest])[0]]).toEqual([[3.5, 6.65, -18], 0.45]);
+      // The lens of 0.5 × 0.5 m and brightness 2.5 sends 0.625 per steradian. A disc of 24 sides and 45 cm has
+      // 0.1572 m², so it is 3.975 bright, in the colour of the lens. The second lamp is half as bright.
+      expect(
+        round([
+          (material?.color.r ?? 0) * (colours?.getX(0) ?? 0),
+          (material?.color.g ?? 0) * (colours?.getY(0) ?? 0),
+          (material?.color.r ?? 0) * (colours?.getX(corners.length) ?? 0),
+        ]),
+      ).toEqual([3.975, 3.578, 1.988]);
+      // It faces where its lens faces, with its beam.
+      expect(round(discs?.beamOf(0).axis.toArray() ?? [])).toEqual([0, -1, 0]);
+      expect(round([...(discs?.beamOf(0).cone ?? [])])).toEqual([0.94, 0.5]);
+    });
+
+    it('has no discs for a bay without spotlights', () => {
+      expect(build(withSpotlights(madeUpHall())).keyDiscs('Bay_02')).toBeNull();
+    });
+
+    it('gives each lamp the beam that the file gives it, where the hall is', () => {
+      const file = madeUpHall();
+      // As hall.py writes them, in the coordinates of the website: a lens that shines down in a cone of 40°, a
+      // diffuser that faces the end of the hall, and a lamp that says nothing. The whole hall is turned.
+      Object.assign((file.getObjectByName('Light_01') as Mesh).userData, {
+        axis: [0, -1, 0],
+        shape: 'lens',
+        cone_deg: 40,
+        blend: 0.5,
+      });
+      Object.assign((file.getObjectByName('Light_02') as Mesh).userData, {
+        axis: [0, 0, -1],
+        shape: 'diffuser',
+      });
+      file.rotation.y = Math.PI / 2;
+      const geometry = build(file).lamps.mesh.geometry;
+      const at = (name: string, lamp: number) => {
+        const attribute = geometry.getAttribute(name) as BufferAttribute;
+        return Array.from(
+          { length: attribute.itemSize },
+          (_, index) => Math.round(attribute.getComponent(lamp * 6, index) * 1000) / 1000 + 0,
+        );
+      };
+
+      expect([0, 1, 2].map((lamp) => at('lampAxis', lamp))).toEqual([
+        [0, -1, 0],
+        // Turned by 90°, the end of the hall lies towards -X.
+        [-1, 0, 0],
+        [0, 0, 0],
+      ]);
+      expect([0, 1, 2].map((lamp) => at('lampCone', lamp))).toEqual([
+        [0.94, 0.5],
+        [0, 0],
+        [0, 0],
+      ]);
+    });
+
+    it('keeps the floor of its file, whose light is baked too, and takes its place from it', () => {
+      const file = madeUpHall();
+      const floor = file.getObjectByName('Floor');
+
+      const hall = build(file);
+
+      expect(hall.root.getObjectByName('Floor')).toBe(floor);
+      // The room and the doorway, which reaches 0.6 m out of the hall.
+      expect(round([...hall.ground.min.toArray(), ...hall.ground.max.toArray()])).toEqual([
+        -8, 0, -68, 8, 0, 0.6,
+      ]);
+    });
+
+    it('has a painted glow around its lamps, hidden until a level asks for it', () => {
+      const hall = build();
+
+      expect(hall.glow.name).toBe('Lamps_Glow');
+      expect(hall.glow.parent).toBe(hall.root);
+      expect(hall.glow.visible).toBe(false);
     });
   });
 
-  describe('the painted glow', () => {
-    it('is hidden until a quality level without bloom asks for it', () => {
-      const { glow, root } = build();
-
-      expect(glow.visible).toBe(false);
-      expect(glow.parent).toBe(root);
-      expect(glow.name).toBe('Strips_Glow');
+  describe('its baked light', () => {
+    it('is known by the picture of light that its file names, with the number its light was divided by', () => {
+      expect(build().baked).toEqual({ picture: 'light.webp', scale: 2.5 });
+      expect(missing).toEqual([]);
     });
 
-    it('is drawn from the shape of the strips, so it costs no memory and fades with each strip', () => {
-      const { glow, strips } = build();
+    it('is reported missing when the file names no picture, and the parts keep the materials of the file', () => {
+      const file = madeUpHall();
+      delete file.userData['light_map'];
+      const hall = build(file);
 
-      expect(glow.geometry).toBe(strips.mesh.geometry);
+      hall.useBakedLight(new Texture());
+
+      expect(hall.baked).toBeNull();
+      expect(missing).toEqual(['light_map']);
+      expect(materialOf(hall, 'Hall_Shell_1')).toBeInstanceOf(MeshStandardMaterial);
+      expect(hall.bakedParts).toEqual([]);
     });
 
-    it('spreads across the hall, whose direction it takes from the camera points', () => {
-      const hall = new Group().add(madeUpHall());
-      hall.rotation.y = Math.PI / 2;
+    it('shows each part with baked light in its own colour and photo, times the picture of light', () => {
+      const hall = build();
+      const light = new Texture();
 
-      const { glow } = build(hall);
+      hall.useBakedLight(light);
 
-      expect(round(glow.material.uniforms['along'].value.toArray())).toEqual([-1, 0, 0]);
+      for (const [name, scale] of [
+        ['Hall_Shell_1', 2.5],
+        ['Hall_Shell_2', 2.5],
+        ['Floor', 2.5],
+        ['Hall_Ceiling', 0.5],
+        ['Hall_Outside', 0.4],
+        ['Ground', 0.4],
+        ['Neighbours', 0.4],
+        ['Ground_Far', 0.05],
+      ] as const) {
+        const shown = shownAs(hall, name);
+        expect(shown, name).toBeInstanceOf(MeshBasicMaterial);
+        expect(shown.lightMap, name).toBe(light);
+        // bake.py divided the light of each group of parts by its own number, so that the dark street keeps as
+        // many shades as the bright hall. Three.js divides a picture of light by π.
+        expect(shown.lightMapIntensity, name).toBeCloseTo(Math.PI * scale, 6);
+      }
+      expect(shownAs(hall, 'Hall_Shell_1').map?.name).toBe('Bricks');
+      expect(shownAs(hall, 'Hall_Shell_2').color.getHexString()).toBe('8a857c');
+      expect(shownAs(hall, 'Hall_Ceiling').color.getHexString()).toBe('4b3727');
+      expect(shownAs(hall, 'Floor').aoMap?.name).toBe('Joints');
+      // Walls and front still share their photo, and each has the number of its light.
+      expect(shownAs(hall, 'Hall_Outside').map).toBe(shownAs(hall, 'Hall_Shell_1').map);
+    });
+
+    it('shares one material between parts of one material whose light has one number', () => {
+      const file = madeUpHall();
+      (file.getObjectByName('Hall_Outside') as Mesh).userData['light_scale'] = 2.5;
+      const hall = build(file);
+
+      hall.useBakedLight(new Texture());
+
+      expect(shownAs(hall, 'Hall_Outside')).toBe(shownAs(hall, 'Hall_Shell_1'));
+    });
+
+    it('takes the number of the file for a part that names none, or none that it can use', () => {
+      const file = madeUpHall();
+      delete (file.getObjectByName('Hall_Ceiling') as Mesh).userData['light_scale'];
+      (file.getObjectByName('Ground') as Mesh).userData['light_scale'] = -1;
+      const hall = build(file);
+
+      hall.useBakedLight(new Texture());
+
+      expect(shownAs(hall, 'Hall_Ceiling').lightMapIntensity).toBeCloseTo(Math.PI * 2.5, 6);
+      expect(shownAs(hall, 'Ground').lightMapIntensity).toBeCloseTo(Math.PI * 2.5, 6);
+    });
+
+    it('reads the picture of light as bake.py writes it', () => {
+      const light = new Texture();
+
+      build().useBakedLight(light);
+
+      // Its first row is at the top, its colours are stored as a screen shows them, and it lies on the second
+      // coordinates. Without smaller copies, its pieces do not bleed into each other in the distance.
+      expect(light.flipY).toBe(false);
+      expect(light.colorSpace).toBe(SRGBColorSpace);
+      expect(light.channel).toBe(1);
+      expect(light.generateMipmaps).toBe(false);
+      expect(light.minFilter).toBe(LinearFilter);
+    });
+
+    it('leaves the parts without baked light, steel, shades and glass, to the picture of the hall', () => {
+      const parts = ['Hall_Steelwork', 'Hall_Lamps', 'Door_01'];
+      const hall = build();
+      // As the hall made them: the steel has its copy with the light around dimmed in its channels.
+      const before = parts.map((name) => materialOf(hall, name));
+
+      hall.useBakedLight(new Texture());
+
+      parts.forEach((name, index) => expect(materialOf(hall, name), name).toBe(before[index]));
+    });
+
+    it('frees the materials that it replaces, but not the photos that the new ones show', () => {
+      const file = madeUpHall();
+      const freed: string[] = [];
+      const brick = (file.getObjectByName('Hall_Shell_1') as Mesh).material as MeshStandardMaterial;
+      brick.addEventListener('dispose', () => freed.push('material'));
+      brick.map?.addEventListener('dispose', () => freed.push('photo'));
+
+      build(file).useBakedLight(new Texture());
+
+      expect(freed).toEqual(['material']);
     });
   });
 
@@ -160,6 +390,26 @@ describe('Hall', () => {
       expect(round(camera.last.toArray())).toEqual([0, 1.9, -46]);
     });
 
+    it('knows where the camera stands outside, as the file says: 24 m before the doors, looking up 6°', () => {
+      const { outside } = build();
+
+      expect(round(outside.at.toArray())).toEqual([0, 1.7, 24]);
+      expect(round(lookOf(outside.quaternion))).toEqual([0, 0.105, -0.995]);
+      expect(missing).toEqual([]);
+    });
+
+    it('takes that place and its direction from the file, also when the file turns the hall', () => {
+      const file = madeUpHall();
+      const turned = new Group().add(file);
+      turned.userData = file.userData;
+      turned.rotation.y = Math.PI / 2;
+
+      const { outside } = build(turned);
+
+      expect(round(outside.at.toArray())).toEqual([24, 1.7, 0]);
+      expect(round(lookOf(outside.quaternion))).toEqual([-0.995, 0.105, 0]);
+    });
+
     it('hands out a point by its name, so that a car can be put there', () => {
       const hall = build();
 
@@ -173,14 +423,6 @@ describe('Hall', () => {
       expect(hall.anchor('Bay_07')).toBeNull();
       expect(missing).toEqual(['Bay_07']);
     });
-
-    it('covers the floor of the whole hall', () => {
-      const { ground } = build();
-
-      expect(round([ground.min.x, ground.max.x, ground.min.z, ground.max.z])).toEqual([
-        -8, 8, -68.2, 0,
-      ]);
-    });
   });
 
   describe('a file with something missing', () => {
@@ -192,58 +434,97 @@ describe('Hall', () => {
       expect(round(hall.camera.last.toArray())).toEqual([0, 1.9, -46]);
     });
 
-    it('reports missing walls, and still shows the rest', () => {
-      const hall = build(without(madeUpHall(), 'Hall_Shell'));
+    it('reports a missing point outside, and stands where the plan puts it', () => {
+      const hall = build(without(madeUpHall(), 'Cam_Outside'));
 
-      expect(missing).toEqual(['Hall_Shell']);
-      expect(meshesIn(hall.root).map((mesh) => mesh.name)).toContain('Strips');
+      expect(missing).toEqual(['Cam_Outside']);
+      expect(round(hall.outside.at.toArray())).toEqual([0, 1.7, 18]);
+      expect(round(lookOf(hall.outside.quaternion))).toEqual([0, 0.087, -0.996]);
     });
 
-    it('reports a hall without strips, without panels or without bays', () => {
+    it('reports missing parts, and covers the foot of its walls when the floor is missing', () => {
+      const hall = build(without(madeUpHall(), 'Floor', 'Hall_Ceiling', 'Ground'));
+
+      expect(missing).toEqual(['Hall_Ceiling', 'Ground', 'Floor']);
+      expect(
+        round([hall.ground.min.x, hall.ground.max.x, hall.ground.min.z, hall.ground.max.z]),
+      ).toEqual([-8, 8, -68, 0]);
+    });
+
+    it('reports a hall without lamps or without bays, and still shows the rest', () => {
       const file = madeUpHall();
       const gone = file.children
-        .filter((thing) => /^(Strip|Softbox|Bay)_/.test(thing.name))
+        .filter((thing) => /^(Light|Bay)_/.test(thing.name))
         .map((thing) => thing.name);
 
       const hall = build(without(file, ...gone));
 
-      expect(missing).toEqual(['Strip_01', 'Softbox_01', 'Bay_01']);
+      expect(missing).toEqual(['Light_01', 'Bay_01']);
       expect(hall.bays).toEqual([]);
+      expect(meshesIn(hall.root).map((mesh) => mesh.name)).toContain('Hall_Shell_1');
     });
   });
 
-  it('gives its memory back', () => {
+  it('gives its memory back: every shape, every material and every picture once, its light included', () => {
     const hall = build();
+    const light = new Texture();
+    hall.useBakedLight(light);
     const freed: string[] = [];
     const watched = new Set<object>();
-    for (const mesh of meshesIn(hall.root)) {
-      // The glow and the strips share their shape. It must be freed once, so it is watched once.
-      if (!watched.has(mesh.geometry)) {
-        watched.add(mesh.geometry);
-        mesh.geometry.addEventListener('dispose', () => freed.push(`shape of ${mesh.name}`));
+    const watch = (
+      thing: { addEventListener: (type: 'dispose', then: () => void) => void },
+      name: string,
+    ) => {
+      if (!watched.has(thing)) {
+        watched.add(thing);
+        thing.addEventListener('dispose', () => freed.push(name));
       }
-      (mesh.material as MeshStandardMaterial).addEventListener('dispose', () =>
-        freed.push(`material of ${mesh.name}`),
-      );
+    };
+    for (const mesh of meshesIn(hall.root)) {
+      watch(mesh.geometry, `shape of ${mesh.name}`);
+      const material = mesh.material as MeshBasicMaterial;
+      watch(material, `material ${material.name}`);
+      for (const picture of [material.map, material.aoMap]) {
+        if (picture) watch(picture, `picture ${picture.name}`);
+      }
     }
+    watch(light, 'picture of light');
 
     hall.dispose();
 
-    // Shell and ribs share one material, and so do the two triangles.
     expect(freed.sort()).toEqual([
-      'material of Gable_End',
-      'material of Gable_Front',
-      'material of Hall_Ribs',
-      'material of Hall_Shell',
-      'material of Panels',
-      'material of Strips',
-      'material of Strips_Glow',
-      'shape of Gable_End',
-      'shape of Gable_Front',
-      'shape of Hall_Ribs',
-      'shape of Hall_Shell',
-      'shape of Panels',
-      'shape of Strips',
+      // One for the walls and one for the front, whose light has another number.
+      'material Hall_Brick',
+      'material Hall_Brick',
+      'material Hall_Ceiling',
+      'material Hall_Floor',
+      'material Hall_Glass',
+      'material Hall_Ground',
+      'material Hall_Ground_Far',
+      'material Hall_Neighbours',
+      'material Hall_Shade',
+      'material Hall_Sill',
+      'material Hall_Steel',
+      'material Lamps',
+      'material Lamps_Glow',
+      'picture Asphalt',
+      'picture Bricks',
+      'picture Concrete',
+      'picture Joints',
+      'picture of light',
+      'shape of Door_01',
+      'shape of Floor',
+      'shape of Ground',
+      'shape of Ground_Far',
+      'shape of Hall_Ceiling',
+      'shape of Hall_Lamps',
+      'shape of Hall_Outside',
+      'shape of Hall_Shell_1',
+      'shape of Hall_Shell_2',
+      'shape of Hall_Steelwork',
+      'shape of Lamps',
+      'shape of Lamps_Glow',
+      'shape of Neighbours',
     ]);
   });
 });

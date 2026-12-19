@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
-import { EngineEvents, Quality } from '../../showroom/contract';
+import { EngineEvents } from '../../showroom/contract';
 import { NullShowroom } from '../../showroom/null-showroom';
 import { ScriptedShowroom } from '../../showroom/scripted-showroom.testing';
 import { App } from '../app';
@@ -13,8 +13,8 @@ import { START_ENGINE, StartEngine } from './showroom-engine';
 
 describe('ShowroomCanvas', () => {
   let engine: ScriptedShowroom;
-  /** Every time the page asked for an engine: with which canvas, on which quality level, and whether to measure. */
-  let starts: { canvas: HTMLCanvasElement; quality?: Quality; measure?: boolean }[];
+  /** Every time the page asked for an engine: with which canvas, and what the address asked for. */
+  let starts: ({ canvas: HTMLCanvasElement } & Parameters<StartEngine>[1])[];
   let app: ComponentFixture<App>;
 
   beforeEach(() => {
@@ -111,6 +111,13 @@ describe('ShowroomCanvas', () => {
       await open('/hall?perf&quality=low');
 
       expect(starts).toEqual([{ canvas: canvas(), quality: 'low', measure: true }]);
+    });
+
+    it('hands on nothing of the addresses that tried halls and floors in milestone 4', async () => {
+      await open('/hall?design=red-brick&floor=cars');
+
+      expect(starts).toHaveLength(1);
+      expect(Object.keys(starts[0]).sort()).toEqual(['canvas', 'measure', 'quality']);
     });
 
     it('is taken down with the page', async () => {

@@ -1,16 +1,24 @@
 import {
   Box3,
   BufferGeometry,
+  CircleGeometry,
+  LinearFilter,
   Material,
+  MathUtils,
   Mesh,
+  MeshBasicMaterial,
   MeshStandardMaterial,
   Object3D,
+  Quaternion,
   ShaderMaterial,
+  SRGBColorSpace,
+  Texture,
   Vector3,
 } from 'three';
+import { Exposure, exposureAt, exposureOf } from './exposure';
 import { paintedGlow } from './glow';
-import { LAMPS } from './layers';
-import { LightBank } from './lights';
+import { Beam, LightBank, Tint } from './lights';
+import { withOcclusion } from './occlusion';
 
 /** A place for one car. */
 export interface Bay {
@@ -22,9 +30,22 @@ export interface Bay {
   side: 1 | -1;
 }
 
-/** Brightness of the lamps (section 2.4 of PLAN.md). Above 1 the bloom effect makes them glow. */
-const STRIP_BRIGHTNESS = 3.2;
-const PANEL_BRIGHTNESS = 2.2;
+/** A lamp whose file gives no brightness: white, so that it does not glow. Above 1 the bloom makes a lamp glow. */
+const LAMP_BRIGHTNESS = 1;
+
+/** The parts that the hall has, besides its lamps (docs/hall-brief.md). Blender baked the light of each. */
+const BAKED_PARTS = [
+  'Hall_Shell',
+  'Hall_Ceiling',
+  'Hall_Outside',
+  'Ground',
+  'Floor',
+  'Ground_Far',
+  'Neighbours',
+] as const;
+
+/** The name of a picture of light: a plain file next to hall.glb, so that the engine fetches nothing else. */
+const PICTURE_NAME = /^[a-z0-9-]+\.webp$/;
 
 /** Where the camera stands when the file does not say it: the numbers of section 3.3 of PLAN.md. */
 const CAMERA_OF_THE_PLAN = {
@@ -33,31 +54,146 @@ const CAMERA_OF_THE_PLAN = {
   Cam_Hall_End: [0, 1.9, -46],
 } as const;
 
+/** Outside when the file does not say it: 18 m before the doors, 1.7 m high, looking up 5° at the hall. */
+const OUTSIDE_OF_THE_PLAN = { at: [0, 1.7, 18], upDeg: 5 } as const;
+
 const HALL_OF_THE_PLAN = new Box3(new Vector3(-8, 0, -68.2), new Vector3(8, 8.6, 0));
 
 const byName = (a: Object3D, b: Object3D) => a.name.localeCompare(b.name);
 
+/** A number that the file wrote into the custom properties of a part, or nothing. */
+const numberIn = (written: Record<string, unknown>, key: string): number | null => {
+  const value = written[key];
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+};
+
+/** A number above 0 that the file wrote into the custom properties of a part, or nothing. */
+const positiveIn = (written: Record<string, unknown>, key: string): number | null => {
+  const value = numberIn(written, key);
+  return value !== null && value > 0 ? value : null;
+};
+
+/**
+ * The number that bake.py divided the light of a part by: each group of parts has its own, which the part
+ * carries, or the group that the loader makes of a part with several materials. Else the number of the file.
+ */
+const scaleOf = (part: Mesh, file: number): number =>
+  positiveIn(part.userData, 'light_scale') ??
+  (part.parent ? positiveIn(part.parent.userData, 'light_scale') : null) ??
+  file;
+
+/** The colour of a lamp's light that the file wrote, as red, green and blue, or nothing. */
+const tintIn = (written: Record<string, unknown>): Tint | null => {
+  const value = written['colour'];
+  return Array.isArray(value) &&
+    value.length === 3 &&
+    value.every((part) => typeof part === 'number' && Number.isFinite(part) && part >= 0)
+    ? [value[0], value[1], value[2]]
+    : null;
+};
+
+/**
+ * Where a lamp sends its light, as the file wrote it in the coordinates of the website, turned as the hall is.
+ * Nothing when the file gives the lamp no axis.
+ */
+const beamIn = (written: Record<string, unknown>, turn: Quaternion): Beam | null => {
+  const axis = written['axis'];
+  if (
+    !Array.isArray(axis) ||
+    axis.length !== 3 ||
+    !axis.every((part) => typeof part === 'number' && Number.isFinite(part))
+  ) {
+    return null;
+  }
+  const facing = new Vector3(axis[0], axis[1], axis[2]).normalize().applyQuaternion(turn);
+  const cone = numberIn(written, 'cone_deg');
+  const blend = numberIn(written, 'blend');
+  // A lens sends its light into its cone. Anything else is a diffuser, which the blend of 0 marks.
+  return written['shape'] === 'lens' && cone !== null && cone > 0 && cone < 180 && blend !== null
+    ? {
+        axis: facing,
+        cosHalf: Math.cos(MathUtils.degToRad(cone / 2)),
+        blend: MathUtils.clamp(blend, 0.001, 1),
+      }
+    : { axis: facing, cosHalf: 0, blend: 0 };
+};
+
+/** How wide a disc is that stands in for a spotlight in the light of its bay, in metres (brief, round 3). */
+const KEY_DISC_M = 0.45;
+/** The sides of such a disc. */
+const DISC_SIDES = 24;
+
+/** The area of a lamp's triangles, given as their corners, three after three. */
+const areaOf = (corners: readonly Vector3[]): number => {
+  let area = 0;
+  for (let first = 0; first + 2 < corners.length; first += 3) {
+    const [a, b, c] = corners.slice(first, first + 3);
+    area += b.clone().sub(a).cross(c.clone().sub(a)).length() / 2;
+  }
+  return area;
+};
+
+/** The materials of a mesh: one, or one for each part of its shape. */
+const materialsOf = (mesh: Mesh): Material[] => [mesh.material].flat();
+
+/**
+ * Whether a part of the file has a shape: a mesh, or a group of meshes, which is what the loader makes of a part
+ * with several materials.
+ */
+const hasShape = (part: Object3D | undefined): part is Object3D => {
+  let found = false;
+  part?.traverse((thing) => (found ||= thing instanceof Mesh));
+  return found;
+};
+
+/**
+ * The picture of light that the custom properties of a file's scene name, and the number that bake.py divided
+ * the light by. Empty when they name none, or not in a way that the engine can use.
+ */
+function bakedLightOf(written: Record<string, unknown>): Hall['baked'] {
+  const picture = written['light_map'];
+  const scale = numberIn(written, 'light_scale');
+  return typeof picture === 'string' && PICTURE_NAME.test(picture) && scale !== null && scale > 0
+    ? { picture, scale }
+    : null;
+}
+
 /**
  * The hall as the engine uses it. It is made from what the loader read in hall.glb: plain shapes with names,
- * and named points without a shape (anchors). The materials are set here, because the file brings none worth
- * keeping. Whatever the file lacks is reported, and the rest is still shown.
+ * and named points without a shape (anchors). Whatever the file lacks is reported, and the rest is still shown.
+ *
+ * Blender worked out the light of the hall's lamps once and stored it in a picture next to the file, which the
+ * file's scene names (docs/hall-brief.md). The file brings the colours and the photos of the design as its
+ * materials, which stay, and its own floor. useBakedLight() adds the light.
  */
 export class Hall {
   /** Everything of the hall that is drawn. */
   readonly root: Object3D;
-  /** The light strips of all ribs, numbered from the doors. */
-  readonly strips: LightBank;
-  /** The hanging light panels. */
-  readonly panels: LightBank;
-  /** A cheap glow around the strips, for a level without bloom. Hidden until such a level asks for it. */
+  /** All lamps of the hall together, as one mesh. */
+  readonly lamps: LightBank;
+  /** What the file says of each lamp of the bank, in its order: its extras, brightness and colour. */
+  private lampsOfFile: { extras: Record<string, unknown>; brightness: number; tint: Tint }[] = [];
+  /** A cheap glow around the lamps, for a level without bloom. Hidden until such a level asks for it. */
   readonly glow: Mesh<BufferGeometry, ShaderMaterial>;
   readonly bays: readonly Bay[];
   /** Where the camera stands: in the doorway, 12 m before the first car, and 12 m before the last. */
   readonly camera: { doors: Vector3; first: Vector3; last: Vector3 };
-  /** The box around walls and roof. The floor is as large as its foot. */
+  /** Where the camera stands outside, before the doors, and how it is turned. A camera looks along its -Z. */
+  readonly outside: { at: Vector3; quaternion: Quaternion };
+  /** The box of the floor. The picture that lights the cars is taken from its middle. */
   readonly ground: Box3;
+  /**
+   * The picture of light that the file names, next to hall.glb, and the number that bake.py divided the light
+   * by, so that the picture could hold it. Empty when the file names none.
+   */
+  readonly baked: { picture: string; scale: number } | null;
+  /** How far the camera opens up outside and inside, as the file says. Empty when it says nothing. */
+  readonly exposure: Exposure | null;
 
-  private readonly materials: Material[] = [];
+  /** The parts that show their baked light, once its picture has come. */
+  private readonly lit: Mesh[] = [];
+  /** The picture of light, once it has come. */
+  private light: Texture | null = null;
 
   /**
    * @param file What the loader made of hall.glb. It becomes part of this hall.
@@ -69,41 +205,153 @@ export class Hall {
   ) {
     this.root = file;
     file.updateWorldMatrix(true, true);
-
-    // That looks too light as a number, but the tone mapping makes dark colours much darker.
-    const walls = new MeshStandardMaterial({
-      name: 'Hall_Wall',
-      color: '#6A6F78',
-      roughness: 0.75,
-      metalness: 0.2,
+    this.baked = bakedLightOf(file.userData);
+    if (!this.baked) {
+      // Without it the parts show the materials of the file, lit by the picture of the lamps alone.
+      this.missing('light_map');
+    }
+    this.exposure = exposureOf(file.userData);
+    if (!this.exposure) {
+      // Then the camera opens up as far outside as inside, and the street stays almost black.
+      this.missing('exposure');
+    }
+    for (const name of BAKED_PARTS) {
+      if (!hasShape(file.getObjectByName(name))) {
+        this.missing(name);
+      }
+    }
+    this.ground = this.boxOf('Floor') ?? this.boxOf('Hall_Shell') ?? HALL_OF_THE_PLAN.clone();
+    this.dimSteel();
+    // The edge of a leaf is cut where its picture turns clear. With this, each of the samples of a pixel is cut
+    // on its own, so that the edge is as smooth as that of any other shape, and not a staircase.
+    this.root.getObjectByName('Trees')?.traverse((part) => {
+      if (part instanceof Mesh) {
+        materialsOf(part).forEach((material) => (material.alphaToCoverage = true));
+      }
     });
-    const dark = new MeshStandardMaterial({
-      name: 'Hall_Dark',
-      color: '#16181C',
-      roughness: 0.9,
-      metalness: 0,
-    });
-    this.materials.push(walls, dark);
-    const shell = this.paint('Hall_Shell', walls);
-    this.paint('Hall_Ribs', walls);
-    this.paint('Gable_Front', dark);
-    this.paint('Gable_End', dark);
-    this.ground = shell ? new Box3().setFromObject(shell) : HALL_OF_THE_PLAN.clone();
-
-    this.strips = this.bank('Strip', STRIP_BRIGHTNESS, 'Strips');
-    this.panels = this.bank('Softbox', PANEL_BRIGHTNESS, 'Panels');
+    this.lamps = this.bank((lamp) => numberIn(lamp.userData, 'brightness') ?? LAMP_BRIGHTNESS);
+    this.glow = paintedGlow(this.lamps);
+    this.root.add(this.glow);
 
     this.camera = {
       doors: this.cameraPoint('Cam_Doors'),
       first: this.cameraPoint('Cam_Hall_Start'),
       last: this.cameraPoint('Cam_Hall_End'),
     };
-    // From the doors to the last car is the direction of the hall, whichever way the file turns it.
-    this.glow = paintedGlow(this.strips, this.camera.last.clone().sub(this.camera.doors));
-    this.root.add(this.glow);
+    this.outside = this.outsidePoint();
     this.bays = this.numbered('Bay').map((point) => {
       const at = point.getWorldPosition(new Vector3());
       return { anchor: point.name, at, side: at.x >= this.camera.doors.x ? 1 : -1 };
+    });
+  }
+
+  /**
+   * Gives each shape that says how much of the light around reaches its corners, as hall.py writes it for the
+   * steel, a copy of its material that dims that light by it. Parts that share a material share its copy, and a
+   * material that no part shows any more is freed.
+   */
+  private dimSteel(): void {
+    const copies = new Map<Material, Material>();
+    this.root.traverse((part) => {
+      if (!(part instanceof Mesh) || !part.geometry.getAttribute('_occlusion')) {
+        return;
+      }
+      const shown = materialsOf(part).map((was) => {
+        if (!(was instanceof MeshStandardMaterial)) {
+          return was;
+        }
+        const copy = copies.get(was) ?? withOcclusion(was);
+        copies.set(was, copy);
+        return copy;
+      });
+      part.material = Array.isArray(part.material) ? shown : shown[0];
+    });
+    const shownStill = new Set<Material>();
+    this.root.traverse((part) => {
+      if (part instanceof Mesh) {
+        materialsOf(part).forEach((material) => shownStill.add(material));
+      }
+    });
+    for (const was of copies.keys()) {
+      if (!shownStill.has(was)) {
+        was.dispose();
+      }
+    }
+  }
+
+  /**
+   * The spotlights of a bay, its lamps of the kind "key", as discs 45 cm wide, for the picture of light that the
+   * bay's car mirrors (brief, round 3). A lens 3 cm wide covers too few pixels of that picture to be counted
+   * right, and a disc of 45 cm covers enough. Each disc lies where its lens is, faces where it faces, and has its
+   * colour and beam. It sends as much light as the lens, at the lens's level: its brightness is the lens's, times
+   * the lens's area over its own. Null for a bay without spotlights.
+   *
+   * @returns The discs, placed as the lamps are, and the lamps of the bank that they stand in for, which are to be
+   *   off while that picture is made.
+   */
+  keyDiscs(anchor: string): { discs: LightBank; keys: number[] } | null {
+    const bay = Number(/(\d+)$/.exec(anchor)?.[1]);
+    const keys = this.lampsOfFile.flatMap(({ extras }, lamp) =>
+      extras['kind'] === 'key' && extras['bay'] === bay ? [lamp] : [],
+    );
+    if (keys.length === 0) {
+      return null;
+    }
+    const radius = KEY_DISC_M / 2;
+    const discArea = (DISC_SIDES / 2) * radius * radius * Math.sin((2 * Math.PI) / DISC_SIDES);
+    const up = new Vector3(0, 0, 1);
+    const beams = keys.map((key) => this.lamps.beamOf(key));
+    const shapes = beams.map(({ centre, axis }) => {
+      const disc = new Mesh(new CircleGeometry(radius, DISC_SIDES));
+      disc.position.copy(centre);
+      // A circle faces +Z.
+      if (axis.lengthSq() > 0) {
+        disc.quaternion.setFromUnitVectors(up, axis.clone().normalize());
+      }
+      return disc;
+    });
+    const discs = new LightBank(
+      shapes,
+      keys.map(
+        (key) =>
+          (this.lampsOfFile[key].brightness *
+            this.lamps.level(key) *
+            areaOf(this.lamps.cornersOf(key))) /
+          discArea,
+      ),
+      'Key_Discs',
+      keys.map((key) => this.lampsOfFile[key].tint),
+      beams.map(({ axis, cone: [cosHalf, blend] }) =>
+        axis.lengthSq() > 0 ? { axis, cosHalf, blend } : null,
+      ),
+    );
+    for (const shape of shapes) {
+      shape.geometry.dispose();
+    }
+    // The discs' corners are where the lamps' corners are: so they stand as the lamps stand.
+    this.lamps.mesh.updateWorldMatrix(true, false);
+    this.lamps.mesh.matrixWorld.decompose(
+      discs.mesh.position,
+      discs.mesh.quaternion,
+      discs.mesh.scale,
+    );
+    return { discs, keys };
+  }
+
+  /**
+   * Lets every part of the hall that mirrors (steel, shades and glass) mirror one picture of the hall, also when the
+   * cars mirror the picture of their bay.
+   */
+  reflect(picture: Texture): void {
+    this.root.traverse((part) => {
+      if (part instanceof Mesh && part !== this.lamps.mesh && part !== this.glow) {
+        for (const material of materialsOf(part)) {
+          if (material instanceof MeshStandardMaterial) {
+            material.envMap = picture;
+            material.needsUpdate = true;
+          }
+        }
+      }
     });
   }
 
@@ -116,30 +364,108 @@ export class Hall {
     return found;
   }
 
-  dispose(): void {
-    // The glow has the shape of the strips: the strips free it.
-    const freedElsewhere: Object3D[] = [this.strips.mesh, this.panels.mesh, this.glow];
-    this.strips.dispose();
-    this.panels.dispose();
-    this.glow.material.dispose();
-    this.root.traverse((thing) => {
-      if (thing instanceof Mesh && !freedElsewhere.includes(thing)) {
-        thing.geometry.dispose();
+  /**
+   * How far the camera opens up where it stands. The file says it along the hall, which the hall's own z
+   * measures, also when the hall is turned.
+   */
+  exposureFor(camera: Vector3): number {
+    return exposureAt(this.root.worldToLocal(camera.clone()).z, this.exposure);
+  }
+
+  /** The parts that show their baked light. Empty until its picture has come. */
+  get bakedParts(): readonly Mesh[] {
+    return this.lit;
+  }
+
+  /**
+   * Shows every part that has baked light in its colour and photo times that light, as Blender worked it out:
+   * such a part needs no lamp and no picture of the hall to be lit. Steel, shades and glass have none, and keep
+   * the materials of the file.
+   *
+   * @param light The picture of light, as bake.py writes it: its parts lie on the second coordinates of the
+   *   shapes, "uv1", its first row is at the top, it stores colours as a screen shows them, and the light of
+   *   each part is divided by the number that the part carries, or else by the number of the file.
+   */
+  useBakedLight(light: Texture): void {
+    if (!this.baked) {
+      return;
+    }
+    light.flipY = false;
+    light.colorSpace = SRGBColorSpace;
+    light.channel = 1;
+    // Without smaller copies, the parts that lie side by side in the picture do not bleed into each other.
+    light.generateMipmaps = false;
+    light.minFilter = LinearFilter;
+    this.light = light;
+    const file = this.baked.scale;
+    // One new material for each material of the file and each number its light was divided by.
+    const made = new Map<Material, Map<number, MeshBasicMaterial>>();
+    const inTheLight = (was: Material, scale: number) => {
+      const { name, side, color, map, aoMap, aoMapIntensity } = was as MeshStandardMaterial;
+      return new MeshBasicMaterial({
+        name,
+        side,
+        color,
+        map,
+        aoMap,
+        aoMapIntensity,
+        lightMap: light,
+        // Three.js divides the light of such a picture by π, as it does with all light that comes from around.
+        lightMapIntensity: Math.PI * scale,
+      });
+    };
+    this.root.traverse((part) => {
+      if (!(part instanceof Mesh) || !part.geometry.getAttribute('uv1')) {
+        return;
       }
+      // Parts that share a material and a number go on sharing one.
+      const scale = scaleOf(part, file);
+      const shown = materialsOf(part).map((was) => {
+        const byScale = made.get(was) ?? new Map<number, MeshBasicMaterial>();
+        const material = byScale.get(scale) ?? inTheLight(was, scale);
+        made.set(was, byScale.set(scale, material));
+        return material;
+      });
+      part.material = Array.isArray(part.material) ? shown : shown[0];
+      this.lit.push(part);
     });
-    for (const material of this.materials) {
-      material.dispose();
+    // The photos stay: the new materials show them.
+    for (const was of made.keys()) {
+      was.dispose();
     }
   }
 
-  private paint(name: string, material: Material): Mesh | null {
-    const found = this.root.getObjectByName(name);
-    if (!(found instanceof Mesh)) {
-      this.missing(name);
-      return null;
+  dispose(): void {
+    this.lamps.dispose();
+    // Several parts may share a shape, a material or a picture, which is freed once.
+    const shapes = new Set<BufferGeometry>();
+    const materials = new Set<Material>();
+    this.root.traverse((thing) => {
+      if (thing instanceof Mesh && thing !== this.lamps.mesh) {
+        shapes.add(thing.geometry);
+        for (const material of materialsOf(thing)) {
+          materials.add(material);
+        }
+      }
+    });
+    // A material holds its pictures under many names: map, aoMap, lightMap and more.
+    const pictures = new Set<Texture>(this.light ? [this.light] : []);
+    for (const material of materials) {
+      for (const value of Object.values(material)) {
+        if (value instanceof Texture) {
+          pictures.add(value);
+        }
+      }
     }
-    found.material = material;
-    return found;
+    for (const thing of [...shapes, ...materials, ...pictures]) {
+      thing.dispose();
+    }
+  }
+
+  /** The box around a part, or nothing when the file has no such part. */
+  private boxOf(name: string): Box3 | null {
+    const found = this.root.getObjectByName(name);
+    return found ? new Box3().setFromObject(found) : null;
   }
 
   /** Everything called "Name_01", "Name_02" and so on, in that order. */
@@ -157,13 +483,28 @@ export class Hall {
     return found.sort(byName);
   }
 
-  private bank(name: string, brightness: number, bankName: string): LightBank {
-    const lamps = this.numbered(name).filter((thing) => thing instanceof Mesh);
-    const bank = new LightBank(lamps, brightness, bankName);
+  /**
+   * All lamps of the file, "Light_01" and on, as one mesh, each in the colour of its light, or white, and with
+   * the beam that the file gives it.
+   *
+   * @param brightness The brightness of one lamp of the file.
+   */
+  private bank(brightness: (lamp: Mesh) => number): LightBank {
+    const lamps = this.numbered('Light').filter((thing) => thing instanceof Mesh);
+    const tints = lamps.map((lamp) => tintIn(lamp.userData) ?? ([1, 1, 1] as const));
+    // The file wrote each axis in its own coordinates, and the corners of the lamps are read where the hall is.
+    const turn = this.root.getWorldQuaternion(new Quaternion());
+    const beams = lamps.map((lamp) => beamIn(lamp.userData, turn));
+    const brightnesses = lamps.map(brightness);
+    this.lampsOfFile = lamps.map((lamp, index) => ({
+      extras: lamp.userData,
+      brightness: brightnesses[index],
+      tint: tints[index],
+    }));
+    const bank = new LightBank(lamps, brightnesses, 'Lamps', tints, beams);
     for (const lamp of lamps) {
       lamp.removeFromParent();
     }
-    bank.mesh.layers.enable(LAMPS);
     this.root.add(bank.mesh);
     return bank;
   }
@@ -175,5 +516,28 @@ export class Hall {
       return new Vector3(...CAMERA_OF_THE_PLAN[name]);
     }
     return point.getWorldPosition(new Vector3());
+  }
+
+  /**
+   * The point outside, with its direction. Blender turns it to look along its +Y, which the export makes -Z:
+   * so a camera that takes its turn looks where the point looks.
+   */
+  private outsidePoint(): { at: Vector3; quaternion: Quaternion } {
+    const point = this.root.getObjectByName('Cam_Outside');
+    if (!point) {
+      this.missing('Cam_Outside');
+      const { at, upDeg } = OUTSIDE_OF_THE_PLAN;
+      return {
+        at: new Vector3(...at),
+        quaternion: new Quaternion().setFromAxisAngle(
+          new Vector3(1, 0, 0),
+          MathUtils.degToRad(upDeg),
+        ),
+      };
+    }
+    return {
+      at: point.getWorldPosition(new Vector3()),
+      quaternion: point.getWorldQuaternion(new Quaternion()),
+    };
   }
 }

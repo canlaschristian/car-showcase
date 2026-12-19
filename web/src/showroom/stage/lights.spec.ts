@@ -1,4 +1,16 @@
-import { Box3, BoxGeometry, BufferAttribute, BufferGeometry, Group, Mesh, Vector3 } from 'three';
+import {
+  Box3,
+  BoxGeometry,
+  BufferAttribute,
+  BufferGeometry,
+  Float32BufferAttribute,
+  Group,
+  Mesh,
+  ShaderLib,
+  Vector3,
+  WebGLProgramParametersWithUniforms,
+  WebGLRenderer,
+} from 'three';
 import { LightBank } from './lights';
 
 /** Three bars, 4 m apart, as the strips of three ribs. */
@@ -28,6 +40,18 @@ function cornersOf(bank: LightBank, lamp: number, cornersOfALamp = 36): number[]
   const found = new Set<number>();
   for (let corner = first; corner < first + cornersOfALamp; corner++) {
     found.add(colour.getX(corner)).add(colour.getY(corner)).add(colour.getZ(corner));
+  }
+  return [...found];
+}
+
+/** The colour of every corner of one lamp, as red, green and blue, rounded. A lamp has one colour. */
+function colourOf(bank: LightBank, lamp: number, cornersOfALamp = 36): string[] {
+  const colour = coloursOf(bank);
+  const first = lamp * cornersOfALamp;
+  const round = (value: number) => Math.round(value * 10_000) / 10_000;
+  const found = new Set<string>();
+  for (let corner = first; corner < first + cornersOfALamp; corner++) {
+    found.add([colour.getX(corner), colour.getY(corner), colour.getZ(corner)].map(round).join(' '));
   }
   return [...found];
 }
@@ -148,54 +172,188 @@ describe('LightBank', () => {
     expect(bank.mesh.material.vertexColors).toBe(true);
   });
 
-  describe('the direction of each corner, for the painted glow', () => {
-    /** Every corner with its place, its direction and the middle of its lamp. */
-    const cornersWithDirections = (bank: LightBank) => {
-      const places = bank.mesh.geometry.getAttribute('position');
-      const directions = bank.mesh.geometry.getAttribute('normal');
-      return Array.from({ length: places.count }, (_, corner) => ({
-        place: new Vector3().fromBufferAttribute(places, corner),
-        direction: new Vector3().fromBufferAttribute(directions, corner),
-        middle: new Vector3(0, 5, -4 * Math.floor(corner / 36)),
-      }));
-    };
+  describe('with a brightness for each lamp, as the lamps of a factory have it', () => {
+    it('takes the colour of its brightest lamp, and gives each other lamp its share of that', () => {
+      const bank = new LightBank(bars(), [3, 1.5, 0.75], 'Lamps');
 
-    it('points away from the middle of the lamp, at every corner', () => {
-      for (const { place, direction, middle } of cornersWithDirections(
-        new LightBank(bars(), 3.2, 'Strips'),
-      )) {
-        expect(direction.length()).toBeCloseTo(1, 5);
-        expect(direction.dot(place.clone().sub(middle))).toBeGreaterThan(0);
-      }
+      expect(bank.mesh.material.color.toArray()).toEqual([3, 3, 3]);
+      expect([0, 1, 2].map((lamp) => cornersOf(bank, lamp))).toEqual([[1], [0.5], [0.25]]);
     });
 
-    it('is the same in every triangle that shares a corner, so that the widened lamp has no cracks', () => {
-      const seen = new Map<string, string>();
-      for (const { place, direction } of cornersWithDirections(
-        new LightBank(bars(), 3.2, 'Strips'),
-      )) {
-        const key = place
-          .toArray()
-          .map((value) => value.toFixed(4))
-          .join();
-        const value = direction
-          .toArray()
-          .map((value) => value.toFixed(4))
-          .join();
-        expect(seen.get(key) ?? value).toBe(value);
-        seen.set(key, value);
-      }
+    it('still switches each lamp between off, at 0, and its own brightness, at 1', () => {
+      const bank = new LightBank(bars(), [3, 1.5, 0.75], 'Lamps');
+
+      bank.set(1, 0.5);
+      bank.set(2, 0);
+
+      expect([0, 1, 2].map((lamp) => bank.level(lamp))).toEqual([1, 0.5, 0]);
+      expect([0, 1, 2].map((lamp) => cornersOf(bank, lamp))).toEqual([[1], [0.25], [0]]);
+    });
+  });
+
+  describe('with a colour for each lamp, as warm and cold lamps have it', () => {
+    /** The light of a lamp of 3000 K, as bright as white light: hall.py writes it so. */
+    const warm = [1.17, 0.98, 0.7] as const;
+    const white = [1, 1, 1] as const;
+
+    it('gives each lamp its own colour, times its share of the brightest lamp', () => {
+      const bank = new LightBank(bars(), [3, 1.5, 0.75], 'Lamps', [warm, white, warm]);
+
+      expect([0, 1, 2].map((lamp) => colourOf(bank, lamp))).toEqual([
+        ['1.17 0.98 0.7'],
+        ['0.5 0.5 0.5'],
+        ['0.2925 0.245 0.175'],
+      ]);
     });
 
-    it('counts a flat side once, however many triangles it has', () => {
-      // A corner of a box touches three sides. Its direction is the middle of their three directions.
-      const corner = cornersWithDirections(new LightBank(bars(), 3.2, 'Strips')).find(
-        ({ place }) => place.x > 7.9 && place.y > 5 && place.z > 0,
+    it('keeps the colour of a lamp that is switched', () => {
+      const bank = new LightBank(bars(), [3, 1.5, 0.75], 'Lamps', [warm, white, warm]);
+
+      bank.set(0, 0.5);
+
+      expect(colourOf(bank, 0)).toEqual(['0.585 0.49 0.35']);
+    });
+
+    it('gives the shapes that follow it only the brightness of each lamp', () => {
+      const colours = new Float32BufferAttribute(new Float32Array(3 * 2 * 3), 3);
+
+      new LightBank(bars(), [3, 1.5, 0.75], 'Lamps', [warm, white, warm]).follow(
+        colours,
+        [0, 2, 4].map((first) => ({ first, count: 2 })),
       );
 
-      expect(corner?.direction.toArray().map((value) => Math.round(value * 1000) / 1000)).toEqual([
-        0.577, 0.577, 0.577,
+      expect(Array.from(colours.array.slice(0, 6))).toEqual([1, 1, 1, 1, 1, 1]);
+    });
+  });
+
+  describe('the beam of each lamp', () => {
+    /** A spot of the hall that shines straight down, in a cone of 40° with a soft edge, as a key does. */
+    const down = { axis: new Vector3(0, -1, 0), cosHalf: Math.cos(Math.PI / 9), blend: 0.5 };
+    /** What a corner of the bank carries, rounded. */
+    const carried = (bank: LightBank, name: string, corner: number) => {
+      const attribute = bank.mesh.geometry.getAttribute(name) as BufferAttribute;
+      return Array.from(
+        { length: attribute.itemSize },
+        (_, index) => Math.round(attribute.getComponent(corner, index) * 1000) / 1000 + 0,
+      );
+    };
+    /** The vertex shader of the bank, as Three.js would compile it. */
+    const compiled = (bank: LightBank) => {
+      const shader = {
+        vertexShader: ShaderLib.basic.vertexShader,
+        fragmentShader: ShaderLib.basic.fragmentShader,
+        uniforms: {},
+      } as unknown as WebGLProgramParametersWithUniforms;
+      bank.mesh.material.onBeforeCompile(shader, {} as WebGLRenderer);
+      return shader.vertexShader;
+    };
+
+    it('gives every corner of a lamp the middle of its lamp, from where a camera sees it', () => {
+      const bank = new LightBank(bars(), 3, 'Lamps');
+
+      expect(carried(bank, 'lampCentre', 36 + 5)).toEqual([0, 5, -4]);
+    });
+
+    it('gives every corner the axis of its lamp, the cosine of half its cone and how soft its edge is', () => {
+      const bank = new LightBank(bars(), 3, 'Lamps', [], [down, null, null]);
+
+      expect(carried(bank, 'lampAxis', 7)).toEqual([0, -1, 0]);
+      expect(carried(bank, 'lampCone', 7)).toEqual([0.94, 0.5]);
+    });
+
+    it('lets a lamp without a beam glow the same to every side', () => {
+      const bank = new LightBank(bars(), 3, 'Lamps', [], [down, null, null]);
+
+      expect(carried(bank, 'lampAxis', 36)).toEqual([0, 0, 0]);
+      expect(carried(bank, 'lampCone', 36)).toEqual([0, 0]);
+    });
+
+    it('dims a lamp seen from outside its beam, with the curve of a spot of Cycles', () => {
+      const shader = compiled(new LightBank(bars(), 3, 'Lamps', [], [down, null, null]));
+
+      // After Three.js has given the corner its colour, and seen from the camera of each picture.
+      expect(shader.indexOf('vColor *= lampBeam()')).toBeGreaterThan(
+        shader.indexOf('#include <color_vertex>'),
+      );
+      expect(shader).toContain('cameraPosition');
+      expect(shader).toContain('edge * edge * ( 3.0 - 2.0 * edge )');
+    });
+
+    it('hands out the beam of a lamp, for another shape of the lamps', () => {
+      const bank = new LightBank(bars(), 3, 'Lamps', [], [down, null, null]);
+
+      const { centre, axis, cone } = bank.beamOf(0);
+
+      expect([
+        centre.toArray(),
+        axis.toArray(),
+        cone.map((value) => Math.round(value * 100) / 100),
+      ]).toEqual([
+        [0, 5, 0],
+        [0, -1, 0],
+        [0.94, 0.5],
       ]);
+    });
+
+    it('stops at the start when the shader of Three.js has changed and its colour step is gone', () => {
+      const bank = new LightBank(bars(), 3, 'Lamps');
+      const shader = { vertexShader: 'void main() {}', fragmentShader: '', uniforms: {} };
+
+      expect(() =>
+        bank.mesh.material.onBeforeCompile(
+          shader as unknown as WebGLProgramParametersWithUniforms,
+          {} as WebGLRenderer,
+        ),
+      ).toThrow(/color_vertex/);
+    });
+  });
+
+  it('hands out the corners of a lamp, where it hangs in the hall', () => {
+    const bank = new LightBank(bars(), 3.2, 'Strips');
+
+    const corners = bank.cornersOf(2);
+
+    // A box has 12 triangles, and each triangle its own three corners.
+    expect(corners).toHaveLength(36);
+    const box = new Box3().setFromPoints(corners);
+    expect(
+      [box.min.toArray(), box.max.toArray()].map((corner) =>
+        corner.map((value) => Math.round(value * 1000) / 1000),
+      ),
+    ).toEqual([
+      [-8, 4.965, -8.035],
+      [8, 5.035, -7.965],
+    ]);
+  });
+
+  describe('another shape of its lamps, such as their glow', () => {
+    /** Two corners for each of the three lamps. */
+    const shape = () => new Float32BufferAttribute(new Float32Array(3 * 2 * 3), 3);
+    const twoEach = [0, 2, 4].map((first) => ({ first, count: 2 }));
+    /** The colours of each lamp's corners in that shape. */
+    const levelsIn = (colours: Float32BufferAttribute) =>
+      [0, 1, 2].map((lamp) => [
+        ...new Set(Array.from(colours.array.slice(lamp * 6, lamp * 6 + 6))),
+      ]);
+
+    it('gets the brightness of each lamp', () => {
+      const colours = shape();
+
+      new LightBank(bars(), [3, 1.5, 0.75], 'Lamps').follow(colours, twoEach);
+
+      expect(levelsIn(colours)).toEqual([[1], [0.5], [0.25]]);
+    });
+
+    it('follows a lamp that is switched, and sends that to the graphics card', () => {
+      const bank = new LightBank(bars(), [3, 1.5, 0.75], 'Lamps');
+      const colours = shape();
+      bank.follow(colours, twoEach);
+      const sent = colours.version;
+
+      bank.set(1, 0);
+
+      expect(levelsIn(colours)).toEqual([[1], [0], [0.25]]);
+      expect(colours.version).toBeGreaterThan(sent);
     });
   });
 

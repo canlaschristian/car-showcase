@@ -1,14 +1,22 @@
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptDecoder } from 'meshoptimizer';
-import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { build } from './build-car.mjs';
 import { countTriangles } from './car-steps.mjs';
-import { madeUpCar, madeUpHall, names, node } from './testing/made-up-models.mjs';
+import {
+  madeUpBakedHall,
+  madeUpCar,
+  madeUpHall,
+  madeUpLight,
+  names,
+  node,
+} from './testing/made-up-models.mjs';
 
 const io = new NodeIO()
   .registerExtensions(ALL_EXTENSIONS)
@@ -97,8 +105,22 @@ describe('the hall', () => {
     expect(made.map(({ file }) => file)).toEqual(['hall/v1/hall.glb']);
   });
 
-  it('keeps every name, also of the points without a mesh', () => {
-    expect(names(hall)).toEqual(names(madeUpHall()));
+  it('keeps every name, also of the points without a mesh, and makes the seven frames one part', () => {
+    const frames = /^Hall_Frames_\d\d$/;
+    expect(names(hall)).toEqual(
+      [...names(madeUpHall()).filter((found) => !frames.test(found)), 'Hall_Frames'].sort(),
+    );
+  });
+
+  it('has the graphics card draw the one frame seven times, where the frames stand', () => {
+    const frames = node(hall, 'Hall_Frames');
+    const places = frames.getExtension('EXT_mesh_gpu_instancing').getAttribute('TRANSLATION');
+    const stands = Array.from({ length: places.getCount() }, (_, index) =>
+      places.getElement(index, []).map((value) => Math.round(value * 1000) / 1000),
+    );
+
+    expect(stands).toEqual(Array.from({ length: 7 }, (_, index) => [0, 4.5, -(3 + 10 * index)]));
+    expect(frames.getTranslation()).toEqual([0, 0, 0]);
   });
 
   it('keeps the points where they are, with what is written on them', () => {
@@ -115,6 +137,98 @@ describe('the hall', () => {
         .map((extension) => extension.extensionName),
     ).toContain('EXT_meshopt_compression');
     expect(countTriangles(hall)).toBe(countTriangles(madeUpHall()));
+  });
+});
+
+describe('a hall with baked light', () => {
+  /** Its sources lie in a folder of their own, next to those of the hall above. */
+  const sources = (root) => ({ ...folders, sources: pathToFileURL(join(folder, root) + '/') });
+  const source = (...path) => join(folder, 'baked', 'hall', ...path);
+  let original;
+  let made;
+  let hall;
+
+  beforeAll(async () => {
+    original = await madeUpBakedHall();
+    await mkdir(source(), { recursive: true });
+    await io.write(source('export.glb'), original);
+    await writeFile(source('light.png'), await madeUpLight());
+    made = await build('hall', 'v2', sources('baked'));
+    hall = await read('hall', 'v2', 'hall.glb');
+  });
+
+  const lightCoordinates = (doc) =>
+    node(doc, 'Hall_Shell').getMesh().listPrimitives()[0].getAttribute('TEXCOORD_1');
+
+  it('gets its picture of light next to it, as the website asks for it, in WebP', async () => {
+    expect(made.map(({ file }) => file)).toEqual(['hall/v2/hall.glb', 'hall/v2/light.webp']);
+    const light = await sharp(
+      await readFile(join(folder, 'models', 'hall', 'v2', 'light.webp')),
+    ).metadata();
+    expect(light).toMatchObject({ format: 'webp', width: 256, height: 256 });
+    expect(made[1].bytes).toBeGreaterThan(0);
+  });
+
+  it('keeps the name of the picture and the number its light is divided by', () => {
+    expect(hall.getRoot().listScenes()[0].getExtras()).toEqual({
+      light_map: 'light.webp',
+      light_scale: 2.5,
+    });
+  });
+
+  it('gets its photos in WebP, at most 1024 pixels wide', async () => {
+    const [bricks] = hall.getRoot().listTextures();
+    expect(bricks.getMimeType()).toBe('image/webp');
+    expect(bricks.getSize()).toEqual([1024, 1024]);
+  });
+
+  it('keeps each point within an eighth of a pixel of where it lies in the picture of light', () => {
+    const all = (accessor) =>
+      Array.from({ length: accessor.getCount() }, (_, index) => accessor.getElement(index, []));
+    const before = all(lightCoordinates(original));
+    // Meshopt puts the points in another order, so each is compared with the original nearest to it.
+    const largest = Math.max(
+      ...all(lightCoordinates(hall)).map(([x, y]) =>
+        Math.min(...before.map(([u, v]) => Math.max(Math.abs(u - x), Math.abs(v - y)))),
+      ),
+    );
+    expect(largest).toBeLessThan(1 / 2048 / 8);
+  });
+
+  it('is never changed in place, nor its picture of light', async () => {
+    await rm(join(folder, 'models', 'hall', 'v2', 'hall.glb'));
+    await expect(build('hall', 'v2', sources('baked'))).rejects.toThrow(
+      /hall\/v2\/light\.webp is there already/,
+    );
+  });
+
+  it('names the picture of light when Blender has not baked it', async () => {
+    await mkdir(join(folder, 'unbaked', 'hall'), { recursive: true });
+    await io.write(join(folder, 'unbaked', 'hall', 'export.glb'), original);
+
+    await expect(build('hall', 'v3', sources('unbaked'))).rejects.toThrow(
+      /unbaked[\\/]hall[\\/]light\.png is missing.*bake\.py/s,
+    );
+  });
+});
+
+describe('a hall whose frames are not seven alike', () => {
+  it('is refused, and the message says why', async () => {
+    const hall = madeUpHall();
+    const [last] = hall
+      .getRoot()
+      .listNodes()
+      .filter((found) => found.getName() === 'Hall_Frames_07');
+    last.setMesh(last.getMesh().clone());
+    await mkdir(join(folder, 'odd', 'hall'), { recursive: true });
+    await io.write(join(folder, 'odd', 'hall', 'export.glb'), hall);
+
+    await expect(
+      build('hall', 'v1', {
+        sources: pathToFileURL(join(folder, 'odd') + '/'),
+        models: pathToFileURL(join(folder, 'odd-models') + '/'),
+      }),
+    ).rejects.toThrow(/7 frames Hall_Frames_01…07 that share one shape.*2 shapes/s);
   });
 });
 

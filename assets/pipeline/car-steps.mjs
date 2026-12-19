@@ -44,9 +44,15 @@ const ownPart = (node) => {
 };
 
 export const countTriangles = (doc) =>
-  nodes(doc)
-    .flatMap((n) => n.getMesh()?.listPrimitives() ?? [])
-    .reduce((sum, p) => sum + (p.getIndices() ?? p.getAttribute('POSITION')).getCount() / 3, 0);
+  nodes(doc).reduce((sum, n) => {
+    // A part that the graphics card draws several times (EXT_mesh_gpu_instancing) counts each time.
+    const copies = n.getExtension('EXT_mesh_gpu_instancing')?.listAttributes()[0]?.getCount() ?? 1;
+    const own = (n.getMesh()?.listPrimitives() ?? []).reduce(
+      (part, p) => part + (p.getIndices() ?? p.getAttribute('POSITION')).getCount() / 3,
+      0,
+    );
+    return sum + copies * own;
+  }, 0);
 
 /** Removes what the app never uses. Refracting glass alone made a frame about 2.5 times as expensive. */
 const strip =

@@ -1,10 +1,48 @@
 import { HallWalk } from './hall-walk';
 
+const FRAME_MS = 1000 / 60;
+
 /** Lets time pass in frames of a 60 Hz screen. */
-function wait(walk: HallWalk, ms: number, frame = 1000 / 60): void {
+function wait(walk: HallWalk, ms: number, frame = FRAME_MS): void {
   for (let passed = 0; passed < ms; passed += frame) {
     walk.advance(frame);
   }
+}
+
+/** Where the camera is after each frame of a 60 Hz screen, until it stands still. */
+function course(walk: HallWalk): number[] {
+  const seen: number[] = [];
+  for (let frame = 0; frame < 600 && walk.moving; frame++) {
+    walk.advance(FRAME_MS);
+    seen.push(walk.position);
+  }
+  return seen;
+}
+
+/** How far the camera went in each frame of a course that started at `from`. */
+function steps(seen: number[], from: number): number[] {
+  return seen.map((at, frame) => at - (frame === 0 ? from : seen[frame - 1]));
+}
+
+/** Where the camera is now, and after each frame of a 60 Hz screen for this long. */
+function track(walk: HallWalk, ms: number): number[] {
+  const seen = [walk.position];
+  for (let passed = 0; passed < ms; passed += FRAME_MS) {
+    walk.advance(FRAME_MS);
+    seen.push(walk.position);
+  }
+  return seen;
+}
+
+/**
+ * The largest change from one frame's step to the next, on a course that starts at rest. A camera that jumps
+ * or stops dead shows it here.
+ */
+function largestJolt(seen: number[]): number {
+  const moved = steps(seen.slice(1), seen[0]);
+  return Math.max(
+    ...moved.map((step, frame) => Math.abs(step - (frame === 0 ? 0 : moved[frame - 1]))),
+  );
 }
 
 describe('HallWalk', () => {
@@ -19,18 +57,51 @@ describe('HallWalk', () => {
   });
 
   describe('the wheel and the finger', () => {
-    it('move the visitor at once', () => {
-      walk.push(0.3);
+    it('pull the camera along like a spring: it starts in the next frame, and nothing jumps', () => {
+      walk.push(1);
 
-      expect(walk.position).toBe(0.3);
+      expect(walk.position).toBe(0);
       expect(walk.moving).toBe(true);
+      const seen = course(walk);
+      expect(seen[0]).toBeGreaterThan(0);
+      // Its step changes by less than 0.03 from one frame to the next. A camera that jumped would change it by 1.
+      expect(largestJolt([0, ...seen])).toBeLessThan(0.03);
+    });
+
+    it('get the camera up to full speed in about a seventh of a second, and let it land softly', () => {
+      walk.push(1);
+
+      const seen = course(walk);
+      const moved = steps(seen, 0);
+      const fastest = moved.indexOf(Math.max(...moved));
+      expect((fastest + 1) * FRAME_MS).toBeGreaterThan(100);
+      expect((fastest + 1) * FRAME_MS).toBeLessThan(200);
+      // Slower in every frame after that. The last frame puts it exactly there.
+      const landing = moved.slice(fastest, -1);
+      expect(landing).toEqual([...landing].sort((a, b) => b - a));
+      expect(Math.max(...seen)).toBe(1);
+      // From one car to the next in about a second: then it is less than 2 cm from there.
+      const there = seen.findIndex((at) => 1 - at < 0.002);
+      expect((there + 1) * FRAME_MS).toBeGreaterThan(900);
+      expect((there + 1) * FRAME_MS).toBeLessThan(1300);
+      expect(seen.length * FRAME_MS).toBeLessThan(2000);
+    });
+
+    it('let it land without a last step that one could see', () => {
+      walk.push(1);
+
+      const moved = steps(course(walk), 0);
+      // A position is 10 m. Half a millimetre is a quarter of a pixel on a wide screen, even 4 m away.
+      expect(Math.abs(moved[moved.length - 1])).toBeLessThan(0.00005);
     });
 
     it('never take the visitor out of the hall', () => {
       walk.push(-2);
-      expect(walk.position).toBe(0);
+      expect(Math.min(...course(walk))).toBe(0);
 
       walk.push(99);
+      const seen = course(walk);
+      expect(Math.max(...seen)).toBe(5);
       expect(walk.position).toBe(5);
     });
 
@@ -49,24 +120,42 @@ describe('HallWalk', () => {
       expect(walk.position).toBe(0);
     });
 
-    it('do not pull the camera away while the visitor is still scrolling', () => {
+    it('let the camera follow where the visitor scrolls, and not yet the nearer position', () => {
       walk.push(0.3);
       wait(walk, 100);
       walk.push(0.1);
       wait(walk, 100);
 
-      expect(walk.position).toBeCloseTo(0.4, 12);
-      expect(walk.moving).toBe(true);
+      // On the way to 0.4. Heading for 0, the nearer position, it would be back below 0.1 by now.
+      expect(walk.position).toBeGreaterThan(0.1);
+      expect(walk.advance(FRAME_MS)).toBe(true);
+      expect(walk.position).toBeGreaterThan(0.1);
     });
 
-    it('stop a glide that is under way', () => {
+    it('change where a glide that is under way ends, without a jump', () => {
       walk.step(1);
-      wait(walk, 100);
+      const before = track(walk, 100);
       const reached = walk.position;
 
-      walk.push(-0.05);
+      walk.push(1);
 
-      expect(walk.position).toBeCloseTo(reached - 0.05, 12);
+      expect(walk.position).toBe(reached);
+      const seen = [...before, ...course(walk)];
+      expect(seen.at(-1)).toBe(2);
+      expect(seen).toEqual([...seen].sort((a, b) => a - b));
+      expect(largestJolt(seen)).toBeLessThan(0.03);
+    });
+
+    it('turn a glide round softly', () => {
+      walk.step(1);
+      const before = track(walk, 150);
+
+      walk.push(-1);
+
+      const seen = [...before, ...course(walk)];
+      expect(seen.at(-1)).toBe(0);
+      expect(Math.min(...seen)).toBe(0);
+      expect(largestJolt(seen)).toBeLessThan(0.03);
     });
   });
 

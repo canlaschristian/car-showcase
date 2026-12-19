@@ -16,12 +16,8 @@ test.describe('the hall', () => {
     expect(state.place).toEqual({ at: 'hall', position: 0 });
     expect(state.quality).toBe('low');
     expect(state.frames).toBeGreaterThan(0);
-    // Low brings the lighter car. The floor mirrors the far one.
-    expect(state.models).toEqual([
-      'hall/v1/hall.glb',
-      'stand-in/v1/far.glb',
-      'stand-in/v1/lite.glb',
-    ]);
+    // Low brings the lighter car. A picture of light that did not come would be a problem.
+    expect(state.models).toEqual(['hall/v2/hall.glb', 'stand-in/v1/lite.glb']);
     expect(state.problems).toEqual([]);
     await expect(page.getByRole('progressbar')).toHaveCount(0);
     await expect(page).toHaveTitle('The hall · Longhall');

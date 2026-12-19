@@ -7,7 +7,10 @@ import { Quality, ShowroomEngine } from '../../showroom/contract';
  */
 export type StartEngine = (
   canvas: HTMLCanvasElement,
-  start: { quality?: Quality; measure?: boolean },
+  start: {
+    quality?: Quality;
+    measure?: boolean;
+  },
 ) => Promise<ShowroomEngine | null>;
 
 export const START_ENGINE = new InjectionToken<StartEngine>('START_ENGINE', {

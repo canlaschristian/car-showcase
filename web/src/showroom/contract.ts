@@ -63,7 +63,7 @@ export interface EngineEvents {
     slowestFrameMs: number;
     /** How long the graphics card worked on a frame, in ms. Empty where the browser cannot measure it. */
     graphicsMs: number | null;
-    /** In the last frame, all passes together, the floor's mirror image included. */
+    /** In the last frame, all passes together. */
     drawCalls: number;
     triangles: number;
   };

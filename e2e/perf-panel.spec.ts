@@ -4,10 +4,10 @@ import { arrival, errorsOf, showroom } from './showroom';
 // CI machines draw without a graphics card. A small picture keeps that quick.
 test.use({ viewport: { width: 640, height: 360 } });
 
-/** The model files in the picture on each level. The floor mirrors the far car on both. */
+/** The model files in the picture on each level. */
 const models = {
-  high: ['hall/v1/hall.glb', 'stand-in/v1/far.glb', 'stand-in/v1/hero.glb'],
-  low: ['hall/v1/hall.glb', 'stand-in/v1/far.glb', 'stand-in/v1/lite.glb'],
+  high: ['hall/v2/hall.glb', 'stand-in/v1/hero.glb'],
+  low: ['hall/v2/hall.glb', 'stand-in/v1/lite.glb'],
 };
 
 /** With ?perf the engine draws frame after frame. A few more, and everything new is on the graphics card. */
@@ -49,8 +49,8 @@ test.describe('the ?perf panel', () => {
     await expect
       .poll(async () => (await showroom(page))?.models, { timeout: 30_000 })
       .toEqual(models.low);
-    // Low does not mirror the far car. So the graphics card gets it on the first visit to High, and keeps it,
-    // because both levels share that file. The count starts after that first round.
+    // The count starts after a first round, so that whatever the first visit to High leaves on the graphics
+    // card for both levels is not counted as memory that was not given back.
     await switchTo(page, 'high');
     await switchTo(page, 'low');
     await fewMoreFrames(page);
@@ -97,5 +97,26 @@ test.describe('the ?perf panel', () => {
     await expect
       .poll(async () => (await showroom(page))?.place)
       .toEqual({ at: 'hall', position: 0 });
+  });
+
+  test('cuts to the point outside, before the doors', async ({ page }) => {
+    const errors = errorsOf(page);
+    await page.goto('/hall?perf&quality=low');
+    await arrival(page);
+
+    await page
+      .getByRole('group', { name: 'Places' })
+      .getByRole('button', { name: 'Outside' })
+      .click();
+
+    await expect
+      .poll(async () => {
+        const state = await showroom(page);
+        return [state?.place, state?.arrived];
+      })
+      .toEqual([{ at: 'entrance' }, true]);
+    // The hall's file has the point outside, so the engine misses nothing.
+    expect((await showroom(page))?.problems).toEqual([]);
+    expect(errors).toEqual([]);
   });
 });

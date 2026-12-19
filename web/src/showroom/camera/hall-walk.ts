@@ -1,20 +1,32 @@
-/** After this long without scrolling the camera glides to the nearer whole position, in milliseconds. */
+/** After this long without scrolling the walk heads for the nearer whole position, in milliseconds. */
 const PAUSE_MS = 160;
-/** A glide covers about two thirds of what is left in this time. */
-const GLIDE_MS = 220;
-/** Closer than this to its goal the camera is there. In the hall that is 2 cm. */
-const NEAR_ENOUGH = 0.002;
+/**
+ * How strongly the spring pulls the camera to where the visitor wants to be, per second. The camera is at
+ * full speed after 1 / SPRING seconds, a seventh of a second, and needs about a second from one car to the next.
+ */
+const SPRING = 7.5;
+/**
+ * Closer than this to its goal the camera is there, and its frame takes it the rest of the way. In the hall that
+ * is 0.4 mm, so that the last frame moves it less than half a millimetre, less than a pixel even for a car 3 m
+ * away: a larger last step would show as a jolt.
+ */
+const NEAR_ENOUGH = 0.00004;
+/** Slower than this the camera stands still, in positions per second: it would need 1 / SPRING s for that. */
+const SLOW_ENOUGH = NEAR_ENOUGH * SPRING;
 
 /**
  * Where the visitor is in the hall, and how scrolling, dragging and the arrow keys move them. It knows nothing
- * of Three.js: it only keeps one number, the hall position. The wheel and the finger move it at once. When
- * they stop between two positions, the camera glides on to the nearer one. An arrow key glides to the next.
+ * of Three.js: it only keeps one number, the hall position. The wheel and the finger move the goal, and the
+ * camera follows it like a weight on a spring: it starts gently, is soon at full speed and lands softly. When the
+ * visitor stops between two positions, the goal becomes the nearer one. An arrow key makes it the next one.
  */
 export class HallWalk {
   private at = 0;
-  /** Where the glide ends. Empty while nothing glides. */
-  private goal: number | null = null;
-  /** Milliseconds since the visitor last scrolled or dragged. Empty when no glide waits for it. */
+  /** How fast the camera moves, in positions per second. */
+  private speed = 0;
+  /** Where the camera is heading. */
+  private goal = 0;
+  /** Milliseconds since the visitor last scrolled or dragged. Empty when no rounding of the goal waits for it. */
   private quietFor: number | null = null;
 
   /** @param last The position before the last car. */
@@ -26,28 +38,27 @@ export class HallWalk {
 
   /** Whether the next frame can change the position. A hall that stands still draws nothing. */
   get moving(): boolean {
-    return this.goal !== null || this.quietFor !== null;
+    return this.quietFor !== null || this.at !== this.goal || this.speed !== 0;
   }
 
-  /** The wheel or the finger moved: go there at once. A glide that is under way ends. */
+  /** The wheel or the finger moved: the goal moves as far, and the camera follows. */
   push(by: number): void {
-    this.at = this.clamp(this.at + by);
-    this.goal = null;
+    this.goal = this.clamp(this.goal + by);
     this.quietFor = 0;
   }
 
-  /** An arrow key: glide to the next whole position in that direction. */
+  /** An arrow key: head for the next whole position in that direction. */
   step(direction: 1 | -1): void {
-    const from = this.goal ?? (direction > 0 ? Math.floor(this.at) : Math.ceil(this.at));
-    const goal = this.clamp(from + direction);
+    const from = direction > 0 ? Math.floor(this.goal) : Math.ceil(this.goal);
+    this.goal = this.clamp(from + direction);
     this.quietFor = null;
-    this.goal = goal === this.at ? null : goal;
   }
 
   /** Be there at once, and stay. */
   cutTo(position: number): void {
     this.at = this.clamp(position);
-    this.goal = null;
+    this.goal = this.at;
+    this.speed = 0;
     this.quietFor = null;
   }
 
@@ -59,22 +70,25 @@ export class HallWalk {
   advance(elapsedMs: number): boolean {
     if (this.quietFor !== null) {
       this.quietFor += elapsedMs;
-      if (this.quietFor < PAUSE_MS) {
-        return false;
+      if (this.quietFor >= PAUSE_MS) {
+        this.quietFor = null;
+        this.goal = Math.round(this.goal);
       }
-      this.quietFor = null;
-      const nearer = Math.round(this.at);
-      this.goal = nearer === this.at ? null : nearer;
     }
-    if (this.goal === null) {
+    if (this.at === this.goal && this.speed === 0) {
       return false;
     }
-    // The same share of the rest in the same time, however long a frame is. So a slow screen is as fast as
-    // a fast one, and a move that is interrupted never jumps.
-    this.at += (this.goal - this.at) * (1 - Math.exp(-elapsedMs / GLIDE_MS));
-    if (Math.abs(this.goal - this.at) < NEAR_ENOUGH) {
+    // The exact course of a spring that is just strong enough never to swing past its goal ("critically
+    // damped"). So a long frame ends where many short ones would, and a slow screen is as fast as a fast one.
+    const seconds = elapsedMs / 1000;
+    const off = this.at - this.goal;
+    const pull = this.speed + SPRING * off;
+    const fade = Math.exp(-SPRING * seconds);
+    this.at = this.goal + (off + pull * seconds) * fade;
+    this.speed = (this.speed - SPRING * pull * seconds) * fade;
+    if (Math.abs(this.goal - this.at) < NEAR_ENOUGH && Math.abs(this.speed) < SLOW_ENOUGH) {
       this.at = this.goal;
-      this.goal = null;
+      this.speed = 0;
     }
     return true;
   }

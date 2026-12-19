@@ -310,11 +310,74 @@ export function madeUpHall() {
   );
   place('Strip_01', [0, 6, 0]).setMesh(paint(ball(doc, 'strip 1', 0.1, 16, 8, [80, 1, 1]), grey));
   place('Strip_02', [0, 6, -4]).setMesh(paint(ball(doc, 'strip 2', 0.1, 16, 8, [80, 1, 1]), grey));
+  // Seven steel frames that share one shape, as Blender exports them.
+  const frame = paint(ball(doc, 'frame', 0.3, 8, 4, [26, 15, 1]), grey);
+  for (let number = 1; number <= 7; number++) {
+    place(`Hall_Frames_0${number}`, [0, 4.5, -(3 + 10 * (number - 1))]).setMesh(frame);
+  }
   place('Bay_01', [3.5, 0, -18]);
   place('Wall_Bay_01', [7.65, 0, -18]).setExtras({ width_m: 8.8, height_m: 4.7 });
   place('Cam_Doors', [0, 1.9, 0]).setRotation([0, 1, 0, 0]);
   return doc;
 }
+
+/**
+ * A hall whose light Blender has baked (bake.py): its shell has a photo of bricks, too large for the website, and
+ * a second set of coordinates, "Light", that says where each point lies in the picture of the light. The scene
+ * names that picture and the number its light is divided by.
+ */
+export async function madeUpBakedHall() {
+  const doc = madeUpHall();
+  doc.getRoot().listScenes()[0].setExtras({ light_map: 'light.webp', light_scale: 2.5 });
+  const shell = doc
+    .getRoot()
+    .listNodes()
+    .find((node) => node.getName() === 'Hall_Shell')
+    .getMesh()
+    .listPrimitives()[0];
+  const flat = shell.getAttribute('TEXCOORD_0').getArray();
+  // Between the pixels of the picture, as the coordinates of a real bake are.
+  const light = flat.map((value, index) => 0.01 + value * 0.98 + (index % 7) * 1e-6);
+  shell.setAttribute(
+    'TEXCOORD_1',
+    doc
+      .createAccessor()
+      .setType('VEC2')
+      .setArray(new Float32Array(light))
+      .setBuffer(doc.getRoot().listBuffers()[0]),
+  );
+  const bricks = await sharp({
+    create: {
+      width: 2048,
+      height: 2048,
+      channels: 3,
+      background: { r: 120, g: 60, b: 40 },
+      noise: { type: 'gaussian', mean: 90, sigma: 30 },
+    },
+  })
+    .png()
+    .toBuffer();
+  shell
+    .getMaterial()
+    .setBaseColorTexture(
+      doc.createTexture('bricks').setImage(bricks).setMimeType('image/png').setURI('bricks.png'),
+    );
+  return doc;
+}
+
+/** A picture of baked light, as bake.py writes it next to the export: light.png. */
+export const madeUpLight = () =>
+  sharp({
+    create: {
+      width: 256,
+      height: 256,
+      channels: 3,
+      background: { r: 200, g: 170, b: 130 },
+      noise: { type: 'gaussian', mean: 150, sigma: 10 },
+    },
+  })
+    .png()
+    .toBuffer();
 
 /** The steps report every removed part. A test wants to hear only of problems. */
 function quietDocument() {
