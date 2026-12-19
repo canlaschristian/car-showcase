@@ -35,6 +35,63 @@ const HALF_LENS = (19 * Math.PI) / 180;
 /** The parts whose light bake.py bakes. Steel, shades, glass, doors, lamps and the crane are lit on the website. */
 const BAKED = ['Floor', 'Ground', 'Ground_Far', 'Hall_Ceiling', 'Hall_Outside', 'Hall_Shell'];
 
+/** How many pixels bake.py repeats the edge of each piece of the picture of light outward. */
+const EDGE = Number(
+  /^EDGE = (\d+)/m.exec(readFileSync(new URL('../blender/bake.py', import.meta.url), 'utf8'))[1],
+);
+
+/** The triangles of a part in its picture of light, in pixels of a picture `size` pixels wide. */
+const lightTriangles = (part, size) =>
+  part
+    .getMesh()
+    .listPrimitives()
+    .flatMap((primitive) => {
+      const coordinates = primitive.getAttribute('TEXCOORD_1');
+      const indices = primitive.getIndices();
+      const corner = (index) =>
+        coordinates.getElement(indices.getScalar(index), []).map((value) => value * size);
+      return Array.from({ length: indices.getCount() / 3 }, (_, k) =>
+        [0, 1, 2].map((j) => corner(3 * k + j)),
+      );
+    });
+
+/** Which side of the line from a to b the point p lies on: left above zero, right below. */
+const sideOf = (a, b, p) => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
+const edgesOf = (triangle) => [0, 1, 2].map((k) => [triangle[k], triangle[(k + 1) % 3]]);
+const covers = (triangle, p) => {
+  const sides = edgesOf(triangle).map(([a, b]) => sideOf(a, b, p));
+  return sides.every((side) => side >= 0) || sides.every((side) => side <= 0);
+};
+const crosses = ([a, b], [c, d]) =>
+  sideOf(a, b, c) * sideOf(a, b, d) < 0 && sideOf(c, d, a) * sideOf(c, d, b) < 0;
+const toSegment = (p, [a, b]) => {
+  const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+  const share = Math.max(
+    0,
+    Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1)),
+  );
+  return Math.hypot(p[0] - a[0] - share * dx, p[1] - a[1] - share * dy);
+};
+/** The distance between two triangles: none when they overlap. */
+const between = (one, other) => {
+  if (one.some((p) => covers(other, p)) || other.some((p) => covers(one, p))) return 0;
+  if (edgesOf(one).some((edge) => edgesOf(other).some((next) => crosses(edge, next)))) return 0;
+  return Math.min(
+    ...one.flatMap((p) => edgesOf(other).map((edge) => toSegment(p, edge))),
+    ...other.flatMap((p) => edgesOf(one).map((edge) => toSegment(p, edge))),
+  );
+};
+/** The distance between the boxes around two triangles, which is never more than between the triangles. */
+const boxesApart = (one, other) => {
+  const gap = (axis) =>
+    Math.max(
+      0,
+      Math.min(...other.map((p) => p[axis])) - Math.max(...one.map((p) => p[axis])),
+      Math.min(...one.map((p) => p[axis])) - Math.max(...other.map((p) => p[axis])),
+    );
+  return Math.hypot(gap(0), gap(1));
+};
+
 /** The smallest and the largest of all numbers of an attribute. */
 const rangeOf = (attribute) => {
   const element = [];
@@ -165,6 +222,35 @@ describe.each(designs)('the hall to try "%s"', (name) => {
         expect(largest, part).toBeLessThanOrEqual(1);
       }
     }
+  });
+
+  it('keeps the pieces of different parts farther apart in that picture than bake.py repeats their edges', async () => {
+    // Blender bakes one part after the other. Around each piece of a part it repeats the piece's edge, over
+    // whatever lies there, also over the light of a part baked before. That drew dark lines across the floor.
+    // The repeated edge grows by a pixel to the side, down and along the diagonal at once, so it reaches farthest
+    // along a diagonal: the square root of 2 times as far.
+    const light = readFileSync(new URL(`${name}/${baked().light_map}`, halls));
+    const { width } = await sharp(light).metadata();
+    const pieces = BAKED.map((part) => ({
+      part,
+      triangles: lightTriangles(node(hall, part), width),
+    }));
+    let closest = { distance: Infinity, parts: [] };
+
+    pieces.forEach((one, index) => {
+      for (const other of pieces.slice(index + 1)) {
+        for (const a of one.triangles) {
+          for (const b of other.triangles) {
+            if (boxesApart(a, b) < closest.distance) {
+              const distance = between(a, b);
+              if (distance < closest.distance)
+                closest = { distance, parts: [one.part, other.part] };
+            }
+          }
+        }
+      }
+    });
+    expect(closest.distance, closest.parts.join(' and ')).toBeGreaterThan(Math.SQRT2 * (EDGE + 1));
   });
 
   it('shows the joints of its floor, on the third coordinates of the floor', () => {

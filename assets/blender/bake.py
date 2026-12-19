@@ -26,8 +26,12 @@ import numpy as np
 
 ATLAS = 2048  # pixels on each side of the picture
 SAMPLES = 1024  # rays for each pixel. With fewer, grain is left over, which the denoiser must then guess away.
-GAP = 0.003  # the space between two pieces of the picture, as a share of its side: 6 pixels
-EDGE = 16  # pixels around each piece that repeat its edge, so that no seam shows the empty picture behind it
+GAP = 0.004  # the space around each piece of the picture, as a share of its side: 8 pixels, so 16 between two
+# Pixels around each piece that repeat its edge, so that no seam shows the empty picture behind it. Blender bakes one
+# part after the other, and the edge it repeats around a later part covers whatever lies there, also the light of
+# an earlier part. So it must end before the next piece, also along a diagonal, where it reaches the square root of
+# 2 times as far. hall-designs.spec.mjs checks that in each hall that build-designs.mjs makes.
+EDGE = 8
 KEEP = 99.95  # how many percent of the pixels keep their light unclipped
 GLOW = 0.9  # a surface brighter than this would glow on the website, where only lamps should
 # How many pixels a part gets for each metre, compared with the others: more for the floor, where the cars stand
