@@ -19,13 +19,13 @@ Three.js works out no light that bounces: a glowing shape lights nothing around 
   - that no surface but a lamp glows;
   - that every lamp and window facing the street can be seen from it.
 
-  Then `e2e/compare-views.mjs` compares the website with Cycles' own renders from the same camera points. The walls, roof, floor and front agree within 3.4%, and the steel within 7%.
-- **A camera that opens up.** The exposure is 8 outside and 2 inside. Between 6 m before the doors and the doorway it changes by the same number of stops for each equal part of the way, as the dial of a camera would turn. Bloom acts only above 2, so only lamps glow.
+  Then `e2e/compare-views.mjs` compares the website with Cycles' own renders from the same camera points. The walls, roof, floor, front and sky agree within 3.4%, the forecourt within 7.1%, and the steel within 7%.
+- **A camera that opens up.** The exposure is 8 outside and 2 inside. Between 6 m before the doors and the doorway it changes in stops, as the dial of a camera turns, starting and ending gently. Bloom acts only above 2, so only lamps glow.
 - **Lamps that shine where they point.** A lens is dark outside its beam, with the same curve as a Cycles spotlight. A diffuser, such as opal glass, glows only to the side it faces. The pictures that the cars and the steel mirror follow the same rule.
 - **The floor mirrors nothing.** It is matte concrete in its baked light, with the soft shadow of each car.
-- **The cars still mirror the lamps.** Each car mirrors a picture of its bay, made 1.6 m above the floor of the bay. In it, the bay's two spotlights are discs 45 cm wide of the same strength: a lens 3 cm wide covers too few pixels of that picture to be counted right.
+- **The cars still mirror the lamps.** Each car mirrors a picture of its bay, made 1.6 m above the floor of the bay. In it, the bay's two spotlights are discs 45 cm wide of the same strength: a lens 12 cm wide covers too few pixels of that picture to be counted right.
 - **The steel mirrors the whole hall.** Steel, shades and glass mirror a picture of the whole hall. In the channels of the steel that picture is dimmed by the share of light that reaches them, which `hall.py` writes into the file as `_OCCLUSION`.
-- **No real-time lamps.** [Section 2.4](../../PLAN.md#24-the-3d-engine) stays as it was.
+- **No real-time lamps on the cars.** Their spotlights come from the picture of their bay. One exception follows in milestone 5, as round 3 of the brief decided: near the detailed car, the browser works out the light of its two spotlights and its hanging lamp on the floor, so that the car casts their shadows there ([section 2.4](../../PLAN.md#24-the-3d-engine)).
 
 ## Alternatives
 
@@ -38,7 +38,7 @@ Three.js works out no light that bounces: a glowing shape lights nothing around 
 ## Consequences
 
 - **The hall costs almost nothing per frame.** At 1080p on the desktop the graphics card works 1.0 ms per frame on High, for 81 draw calls and 172,458 triangles with the stand-in car. Milestone 3's hall took 2.2 ms in Brave, for 86 draw calls and 190,359 triangles.
-- **New light needs a new version.** The light changes only with a new bake, which takes about 5 minutes, and with a new hall version (rule 5). The light of the light walls on the room needs a layer of its own in the next bake, so milestone 5 builds `hall/v3`.
+- **New light needs a new version.** The light changes only with a new build of the hall, which takes about 6 minutes, and with a new hall version (rule 5). The light of the light walls on the room needs a layer of its own in the next bake, so milestone 5 builds `hall/v3`.
 - **The hall weighs more.** The hall file and its light picture weigh 0.70 MB together, so their limit becomes 0.8 MB.
 - **The floor shows no shadow from the spotlights.** A car's spotlights reach the floor only as baked light, so the car casts no shadow of them there, only the soft patch under it. Milestone 5 works that light out near the detailed car.
 - **When to think again:** if the phone cannot hold 30 frames a second on Low, or when daylight is wanted, which needs a second bake.
