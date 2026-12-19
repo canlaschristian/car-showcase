@@ -1,7 +1,7 @@
 """Bakes the light of a hall into one picture, which the website lays over its surfaces (milestone 4 of PLAN.md and
 docs/hall-brief.md).
 
-    blender --background assets/source/hall/designs/red-brick/work.blend --python-exit-code 1 --python assets/blender/bake.py
+    blender --background assets/source/hall/work.blend --python-exit-code 1 --python assets/blender/bake.py
 
 hall.py makes the hall with real Blender lamps. Here Cycles works out, once, how much light reaches each point of
 every surface whose light is baked, which are those with the coordinates "Light": straight from the lamps and the
@@ -30,7 +30,7 @@ GAP = 0.004  # the space around each piece of the picture, as a share of its sid
 # Pixels around each piece that repeat its edge, so that no seam shows the empty picture behind it. Blender bakes one
 # part after the other, and the edge it repeats around a later part covers whatever lies there, also the light of
 # an earlier part. So it must end before the next piece, also along a diagonal, where it reaches the square root of
-# 2 times as far. hall-designs.spec.mjs checks that in each hall that build-designs.mjs makes.
+# 2 times as far. hall-file.spec.mjs checks that in the hall of the website.
 EDGE = 8
 KEEP = 99.95  # how many percent of the pixels keep their light unclipped
 GLOW = 0.9  # a surface brighter than this would glow on the website, where only lamps should

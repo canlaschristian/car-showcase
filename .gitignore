@@ -27,9 +27,6 @@ TestResults/
 # Made from the API's answers by "npm run catalogue"
 web/public/catalogue/
 
-# The halls to try in milestone 4, which /hall?design=<name> loads. Only the picked hall goes into git
-web/public/models/hall/designs/
-
 # 3D sources (.blend files and raw downloads), backed up outside git
 assets/source/
 

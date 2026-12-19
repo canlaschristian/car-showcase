@@ -1,15 +1,15 @@
-"""Builds a factory hall from a design file in assets/blender/halls/ (milestone 4 of PLAN.md and
+"""Builds the hall of the website from its design file, assets/blender/hall.json (milestone 4 of PLAN.md and
 docs/hall-brief.md): an old brick factory, turned into a showroom for classic cars, at night.
 
 From a terminal it makes the hall's Blender file from nothing:
 
-    blender --background --python-exit-code 1 --python assets/blender/hall.py -- assets/blender/halls/red-brick.json assets/source/hall/designs/red-brick/work.blend
+    blender --background --python-exit-code 1 --python assets/blender/hall.py -- assets/blender/hall.json assets/source/hall/work.blend
 
-assets/pipeline/build-designs.mjs does that for every design, bakes the light with bake.py and exports the
-hall with export.py. The script replaces the collection "Hall", so running it twice gives the same hall, not
+assets/pipeline/build-hall.mjs does that, bakes the light with bake.py, exports the hall with export.py and
+compresses it for the website. The script replaces the collection "Hall", so running it twice gives the same hall, not
 two halls.
 
-Every design keeps what section 3.3 fixes, and that is written here: a room of 16 by 68 m, five places for
+The hall keeps what section 3.3 fixes, and that is written here: a room of 16 by 68 m, five places for
 cars, a point behind each car for its light wall, the points of the camera, and steel columns every 10 m. The
 design file says the rest: the height, the bricks, the windows, the lamps, the front and the sky.
 
@@ -1268,7 +1268,7 @@ if __name__ == "__main__":
     if len(arguments) != 2:
         raise RuntimeError(
             "Give a design file and the Blender file to make, for example: -- "
-            "assets/blender/halls/red-brick.json assets/source/hall/designs/red-brick/work.blend"
+            "assets/blender/hall.json assets/source/hall/work.blend"
         )
     # A new file comes with a cube, a camera and a lamp. The hall's file starts empty.
     bpy.ops.wm.read_factory_settings(use_empty=True)

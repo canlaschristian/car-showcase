@@ -126,25 +126,10 @@ describe('the hall', () => {
   });
 });
 
-describe('a hall to try', () => {
-  it('comes from the folder of its design, not from that of the hall', async () => {
-    const design = madeUpHall();
-    design.getRoot().listScenes()[0].addChild(design.createNode('Light_01'));
-    await mkdir(join(folder, 'source', 'hall', 'designs', 'made-up'), { recursive: true });
-    await io.write(join(folder, 'source', 'hall', 'designs', 'made-up', 'export.glb'), design);
-
-    const made = await build('hall', 'designs/made-up', {
-      ...folders,
-      from: 'hall/designs/made-up',
-    });
-
-    expect(made.map(({ file }) => file)).toEqual(['hall/designs/made-up/hall.glb']);
-    expect(names(await read('hall', 'designs', 'made-up', 'hall.glb'))).toContain('Light_01');
-  });
-});
-
 describe('a hall with baked light', () => {
-  const source = (...path) => join(folder, 'source', 'hall', 'designs', 'baked', ...path);
+  /** Its sources lie in a folder of their own, next to those of the hall above. */
+  const sources = (root) => ({ ...folders, sources: pathToFileURL(join(folder, root) + '/') });
+  const source = (...path) => join(folder, 'baked', 'hall', ...path);
   let original;
   let made;
   let hall;
@@ -154,20 +139,17 @@ describe('a hall with baked light', () => {
     await mkdir(source(), { recursive: true });
     await io.write(source('export.glb'), original);
     await writeFile(source('light.png'), await madeUpLight());
-    made = await build('hall', 'designs/baked', { ...folders, from: 'hall/designs/baked' });
-    hall = await read('hall', 'designs', 'baked', 'hall.glb');
+    made = await build('hall', 'v2', sources('baked'));
+    hall = await read('hall', 'v2', 'hall.glb');
   });
 
   const lightCoordinates = (doc) =>
     node(doc, 'Hall_Shell').getMesh().listPrimitives()[0].getAttribute('TEXCOORD_1');
 
   it('gets its picture of light next to it, as the website asks for it, in WebP', async () => {
-    expect(made.map(({ file }) => file)).toEqual([
-      'hall/designs/baked/hall.glb',
-      'hall/designs/baked/light.webp',
-    ]);
+    expect(made.map(({ file }) => file)).toEqual(['hall/v2/hall.glb', 'hall/v2/light.webp']);
     const light = await sharp(
-      await readFile(join(folder, 'models', 'hall', 'designs', 'baked', 'light.webp')),
+      await readFile(join(folder, 'models', 'hall', 'v2', 'light.webp')),
     ).metadata();
     expect(light).toMatchObject({ format: 'webp', width: 256, height: 256 });
     expect(made[1].bytes).toBeGreaterThan(0);
@@ -200,19 +182,19 @@ describe('a hall with baked light', () => {
   });
 
   it('is never changed in place, nor its picture of light', async () => {
-    await rm(join(folder, 'models', 'hall', 'designs', 'baked', 'hall.glb'));
-    await expect(
-      build('hall', 'designs/baked', { ...folders, from: 'hall/designs/baked' }),
-    ).rejects.toThrow(/hall\/designs\/baked\/light\.webp is there already/);
+    await rm(join(folder, 'models', 'hall', 'v2', 'hall.glb'));
+    await expect(build('hall', 'v2', sources('baked'))).rejects.toThrow(
+      /hall\/v2\/light\.webp is there already/,
+    );
   });
 
   it('names the picture of light when Blender has not baked it', async () => {
-    await mkdir(source('..', 'unbaked'), { recursive: true });
-    await io.write(source('..', 'unbaked', 'export.glb'), original);
+    await mkdir(join(folder, 'unbaked', 'hall'), { recursive: true });
+    await io.write(join(folder, 'unbaked', 'hall', 'export.glb'), original);
 
-    await expect(
-      build('hall', 'designs/unbaked', { ...folders, from: 'hall/designs/unbaked' }),
-    ).rejects.toThrow(/unbaked[\\/]light\.png is missing.*bake\.py/s);
+    await expect(build('hall', 'v3', sources('unbaked'))).rejects.toThrow(
+      /unbaked[\\/]hall[\\/]light\.png is missing.*bake\.py/s,
+    );
   });
 });
 

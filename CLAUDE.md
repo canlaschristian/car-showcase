@@ -48,15 +48,13 @@ GitHub runs all of them on every push. Look at the result each time (`gh run lis
 
 - **The look:** milestone 3 built a hall after the reference video, and the tag `m3` keeps it. From milestone 4 on, the hall is a design of its own, picked from generated halls, and copies nothing of the video's hall.
 - **Blender 5.2** is not on the PATH. In PowerShell, `$blender = 'C:\Program Files\Blender Foundation\Blender 5.2\blender.exe'` lets you call it as `& $blender`.
-- **The hall** is made by programs, never by hand. `hall.py` builds it from numbers into a Blender file, `export.py` saves that as `export.glb` in the same folder, and `build-car.mjs` compresses it into `web/public/models/hall/<version>/`. From the repository's folder:
+- **The hall** is made by programs, never by hand. `assets/blender/hall.json` describes it in numbers. `hall.py` builds it into a Blender file, `bake.py` bakes the light of its lamps into a picture, `export.py` saves the hall as `export.glb` in the same folder, and `build-car.mjs` compresses both into `web/public/models/hall/<version>/`. One command does all four, in about 5 minutes, with Blender from its usual place or from `$env:BLENDER`. From the repository's folder:
 
   ```powershell
-  & $blender --background --python-exit-code 1 --python assets/blender/hall.py -- assets/source/hall/work.blend
-  & $blender --background assets/source/hall/work.blend --python-exit-code 1 --python assets/blender/export.py
-  node assets/pipeline/build-car.mjs hall v2
+  node assets/pipeline/build-hall.mjs v3
   ```
 
-  `build-car.mjs` never writes over a file (rule 5): a changed hall gets a new version, and `HALL_FILE` in `web/src/showroom/three-showroom.ts` names the one that the page loads. `--replace` is only for a version that was never online. `& $blender --background --python-exit-code 1 --python assets/blender/test_hall.py` checks that running `hall.py` twice gives the same hall. It runs only here, because GitHub has no Blender.
+  It never writes over a file (rule 5): a changed hall gets a new version, and `HALL_FILE` in `web/src/showroom/three-showroom.ts` names the one that the page loads. `--replace` is only for a version that was never online. `& $blender --background --python-exit-code 1 --python assets/blender/test_hall.py` checks that running `hall.py` twice gives the same hall. It runs only here, because GitHub has no Blender.
 - **The engine finds the parts by name**, as section 3.3 of the plan lists them. For the hall that happens in `web/src/showroom/stage/hall.ts`. What the engine cannot find or load becomes a `problem` event, and `window.__showroom` lists it.
 - **The stand-in car** comes from Khronos (`CarConcept.glb`). `node assets/pipeline/rename-stand-in.mjs` gives its parts this project's names, and `node assets/pipeline/build-car.mjs stand-in v1` made its three files. Only the Porsche is published, and it shows the stand-in until its own model is ready. The other four cars are unpublished.
 - **The engine and the page:** the engine is in `web/src/showroom/`, the Angular page in `web/src/app/`, and `contract.ts` is the only file they share. The engine's canvas lies behind every page. Tests read the engine through `window.__showroom`, which can only be read, and `e2e/showroom.ts` has helpers for that.
