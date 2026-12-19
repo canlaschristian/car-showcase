@@ -24,7 +24,7 @@ dotnet run --project api/src/Showroom.Api
 npm start --prefix web
 ```
 
-The first one creates or updates the database `Longhall`, makes its rows equal to the seed files and ends. The API then runs on <http://localhost:5080> and describes itself at `/api/docs`. The page runs on <http://localhost:4200> and forwards `/api` to the API. It starts with the list of cars, `/cars/<slug>/configure` is the page of one car, and `/hall` is the hall. `/hall?perf` adds a panel with the time of a frame, a switch between High and Low, and buttons for the views of the car.
+The first one creates or updates the database `Longhall`, makes its rows equal to the seed files and ends. The API then runs on <http://localhost:5080> and describes itself at `/api/docs`. The page runs on <http://localhost:4200> and forwards `/api` to the API. It starts with the list of cars, `/cars/<slug>/configure` is the page of one car, and `/hall` is the hall. `/hall?perf` adds a panel with the time of a frame, a switch between High and Low, buttons for the views of the car, and *Hall* and *Outside*, which take the camera to the doorway and to the street.
 
 Some files are made by a program. Make them again after such a change:
 
@@ -46,19 +46,21 @@ GitHub runs all of them on every push. Look at the result each time (`gh run lis
 
 ## The hall and the models
 
-- **The look:** milestone 3 built a hall after the reference video, and the tag `m3` keeps it. From milestone 4 on, the hall is a design of its own, picked from generated halls, and copies nothing of the video's hall.
+- **The look:** milestone 3 built a hall after the reference video, and the tag `m3` keeps it. Since milestone 4 the hall is a design of its own that copies nothing of the video's hall: an old brick workshop at blue hour, with steel frames and a floor that mirrors nothing. [The brief](docs/hall-brief.md) says how it was chosen, and [ADR 12](docs/adr/0012-factory-hall-in-baked-light-on-a-matte-floor.md) how its light works.
 - **Blender 5.2** is not on the PATH. In PowerShell, `$blender = 'C:\Program Files\Blender Foundation\Blender 5.2\blender.exe'` lets you call it as `& $blender`.
-- **The hall** is made by programs, never by hand. `assets/blender/hall.json` describes it in numbers. `hall.py` builds it into a Blender file, `bake.py` bakes the light of its lamps into a picture, `export.py` saves the hall as `export.glb` in the same folder, and `build-car.mjs` compresses both into `web/public/models/hall/<version>/`. One command does all four, in about 5 minutes, with Blender from its usual place or from `$env:BLENDER`. From the repository's folder:
+- **The hall** is made by programs, never by hand. `assets/blender/hall.json` describes it in numbers. `hall.py` builds it into a Blender file, `bake.py` bakes the light of its 78 lamps into a picture, `export.py` saves the hall as `export.glb` in the same folder, and `build-car.mjs` compresses both into `web/public/models/hall/<version>/`. `bake.py` saves nothing until its checks pass: its units, the light at 30 points against physics and against the design, the energy, that only lamps glow, and that the street sees the lamps that face it. One command does all four, in about 6 minutes, with Blender from its usual place or from `$env:BLENDER`. From the repository's folder:
 
   ```powershell
   node assets/pipeline/build-hall.mjs v3
   ```
 
   It never writes over a file (rule 5): a changed hall gets a new version, and `HALL_FILE` in `web/src/showroom/three-showroom.ts` names the one that the page loads. `--replace` is only for a version that was never online. `& $blender --background --python-exit-code 1 --python assets/blender/test_hall.py` checks that running `hall.py` twice gives the same hall. It runs only here, because GitHub has no Blender.
+- **Check the website against Blender:** `& $blender --background assets/source/hall/work.blend --python-exit-code 1 --python assets/blender/render_views.py` renders Blender's own pictures of the four camera points into `assets/source/hall/views/`, in about 20 seconds. Then, with the page running on port 4200, `node e2e/compare-views.mjs` takes the website's pictures of the doorway and the street on Low and fails when one of its areas is more than 10% brighter or darker than in Blender's. The steel is shown, but not counted.
+- **The light on a car** is a picture of the hall in its baked light, taken 1.6 m above the car's bay, with the bay's two spotlights as discs 45 cm wide. Steel, shades and glass mirror a picture of the whole hall instead, dimmed in the channels of the steel. The exposure follows the camera: 8 outside, 2 inside.
 - **The engine finds the parts by name**, as section 3.3 of the plan lists them. For the hall that happens in `web/src/showroom/stage/hall.ts`. What the engine cannot find or load becomes a `problem` event, and `window.__showroom` lists it.
 - **The stand-in car** comes from Khronos (`CarConcept.glb`). `node assets/pipeline/rename-stand-in.mjs` gives its parts this project's names, and `node assets/pipeline/build-car.mjs stand-in v1` made its three files. Only the Porsche is published, and it shows the stand-in until its own model is ready. The other four cars are unpublished.
 - **The engine and the page:** the engine is in `web/src/showroom/`, the Angular page in `web/src/app/`, and `contract.ts` is the only file they share. The engine's canvas lies behind every page. Tests read the engine through `window.__showroom`, which can only be read, and `e2e/showroom.ts` has helpers for that.
-- **Measure** on `/hall?perf`, where the graphics card draws: in Brave, or in Edge started by Playwright with `channel: 'msedge'` and `headless: false`. Playwright's headless Chromium draws without the graphics card, so its times say nothing. The desktop has a 180 Hz and a 60 Hz screen, and the time of a frame follows the screen that the window is on. Write the screen's Hz next to the numbers in `docs/performance.md`.
+- **Measure** on `/hall?perf`, where the graphics card draws: in Brave, or in Edge started by Playwright with `channel: 'msedge'` and `headless: false`. Playwright's headless Chromium draws without the graphics card, so its times say nothing. The time of a frame follows the screen that the window is on. Milestone 3 measured on a 180 Hz and a 60 Hz screen; in milestone 4 both places where the window was put ran at 179 Hz. Write the screen's Hz next to the numbers in `docs/performance.md`.
 - **The phone** is an iPhone 14 with Brave, which runs on Safari's engine. It draws 30 frames a second on both levels, while a page without 3D runs at 60 in the same browser. Milestone 10 finds out why. No laptop was at hand in milestone 3.
 
 ## Deploy it
