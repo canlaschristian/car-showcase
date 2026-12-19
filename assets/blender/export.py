@@ -19,6 +19,8 @@ bpy.ops.export_scene.gltf(
     export_yup=True,  # Blender's Z-up becomes the website's Y-up
     export_apply=True,  # with modifiers applied
     export_extras=True,  # custom properties, for example width_m of a wall
+    # Attributes whose names start with "_", such as the share of light around that reaches each face of the steel
+    export_attributes=True,
     export_image_format="AUTO",
     export_cameras=False,
     export_lights=False,

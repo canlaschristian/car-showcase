@@ -7,7 +7,7 @@
 // light Blender has baked (bake.py) names its picture of light in its scene, and bake.py has written that
 // picture as light.png next to the export.
 import { NodeIO } from '@gltf-transform/core';
-import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
+import { ALL_EXTENSIONS, EXTMeshGPUInstancing } from '@gltf-transform/extensions';
 import { meshopt, textureCompress } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
 import { existsSync } from 'node:fs';
@@ -75,6 +75,7 @@ export async function build(name, version, where = {}) {
     if (name === 'hall') {
       // Only compression. Removing what looks unused would delete the named points, which have no mesh.
       await doc.transform(
+        instanceFrames,
         textureCompress({
           encoder: sharp,
           targetFormat: 'webp',
@@ -118,6 +119,60 @@ export async function build(name, version, where = {}) {
     });
   }
   return made;
+}
+
+/** How many steel frames a hall has (docs/hall-brief.md), all alike. */
+const FRAMES = 7;
+
+/**
+ * Makes the steel frames of a hall one part that the graphics card draws once for each frame
+ * (EXT_mesh_gpu_instancing), so that the file holds their shape once. Blender exports them as FRAMES objects
+ * Hall_Frames_01… that share one shape, standing upright without turning. Anything else is refused, because the
+ * file would then hold the shape several times or lose a frame.
+ *
+ * @param {import('@gltf-transform/core').Document} doc
+ */
+export function instanceFrames(doc) {
+  const frames = doc
+    .getRoot()
+    .listNodes()
+    .filter((found) => /^Hall_Frames_\d\d$/.test(found.getName()))
+    .sort((a, b) => a.getName().localeCompare(b.getName()));
+  const shapes = new Set(frames.map((frame) => frame.getMesh()));
+  const scene = doc
+    .getRoot()
+    .listScenes()
+    .find((found) => found.listChildren().includes(frames[0]));
+  const upright = frames.every(
+    (frame) =>
+      frame.getRotation().every((value, k) => value === [0, 0, 0, 1][k]) &&
+      frame.getScale().every((value) => value === 1) &&
+      !frame.listChildren().length,
+  );
+  if (frames.length !== FRAMES || shapes.size !== 1 || shapes.has(null) || !scene || !upright) {
+    throw new Error(
+      `A hall needs ${FRAMES} frames Hall_Frames_01…07 that share one shape, stand in the scene itself and are ` +
+        `not turned. This one has ${frames.length} frames with ${shapes.size} shapes. Make the hall again ` +
+        'with hall.py.',
+    );
+  }
+  const places = doc
+    .createAccessor('Hall_Frames places')
+    .setType('VEC3')
+    .setArray(new Float32Array(frames.flatMap((frame) => frame.getTranslation())))
+    .setBuffer(doc.getRoot().listBuffers()[0]);
+  const copies = doc
+    .createExtension(EXTMeshGPUInstancing)
+    .setRequired(true)
+    .createInstancedMesh()
+    .setAttribute('TRANSLATION', places);
+  scene.addChild(
+    doc
+      .createNode('Hall_Frames')
+      .setMesh(frames[0].getMesh())
+      .setExtension('EXT_mesh_gpu_instancing', copies),
+  );
+  for (const frame of frames) frame.dispose();
 }
 
 /**

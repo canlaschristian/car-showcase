@@ -1,126 +1,123 @@
 {
-  "about": "E. White brick: light and calm, about 1930. White steel, a raised strip of windows along the middle of the roof, and long lamps in two lines.",
-  "height_m": 9.0,
-  "strip": { "width_m": 6.0, "raise_m": 3.0, "glass_from_m": 0.7, "glass_to_m": 2.5, "mullions_every_m": 1.7 },
+  "about": "E, rebuilt in round 3 of docs/hall-brief.md: a brick workshop of about 1930, now a showroom. White-limed brick between piers, a frame of dark steel every 10 m with a truss, a ceiling of limewashed boards, real lamps, and a street at blue hour.",
+  "white_point_k": 3500,
+  "exposure": { "inside": 2, "outside": 8, "from_y_m": -6, "to_y_m": 0 },
+  "boards_m": 9.34,
   "walls": {
     "texture": "whitewashed_brick",
     "colour": "whitewashed_brick_diff_2k.jpg",
     "arm": "whitewashed_brick_arm_2k.jpg",
-    "width_m": 2.0
+    "width_m": 2.0,
+    "albedo": 0.4,
+    "saturation": 0.5,
+    "piers": { "width_m": 0.74, "out_m": 0.115, "end_at_m": [-4.0, 4.0] },
+    "dado": { "colour": "#55625A", "roughness": 0.6, "height_m": 1.2 }
   },
-  "sills": { "colour": "#A29D93" },
+  "stone": { "colour": "#A29D93" },
   "floor": {
     "texture": "concrete_floor_worn_001",
     "colour": "concrete_floor_worn_001_diff_2k.jpg",
     "arm": "concrete_floor_worn_001_arm_2k.jpg",
     "width_m": 3.0,
-    "tint": 2.6
+    "albedo": 0.23
   },
   "ground": {
     "texture": "clean_asphalt",
     "colour": "clean_asphalt_diff_1k.jpg",
     "arm": "clean_asphalt_arm_1k.jpg",
     "width_m": 2.1,
-    "tint": 3,
+    "albedo": 0.08,
     "picture_px": 512
   },
-  "steel": { "colour": "#E2E0DA" },
-  "beams": { "depth_m": 0.6, "below_ceiling_m": 0.0 },
-  "ceiling": { "colour": "#D6D3CC" },
-  "windows": {
-    "kind": "straight",
-    "width_m": 2.2,
-    "bottom_m": 1.2,
-    "spring_m": 5.6,
-    "bars_across": 2,
-    "pane_m": 0.6
+  "neighbours": {
+    "texture": "brick_wall_001",
+    "colour": "brick_wall_001_diffuse_2k.jpg",
+    "arm": "brick_wall_001_arm_2k.jpg",
+    "width_m": 2.0,
+    "albedo": 0.14,
+    "picture_px": 256
   },
+  "boards": { "colour": "#CFC6B4", "board_m": 0.14, "count": 32, "joint_m": 0.004, "joint_shade": 0.5, "spread": 0.03 },
+  "steel": { "colour": "#383E42", "roughness": 0.4, "occlusion": { "web": 0.3, "inner": 0.6 } },
+  "frame": {
+    "column": { "axis_m": 7.71, "section_m": [0.3, 0.3, 0.011, 0.019, 0.027], "top_m": 7.28 },
+    "foot": { "from_m": 7.545, "to_m": 7.875, "along_m": 0.5, "thick_m": 0.03, "bolts_m": [0.2, 7.63, 7.79] },
+    "cap": { "from_m": 7.55, "to_m": 7.87, "along_m": 0.34, "thick_m": 0.02 },
+    "knee": { "from_m": 6.2, "reach_m": 1.5, "rivets": 8 },
+    "truss": {
+      "bottom_m": 7.3,
+      "top_m": 9.1,
+      "panels": 10,
+      "reach_m": 7.8,
+      "top_chord_m": [0.12, 0.012],
+      "bottom_chord_m": [0.1, 0.01],
+      "diagonals_m": [0.08, 0.008],
+      "verticals_m": [0.06, 0.006],
+      "gusset_m": 0.012
+    }
+  },
+  "roof": {
+    "purlin_m": [0.24, 0.106, 0.0087, 0.0131],
+    "bracing": { "radius_m": 0.012, "fields_m": [[3, 13], [53, 63]] }
+  },
+  "windows": { "width_m": 2.2, "bottom_m": 1.2, "spring_m": 6.6, "bars_across": 2, "pane_m": 0.6 },
+  "end_gate": { "width_m": 5.0, "height_m": 5.4, "back_m": 0.115, "lintel_m": [5.8, 0.4], "rivets": 10 },
+  "glass": { "colour": "#C9D3D6", "opacity": 0.12, "roughness": 0.05, "tilt_deg": 0.4 },
   "lamps": {
-    "kind": "lines",
-    "rows_m": [-3.6, 3.6],
-    "first_m": 2.0,
-    "length_m": 4.0,
-    "gap_m": 1.0,
-    "bottom_m": 8.3,
-    "watts": 350,
-    "light": "#FFF3E4",
-    "shade": "#EDEBE6",
-    "inside": "#FFFFFF",
-    "brightness": 2.2
+    "housing": { "colour": "#383E42", "roughness": 0.45 },
+    "enamel": { "colour": "#EDEBE6", "roughness": 0.45 },
+    "key": { "across_m": 1.542, "from_bay_m": 5, "lens_m": 6.95, "aim_up_m": 0.7, "cone_deg": 40, "blend": 0.5, "radius_m": 0.06, "watts": 3000, "kelvin": 3500 },
+    "pendant": { "at_m": [8, 18, 28, 38, 48, 58], "mouth_m": 6.6, "radius_m": 0.225, "watts": 112.5, "kelvin": 3000 },
+    "grazer": { "height_m": 4.5, "down_deg": 25, "toward_wall_deg": 12, "cone_deg": 40, "blend": 0.8, "radius_m": 0.03, "watts": 110, "kelvin": 3000 },
+    "uplight": { "at_m": 3.86, "height_m": 7.45, "up_deg": 27, "cone_deg": 50, "blend": 1.0, "radius_m": 0.04, "watts": 150, "kelvin": 3000 },
+    "washer": { "at_m": 3.08, "height_m": 7.05, "aim_m": [1.2, 68, 2.5], "cone_deg": 50, "blend": 0.8, "radius_m": 0.075, "watts": 600, "kelvin": 3000 },
+    "light_wall": { "watts": 130 }
   },
-  "glass": { "colour": "#C9D3D6", "opacity": 0.12, "roughness": 0.05 },
   "front": {
     "width_m": 17.5,
-    "height_m": 10.5,
     "depth_m": 0.6,
-    "band_m": 9.4,
-    "piers": {
-      "at_m": [-8.4, -4.5, 4.5, 8.4],
-      "width_m": 0.7,
-      "out_m": 0.22
-    },
+    "wall_top_m": 11.6,
+    "piers": { "corner_m": [8.2, 1.1], "inner_m": [4.55, 0.9], "out_m": 0.45, "top_m": 12.0, "cap_m": 0.15 },
     "plinth": { "height_m": 0.9, "out_m": 0.07 },
-    "cornice": {
-      "courses": [
-        [0.2, 0.28],
-        [0.35, 0.36]
-      ]
-    },
-    "door": {
-      "width_m": 8,
-      "height_m": 4.8,
-      "leaves": 4,
-      "rails": 2,
-      "lintel_m": 0.45
-    },
+    "gate": { "width_m": 8.0, "height_m": 4.8, "leaves": 4, "rails": 2 },
+    "girders": { "height_m": 0.55, "out_m": 0.04, "flange_m": 0.06, "stiffeners_every_m": 1.0, "rivets_every_m": 0.3 },
     "windows": [
-      {
-        "at_m": [-6.45, 6.45],
-        "width_m": 2,
-        "bottom_m": 1.4,
-        "spring_m": 7.4,
-        "bars_across": 2,
-        "pane_m": 0.6,
-        "sill_m": 0.12,
-        "lintel_m": 0.3
-      },
-      {
-        "at_m": [0],
-        "width_m": 7.6,
-        "bottom_m": 5.25,
-        "spring_m": 8.45,
-        "bars_across": 5,
-        "pane_m": 0.8,
-        "lintel_m": 0.3
-      }
+      { "at_m": [0], "width_m": 7.6, "bottom_m": 5.45, "spring_m": 8.45, "bars_across": 5, "pane_m": 0.8 },
+      { "at_m": [-6.35, 6.35], "width_m": 2.0, "bottom_m": 1.4, "spring_m": 7.4, "bars_across": 2, "pane_m": 0.6, "sill_m": 0.12, "lintel_m": 0.3 }
     ],
-    "lamps": [
-      {
-        "kind": "uplight",
-        "at_m": [-8.4, -4.5, 4.5, 8.4],
-        "out_m": 0.55,
-        "aim": [0, 0.2, 1],
-        "cone_deg": 40,
-        "watts": 300,
-        "light": "#FFE2C2",
-        "brightness": 2
-      },
-      {
-        "kind": "flood",
-        "at_m": [-13, 13],
-        "out_m": 9,
-        "across_m": 1,
-        "cone_deg": 50,
-        "blend": 0.8,
-        "watts": 4000,
-        "light": "#FFE9D0",
-        "brightness": 2
-      }
+    "string_course_m": [8.75, 0.2, 0.08],
+    "cornice": { "at_m": 10.5, "courses_m": [[0.2, 0.2], [0.35, 0.3]] },
+    "coping_m": [0.1, 0.05],
+    "sign_m": [9.65, 7.0, 1.0],
+    "lamps": {
+      "pier": { "before_m": 0.8, "height_m": 0.15, "aim_up_m": 5.0, "cone_deg": 40, "blend": 0.6, "radius_m": 0.03, "watts": 70, "kelvin": 2700 },
+      "flood": { "at_m": [10.3, -9.0], "stand_m": 0.6, "aim_m": [4.1, -0.6, 5.5], "cone_deg": 50, "blend": 0.8, "radius_m": 0.1, "watts": 1800, "kelvin": 3000 },
+      "lantern": { "at_m": [8.5, -13.3], "post_m": 4.25, "head_m": [0.4, 0.5], "side_watts": 1.5, "bottom_watts": 2.0, "kelvin": 2700 }
+    }
+  },
+  "street": { "forecourt_m": [11, -14], "pavement_m": -17, "curb_m": [0.3, 0.12], "road_m": -25.8, "far_pavement_m": -32, "flag_m": 1.5, "concrete_shade": 0.7, "near_m": [16, 12] },
+  "surroundings": {
+    "fire_wall": { "x_m": [-11.5, -11], "y_m": [-1.05, 40], "height_m": 10 },
+    "yard_wall": { "x_m": [11, 11.23], "y_m": [-14, -1.05], "height_m": 2.4, "pier_m": [0.5, 2.7] },
+    "workshop": {
+      "x_m": [14, 28],
+      "y_m": [10, 35],
+      "height_m": 5,
+      "windows": { "at_m": [16, 20], "size_m": [1.6, 1.2], "sill_m": 3.2, "watts": 0.42, "kelvin": 2700 }
+    },
+    "chimney": { "at_m": [-29, 40], "plinth_m": [3.6, 2], "height_m": 32, "radius_m": [1.5, 0.9], "sides": 12 }
+  },
+  "trees": {
+    "about": "Shown as dark as physics has them: albedo 0.08 under about 4 lux, so 8 x 0.08 x 4 / 2,146 = 0.0012.",
+    "shown": 0.0012,
+    "limes": [
+      { "at_m": [12.6, 7.0], "height_m": 9.5, "crown_m": [2.3, 4.6] },
+      { "at_m": [15.2, 3.7], "height_m": 10.5, "crown_m": [2.6, 4.8] },
+      { "at_m": [15.9, -2.2], "height_m": 9.0, "crown_m": [2.2, 4.4] }
     ]
   },
-  "moon": { "strength": 0.5, "colour": "#AFC6FF", "elevation_deg": 32, "from_deg": 200 },
   "sky": {
-    "light": "#0C1424",
+    "about": "Shown values: what a visitor sees after the exposure outside. hall.py divides them by it.",
     "colours": [
       [-6, "#0A0F18"],
       [0, "#22314C"],
@@ -128,7 +125,17 @@
       [16, "#121D33"],
       [35, "#0B1324"],
       [90, "#060A14"]
-    ]
+    ],
+    "skyline": { "radius_m": 115, "height_m": [8, 24], "colour": "#0C111C", "windows": 80, "glow": [0.03, 0.09], "kelvin": [2700, 4000] }
   },
-  "outside": { "before_doors_m": 30, "above_ground_m": 1.7, "upwards_deg": 8 }
+  "outside": { "before_doors_m": 30, "above_ground_m": 1.7, "upwards_deg": 8 },
+  "probes": { "hall_m": [0, 34, 2.0], "outside_m": [0, -6, 2.5] },
+  "budget": {
+    "about": "Section 3.6 of PLAN.md and docs/hall-brief.md. Triangles as drawn; per part as the file stores them. Bytes: hall.glb and its light as measured, rounded up to the next 0.1 MB, never above 1.5 MB.",
+    "bytes": 700000,
+    "triangles": 20000,
+    "draw_calls": 30,
+    "parts": { "Hall_Frames": 1400, "Hall_Steelwork": 2800, "Hall_Lamps": 1900, "Sky": 800 },
+    "rest": 3300
+  }
 }

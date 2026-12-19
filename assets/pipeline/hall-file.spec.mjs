@@ -1,7 +1,8 @@
-// The hall of the website, as build-hall.mjs makes it from assets/blender/hall.json: a factory whose light Blender
-// baked (docs/hall-brief.md). It must hold what the engine looks for (section 3.3 of PLAN.md), bring its picture of
-// light and its photos, take its colours from its design file and stay inside the budget. A released file never
-// changes: a changed hall is a new version, and this file then checks that one.
+// The hall of the website, as build-hall.mjs makes it from assets/blender/hall.json: a brick workshop of about
+// 1930 at blue hour, whose light Blender baked (docs/hall-brief.md). It must hold what the engine looks for
+// (section 3.3 of PLAN.md), bring its picture of light and its photos, take its colours from its design file and
+// stay inside the budget. A released file never changes: a changed hall is a new version, and this file then checks
+// that one.
 import { Accessor, getBounds, NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptDecoder } from 'meshoptimizer';
@@ -30,8 +31,88 @@ const linear = (colour) =>
 /** The lens of the hall: 38° from the top of the picture to the bottom. */
 const HALF_LENS = (19 * Math.PI) / 180;
 
-/** The parts whose light bake.py bakes. Steel, shades, glass, doors, lamps and the crane are lit on the website. */
-const BAKED = ['Floor', 'Ground', 'Ground_Far', 'Hall_Ceiling', 'Hall_Outside', 'Hall_Shell'];
+/** The parts whose light bake.py bakes. Steel, shades, glass, doors, trees and lamps are lit on the website. */
+const BAKED = [
+  'Floor',
+  'Ground',
+  'Ground_Far',
+  'Hall_Ceiling',
+  'Hall_Outside',
+  'Hall_Shell',
+  'Neighbours',
+];
+
+/** How bright a colour stored without the brightening of a screen looks (Rec. 709). */
+const luminance = ([red, green, blue]) => 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+
+/**
+ * The colour of a lamp's light at a colour temperature, against the white of 3500 K, with its largest part 1: the
+ * values that hall.py's kelvin_colour gives, from the curve of Kang et al. (2002).
+ */
+const KELVIN = { 2700: [1, 0.731, 0.386], 3000: [1, 0.838, 0.596], 3500: [1, 1, 1] };
+
+/** The corners of a part's triangles where they stand, in metres: the compression keeps them as small numbers. */
+const trianglesOf = (part) => {
+  const matrix = part.getWorldMatrix();
+  return part
+    .getMesh()
+    .listPrimitives()
+    .flatMap((primitive) => {
+      const position = primitive.getAttribute('POSITION');
+      const indices = primitive.getIndices();
+      const corner = (index) => {
+        const [x, y, z] = position.getElement(indices.getScalar(index), []);
+        return [0, 1, 2].map(
+          (k) => matrix[k] * x + matrix[4 + k] * y + matrix[8 + k] * z + matrix[12 + k],
+        );
+      };
+      return Array.from({ length: indices.getCount() / 3 }, (_, k) =>
+        [0, 1, 2].map((j) => corner(3 * k + j)),
+      );
+    });
+};
+/**
+ * The triangles of every copy of a part that the graphics card draws several times (EXT_mesh_gpu_instancing),
+ * copy by copy, in metres. The compression gives each copy the scale and the middle of the shape.
+ */
+const copiesOf = (part) => {
+  const instancing = part.getExtension('EXT_mesh_gpu_instancing');
+  const [translation, scale] = ['TRANSLATION', 'SCALE'].map((name) =>
+    instancing.getAttribute(name),
+  );
+  // A copy is moved and scaled, never turned, and the part itself stands where the hall begins.
+  expect(instancing.getAttribute('ROTATION')).toBeNull();
+  expect(part.getWorldMatrix()).toEqual([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+  const shape = trianglesOf(part);
+  return Array.from({ length: translation.getCount() }, (_, index) => {
+    const moved = translation.getElement(index, []);
+    const scaled = scale ? scale.getElement(index, []) : [1, 1, 1];
+    return shape.map((triangle) =>
+      triangle.map((corner) => corner.map((value, k) => moved[k] + scaled[k] * value)),
+    );
+  });
+};
+const minus = (a, b) => a.map((value, k) => value - b[k]);
+const cross = ([a, b, c], [d, e, f]) => [b * f - c * e, c * d - a * f, a * e - b * d];
+const length = (vector) => Math.hypot(...vector);
+const areaOf = (triangles) =>
+  triangles.reduce((sum, [a, b, c]) => sum + length(cross(minus(b, a), minus(c, a))) / 2, 0);
+
+/** The mean colour of a picture of the file, without the brightening of a screen. */
+const meanColour = async (texture) => {
+  const { data, info } = await sharp(texture.getImage())
+    .removeAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  const sums = [0, 0, 0];
+  for (let index = 0; index < data.length; index += info.channels) {
+    for (let k = 0; k < 3; k++) {
+      const value = data[index + k] / 255;
+      sums[k] += value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+    }
+  }
+  return sums.map((sum) => sum / (data.length / info.channels));
+};
 
 /** How many pixels bake.py repeats the edge of each piece of the picture of light outward. */
 const EDGE = Number(
@@ -121,15 +202,27 @@ describe('the hall', () => {
 
   it('has every part that the engine looks for in a factory, each once, and none of the hall after the video', () => {
     const found = names(hall);
-    const parts = ['Hall_Shell', 'Hall_Ceiling', 'Hall_Outside', 'Ground', 'Floor', 'Light_01'];
+    const parts = [
+      ...BAKED,
+      'Hall_Frames',
+      'Hall_Steelwork',
+      'Hall_Lamps',
+      'Hall_Windows',
+      'Trees',
+      'Sky',
+      'Light_01',
+    ];
     const points = ['Cam_Outside', 'Cam_Doors', 'Cam_Hall_Start', 'Cam_Hall_End'];
 
     for (const part of [
       ...parts,
-      'Door_01',
+      ...numbered('Door', 4),
       ...numbered('Bay', 5),
       ...numbered('Wall_Bay', 5),
       ...points,
+      'Probe_Hall',
+      'Probe_Outside',
+      'Sign_Front',
     ]) {
       expect(found).toContain(part);
     }
@@ -145,7 +238,8 @@ describe('the hall', () => {
 
     expect(floor.min[0]).toBeCloseTo(-8, 2);
     expect(floor.max[0]).toBeCloseTo(8, 2);
-    expect(getBounds(node(hall, 'Hall_Shell')).min[2]).toBeCloseTo(-68, 2);
+    // The old gate of the end wall is bricked up half a brick behind the wall's face.
+    expect(getBounds(node(hall, 'Hall_Shell')).min[2]).toBeCloseTo(-68 - design.end_gate.back_m, 2);
     expect(getBounds(node(hall, 'Hall_Ceiling')).min[1]).toBeGreaterThanOrEqual(6.5);
   });
 
@@ -159,11 +253,13 @@ describe('the hall', () => {
     expect(max[2]).toBeGreaterThan(0);
   });
 
-  it('takes the colours of its ceiling, steel and sills from its design file, and shows photos on the rest', () => {
+  it('takes the colours of its steel, paint, stone and lamps from its design file, and shows photos on the rest', () => {
     for (const [named, colour] of [
-      ['Hall_Ceiling', design.ceiling.colour],
       ['Hall_Steel', design.steel.colour],
-      ['Hall_Sill', design.sills.colour],
+      ['Hall_Dado', design.walls.dado.colour],
+      ['Hall_Stone', design.stone.colour],
+      ['Hall_Housing', design.lamps.housing.colour],
+      ['Hall_Enamel', design.lamps.enamel.colour],
     ]) {
       material(named)
         .getBaseColorFactor()
@@ -172,9 +268,61 @@ describe('the hall', () => {
           expect(value, `${named}, channel ${channel}`).toBeCloseTo(linear(colour)[channel], 3),
         );
     }
-    for (const named of ['Hall_Brick', 'Hall_Floor', 'Hall_Ground']) {
+    for (const named of [
+      'Hall_Brick',
+      'Hall_Floor',
+      'Hall_Forecourt',
+      'Hall_Ground',
+      'Hall_Neighbours',
+      'Hall_Boards',
+    ]) {
       expect(material(named).getBaseColorTexture(), named).not.toBeNull();
     }
+    // The forecourt is the floor's concrete, older and darker.
+    const forecourt = material('Hall_Forecourt');
+    expect(forecourt.getBaseColorTexture()).toBe(material('Hall_Floor').getBaseColorTexture());
+    expect(forecourt.getBaseColorFactor()[0]).toBeCloseTo(design.street.concrete_shade, 3);
+  });
+
+  it('makes each photo as bright as the albedo of its design, and the boards of the ceiling their colour', async () => {
+    for (const [named, surface] of [
+      ['Hall_Brick', design.walls],
+      ['Hall_Floor', design.floor],
+      ['Hall_Ground', design.ground],
+      ['Hall_Neighbours', design.neighbours],
+    ]) {
+      const albedo = luminance(await meanColour(material(named).getBaseColorTexture()));
+      expect(Math.abs(albedo / surface.albedo - 1), named).toBeLessThan(0.05);
+    }
+    const boards = await meanColour(material('Hall_Boards').getBaseColorTexture());
+    boards.forEach((value, channel) =>
+      expect(value, `boards, channel ${channel}`).toBeCloseTo(
+        linear(design.boards.colour)[channel],
+        2,
+      ),
+    );
+  });
+
+  it('stands its seven steel frames every 10 m, as one shape that the graphics card draws seven times', () => {
+    const frames = node(hall, 'Hall_Frames');
+    const copies = copiesOf(frames);
+    // Where each frame stands: the middle of the plates under its feet, on the floor.
+    const stands = copies.map((triangles) => {
+      const feet = triangles.flat().filter(([, y]) => y < 0.01);
+      const middle = (axis) =>
+        (Math.min(...feet.map((p) => p[axis])) + Math.max(...feet.map((p) => p[axis]))) / 2;
+      return [middle(0), Math.min(...feet.map(([, y]) => y)), middle(2)].map(
+        (value) => Math.round(value * 1000) / 1000 + 0,
+      );
+    });
+
+    expect(stands).toEqual(Array.from({ length: 7 }, (_, index) => [0, 0, -(3 + 10 * index)]));
+    expect(names(hall).filter((found) => found.startsWith('Hall_Frames_'))).toEqual([]);
+    // No column reaches into the pier behind it, whose face stands 0.115 m out of the wall at 8 m.
+    const reach = Math.max(...copies.flat(2).map(([x]) => Math.abs(x)));
+    expect(reach).toBeLessThanOrEqual(7.875 + 1e-3);
+    // Its steel knows how much of the light around reaches each face.
+    expect(frames.getMesh().listPrimitives()[0].getAttribute('_OCCLUSION')).not.toBeNull();
   });
 
   it('names its picture of light, which lies next to it: a WebP of 2048 by 2048 pixels', async () => {
@@ -258,9 +406,57 @@ describe('the hall', () => {
       return (min[2] + max[2]) / 2;
     });
 
-    expect(lamps()).toEqual(numbered('Light', lamps().length));
+    expect(lamps()).toEqual(numbered('Light', 44));
     middles.slice(1).forEach((middle, index) => expect(middle).toBeLessThanOrEqual(middles[index]));
     for (const lamp of lamps()) expect(node(hall, lamp).getExtras().brightness).toBeGreaterThan(0);
+  });
+
+  it('makes each lamp glow as its watts, colour and shape say, as physics has it', () => {
+    const kelvin = {
+      key: design.lamps.key.kelvin,
+      pendant: design.lamps.pendant.kelvin,
+      grazer: design.lamps.grazer.kelvin,
+      flood: design.front.lamps.flood.kelvin,
+      lantern: design.front.lamps.lantern.kelvin,
+      window: design.surroundings.workshop.windows.kelvin,
+    };
+    for (const lamp of lamps()) {
+      const {
+        watts,
+        colour,
+        brightness,
+        kind,
+        shape,
+        size_m: size,
+        axis,
+      } = node(hall, lamp).getExtras();
+      const triangles = trianglesOf(node(hall, lamp));
+      const area = areaOf(triangles);
+      // A spot of Blender shines as much light into each direction of its beam as a bulb of its watts does into
+      // every direction: watts / 4π for each steradian, which its lens spreads over its area. A diffuser, such as
+      // opal glass, sends its watts into half of space, less and less towards its edge: watts / (π × area).
+      const flux = brightness * area * (shape === 'lens' ? 4 * Math.PI : Math.PI);
+      expect(Math.abs(flux / watts - 1), `${lamp}, ${kind}`).toBeLessThan(0.02);
+      // Its colour is as bright as white light of its watts, and has the hue of its colour temperature.
+      expect(luminance(colour), lamp).toBeCloseTo(1, 3);
+      const largest = Math.max(...colour);
+      colour.forEach((value, channel) =>
+        expect(value / largest, `${lamp}, channel ${channel}`).toBeCloseTo(
+          KELVIN[kelvin[kind]][channel],
+          2,
+        ),
+      );
+      // It faces where its glow faces, and is as big.
+      const [a, b, c] = triangles[0];
+      const normal = cross(minus(b, a), minus(c, a));
+      expect(length(axis), lamp).toBeCloseTo(1, 5);
+      const cosine = normal.reduce((sum, value, k) => sum + value * axis[k], 0) / length(normal);
+      expect(cosine, lamp).toBeGreaterThan(Math.cos(Math.PI / 180));
+      const corners = triangles.flat();
+      const widest = Math.max(...corners.flatMap((p) => corners.map((q) => length(minus(p, q)))));
+      const wanted = shape === 'lens' || kind === 'pendant' ? size : Math.hypot(...size);
+      expect(widest, lamp).toBeCloseTo(wanted, 3);
+    }
   });
 
   it('marks five bays on the floor, right and left in turn, where a car stands with its nose to the doors', () => {
@@ -303,7 +499,7 @@ describe('the hall', () => {
     expect(Math.atan(front[0] / away)).toBeLessThan(Math.atan((Math.tan(HALF_LENS) * 16) / 9));
   });
 
-  it('shows a night sky on which no light falls, in the colours of its design', () => {
+  it('shows a sky at blue hour on which no light falls, in the colours of its design', () => {
     expect(names(hall)).toContain('Sky');
     const sky = node(hall, 'Sky');
     const [primitive] = sky.getMesh().listPrimitives();
@@ -358,11 +554,13 @@ describe('the hall', () => {
     const stops = design.sky.colours.map(([elevation, colour]) => [elevation, linear(colour)]);
     corners.forEach((corner, index) => {
       const flat = Math.hypot(corner[0] - middle[0], corner[2] - middle[1]);
+      // The far town stands in front of the dome, nearer than 120 m, in colours of its own.
+      if (flat < 120) return;
       const elevation = (Math.atan2(corner[1], flat) * 180) / Math.PI;
       const above = stops.findIndex(([at]) => at >= elevation);
       const [low, high] = above <= 0 ? [stops[0], stops[0]] : [stops[above - 1], stops[above]];
       const share = high[0] === low[0] ? 0 : (elevation - low[0]) / (high[0] - low[0]);
-      const shown = colours.getElement(index, []);
+      const shown = colours.getElement(index, []).map((value) => value * design.exposure.outside);
       for (let channel = 0; channel < 3; channel++) {
         const wanted = low[1][channel] + (high[1][channel] - low[1][channel]) * share;
         expect(shown[channel], `corner ${index} at ${elevation.toFixed(1)}°`).toBeCloseTo(
@@ -376,6 +574,61 @@ describe('the hall', () => {
         expect(Math.hypot(x - middle[0], z - middle[1]), `ground at ${x}, ${z}`).toBeLessThan(
           reach,
         );
+      }
+    }
+  });
+
+  it('shows dark trees before the sky, as physics has them, apart from each other as seen from the street', () => {
+    const [primitive] = node(hall, 'Trees').getMesh().listPrimitives();
+    const look = primitive.getMaterial();
+    const shown = luminance(look.getBaseColorFactor()) * design.exposure.outside;
+    // The sky 10° above the horizon, between the stops of its design.
+    const stops = design.sky.colours;
+    const above = stops.findIndex(([at]) => at >= 10);
+    const [[low, lowColour], [high, highColour]] = [stops[above - 1], stops[above]];
+    const sky = linear(lowColour).map(
+      (value, k) => value + (linear(highColour)[k] - value) * ((10 - low) / (high - low)),
+    );
+
+    expect(look.getExtension('KHR_materials_unlit')).not.toBeNull();
+    expect(look.getAlphaMode()).toBe('MASK');
+    expect(shown).toBeCloseTo(design.trees.shown, 5);
+    expect(shown).toBeLessThan(luminance(sky) / 2);
+    const eye = node(hall, 'Cam_Outside').getTranslation();
+    const bearings = design.trees.limes
+      // A place of the design (x, y) lies at (x, z = -y) in the file, before a camera that looks along -z.
+      .map(({ at_m: [x, y] }) => (Math.atan2(x - eye[0], eye[2] + y) * 180) / Math.PI)
+      .sort((a, b) => a - b);
+    bearings
+      .slice(1)
+      .forEach((bearing, index) =>
+        expect(Math.abs(bearing - bearings[index])).toBeGreaterThanOrEqual(3),
+      );
+  });
+
+  it('says how far the camera may open up outside and inside, and boxes its two pictures of the light around', () => {
+    const { exposure } = baked();
+
+    expect(exposure).toEqual(design.exposure);
+    expect(exposure.to_y_m).toBe(0);
+    for (const probe of ['Probe_Hall', 'Probe_Outside']) {
+      const { box_min: low, box_max: high } = node(hall, probe).getExtras();
+      node(hall, probe)
+        .getTranslation()
+        .forEach((value, k) => {
+          expect(value, `${probe}, axis ${k}`).toBeGreaterThan(low[k]);
+          expect(value, `${probe}, axis ${k}`).toBeLessThan(high[k]);
+        });
+    }
+  });
+
+  it('gives coordinates for pictures only to parts that show a picture or have baked light', () => {
+    for (const found of hall.getRoot().listNodes()) {
+      for (const primitive of found.getMesh()?.listPrimitives() ?? []) {
+        if (primitive.getAttribute('TEXCOORD_0')) {
+          const pictured = primitive.getMaterial()?.getBaseColorTexture();
+          expect(pictured || primitive.getAttribute('TEXCOORD_1'), found.getName()).toBeTruthy();
+        }
       }
     }
   });
@@ -396,6 +649,7 @@ describe('the hall', () => {
       ['walls', 'Hall_Brick'],
       ['floor', 'Hall_Floor'],
       ['ground', 'Hall_Ground'],
+      ['neighbours', 'Hall_Neighbours'],
     ]) {
       const asked = design[surface].picture_px;
       if (asked) {
@@ -417,12 +671,30 @@ describe('the hall', () => {
     ).toContain('EXT_meshopt_compression');
   });
 
-  it('stays inside its budget: 20,000 triangles, 30 draw calls and 0.7 MB for both files', () => {
+  it('stays inside its budget: 20,000 triangles as drawn, 30 draw calls, each part its share, and its bytes', () => {
     const light = fileURLToPath(new URL(baked().light_map, folder));
+    const { budget } = design;
+    const stored = (found) =>
+      found
+        .getMesh()
+        .listPrimitives()
+        .reduce((sum, primitive) => sum + primitive.getIndices().getCount() / 3, 0);
+    const parts = hall
+      .getRoot()
+      .listNodes()
+      .filter((found) => found.getMesh());
 
-    expect(countTriangles(hall)).toBeLessThanOrEqual(20_000);
+    expect(countTriangles(hall)).toBeLessThanOrEqual(budget.triangles);
     // The engine draws all lamps as one mesh, so together they cost one draw call.
-    expect(drawCalls(hall) - lamps().length + 1).toBeLessThanOrEqual(30);
-    expect(statSync(file).size + statSync(light).size).toBeLessThanOrEqual(700_000);
+    expect(drawCalls(hall) - lamps().length + 1).toBeLessThanOrEqual(budget.draw_calls);
+    for (const [named, limit] of Object.entries(budget.parts)) {
+      expect(stored(node(hall, named)), named).toBeLessThanOrEqual(limit);
+    }
+    const rest = parts
+      .filter((found) => !(found.getName() in budget.parts))
+      .reduce((sum, found) => sum + stored(found), 0);
+    expect(rest, 'the other parts').toBeLessThanOrEqual(budget.rest);
+    expect(budget.bytes).toBeLessThanOrEqual(1_500_000);
+    expect(statSync(file).size + statSync(light).size).toBeLessThanOrEqual(budget.bytes);
   });
 });

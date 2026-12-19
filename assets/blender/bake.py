@@ -32,11 +32,12 @@ GAP = 0.004  # the space around each piece of the picture, as a share of its sid
 # an earlier part. So it must end before the next piece, also along a diagonal, where it reaches the square root of
 # 2 times as far. hall-file.spec.mjs checks that in the hall of the website.
 EDGE = 8
+FILLED = 0.3  # the least share of the picture that the faces must cover; a good packing covers about two thirds
 KEEP = 99.95  # how many percent of the pixels keep their light unclipped
 GLOW = 0.9  # a surface brighter than this would glow on the website, where only lamps should
 # How many pixels a part gets for each metre, compared with the others: more for the floor, where the cars stand
 # and every shadow shows, and fewer for what is high, dark or far away.
-DENSITY = {"Floor": 1.4, "Hall_Ceiling": 0.5, "Ground": 0.5, "Ground_Far": 0.08}
+DENSITY = {"Floor": 1.4, "Hall_Shell": 1.0, "Hall_Outside": 1.0, "Hall_Ceiling": 0.5, "Ground": 0.5, "Neighbours": 0.15, "Ground_Far": 0.08}
 PICTURE = "light.webp"  # the name of the picture on the website. build-car.mjs makes it from light.png.
 
 
@@ -60,8 +61,10 @@ def unwrap(parts):
         part.data.uv_layers.active = part.data.uv_layers["Light"]
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.mesh.select_all(action="SELECT")
+    # The picture of light is square. Without correct_aspect=False, Blender would stretch each face to the shape of
+    # the photo on its material, such as the boards of the ceiling, 4 pixels wide and 1,024 high.
     bpy.ops.uv.smart_project(
-        angle_limit=math.radians(66), island_margin=0.0, area_weight=0.0, correct_aspect=True, scale_to_bounds=False
+        angle_limit=math.radians(66), island_margin=0.0, area_weight=0.0, correct_aspect=False, scale_to_bounds=False
     )
     bpy.ops.uv.select_all(action="SELECT")
     bpy.ops.uv.average_islands_scale()  # the same number of pixels for each metre everywhere
@@ -78,18 +81,28 @@ def unwrap(parts):
     bpy.ops.object.mode_set(mode="OBJECT")
     for part in parts:
         part.data.uv_layers.active = part.data.uv_layers["UVMap"]
+    covered = sum(share_of_picture(part) for part in parts)
+    if covered < FILLED:
+        raise RuntimeError(
+            f"The faces cover only {covered:.1%} of the picture of light, which leaves them almost no pixels. Blender "
+            "packs it after the shape of each part's picture: make every picture of the hall square."
+        )
+
+
+def share_of_picture(part):
+    """How much of the picture of light the faces of a part cover, from 0 to 1."""
+    layer = part.data.uv_layers["Light"]
+    flat = 0.0
+    for polygon in part.data.polygons:
+        uv = [layer.data[loop].uv for loop in polygon.loop_indices]
+        flat += abs(sum(a.x * b.y - b.x * a.y for a, b in zip(uv, uv[1:] + uv[:1]))) / 2
+    return flat
 
 
 def pixels_per_metre(part):
     """How many pixels of the picture fall on a metre of the part's surface."""
-    mesh = part.data
-    layer = mesh.uv_layers["Light"]
-    flat = surface = 0.0
-    for polygon in mesh.polygons:
-        uv = [layer.data[loop].uv for loop in polygon.loop_indices]
-        flat += abs(sum(a.x * b.y - b.x * a.y for a, b in zip(uv, uv[1:] + uv[:1]))) / 2
-        surface += polygon.area
-    return ATLAS * math.sqrt(flat / surface) if surface else 0.0
+    surface = sum(polygon.area for polygon in part.data.polygons)
+    return ATLAS * math.sqrt(share_of_picture(part) / surface) if surface else 0.0
 
 
 def use_graphics_card(scene):

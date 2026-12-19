@@ -310,6 +310,11 @@ export function madeUpHall() {
   );
   place('Strip_01', [0, 6, 0]).setMesh(paint(ball(doc, 'strip 1', 0.1, 16, 8, [80, 1, 1]), grey));
   place('Strip_02', [0, 6, -4]).setMesh(paint(ball(doc, 'strip 2', 0.1, 16, 8, [80, 1, 1]), grey));
+  // Seven steel frames that share one shape, as Blender exports them.
+  const frame = paint(ball(doc, 'frame', 0.3, 8, 4, [26, 15, 1]), grey);
+  for (let number = 1; number <= 7; number++) {
+    place(`Hall_Frames_0${number}`, [0, 4.5, -(3 + 10 * (number - 1))]).setMesh(frame);
+  }
   place('Bay_01', [3.5, 0, -18]);
   place('Wall_Bay_01', [7.65, 0, -18]).setExtras({ width_m: 8.8, height_m: 4.7 });
   place('Cam_Doors', [0, 1.9, 0]).setRotation([0, 1, 0, 0]);

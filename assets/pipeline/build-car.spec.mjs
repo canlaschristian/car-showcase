@@ -105,8 +105,22 @@ describe('the hall', () => {
     expect(made.map(({ file }) => file)).toEqual(['hall/v1/hall.glb']);
   });
 
-  it('keeps every name, also of the points without a mesh', () => {
-    expect(names(hall)).toEqual(names(madeUpHall()));
+  it('keeps every name, also of the points without a mesh, and makes the seven frames one part', () => {
+    const frames = /^Hall_Frames_\d\d$/;
+    expect(names(hall)).toEqual(
+      [...names(madeUpHall()).filter((found) => !frames.test(found)), 'Hall_Frames'].sort(),
+    );
+  });
+
+  it('has the graphics card draw the one frame seven times, where the frames stand', () => {
+    const frames = node(hall, 'Hall_Frames');
+    const places = frames.getExtension('EXT_mesh_gpu_instancing').getAttribute('TRANSLATION');
+    const stands = Array.from({ length: places.getCount() }, (_, index) =>
+      places.getElement(index, []).map((value) => Math.round(value * 1000) / 1000),
+    );
+
+    expect(stands).toEqual(Array.from({ length: 7 }, (_, index) => [0, 4.5, -(3 + 10 * index)]));
+    expect(frames.getTranslation()).toEqual([0, 0, 0]);
   });
 
   it('keeps the points where they are, with what is written on them', () => {
@@ -195,6 +209,26 @@ describe('a hall with baked light', () => {
     await expect(build('hall', 'v3', sources('unbaked'))).rejects.toThrow(
       /unbaked[\\/]hall[\\/]light\.png is missing.*bake\.py/s,
     );
+  });
+});
+
+describe('a hall whose frames are not seven alike', () => {
+  it('is refused, and the message says why', async () => {
+    const hall = madeUpHall();
+    const [last] = hall
+      .getRoot()
+      .listNodes()
+      .filter((found) => found.getName() === 'Hall_Frames_07');
+    last.setMesh(last.getMesh().clone());
+    await mkdir(join(folder, 'odd', 'hall'), { recursive: true });
+    await io.write(join(folder, 'odd', 'hall', 'export.glb'), hall);
+
+    await expect(
+      build('hall', 'v1', {
+        sources: pathToFileURL(join(folder, 'odd') + '/'),
+        models: pathToFileURL(join(folder, 'odd-models') + '/'),
+      }),
+    ).rejects.toThrow(/7 frames Hall_Frames_01…07 that share one shape.*2 shapes/s);
   });
 });
 
