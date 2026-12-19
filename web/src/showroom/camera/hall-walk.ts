@@ -5,9 +5,13 @@ const PAUSE_MS = 160;
  * full speed after 1 / SPRING seconds, a seventh of a second, and needs about a second from one car to the next.
  */
 const SPRING = 7.5;
-/** Closer than this to its goal the camera is there. In the hall that is 2 cm. */
-const NEAR_ENOUGH = 0.002;
-/** Slower than this the camera stands still, in positions per second: it would need 1 / SPRING s for 2 cm. */
+/**
+ * Closer than this to its goal the camera is there, and its frame takes it the rest of the way. In the hall that
+ * is 0.4 mm, so that the last frame moves it less than half a millimetre, less than a pixel even for a car 3 m
+ * away: a larger last step would show as a jolt.
+ */
+const NEAR_ENOUGH = 0.00004;
+/** Slower than this the camera stands still, in positions per second: it would need 1 / SPRING s for that. */
 const SLOW_ENOUGH = NEAR_ENOUGH * SPRING;
 
 /**

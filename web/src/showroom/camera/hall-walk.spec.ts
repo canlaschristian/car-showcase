@@ -76,13 +76,23 @@ describe('HallWalk', () => {
       const fastest = moved.indexOf(Math.max(...moved));
       expect((fastest + 1) * FRAME_MS).toBeGreaterThan(100);
       expect((fastest + 1) * FRAME_MS).toBeLessThan(200);
-      // Slower in every frame after that. The last frame puts it exactly there, less than 2 cm on.
+      // Slower in every frame after that. The last frame puts it exactly there.
       const landing = moved.slice(fastest, -1);
       expect(landing).toEqual([...landing].sort((a, b) => b - a));
       expect(Math.max(...seen)).toBe(1);
-      // From one car to the next in about a second.
-      expect(seen.length * FRAME_MS).toBeGreaterThan(900);
-      expect(seen.length * FRAME_MS).toBeLessThan(1300);
+      // From one car to the next in about a second: then it is less than 2 cm from there.
+      const there = seen.findIndex((at) => 1 - at < 0.002);
+      expect((there + 1) * FRAME_MS).toBeGreaterThan(900);
+      expect((there + 1) * FRAME_MS).toBeLessThan(1300);
+      expect(seen.length * FRAME_MS).toBeLessThan(2000);
+    });
+
+    it('let it land without a last step that one could see', () => {
+      walk.push(1);
+
+      const moved = steps(course(walk), 0);
+      // A position is 10 m. Half a millimetre is a quarter of a pixel on a wide screen, even 4 m away.
+      expect(Math.abs(moved[moved.length - 1])).toBeLessThan(0.00005);
     });
 
     it('never take the visitor out of the hall', () => {
