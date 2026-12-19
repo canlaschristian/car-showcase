@@ -1,7 +1,7 @@
 # Longhall: a 3D car showroom in the browser
 
 Project plan and step-by-step build plan, written 17 December 2026.
-**Status:** [milestone 1](#milestone-1-a-page-an-api-and-a-database-online), [milestone 2](#milestone-2-the-catalogue) and [milestone 3](#milestone-3-the-hall) are built and online. Next: [milestone 4](#milestone-4-a-hall-of-your-own).
+**Status:** [milestone 1](#milestone-1-a-page-an-api-and-a-database-online), [milestone 2](#milestone-2-the-catalogue), [milestone 3](#milestone-3-the-hall) and [milestone 4](#milestone-4-a-hall-of-your-own) are built and online. Next: [milestone 5](#milestone-5-the-first-real-car-in-its-bay).
 
 Longhall (a working name: check that it is free before you buy a domain) is a dark hall you travel through in the browser. Five real cars stand in their own bays, each in front of a glowing wall with its name in huge letters. You stop at one, change its paint, wheels and lights, watch the price follow, and share the result with a link. Cars, options and prices come from an ASP.NET Core API with SQL Server.
 
@@ -1132,21 +1132,21 @@ Milestone 3 built a hall after the video, and its tag `m3` keeps it. This milest
 
 **Tasks**
 
-- [ ] **You:** write the brief with Claude: how the hall and its front should feel, which materials and lights, and three or four directions to try. Decide too whether the light walls, the blades and the dial of the later milestones stay. Photos of real showrooms help; keep them out of the repository.
-- [ ] Teach `hall.py` to build a hall from a design: a set of numbers and shapes, the front included. Build one hall for each direction into a folder that git ignores. Each uses the names of [section 3.3](#33-names) for the parts it has, and the engine learns any new kind of part first.
-- [ ] Show any of them with the stand-in car at `/hall?design=<name>` on your machine, from inside and from in front, with two floors: `&floor=matte` mirrors nothing, `&floor=cars` mirrors only the cars. Put pictures of all of them, from the same places, side by side on one page.
-- [ ] **You:** walk through the halls on High and Low, look at each from in front, and pick one hall and one floor. Or say what to change, and get one more round.
-- [ ] Build the chosen design as `hall/v2`; `hall/v1` stays for one more release. Then remove `?design`, `&floor` and the halls that were not chosen.
-- [ ] Build the chosen floor. A matte floor gets a soft shadow under each car, or the car seems to float. A glossy floor leaves the room and the lamps out of its mirror image.
-- [ ] Make the environment map ([section 2.4](#24-the-3d-engine)) and the painted glow of Low from the lights of the new hall.
-- [ ] Write ADR 12 on the hall and its floor. If the mirror goes, ADR 12 replaces ADR 9. Rewrite the tasks of milestones 5 to 9 that assume the video's hall, above all the front and the opening in milestone 9. If the brief drops the light walls, the blades or the dial, that includes their rows in the database and the hours of those milestones.
+- [x] **You:** write the brief with Claude: how the hall and its front should feel, which materials and lights, and three or four directions to try. Decide too whether the light walls, the blades and the dial of the later milestones stay. Photos of real showrooms help; keep them out of the repository.
+- [x] Teach `hall.py` to build a hall from a design: a set of numbers and shapes, the front included. Build one hall for each direction into a folder that git ignores. Each uses the names of [section 3.3](#33-names) for the parts it has, and the engine learns any new kind of part first.
+- [x] Show any of them with the stand-in car at `/hall?design=<name>` on your machine, from inside and from in front, with two floors: `&floor=matte` mirrors nothing, `&floor=cars` mirrors only the cars. Put pictures of all of them, from the same places, side by side on one page.
+- [x] **You:** walk through the halls on High and Low, look at each from in front, and pick one hall and one floor. Or say what to change, and get one more round.
+- [x] Build the chosen design as `hall/v2`; `hall/v1` stays for one more release. Then remove `?design`, `&floor` and the halls that were not chosen.
+- [x] Build the chosen floor. A matte floor gets a soft shadow under each car, or the car seems to float. A glossy floor leaves the room and the lamps out of its mirror image.
+- [x] Make the environment map ([section 2.4](#24-the-3d-engine)) and the painted glow of Low from the lights of the new hall.
+- [x] Write ADR 12 on the hall and its floor. If the mirror goes, ADR 12 replaces ADR 9. Rewrite the tasks of milestones 5 to 9 that assume the video's hall, above all the front and the opening in milestone 9. If the brief drops the light walls, the blades or the dial, that includes their rows in the database and the hours of those milestones.
 
 **Accepted when**
 
-- The hall on the live site looks like the design you picked. Visitors see its front from milestone 9 on, when the opening starts outside.
+- The hall on the live site looks like the design you picked. Visitors see its front from milestone 9 on, when the opening starts outside. You picked E and then let Claude rebuild it in round 3 of [the brief](docs/hall-brief.md#round-3-a-real-frame-and-real-light); the live site shows that hall since `4c2edcc`.
 - No light shows in the floor, and the cars still mirror the lights.
 - Only light sources glow.
-- The desktop holds 60 frames a second. Desktop and phone numbers are written down next to those of milestone 3.
+- The desktop holds 60 frames a second. Desktop and phone numbers are written down next to those of milestone 3. The desktop's window ran at 179 Hz, with no frame longer than 5.7 ms, and no 60 Hz screen was measured. The iPhone drew 30 frames a second, as in milestone 3.
 - Switching ten times between High and Low leaves `renderer.info.memory` where it started.
 
 **Tests:** the new hall file has every name the engine looks for; the floor shows no part of the room; the browser tests of milestone 3 pass in the new hall.
