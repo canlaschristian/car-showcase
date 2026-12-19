@@ -100,8 +100,12 @@ describe('Hall', () => {
       ]);
     });
 
-    it('has no painted glow yet', () => {
-      expect(build().glow).toBeNull();
+    it('has a painted glow around its lamps, hidden until a level asks for it', () => {
+      const hall = build();
+
+      expect(hall.glow.name).toBe('Lamps_Glow');
+      expect(hall.glow.parent).toBe(hall.root);
+      expect(hall.glow.visible).toBe(false);
     });
   });
 
@@ -335,6 +339,7 @@ describe('Hall', () => {
       'material Hall_Sill',
       'material Hall_Steel',
       'material Lamps',
+      'material Lamps_Glow',
       'picture Asphalt',
       'picture Bricks',
       'picture Concrete',
@@ -350,6 +355,7 @@ describe('Hall', () => {
       'shape of Hall_Shell_2',
       'shape of Hall_Steelwork',
       'shape of Lamps',
+      'shape of Lamps_Glow',
     ]);
   });
 });

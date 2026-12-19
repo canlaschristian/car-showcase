@@ -260,14 +260,16 @@ describe('ThreeShowroom', () => {
       await inTheHall();
 
       expect(painter.bloom).toBe(true);
+      expect(painter.view?.shapes).not.toContain('Lamps_Glow');
     });
 
-    it('turns that glow off on Low', async () => {
+    it('turns that glow off on Low, and paints one around the lamps instead', async () => {
       engine.dispose();
       start({ quality: 'low' });
       await inTheHall();
 
       expect(painter.bloom).toBe(false);
+      expect(painter.view?.shapes).toContain('Lamps_Glow');
     });
 
     it('turns it back on when the visitor goes back to High', async () => {
@@ -279,6 +281,7 @@ describe('ThreeShowroom', () => {
       clock.tick();
 
       expect(painter.bloom).toBe(true);
+      expect(painter.view?.shapes).not.toContain('Lamps_Glow');
     });
 
     it('draws fewer pixels on Low, and says that the visitor asked for it', () => {
@@ -443,11 +446,11 @@ describe('ThreeShowroom', () => {
       expect(painter.scene?.getObjectByName('Floor')).toBeUndefined();
     });
 
-    it('draws no painted glow on Low yet', async () => {
+    it('leaves the painted glow out of the picture that lights the cars', async () => {
       await inTheFactory({ quality: 'low' });
 
-      expect(painter.bloom).toBe(false);
-      expect(painter.view?.shapes.filter((name) => name.endsWith('_Glow'))).toEqual([]);
+      expect(painter.view?.shapes).toContain('Lamps_Glow');
+      expect(painter.lights[0].lamps).not.toContain('Lamps_Glow');
     });
 
     it('gives back its picture of light, and the picture of itself that lights the rest', async () => {

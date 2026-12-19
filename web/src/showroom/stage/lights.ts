@@ -14,7 +14,10 @@ export class LightBank {
 
   private readonly colours: Float32BufferAttribute;
   /** For each lamp its first corner and its number of corners. */
-  private readonly corners: { first: number; count: number }[] = [];
+  private readonly corners: Corners[] = [];
+  /** Other shapes of these lamps whose colours follow the lamps, as their painted glow does. */
+  private readonly followers: { colours: Float32BufferAttribute; corners: readonly Corners[] }[] =
+    [];
   private readonly levels: number[];
   /** For each lamp its brightness as a share of the brightest one, which gives the mesh its colour. */
   private readonly shares: number[];
@@ -56,7 +59,6 @@ export class LightBank {
 
     const geometry = new BufferGeometry()
       .setAttribute('position', new Float32BufferAttribute(places, 3))
-      .setAttribute('normal', new Float32BufferAttribute(directionsOf(places, this.corners), 3))
       .setAttribute('color', this.colours);
     const material = new MeshBasicMaterial({ name, vertexColors: true });
     material.color.setRGB(brightest, brightest, brightest);
@@ -74,13 +76,30 @@ export class LightBank {
       return;
     }
     this.levels[lamp] = level;
+    const own = { colours: this.colours, corners: this.corners };
+    for (const { colours, corners } of [own, ...this.followers]) {
+      paint(colours, corners[lamp], level * this.shares[lamp]);
+    }
+  }
+
+  /** The corners of one lamp's triangles, three after three, where the lamp hangs in the hall. */
+  cornersOf(lamp: number): Vector3[] {
     const { first, count } = this.corners[lamp];
-    (this.colours.array as Float32Array).fill(
-      level * this.shares[lamp],
-      first * 3,
-      (first + count) * 3,
+    const places = this.mesh.geometry.getAttribute('position');
+    return Array.from({ length: count }, (_, corner) =>
+      new Vector3().fromBufferAttribute(places, first + corner),
     );
-    this.colours.needsUpdate = true;
+  }
+
+  /**
+   * Gives another shape of these lamps, such as their painted glow, the brightness of each lamp, and keeps it:
+   * from now on set() changes that shape too.
+   *
+   * @param corners For each lamp, its first corner in that shape and its number of corners there.
+   */
+  follow(colours: Float32BufferAttribute, corners: readonly Corners[]): void {
+    this.followers.push({ colours, corners });
+    corners.forEach((range, lamp) => paint(colours, range, this.levels[lamp] * this.shares[lamp]));
   }
 
   dispose(): void {
@@ -89,53 +108,14 @@ export class LightBank {
   }
 }
 
-/**
- * For each corner the direction away from its lamp: the middle of the directions of the flat sides that meet
- * there. The painted glow widens each lamp along these directions. All triangles that share a corner get the
- * same direction, so the widened lamp has no cracks. A side counts once, however many triangles it has, or a
- * long side with many triangles would pull the direction towards itself.
- *
- * The lamps of the bank are kept apart: two lamps that touch must not bend each other's directions.
- */
-function directionsOf(
-  places: readonly number[],
-  lamps: readonly { first: number; count: number }[],
-) {
-  const directions = new Float32Array(places.length);
-  const a = new Vector3();
-  const b = new Vector3();
-  const c = new Vector3();
-  const corner = (index: number, into: Vector3) =>
-    into.set(places[index * 3], places[index * 3 + 1], places[index * 3 + 2]);
-  // Rounded to a tenth of a millimetre: a corner is written several times, and not always with the same digits.
-  const keyOf = (place: Vector3) =>
-    `${place.x.toFixed(4)} ${place.y.toFixed(4)} ${place.z.toFixed(4)}`;
+/** The corners of one lamp in a shape: the first, and how many. */
+interface Corners {
+  first: number;
+  count: number;
+}
 
-  for (const { first, count } of lamps) {
-    /** For each place, the directions of the sides that meet there, each once. */
-    const sides = new Map<string, Map<string, Vector3>>();
-    for (let triangle = first; triangle < first + count; triangle += 3) {
-      corner(triangle, a);
-      corner(triangle + 1, b);
-      corner(triangle + 2, c);
-      const side = c.clone().sub(b).cross(a.clone().sub(b)).normalize();
-      if (side.lengthSq() === 0) {
-        continue; // a triangle without area has no direction
-      }
-      for (const place of [a, b, c]) {
-        const key = keyOf(place);
-        const here = sides.get(key) ?? new Map<string, Vector3>();
-        here.set(keyOf(side), side);
-        sides.set(key, here);
-      }
-    }
-    for (let index = first; index < first + count; index++) {
-      const sum = new Vector3();
-      for (const side of sides.get(keyOf(corner(index, a)))?.values() ?? []) {
-        sum.add(side);
-      }
-      sum.normalize().toArray(directions, index * 3);
-    }
-  }
-  return directions;
+/** Gives the corners of one lamp in a shape one brightness, and sends it to the graphics card. */
+function paint(colours: Float32BufferAttribute, { first, count }: Corners, level: number): void {
+  (colours.array as Float32Array).fill(level, first * 3, (first + count) * 3);
+  colours.needsUpdate = true;
 }

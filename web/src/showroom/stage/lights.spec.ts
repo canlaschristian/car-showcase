@@ -1,4 +1,12 @@
-import { Box3, BoxGeometry, BufferAttribute, BufferGeometry, Group, Mesh, Vector3 } from 'three';
+import {
+  Box3,
+  BoxGeometry,
+  BufferAttribute,
+  BufferGeometry,
+  Float32BufferAttribute,
+  Group,
+  Mesh,
+} from 'three';
 import { LightBank } from './lights';
 
 /** Three bars, 4 m apart, as the strips of three ribs. */
@@ -167,54 +175,52 @@ describe('LightBank', () => {
     });
   });
 
-  describe('the direction of each corner, for the painted glow', () => {
-    /** Every corner with its place, its direction and the middle of its lamp. */
-    const cornersWithDirections = (bank: LightBank) => {
-      const places = bank.mesh.geometry.getAttribute('position');
-      const directions = bank.mesh.geometry.getAttribute('normal');
-      return Array.from({ length: places.count }, (_, corner) => ({
-        place: new Vector3().fromBufferAttribute(places, corner),
-        direction: new Vector3().fromBufferAttribute(directions, corner),
-        middle: new Vector3(0, 5, -4 * Math.floor(corner / 36)),
-      }));
-    };
+  it('hands out the corners of a lamp, where it hangs in the hall', () => {
+    const bank = new LightBank(bars(), 3.2, 'Strips');
 
-    it('points away from the middle of the lamp, at every corner', () => {
-      for (const { place, direction, middle } of cornersWithDirections(
-        new LightBank(bars(), 3.2, 'Strips'),
-      )) {
-        expect(direction.length()).toBeCloseTo(1, 5);
-        expect(direction.dot(place.clone().sub(middle))).toBeGreaterThan(0);
-      }
-    });
+    const corners = bank.cornersOf(2);
 
-    it('is the same in every triangle that shares a corner, so that the widened lamp has no cracks', () => {
-      const seen = new Map<string, string>();
-      for (const { place, direction } of cornersWithDirections(
-        new LightBank(bars(), 3.2, 'Strips'),
-      )) {
-        const key = place
-          .toArray()
-          .map((value) => value.toFixed(4))
-          .join();
-        const value = direction
-          .toArray()
-          .map((value) => value.toFixed(4))
-          .join();
-        expect(seen.get(key) ?? value).toBe(value);
-        seen.set(key, value);
-      }
-    });
+    // A box has 12 triangles, and each triangle its own three corners.
+    expect(corners).toHaveLength(36);
+    const box = new Box3().setFromPoints(corners);
+    expect(
+      [box.min.toArray(), box.max.toArray()].map((corner) =>
+        corner.map((value) => Math.round(value * 1000) / 1000),
+      ),
+    ).toEqual([
+      [-8, 4.965, -8.035],
+      [8, 5.035, -7.965],
+    ]);
+  });
 
-    it('counts a flat side once, however many triangles it has', () => {
-      // A corner of a box touches three sides. Its direction is the middle of their three directions.
-      const corner = cornersWithDirections(new LightBank(bars(), 3.2, 'Strips')).find(
-        ({ place }) => place.x > 7.9 && place.y > 5 && place.z > 0,
-      );
-
-      expect(corner?.direction.toArray().map((value) => Math.round(value * 1000) / 1000)).toEqual([
-        0.577, 0.577, 0.577,
+  describe('another shape of its lamps, such as their glow', () => {
+    /** Two corners for each of the three lamps. */
+    const shape = () => new Float32BufferAttribute(new Float32Array(3 * 2 * 3), 3);
+    const twoEach = [0, 2, 4].map((first) => ({ first, count: 2 }));
+    /** The colours of each lamp's corners in that shape. */
+    const levelsIn = (colours: Float32BufferAttribute) =>
+      [0, 1, 2].map((lamp) => [
+        ...new Set(Array.from(colours.array.slice(lamp * 6, lamp * 6 + 6))),
       ]);
+
+    it('gets the brightness of each lamp', () => {
+      const colours = shape();
+
+      new LightBank(bars(), [3, 1.5, 0.75], 'Lamps').follow(colours, twoEach);
+
+      expect(levelsIn(colours)).toEqual([[1], [0.5], [0.25]]);
+    });
+
+    it('follows a lamp that is switched, and sends that to the graphics card', () => {
+      const bank = new LightBank(bars(), [3, 1.5, 0.75], 'Lamps');
+      const colours = shape();
+      bank.follow(colours, twoEach);
+      const sent = colours.version;
+
+      bank.set(1, 0);
+
+      expect(levelsIn(colours)).toEqual([[1], [0], [0.25]]);
+      expect(colours.version).toBeGreaterThan(sent);
     });
   });
 

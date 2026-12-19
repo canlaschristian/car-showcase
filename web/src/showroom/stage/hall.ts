@@ -14,6 +14,7 @@ import {
   Texture,
   Vector3,
 } from 'three';
+import { paintedGlow } from './glow';
 import { LightBank } from './lights';
 
 /** A place for one car. */
@@ -93,8 +94,8 @@ export class Hall {
   readonly root: Object3D;
   /** All lamps of the hall together, as one mesh. */
   readonly lamps: LightBank;
-  /** A cheap glow around the lamps, for a level without bloom. There is none yet. */
-  readonly glow: Mesh<BufferGeometry, ShaderMaterial> | null = null;
+  /** A cheap glow around the lamps, for a level without bloom. Hidden until such a level asks for it. */
+  readonly glow: Mesh<BufferGeometry, ShaderMaterial>;
   readonly bays: readonly Bay[];
   /** Where the camera stands: in the doorway, 12 m before the first car, and 12 m before the last. */
   readonly camera: { doors: Vector3; first: Vector3; last: Vector3 };
@@ -135,6 +136,8 @@ export class Hall {
     }
     this.ground = this.boxOf('Floor') ?? this.boxOf('Hall_Shell') ?? HALL_OF_THE_PLAN.clone();
     this.lamps = this.bank((lamp) => numberIn(lamp.userData, 'brightness') ?? LAMP_BRIGHTNESS);
+    this.glow = paintedGlow(this.lamps);
+    this.root.add(this.glow);
 
     this.camera = {
       doors: this.cameraPoint('Cam_Doors'),
@@ -218,18 +221,12 @@ export class Hall {
   }
 
   dispose(): void {
-    // The glow has the shape of the lamps: the lamps free it.
-    const freedElsewhere = new Set<Object3D>([this.lamps.mesh]);
     this.lamps.dispose();
-    if (this.glow) {
-      freedElsewhere.add(this.glow);
-      this.glow.material.dispose();
-    }
     // Several parts may share a shape, a material or a picture, which is freed once.
     const shapes = new Set<BufferGeometry>();
     const materials = new Set<Material>();
     this.root.traverse((thing) => {
-      if (thing instanceof Mesh && !freedElsewhere.has(thing)) {
+      if (thing instanceof Mesh && thing !== this.lamps.mesh) {
         shapes.add(thing.geometry);
         for (const material of materialsOf(thing)) {
           materials.add(material);
