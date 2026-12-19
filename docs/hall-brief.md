@@ -1,32 +1,38 @@
 # Brief: a hall of your own
 
-Date: 2026-12-19. Milestone 4 of [the plan](../PLAN.md#milestone-4-a-hall-of-your-own). Status: approved on 2026-12-19.
+Date: 2026-12-19. Milestone 4 of [the plan](../PLAN.md#milestone-4-a-hall-of-your-own). Status: round 2, approved on 2026-12-19.
 
 ## Why
 
 Milestone 3 built a hall after the reference video, and the tag `m3` keeps it. You want a hall of your own instead, designed from scratch: nothing of the video's room, floor, walls or front. You choose it after walking through halls that are built from this brief.
 
+The first round built three galleries ([Round 1](#round-1-three-galleries)). You watched them and asked for something realistic instead: a hall that looks like a real place, the way the car already does. You chose an old factory turned into a showroom.
+
 ## How it should feel
 
-A gallery. Calm and bright, so that each car stands in it like a work of art. You chose this from five examples; the others are listed under [Directions considered](#directions-considered).
+An old brick factory, turned into a showroom for classic cars: brick walls, steel columns and beams, a concrete floor, tall windows. Old, but cared for: clean brick, whole windows, no rust and no moss. At night, lit by its own lamps. It should look like a photo of a real place, not like a model.
+
+It suits the cars: four of the five are from 1975 to 1993.
 
 ## Goals
 
-- A hall that feels like a gallery, in three versions to compare, each with two floors.
-- A front that makes a strong first picture at night, and an opening that moves: the first thing a visitor sees when the site loads.
+- A factory hall that looks real, in three versions to compare, each with two floors.
+- A front that makes a strong first picture at night: brick, lit windows, glass doors.
 - A floor that shows no lamp: matte, or reflecting only the cars. The cars themselves still reflect the lamps.
-- Inside the [performance budget](../PLAN.md#36-performance-budget): the desktop holds 60 frames a second.
+- The desktop holds 60 frames a second on High. The download budget changes: see [What being real costs](#what-being-real-costs).
 
-## Not in this milestone
+## Not in this round
 
 - The light walls themselves (milestone 5), the opening (milestone 9), the real cars, and the speed on phones (milestone 10).
-- Joints in a concrete floor or planks in a wooden one: in the pictures the floors are plain colours. The chosen floor gets its pattern later in this milestone.
+- A name or sign on the front, and daylight. Both can come later.
 
 ## Must not happen
 
-- Anything that reminds of the video's hall: a pointed roof, arched light strips, hanging light panels, a floor that mirrors the lamps, a front of blades, wet ground outside.
+- Anything that reminds of the video's hall: a pointed roof or gable, arched light strips, hanging light panels, a floor that mirrors the lamps, a front of blades, wet ground outside.
+- A ruin: broken windows, moss, rust stains, peeling paint.
+- A surface picture that visibly repeats, such as the same dark brick every two metres.
 - Walls that glow. Only lamps glow.
-- Text that cannot be read on top of the bright hall.
+- Text that cannot be read on top of the hall.
 
 ## What every design keeps
 
@@ -39,62 +45,93 @@ These stay as they are, so the camera code of milestones 3 and 6 stays too.
 | A point behind each car, `Wall_Bay_01` to `Wall_Bay_05` | Where milestone 5 puts the light walls: 8.8 × 4.7 m, 35 cm in front of the side wall. A car's five views are measured from it |
 | Camera points `Cam_Doors`, `Cam_Hall_Start`, `Cam_Hall_End` | As in [section 3.3](../PLAN.md#33-names). `Cam_Outside` moves so that the whole front is in the picture |
 | A ceiling at least 6.5 m high | The camera rises to 5 m for the view from above |
+| Steel columns along both walls | One every 10 m, 3, 13, 23 … 63 m from the doors. So no column stands in front of a light wall: each light wall keeps 0.6 m from the columns on both sides |
 
-The hall is lit only by its lamps: the engine takes a picture of them and lights walls and cars from it. That light is the same everywhere in the hall, so a pool of light under a lamp has to be painted onto the floor.
+## How it becomes real
 
-## Directions considered
+Three things make a room look real, and the galleries had none of them.
 
-Five examples were offered: a gallery (bright and calm), a night studio (dark, a pool of light over each car), a factory (brick, steel, warm hanging lamps), a timber pavilion (wooden ceiling slats, a glass front) and a concrete monument (heavy, a lamp in each deep ceiling hollow). You chose the gallery. One gallery alone gives nothing to compare, so the directions are three galleries that differ in how bright they are, where the light comes from, and their front.
+1. **Light that behaves like light.** Blender works out once how the light of every lamp and of the moon falls and bounces: bright under a lamp, darker further away, soft shadows in the corners, a little red from the brick on the floor. It stores the result as a picture laid over the walls, floor and ceiling. That picture is called a *light map*, and making it is called *baking*. The browser only shows the picture, so it costs the phone almost nothing per frame. Pools of light are no longer painted on: they are real.
+2. **Real surfaces.** Photos of real brick, concrete and asphalt from Poly Haven, which allows any use without credit (CC0). Each shows at its real size: a brick is as big as a brick. Steel, ceiling boards, window frames and lamps are painted in real life, so they get plain colours.
+3. **Details.** Columns and beams with the profile of real steel, windows with small panes between steel bars, joints in the concrete floor every 5 m, shades on the lamps.
 
-## The three galleries
+The cars are not baked, because they change. They get their light from a picture of the lit hall, so their paint reflects the real lamps, windows and brick. The soft shadow under each car stays.
 
-| | A. White field | B. Skylights | C. Grey |
+## The three factories
+
+| | D. Red brick | E. White brick | F. Dark brick |
 |---|---|---|---|
-| Name in the address | `white-field` | `skylights` | `grey` |
-| Feel | The brightest and calmest | Warmer, with pools of light | The most contrast: cars and colours stand out most |
-| Height inside | 8 m, flat ceiling | 7 m, flat ceiling | 8 m, flat ceiling |
-| Walls | White plaster, `#F2F1EE` | Warm white, `#EFE8DD` | Light grey, `#A9ACB0`; the ceiling a darker grey |
-| Light | The whole ceiling is one glowing field, 0.8 m in from the walls, in pieces of 4 m along the hall | Above each car a skylight 7 × 4 m and 1.5 m deep, its top glowing. Between the cars small skylights, 1.6 × 1.6 m, every 4 m along the middle | A glowing panel 7 × 4.5 m above each car, and none above the walk between them |
-| Pools of light on the floor | None: the light is even | Under each skylight | Under each panel; the walk between them stays dimmer |
-| Floor | Light grey concrete, `#BFC1C4` | Pale wood, `#C9A97F` | Dark grey concrete, `#3B3D41` |
-| Under the cars | A white platform, 12 cm high, 6.4 × 3.2 m | The floor | The floor |
-| Front, at night | A white block with one tall slit, 1.6 m wide and 6.5 m high, closed by one tall glass door | A white block with two glass doors, together 4 m wide and 5.5 m high, in a white frame | A white block with one square opening, 6 × 6 m, closed by one wide glass sliding door |
+| Name in the address | `red-brick` | `white-brick` | `dark-brick` |
+| Feel | Warm and classic, a factory from around 1900 | Bright and calm, the closest to a gallery | Dark and dramatic: each car stands in its own light |
+| Walls | Red brick | White-painted brick | Dark brown brick |
+| Steel | Black columns and beams | White columns and beams | Black columns and beams, and a yellow overhead crane across the hall |
+| Ceiling | 9 m high, wooden boards between the beams | 9 m high, with a raised strip along the middle, 6 m wide and 3 m higher, with windows along both its sides | 10 m high, dark |
+| Windows | Two tall windows with arched tops in each 10 m of wall that has no light wall | The same with straight tops, and the windows of the raised strip | A row of windows high under the ceiling, along both walls |
+| Lamps | Enamel lamps hanging from the beams in two rows above the cars, one every 5 m, warm white. They hang no lower than 6.5 m, so the view from above passes under them | Long lamps in two lines along the hall, under the raised strip, neutral white | Two spotlights on the beams aimed at each car, and small lamps on the walls along the walk |
+| Light on the floor | Warm pools under each lamp | Even and bright | Bright under each car, dim between |
+| Floor | Mid-grey concrete | Light grey concrete | Dark grey concrete |
+| Front, at night | Red brick with a straight top; a pair of steel-and-glass doors under a brick arch, a lit arched window on each side, and two enamel lamps on curved arms over the doors | White brick with a straight top, the raised strip behind it; a wide steel-and-glass gate, and small lamps at the foot of the front that wash the brick with light | Dark brick with a straight top; one tall steel-and-glass gate like a loading door, a row of small lamps above it, the high windows lit |
 
-Outside, every hall stands on dark, matte ground that mirrors nothing. The outside of the block has a light of its own, much dimmer than inside, like moonlight, so that the lit entrance stands out.
+All three have a concrete floor with joints every 5 m and an end wall of brick. Outside lies dry asphalt. At night the front is lit by its own lamps and by the light from its windows and doors. A faint, cool moonlight adds a little everywhere, and the windows show the night sky.
 
 ## The first picture and the opening
 
-When the site loads, the visitor stands outside at night. The hall is already lit: through the closed glass doors they see into it. A click on the doors or on *Open the hall* starts the opening: the doors open, the camera glides in, and the five light walls fade up one after another, each in the colour of its car's paint. The lamps of the hall are on from the start, so nothing in the room switches on.
+As agreed in round 1. When the site loads, the visitor stands outside at night. The hall is already lit: through the closed glass doors and the windows they see into it. A click on the doors or on *Open the hall* starts the opening: the doors open, the camera glides in, and the five light walls fade up one after another, each in the colour of its car's paint. The lamps of the hall are on from the start.
 
 ## What stays from the later milestones
 
 | | Decision | What it means |
 |---|---|---|
-| Light walls | Keep | In a white room they become large coloured light panels behind each car, like light art. They carry the car's name and light the car in the colour of its paint. No seed row changes |
-| Blades | Drop | A gallery shows things with light, not with moving panels. A light wall fades up when you arrive and down when you leave. The end wall becomes a plain wall of the hall. About 5 of your hours less in milestones 5, 6 and 9. No seed row changes |
+| Light walls | Keep | Large coloured light panels in front of the brick behind each car. They carry the car's name and light the car in the colour of its paint. Their light also falls on the floor, the columns and the brick around them, as real light would. No seed row changes |
+| Blades | Drop | As agreed in round 1. The end wall is a brick wall of the hall |
 | Dial | Keep | Unchanged |
-| Opening | Keep | As [above](#the-first-picture-and-the-opening): the glass doors open instead of a wave of blades, the camera glides in, and the light walls fade up one after the other. The hall is lit from the start, so the light on the cars no longer has to rise with the lamps |
+| Opening | Keep | As [above](#the-first-picture-and-the-opening) |
 
-The tasks of milestones 5, 6 and 9 that this changes are rewritten at the end of this milestone, together with ADR 12.
+## What being real costs
 
-## What the bright hall changes elsewhere
+**Download.** [Section 3.6](../PLAN.md#36-performance-budget) allows 0.3 MB for the hall file and 4 MB for the first view: the hall, five `far` cars, code and fonts. The galleries weighed 0.014 to 0.025 MB. A real hall carries pictures: brick, concrete, asphalt, the light map and the layer of the light walls' light, each about 0.1 to 0.4 MB at 1024 pixels. I expect 1 to 1.5 MB per hall, and a first view of about 4.7 MB once all five cars are in. Triangles (20,000) and draw calls (30) should stay within the budget.
 
-- **Text on the picture.** The footer and the "All cars" link lie directly on the 3D picture, in light grey. On white walls they can't be read. They get a dark backing when the chosen hall goes in.
-- **Glow.** White walls in bright light come close to the brightness at which the engine adds a glow. They are kept below it, so that only lamps glow.
-- **The page's colours.** They were chosen for a dark hall. The session on looks in milestone 7 checks them against the chosen gallery.
+**Proposed correction**, made only with the measured numbers of the chosen hall: `hall.glb` at most its measured size rounded up to the next 0.1 MB, and never more than 1.5 MB. The first view at most 5 MB. Until then the old lines stay.
+
+**The phone.** The pictures need about 40 to 60 MB more graphics memory, as much as one detailed car. Milestone 10's comparison of WebP and KTX2 covers this.
+
+**Work.** `hall.py` learns brick, steel, windows and the new lamps. A new step bakes the light in Blender, the export carries the pictures, and the engine learns to show a light map. This round is bigger than the first.
+
+**Plan lines that change** at the end of the milestone, together with ADR 12: [section 2.4](../PLAN.md#24-the-3d-engine) (the hall row, which says "plain shapes" and "material set in code", and the light on the car), [section 3.3](../PLAN.md#33-names) (the hall's parts), section 3.6 (above), and the hall steps in `CLAUDE.md`.
+
+## What I download, with your OK
+
+From [Poly Haven](https://polyhaven.com/license), all CC0. They go to `assets/source/textures/`, which git ignores, and each gets a line in `assets/SOURCES.md`.
+
+| Files | For | Size |
+|---|---|---|
+| `brick_wall_001_diffuse_2k.jpg`, `brick_wall_001_arm_2k.jpg` | D's red brick | 1.95 + 0.42 MB |
+| `whitewashed_brick_diff_2k.jpg`, `whitewashed_brick_arm_2k.jpg` | E's white brick | 3.16 + 2.16 MB |
+| `brick_wall_10_diff_2k.jpg`, `brick_wall_10_arm_2k.jpg` | F's dark brick | 2.85 + 2.31 MB |
+| `concrete_floor_worn_001_diff_2k.jpg`, `concrete_floor_worn_001_arm_2k.jpg` | The floors | 0.46 + 0.62 MB |
+| `clean_asphalt_diff_1k.jpg`, `clean_asphalt_arm_1k.jpg` | The ground outside | 0.67 + 0.73 MB |
+
+Ten files, 15.3 MB together. A *diff* file is the colour of the surface. An *arm* file holds, in one picture, where the surface's cracks are dark, how rough it is, and whether it is metal.
 
 ## How you will see them
 
-Each hall is shown with the stand-in car at `/hall?design=<name>`, with `&floor=matte` (mirrors nothing) or `&floor=cars` (mirrors only the cars). Pictures of all six, taken on High from the same three places (outside in front, in the doorway, at the first car), lie side by side on one page. The picture from outside shows the closed doors with the lit hall behind them, as a visitor first sees it. The light walls are not in them yet: milestone 5 builds them, in the same place in all three halls. Then you walk through the halls yourself on High and Low and pick one hall and one floor, or ask for one more round.
+As in round 1: each hall with the stand-in car at `/hall?design=<name>`, with `&floor=matte` (mirrors nothing) or `&floor=cars` (mirrors only the cars). Pictures of all six, taken on High from the same three places, lie side by side on one page, and a film of each, about 30 seconds, goes to your phone. The measured sizes come with them. Then you pick one hall and one floor, or ask for one more round.
 
 ## Decided by Claude, to check
 
-1. The room, the five places, the points behind the cars and the camera points stay where they are (above), so no camera code changes.
-2. Each design is a file of numbers next to `hall.py`, in `assets/blender/halls/`. `hall.py` builds the hall that a file describes. The designs that you don't pick are deleted after the pick.
-3. Colours and roughness travel with the hall file, as properties of its parts, so a new design needs no new engine code.
-4. Every lamp is one new kind of part, `Light_01` and up, numbered from the doors, each with its brightness. The engine merges them into one shape, as it does with the strips of milestone 3.
-5. Pools of light are a soft bright patch on the floor, all of them one shape, because the light from the lamp picture is the same everywhere.
-6. The ground outside and the doors of the entrance are parts of the hall file. Every entrance has glass doors: plain see-through glass, never glass that bends the light, which [section 3.6](../PLAN.md#36-performance-budget) rules out. The doors are separate parts, so that milestone 9 can open them. In the pictures they are closed.
-7. The outside of the block and the ground get their dimmer light from a property of their parts, so the engine needs no second light.
-8. The opening starts when the visitor clicks the doors or *Open the hall*, as [section 2.4](../PLAN.md#24-the-3d-engine) has it. Until then the front is a still picture, and the visitor can look around a little. It does not start by itself when the page loads.
-9. A hall file stays within the budget of [section 3.6](../PLAN.md#36-performance-budget): at most 0.3 MB, 20,000 triangles and 30 draw calls.
+1. The room, the five places, the points behind the cars and the camera points stay where they are, so no camera code changes.
+2. Each design is a file of numbers in `assets/blender/halls/`, and `hall.py` builds the hall that a file describes. The three factory files replace the three gallery files; git keeps the old ones.
+3. Blender's renderer Cycles bakes the light in a step after `hall.py`, into one light map per hall, which travels in the hall file. The browser computes no light per lamp, and nothing casts a shadow while the page runs.
+4. Surface pictures go into the hall file in WebP, at 1024 pixels at most, as the car files do.
+5. The ceiling, steel, frames, lamps and glass get plain colours, because paint and metal look plain at this distance. The surfaces get no normal maps (pictures that fake bumps): with baked light they change too little to pay for their size.
+6. The textures get no row in `AssetCredits`: CC0 asks for no credit, and rule 6 is about models. They are listed in `assets/SOURCES.md`.
+7. The light picture of the cars is taken from the lit hall, so their paint reflects the real lamps and the brick.
+8. The glass doors stay separate parts, so that milestone 9 can open them. All glass is plain see-through glass, never glass that bends the light.
+9. The hall stays at night, as agreed in round 1. The front has lamps of its own, because a faint moonlight alone would leave its brick almost black next to the lit hall. They are baked like the lamps inside.
+10. The light that the light walls throw onto the floor, the columns and the brick is baked in this round, for all five walls, into a layer of its own in the hall file. From milestone 5 on, the engine colours and fades each wall's part of that layer together with the wall. So the chosen hall needs no new version when the light walls come. In this round's pictures the light walls are not there yet, the same in all three halls.
+11. The joints of the floor are part of its pictures, not separate shapes.
+12. Left to Claude: how the light map and the light walls' layer travel in the file, the numbers of each design in its design file, the brightness of the lamps, and the settings of the bake.
+
+## Round 1: three galleries
+
+The first brief, approved on 2026-12-19, asked for a gallery: calm and bright, each car like a work of art. You chose it from five examples: a gallery, a night studio, a factory, a timber pavilion and a concrete monument. Three galleries were built: A White field, B Skylights and C Grey. They had plain colours, light that was the same everywhere in the hall, and pools of light painted onto the floor. You saw them in pictures and films and asked for something realistic instead. In round 2 you chose the factory.
