@@ -11,7 +11,7 @@ two halls.
 
 Every design keeps what section 3.3 fixes, and that is written here: a room of 16 by 68 m, five places for
 cars, a point behind each car for its light wall, the points of the camera, and steel columns every 10 m. The
-design file says the rest: the height, the bricks, the windows, the lamps and the front.
+design file says the rest: the height, the bricks, the windows, the lamps, the front and the sky.
 
 The website does not work out the light of the hall. Blender does that once, with every lamp and every bounce
 of light off a wall, and stores it as a picture (bake.py). The website then shows that picture on the walls,
@@ -61,7 +61,11 @@ WINDOW_IN = 0.3  # how far into a wall the frame of a window stands, from the in
 SLAB = (4.0, 5.0)  # the slabs of the floor, across and along the hall. Their joints line up with the columns.
 GROUND = (60.0, 80.0, 100.0)  # how far the ground reaches: to each side, before the doors, behind them
 NEAR = (16.0, 30.0)  # the ground near the front, whose light is baked finely: to each side, before the doors
-PICTURE = 1024  # the longest side of a surface's picture, in pixels
+PICTURE = 1024  # the longest side of a surface's picture, in pixels, unless its design asks for fewer ("picture_px")
+# The dome of the sky: its radius, its middle along the hall, and how far below the ground its foot reaches, so
+# that no gap shows beyond the edge of the ground. It holds the whole ground, and from every place of the camera its
+# far side is nearer than 200 m, where the website's camera stops seeing.
+SKY = (130.0, 11.0, -12.0)
 SEED = 1975  # the year of the oldest car. The same seed gives the same hall every time.
 
 
@@ -158,7 +162,7 @@ def surface_picture(name, folder, surface):
     photo = pixels_of(os.path.join(TEXTURES, surface["texture"], surface["colour"]))
     dents = pixels_of(os.path.join(TEXTURES, surface["texture"], surface["arm"]))
     colour = to_linear(photo[:, :, :3]) * dents[:, :, :1] * surface.get("tint", 1.0)
-    return keep_picture(name, folder, to_screen(smaller(colour, PICTURE)))
+    return keep_picture(name, folder, to_screen(smaller(colour, surface.get("picture_px", PICTURE))))
 
 
 def joints_picture(name, folder):
@@ -818,8 +822,8 @@ def build_ground(design, materials):
 
 
 def build_front(hall, design, materials, steel, shades, panes, lamps, rng):
-    """The front outside: the brick wall with its openings, its top and a band of brick below it, the doors, the
-    windows of the front, and the lamps that light it at night."""
+    """The front outside: the brick wall with its openings, what stands out of it, its top, the doors, the windows
+    of the front, and the lamps that light it at night."""
     front = design["front"]
     depth, half, top = front["depth_m"], front["width_m"] / 2, front["height_m"]
     outside = Part("Hall_Outside")
@@ -828,34 +832,99 @@ def build_front(hall, design, materials, steel, shades, panes, lamps, rng):
     inside = Wall((0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0))
     holes = front_openings(front)
     flat_wall(outside, brick, face, [(-half, 0.0), (half, 0.0), (half, top), (-half, top)], holes, (rng.random(), rng.random()))
-    outside.box(brick, (-half - 0.05, half + 0.05), (-depth - 0.05, 0.0), (top, top + 0.2))
-    band = front["band_m"]
-    outside.box(brick, (-half - 0.1, half + 0.1), (-depth - 0.1, -depth), (band, band + 0.35), skip=("+y",))
+    crown = build_relief(outside, front, brick, sill)
     for x, normal in ((-half, (-1, 0, 0)), (half, (1, 0, 0))):
         outside.face([(x, -depth, 0.0), (x, 0.0, 0.0), (x, 0.0, top), (x, -depth, top)], normal, brick)
     strip = design.get("strip")
     if strip:
         # The end of the raised strip of the roof, which shows above the front.
         width = strip["width_m"] / 2 + 0.3
-        outside.box(brick, (-width, width), (-0.3, 0.3), (top + 0.2, design["height_m"] + strip["raise_m"] + 0.5))
+        rise = design["height_m"] + strip["raise_m"] + 0.5
+        if "cornice" in front:
+            # Only its outside, with a stone top: from the hall, the front wall behind it shows.
+            outside.box(brick, (-width, width), (-0.3, 0.0), (crown, rise), skip=("+y", "-z"))
+            outside.box(sill, (-width - 0.08, width + 0.08), (-0.38, 0.0), (rise, rise + 0.15), skip=("+y",))
+        else:
+            outside.box(brick, (-width, width), (-0.3, 0.3), (crown, rise))
 
     # Each opening goes through the wall, with brick on its sides, inside and out. Doors and windows stand in
     # the middle of the wall.
     middle = depth / 2
-    for index, hole in enumerate(holes):
+    windows = [window for window in front.get("windows", []) for _ in window["at_m"]]
+    for hole, window in zip(holes, [None, *windows]):
         reveal(outside, face, hole, 0.0, middle, brick, sill)
         reveal(outside, inside, hole, 0.0, middle, brick, sill)
-        if index > 0:
-            window = front["windows"][0]
+        if window is not None:
             bars = glazing(hole, window["bars_across"], window["pane_m"])
             frame(steel, materials["steel"], face, hole, middle, bars, both=True)
-            # Seen from outside, a lit window glows; seen from inside, it is clear glass.
-            pane(panes, materials["lit"], face, hole, middle - 0.005)
+            # Seen from outside, a lit window glows, or its clear glass shows the lit hall; seen from inside, it is
+            # clear glass.
+            pane(panes, materials["lit" if "lit" in front else "glass"], face, hole, middle - 0.005)
             pane(panes, materials["glass"], inside, hole, middle - 0.005)
 
     build_doors(hall, design, materials, steel, panes, holes[0])
     build_front_lamps(hall, design, materials, steel, shades, lamps)
     return outside
+
+
+def build_relief(outside, front, brick, sill):
+    """What stands out of the front: a band of brick below its top and, if the design asks for them, piers of brick
+    on stone bases, a stone base along its foot, a stone lintel over the doors, stone sills and lintels at its
+    windows and a stone cornice on top. Without a cornice, the top is a plain course of brick. Gives back how high
+    the front reaches."""
+    depth, half, top = front["depth_m"], front["width_m"] / 2, front["height_m"]
+    piers, plinth, cornice, door = front.get("piers"), front.get("plinth"), front.get("cornice"), front["door"]
+    base, spread = (plinth["height_m"], plinth["out_m"]) if plinth else (0.0, 0.0)
+    # Between piers the band runs from corner to corner, and its ends lie in the corner piers. Without them, it
+    # stands out of the corners too.
+    reach, ends = (half, ("-x", "+x")) if piers else (half + 0.1, ())
+    band = front["band_m"]
+    outside.box(brick, (-reach, reach), (-depth - 0.1, -depth), (band, band + 0.35), skip=("+y", *ends))
+
+    # What the base along the foot runs between: the doors, and the stone base of each pier.
+    blocks = [(-door["width_m"] / 2, door["width_m"] / 2, False)]
+    if piers:
+        width, out = piers["width_m"], piers["out_m"]
+        for at in piers["at_m"]:
+            left, right = at - width / 2, at + width / 2
+            outside.box(brick, (left, right), (-depth - out, -depth), (base, top), skip=("+y", "-z", "+z"))
+            if plinth:
+                outside.box(sill, (left - spread, right + spread), (-depth - out - spread, -depth), (0.0, base), skip=("+y", "-z"))
+            blocks.append((left - spread, right + spread, True))
+    if plinth:
+        start, against_pier = -half, False
+        for left, right, pier in sorted(blocks) + [(half, half, False)]:
+            if left - start > 0.01:
+                # Its end hides in the base of a pier, and shows at a corner and beside the doors.
+                hidden = ("-x",) * against_pier + ("+x",) * pier
+                outside.box(sill, (start, left), (-depth - spread, -depth), (0.0, base), skip=("+y", "-z", *hidden))
+            if right > start:
+                start, against_pier = right, pier
+
+    if "lintel_m" in door:
+        reach = door["width_m"] / 2 + 0.25
+        outside.box(sill, (-reach, reach), (-depth - 0.05, -depth), (door["height_m"], door["height_m"] + door["lintel_m"]), skip=("+y",))
+    for window in front.get("windows", []):
+        for at in window["at_m"]:
+            left, right = at - window["width_m"] / 2, at + window["width_m"] / 2
+            if "sill_m" in window:
+                bottom = window["bottom_m"]
+                outside.box(sill, (left - 0.08, right + 0.08), (-depth - 0.07, -depth), (bottom - window["sill_m"], bottom), skip=("+y",))
+            if "lintel_m" in window:
+                spring = window["spring_m"] + window.get("rise_m", 0.0)
+                outside.box(sill, (left - 0.15, right + 0.15), (-depth - 0.03, -depth), (spring, spring + window["lintel_m"]), skip=("+y",))
+
+    if not cornice:
+        outside.box(brick, (-half - 0.05, half + 0.05), (-depth - 0.05, 0.0), (top, top + 0.2))
+        return top + 0.2
+    # Courses of stone, each standing further out than the one below it, which hides the top of that one. From the
+    # hall nothing of them shows.
+    crown = top
+    for index, (height, out) in enumerate(cornice["courses"]):
+        under_next = ("+z",) if index < len(cornice["courses"]) - 1 else ()
+        outside.box(sill, (-half - out, half + out), (-depth - out, 0.0), (crown, crown + height), skip=("+y", *under_next))
+        crown += height
+    return crown
 
 
 def build_doors(hall, design, materials, steel, panes, hole):
@@ -893,12 +962,14 @@ def build_doors(hall, design, materials, steel, panes, hole):
 
 
 def build_front_lamps(hall, design, materials, wires, shades, lamps):
-    """The lamps on the front, which light it and the ground before it at night."""
+    """The lamps on the front, which light it and the ground before it at night: one kind, or a list of kinds."""
     front = design["front"]
-    spec, depth = front["lamps"], front["depth_m"]
-    kind = spec["kind"]
+    depth = front["depth_m"]
+    specs = front["lamps"] if isinstance(front["lamps"], list) else [front["lamps"]]
     glow = materials["lamp"]
-    for index, at in enumerate(spec["at_m"], start=1):
+    places = [(spec, at) for spec in specs for at in spec["at_m"]]
+    for index, (spec, at) in enumerate(places, start=1):
+        kind = spec["kind"]
         name = f"Front_Lamp_{index:02d}"
         if kind == "gooseneck":
             z, out = spec["height_m"], spec["out_m"]
@@ -914,7 +985,22 @@ def build_front_lamps(hall, design, materials, wires, shades, lamps):
             shades.box(materials["shade"], (at - 0.12, at + 0.12), (y - 0.12, y + 0.12), (0.0, 0.08), skip=("-z",))
             corners = [(at - 0.08, y - 0.08, 0.081), (at + 0.08, y - 0.08, 0.081), (at + 0.08, y + 0.08, 0.081), (at - 0.08, y + 0.08, 0.081)]
             lamps.add(plate(glow, corners, (0, 0, 1)), spec["brightness"])
-            lamp(hall, name, "SPOT", (at, y, 0.1), spec["light"], spec["watts"], aim=(0.0, 0.3, 1.0), cone_deg=spec["cone_deg"], size=0.05)
+            aim = tuple(spec.get("aim", (0.0, 0.3, 1.0)))  # up, and a little towards the wall
+            lamp(hall, name, "SPOT", (at, y, 0.1), spec["light"], spec["watts"], aim=aim, cone_deg=spec["cone_deg"], size=0.05)
+        elif kind == "flood":
+            # A floodlight on the ground before the front, aimed across the middle at a point of the front: two of
+            # them light all of it crosswise, and each pier casts a shadow to the side. Its beam is tilted up by half
+            # its width, so that its lower edge runs along the ground: a lamp on the ground must not light a streak
+            # of asphalt beside it.
+            y = -depth - spec["out_m"]
+            mouth = Vector((at, y + 0.16, 0.2))
+            across = (Vector((-math.copysign(spec["across_m"], at), -depth, mouth.z)) - mouth).normalized()
+            tilt = math.radians(spec["cone_deg"] / 2)
+            aim = (across * math.cos(tilt) + Vector((0.0, 0.0, math.sin(tilt)))).normalized()
+            shades.box(materials["shade"], (at - 0.2, at + 0.2), (y - 0.15, y + 0.15), (0.0, 0.32), skip=("-z",))
+            face = [(at - 0.16, y + 0.151, 0.04), (at + 0.16, y + 0.151, 0.04), (at + 0.16, y + 0.151, 0.28), (at - 0.16, y + 0.151, 0.28)]
+            lamps.add(plate(glow, face, (0, 1, 0)), spec["brightness"])
+            lamp(hall, name, "SPOT", tuple(mouth + aim * 0.05), spec["light"], spec["watts"], aim=tuple(aim), cone_deg=spec["cone_deg"], size=0.15, blend=spec.get("blend", 0.6))
         elif kind == "downlights":
             z, out = spec["height_m"], spec["out_m"]
             wires.box(materials["steel"], (at - 0.02, at + 0.02), (-depth - out, -depth), (z + 0.1, z + 0.14), skip=("+y",))
@@ -922,7 +1008,7 @@ def build_front_lamps(hall, design, materials, wires, shades, lamps):
             lamps.add(disc(glow, (at, -depth - out, z - 0.09), 0.08, (0, 0, -1), 10), spec["brightness"])
             lamp(hall, name, "SPOT", (at, -depth - out, z - 0.12), spec["light"], spec["watts"], aim=(0.0, -0.15, -1.0), cone_deg=spec["cone_deg"], size=0.04)
         else:
-            raise ValueError(f'The front asks for lamps of the kind "{kind}", and hall.py knows only gooseneck, uplight and downlights.')
+            raise ValueError(f'The front asks for lamps of the kind "{kind}", and hall.py knows only gooseneck, uplight, flood and downlights.')
 
 
 def pendants(hall, design, materials, wires, shades, lamps):
@@ -1008,11 +1094,86 @@ def build_crane(design, materials):
     return crane
 
 
+def sky_colour(stops, elevation):
+    """The colour of the sky at an elevation in degrees, between the two stops around it, mixed as light mixes."""
+    below = max((stop for stop in stops if stop[0] <= elevation), key=lambda stop: stop[0], default=stops[0])
+    above = min((stop for stop in stops if stop[0] >= elevation), key=lambda stop: stop[0], default=stops[-1])
+    share = 0.0 if above[0] == below[0] else (elevation - below[0]) / (above[0] - below[0])
+    return [a + (b - a) * share for a, b in zip(linear(below[1]), linear(above[1]))]
+
+
+def build_sky(hall, sky):
+    """The night sky that the website shows: a dome around the hall and its ground, with the colours of the design
+    from below the horizon up to the top, one at each of its corners. Between them the colours change smoothly,
+    without the steps that a picture of 8 bits shows in a sky this dark. The camera alone sees it, so the light that
+    is baked comes from the world behind it, as before. It glows by itself, and the export marks it as such
+    (KHR_materials_unlit): on the website no light falls on it."""
+    radius, middle, foot = SKY
+    lowest = math.degrees(math.asin(foot / radius))
+    made = bpy.data.materials.get("Hall_Sky") or bpy.data.materials.new("Hall_Sky")
+    nodes, links = made.node_tree.nodes, made.node_tree.links
+    nodes.clear()
+    output = nodes.new("ShaderNodeOutputMaterial")
+    colours = nodes.new("ShaderNodeVertexColor")
+    colours.layer_name = "Sky"
+    glow = nodes.new("ShaderNodeEmission")
+    path = nodes.new("ShaderNodeLightPath")
+    clear = nodes.new("ShaderNodeBsdfTransparent")
+    mix = nodes.new("ShaderNodeMixShader")
+    links.new(colours.outputs["Color"], glow.inputs["Color"])
+    # Only a ray from the camera sees the colours; to every other ray the dome is clear.
+    links.new(path.outputs["Is Camera Ray"], mix.inputs["Fac"])
+    links.new(clear.outputs["BSDF"], mix.inputs[1])
+    links.new(glow.outputs["Emission"], mix.inputs[2])
+    links.new(mix.outputs["Shader"], output.inputs["Surface"])
+    made.use_backface_culling = True
+    made.cycles.emission_sampling = "NONE"  # no light comes from it
+    for key in list(made.keys()):
+        del made[key]
+
+    # A ring of corners at the foot of the dome, at each colour of the design and at 60°, where the dome would grow
+    # too flat without one; between two rings the colours of the design change evenly, as on the dome.
+    stops = [elevation for elevation, _ in sky["colours"] if lowest < elevation < 90.0]
+    rings = sorted({lowest, *stops, 60.0, 90.0})
+    sides = 48
+    points, shades, faces = [], [], []
+
+    def point(elevation, step):
+        a, b = math.radians(elevation), 2 * math.pi * step / sides
+        points.append((radius * math.cos(a) * math.cos(b), middle + radius * math.cos(a) * math.sin(b), radius * math.sin(a)))
+        shades.append((*sky_colour(sky["colours"], elevation), 1.0))
+        return len(points) - 1
+
+    grid = [[point(elevation, step) for step in range(sides)] for elevation in rings[:-1]]
+    top = point(90.0, 0)
+    for k in range(len(rings) - 1):
+        for step in range(sides):
+            # Seen from inside: the corners run anticlockwise for somebody in the middle of the dome.
+            if k == len(rings) - 2:
+                faces.append((grid[k][step], top, grid[k][(step + 1) % sides]))
+            else:
+                faces.append((grid[k][step], grid[k + 1][step], grid[k + 1][(step + 1) % sides], grid[k][(step + 1) % sides]))
+    mesh = bpy.data.meshes.new("Sky")
+    mesh.from_pydata(points, [], faces)
+    layer = mesh.color_attributes.new("Sky", "FLOAT_COLOR", "POINT")
+    layer.data.foreach_set("color", [value for shade in shades for value in shade])
+    mesh.materials.append(made)
+    mesh.update()
+    thing = place(hall, "Sky", mesh, (0.0, 0.0, 0.0))
+    for ray in ("diffuse", "glossy", "transmission", "volume_scatter", "shadow"):
+        setattr(thing, f"visible_{ray}", False)
+
+
 def build_night(hall, design):
-    """The night: a dark sky, and faint cool moonlight through the windows."""
+    """The night: a sky, and faint cool moonlight through the windows. A sky with colours from the horizon up is a
+    dome that the website shows; a sky of one colour only lights the hall while its light is baked."""
+    sky = design["sky"]
     world = bpy.data.worlds.get("Night") or bpy.data.worlds.new("Night")
-    world.node_tree.nodes["Background"].inputs["Color"].default_value = (*linear(design["sky"]), 1.0)
+    lighting = sky if isinstance(sky, str) else sky["light"]
+    world.node_tree.nodes["Background"].inputs["Color"].default_value = (*linear(lighting), 1.0)
     bpy.context.scene.world = world
+    if not isinstance(sky, str):
+        build_sky(hall, sky)
     moon = design["moon"]
     elevation, heading = math.radians(moon["elevation_deg"]), math.radians(moon["from_deg"])
     towards = Vector((math.cos(elevation) * math.sin(heading), math.cos(elevation) * math.cos(heading), math.sin(elevation)))

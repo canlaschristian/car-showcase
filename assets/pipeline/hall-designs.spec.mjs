@@ -3,7 +3,7 @@
 // looks for in such a hall (section 3.3 of PLAN.md), bring its picture of light and its photos, take its colours
 // from its design file and stay inside the budget of section 3.6, as the brief proposes to correct it. Git ignores
 // these files, so on GitHub there are none, and this file checks nothing there.
-import { getBounds, NodeIO } from '@gltf-transform/core';
+import { Accessor, getBounds, NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptDecoder } from 'meshoptimizer';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -313,6 +313,84 @@ describe.each(designs)('the hall to try "%s"', (name) => {
     expect(Math.atan(front[0] / away)).toBeLessThan(Math.atan((Math.tan(HALF_LENS) * 16) / 9));
   });
 
+  it('shows a night sky on which no light falls, when its design gives the colours of one', () => {
+    if (typeof design.sky === 'string') return; // a sky of one colour only lights the hall while it is baked
+    expect(names(hall)).toContain('Sky');
+    const sky = node(hall, 'Sky');
+    const [primitive] = sky.getMesh().listPrimitives();
+    // The corners of the dome in metres: the compression keeps them small and puts their scale on the part.
+    const position = primitive.getAttribute('POSITION');
+    const matrix = sky.getWorldMatrix();
+    const corners = [];
+    for (let index = 0; index < position.getCount(); index++) {
+      const [x, y, z] = position.getElement(index, []);
+      corners.push(
+        [0, 1, 2].map(
+          (k) => matrix[k] * x + matrix[4 + k] * y + matrix[8 + k] * z + matrix[12 + k],
+        ),
+      );
+    }
+
+    expect(primitive.getMaterial().getExtension('KHR_materials_unlit')).not.toBeNull();
+    // Its colours lie on its corners, not in a picture, and with more than 8 bits: a dark sky in steps of 8 bits
+    // of light shows bands.
+    const colours = primitive.getAttribute('COLOR_0');
+    expect(primitive.getMaterial().getBaseColorTexture()).toBeNull();
+    expect(colours).not.toBeNull();
+    expect(colours.getComponentType()).not.toBe(Accessor.ComponentType.UNSIGNED_BYTE);
+    // The camera of the website sees 200 m far. From every place of the camera the whole dome lies nearer.
+    for (const point of ['Cam_Outside', 'Cam_Doors', 'Cam_Hall_Start', 'Cam_Hall_End']) {
+      const eye = node(hall, point).getWorldTranslation();
+      const farthest = Math.max(
+        ...corners.map((corner) => Math.hypot(...corner.map((value, k) => value - eye[k]))),
+      );
+      expect(farthest, point).toBeLessThan(200);
+    }
+    // Its foot lies below the ground, and further out than every corner of the ground, so that no gap shows
+    // between them. Between two of its corners the foot runs straight, a little nearer to the middle.
+    const lowest = Math.min(...corners.map((corner) => corner[1]));
+    // Each corner once: the file holds a corner again for every face that meets there.
+    const foot = [
+      ...new Map(
+        corners
+          .filter((corner) => corner[1] < lowest + 0.01)
+          .map((corner) => [corner.map((value) => value.toFixed(2)).join(' '), corner]),
+      ).values(),
+    ];
+    const middle = [0, 2].map(
+      (k) => foot.reduce((sum, corner) => sum + corner[k], 0) / foot.length,
+    );
+    const reach =
+      Math.min(...foot.map((corner) => Math.hypot(corner[0] - middle[0], corner[2] - middle[1]))) *
+      Math.cos(Math.PI / foot.length);
+    const { min, max } = getBounds(node(hall, 'Ground_Far'));
+    expect(lowest).toBeLessThan(-1);
+    // At each corner, the colour that its design gives for its height above the horizon, seen from the middle.
+    const stops = design.sky.colours.map(([elevation, colour]) => [elevation, linear(colour)]);
+    corners.forEach((corner, index) => {
+      const flat = Math.hypot(corner[0] - middle[0], corner[2] - middle[1]);
+      const elevation = (Math.atan2(corner[1], flat) * 180) / Math.PI;
+      const above = stops.findIndex(([at]) => at >= elevation);
+      const [low, high] = above <= 0 ? [stops[0], stops[0]] : [stops[above - 1], stops[above]];
+      const share = high[0] === low[0] ? 0 : (elevation - low[0]) / (high[0] - low[0]);
+      const shown = colours.getElement(index, []);
+      for (let channel = 0; channel < 3; channel++) {
+        const wanted = low[1][channel] + (high[1][channel] - low[1][channel]) * share;
+        expect(shown[channel], `corner ${index} at ${elevation.toFixed(1)}°`).toBeCloseTo(
+          wanted,
+          3,
+        );
+      }
+    });
+    for (const x of [min[0], max[0]]) {
+      for (const z of [min[2], max[2]]) {
+        expect(Math.hypot(x - middle[0], z - middle[1]), `ground at ${x}, ${z}`).toBeLessThan(
+          reach,
+        );
+      }
+    }
+  });
+
   it('lets you see into the hall through the glass of its doors', () => {
     for (const door of names(hall).filter((found) => /^Door_\d+$/.test(found))) {
       const glass = primitivesOf(door)
@@ -321,6 +399,19 @@ describe.each(designs)('the hall to try "%s"', (name) => {
 
       expect(glass.length, door).toBeGreaterThan(0);
       for (const pane of glass) expect(pane.getBaseColorFactor()[3], door).toBeLessThan(0.5);
+    }
+  });
+
+  it('keeps the photo of a surface as small as its design file asks', () => {
+    for (const [surface, named] of [
+      ['walls', 'Hall_Brick'],
+      ['floor', 'Hall_Floor'],
+      ['ground', 'Hall_Ground'],
+    ]) {
+      const asked = design[surface].picture_px;
+      if (asked) {
+        expect(Math.max(...material(named).getBaseColorTexture().getSize()), named).toBe(asked);
+      }
     }
   });
 

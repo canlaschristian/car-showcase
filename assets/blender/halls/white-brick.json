@@ -20,7 +20,9 @@
     "texture": "clean_asphalt",
     "colour": "clean_asphalt_diff_1k.jpg",
     "arm": "clean_asphalt_arm_1k.jpg",
-    "width_m": 2.1
+    "width_m": 2.1,
+    "tint": 3,
+    "picture_px": 512
   },
   "steel": { "colour": "#E2E0DA" },
   "beams": { "depth_m": 0.6, "below_ceiling_m": 0.0 },
@@ -52,19 +54,81 @@
     "height_m": 10.5,
     "depth_m": 0.6,
     "band_m": 9.4,
-    "door": { "width_m": 8.0, "height_m": 4.8, "leaves": 4, "rails": 2 },
-    "windows": [],
-    "lamps": {
-      "kind": "uplight",
-      "at_m": [-7.6, -5.4, 5.4, 7.6],
-      "out_m": 0.35,
-      "cone_deg": 50,
-      "watts": 60,
-      "light": "#FFF1DE",
-      "brightness": 2.0
-    }
+    "piers": {
+      "at_m": [-8.4, -4.5, 4.5, 8.4],
+      "width_m": 0.7,
+      "out_m": 0.22
+    },
+    "plinth": { "height_m": 0.9, "out_m": 0.07 },
+    "cornice": {
+      "courses": [
+        [0.2, 0.28],
+        [0.35, 0.36]
+      ]
+    },
+    "door": {
+      "width_m": 8,
+      "height_m": 4.8,
+      "leaves": 4,
+      "rails": 2,
+      "lintel_m": 0.45
+    },
+    "windows": [
+      {
+        "at_m": [-6.45, 6.45],
+        "width_m": 2,
+        "bottom_m": 1.4,
+        "spring_m": 7.4,
+        "bars_across": 2,
+        "pane_m": 0.6,
+        "sill_m": 0.12,
+        "lintel_m": 0.3
+      },
+      {
+        "at_m": [0],
+        "width_m": 7.6,
+        "bottom_m": 5.25,
+        "spring_m": 8.45,
+        "bars_across": 5,
+        "pane_m": 0.8,
+        "lintel_m": 0.3
+      }
+    ],
+    "lamps": [
+      {
+        "kind": "uplight",
+        "at_m": [-8.4, -4.5, 4.5, 8.4],
+        "out_m": 0.55,
+        "aim": [0, 0.2, 1],
+        "cone_deg": 40,
+        "watts": 300,
+        "light": "#FFE2C2",
+        "brightness": 2
+      },
+      {
+        "kind": "flood",
+        "at_m": [-13, 13],
+        "out_m": 9,
+        "across_m": 1,
+        "cone_deg": 50,
+        "blend": 0.8,
+        "watts": 4000,
+        "light": "#FFE9D0",
+        "brightness": 2
+      }
+    ]
   },
-  "moon": { "strength": 0.4, "colour": "#AFC6FF", "elevation_deg": 30, "from_deg": 220 },
-  "sky": "#04060B",
-  "outside": { "before_doors_m": 24.0, "above_ground_m": 1.7, "upwards_deg": 6.0 }
+  "moon": { "strength": 0.5, "colour": "#AFC6FF", "elevation_deg": 32, "from_deg": 200 },
+  "sky": {
+    "light": "#0C1424",
+    "colours": [
+      [-6, "#0A0F18"],
+      [0, "#22314C"],
+      [6, "#1A2842"],
+      [16, "#121D33"],
+      [35, "#0B1324"],
+      [90, "#060A14"]
+    ]
+  },
+  "outside": { "before_doors_m": 30, "above_ground_m": 1.7, "upwards_deg": 8 }
 }

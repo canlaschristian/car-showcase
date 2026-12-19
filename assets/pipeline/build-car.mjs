@@ -84,7 +84,13 @@ export async function build(name, version, where = {}) {
           resize: [HALL_PICTURES.size, HALL_PICTURES.size],
           quality: HALL_PICTURES.quality,
         }),
-        meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizeTexcoord: HALL_COORDINATES }),
+        // Colours with 16 bits: the night sky is so dark that steps of 8 bits of light would show as bands.
+        meshopt({
+          encoder: MeshoptEncoder,
+          level: 'medium',
+          quantizeTexcoord: HALL_COORDINATES,
+          quantizeColor: 16,
+        }),
       );
     } else {
       await buildLevel(doc, LEVELS[file], sharp);
