@@ -1,6 +1,7 @@
 import {
   BoxGeometry,
   BufferGeometry,
+  Float32BufferAttribute,
   Group,
   Material,
   MathUtils,
@@ -131,12 +132,14 @@ export function madeUpHall(): Group {
     [0, 0, -33.7],
     { light_scale: 2.5 },
   );
-  part(
-    'Hall_Steelwork',
-    new BoxGeometry(0.3, 8, 0.3),
-    look('Hall_Steel', '#1E1F21', 0.5),
-    [7.7, 4, -3],
+  // As hall.py writes it for the steel: how much of the light around reaches each corner. Here as much as
+  // between the flanges of a beam.
+  const steelwork = new BoxGeometry(0.3, 8, 0.3);
+  steelwork.setAttribute(
+    '_occlusion',
+    new Float32BufferAttribute(new Array(steelwork.getAttribute('position').count).fill(0.6), 1),
   );
+  part('Hall_Steelwork', steelwork, look('Hall_Steel', '#1E1F21', 0.5), [7.7, 4, -3]);
   part(
     'Hall_Lamps',
     new BoxGeometry(0.6, 0.3, 0.6),

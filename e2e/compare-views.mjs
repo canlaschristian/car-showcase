@@ -1,0 +1,180 @@
+/**
+ * Compares the hall of the website with the hall of Blender, from the same camera points: Cycles renders it with
+ * its real lamps (assets/blender/render_views.py), and the website shows it on Low, where nothing acts but the
+ * baked light, its scale, the exposure and the tone mapping. If the mean brightness of five areas of each picture
+ * agrees within 10%, the light is right on its whole way, from the watts of the lamps to the screen.
+ *
+ *   node e2e/compare-views.mjs [site]
+ *
+ * The site is http://localhost:4200 by default (npm start --prefix web). Run render_views.py first: it writes
+ * Blender's pictures to assets/source/hall/views/, and this script writes the website's next to them, as
+ * web-<name>.png. The browser draws without the graphics card, as in the browser tests: slow, but the same
+ * colours, and no window opens. The areas lie away from the car, which Blender's hall does not have, and away from
+ * the lamps, whose glow on Low is the website's own. Only the doorway and the street are compared: the website
+ * turns towards a car at the other camera points, and before milestone 6 nothing moves it there exactly.
+ *
+ * The steel has no baked light: the picture of the hall lights it, seen from one point. Its areas are shown too,
+ * but they do not count, because that picture cannot be exact for every beam.
+ */
+import { chromium } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
+const site = process.argv[2] ?? "http://localhost:4200";
+const folder = fileURLToPath(
+  new URL("../assets/source/hall/views/", import.meta.url),
+);
+/** As render_views.py renders them. */
+const SIZE = { width: 640, height: 360 };
+const ALLOWED = 0.1;
+
+/**
+ * The views, each with the button of the ?perf panel that goes there, and its areas as shares of the picture's
+ * width and height: left, top, right, bottom.
+ */
+const VIEWS = [
+  {
+    name: "Cam_Doors",
+    button: "Hall",
+    areas: [
+      { what: "brick on the left", box: [0.105, 0.3, 0.155, 0.5] },
+      // The pools of the uplights on the boards are softer in the light picture, so the area takes in whole ones.
+      { what: "roof: boards and trusses", box: [0.3, 0.0, 0.7, 0.12] },
+      { what: "end wall", box: [0.44, 0.42, 0.56, 0.5] },
+      { what: "floor before the doors", box: [0.25, 0.8, 0.5, 0.95] },
+      { what: "brick on the right, high", box: [0.92, 0.12, 0.99, 0.3] },
+      {
+        what: "steel: first column, left",
+        box: [0.005, 0.2, 0.025, 0.6],
+        steel: true,
+      },
+      { what: "steel: trusses", box: [0.3, 0.12, 0.7, 0.2], steel: true },
+    ],
+  },
+  {
+    name: "Cam_Outside",
+    button: "Outside",
+    areas: [
+      { what: "pier on the left", box: [0.18, 0.3, 0.21, 0.6] },
+      { what: "frieze", box: [0.4, 0.27, 0.6, 0.33] },
+      { what: "wall over the gate", box: [0.42, 0.18, 0.58, 0.24] },
+      { what: "forecourt", box: [0.3, 0.83, 0.7, 0.95] },
+      { what: "sky", box: [0.3, 0.02, 0.7, 0.12] },
+    ],
+  },
+];
+
+const browser = await chromium.launch({
+  // As in playwright.config.ts: WebGL drawn on the processor.
+  args: [
+    "--use-gl=angle",
+    "--use-angle=swiftshader-webgl",
+    "--enable-unsafe-swiftshader",
+  ],
+});
+try {
+  const page = await browser.newPage({ viewport: SIZE, deviceScaleFactor: 1 });
+  await page.goto(`${site}/hall?perf`);
+  await page.waitForFunction(() => window.__showroom?.arrived === true, null, {
+    timeout: 180_000,
+  });
+  await page.getByRole("button", { name: "Low", exact: true }).click();
+  const results = [];
+  for (const view of VIEWS) {
+    await page.getByRole("button", { name: view.button, exact: true }).click();
+    await page.waitForFunction(
+      () => window.__showroom?.arrived === true,
+      null,
+      { timeout: 60_000 },
+    );
+    // A few pictures for the new place and level. On the processor one takes up to a second.
+    await page.waitForTimeout(4000);
+    // Only the canvas: the page's text and the panel lie on top of it.
+    const hidden = await page.addStyleTag({
+      content:
+        "* { visibility: hidden !important; } canvas { visibility: visible !important; }",
+    });
+    const shot = await page.screenshot({
+      path: `${folder}web-${view.name}.png`,
+    });
+    await hidden.evaluate((style) => style.remove());
+    const blender = readFileSync(`${folder}${view.name}.png`);
+    const [cycles, website] = await Promise.all(
+      [blender, shot].map((png) => meansOf(page, png, view.areas)),
+    );
+    view.areas.forEach((area, index) => {
+      results.push({
+        view: view.name,
+        area: area.what,
+        steel: area.steel === true,
+        cycles: cycles[index],
+        website: website[index],
+      });
+    });
+  }
+
+  let failed = 0;
+  console.log(
+    "Mean brightness on the screen, linear, Cycles against the website on Low:",
+  );
+  for (const { view, area, steel, cycles, website } of results) {
+    const off = website / cycles - 1;
+    const ok = Math.abs(off) <= ALLOWED;
+    failed += ok || steel ? 0 : 1;
+    const verdict = steel
+      ? "not counted"
+      : ok
+        ? "ok"
+        : off > 0
+          ? "too bright"
+          : "too dark";
+    console.log(
+      `  ${view.padEnd(12)} ${area.padEnd(26)} ${cycles.toFixed(4)}  ${website.toFixed(4)}  ` +
+        `${(off * 100).toFixed(1).padStart(6)}%  ${verdict}`,
+    );
+  }
+  if (failed > 0) {
+    const counted = results.filter(({ steel }) => !steel).length;
+    console.error(
+      `${failed} of ${counted} areas differ by more than ${ALLOWED * 100}%.`,
+    );
+    process.exitCode = 1;
+  }
+} finally {
+  await browser.close();
+}
+
+/**
+ * The mean brightness of each area of a picture, as light on the screen: each pixel back from sRGB to linear, then
+ * its luminance by Rec. 709. The browser reads the picture, so no package for pictures is needed.
+ */
+function meansOf(page, png, areas) {
+  return page.evaluate(
+    async ({ data, areas }) => {
+      const picture = await createImageBitmap(await (await fetch(data)).blob());
+      const canvas = new OffscreenCanvas(picture.width, picture.height);
+      const context = canvas.getContext("2d");
+      context.drawImage(picture, 0, 0);
+      const linear = (value) => {
+        const c = value / 255;
+        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      };
+      return areas.map(({ box: [left, top, right, bottom] }) => {
+        const x = Math.round(left * picture.width);
+        const y = Math.round(top * picture.height);
+        const width = Math.max(1, Math.round((right - left) * picture.width));
+        const height = Math.max(1, Math.round((bottom - top) * picture.height));
+        const pixels = context.getImageData(x, y, width, height).data;
+        let sum = 0;
+        for (let index = 0; index < pixels.length; index += 4) {
+          sum +=
+            0.2126 * linear(pixels[index]) +
+            0.7152 * linear(pixels[index + 1]) +
+            0.0722 * linear(pixels[index + 2]);
+        }
+        return sum / (pixels.length / 4);
+      });
+    },
+    { data: `data:image/png;base64,${png.toString("base64")}`, areas },
+  );
+}

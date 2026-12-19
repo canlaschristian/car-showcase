@@ -1,4 +1,5 @@
 import {
+  BoxGeometry,
   BufferAttribute,
   Group,
   LinearFilter,
@@ -106,6 +107,52 @@ describe('Hall', () => {
         [0.5, 0.5, 0.5],
         [1, 1, 1],
       ]);
+    });
+
+    it('dims the light around the steel in its channels, as the file says, and keeps any other steel as it is', () => {
+      const file = madeUpHall();
+      const steel = (file.getObjectByName('Hall_Steelwork') as Mesh)
+        .material as MeshStandardMaterial;
+      // A door's frame of the same steel, for which the file gives no shares.
+      const frame = new Mesh(new BoxGeometry(0.1, 4, 0.1), steel);
+      frame.name = 'Door_02';
+      file.add(frame);
+
+      const hall = build(file);
+      const shaded = (hall.root.getObjectByName('Hall_Steelwork') as Mesh)
+        .material as MeshStandardMaterial;
+
+      expect([shaded === steel, shaded.name, shaded.customProgramCacheKey()]).toEqual([
+        false,
+        'Hall_Steel',
+        'occlusion',
+      ]);
+      expect(frame.material).toBe(steel);
+    });
+
+    it('smooths the edges of the leaves of its trees, with the samples that the picture has at each pixel', () => {
+      const file = madeUpHall();
+      // As the loader makes the trees of the file: a picture whose clear parts are cut away.
+      const leaves = new MeshBasicMaterial({ name: 'Hall_Trees', alphaTest: 0.5 });
+      const trees = new Mesh(new BoxGeometry(4, 6, 4), leaves);
+      trees.name = 'Trees';
+      file.add(trees);
+
+      build(file);
+
+      expect(leaves.alphaToCoverage).toBe(true);
+    });
+
+    it('frees the steel that no part shows any more, once each part has its dimmed copy', () => {
+      const file = madeUpHall();
+      const steel = (file.getObjectByName('Hall_Steelwork') as Mesh)
+        .material as MeshStandardMaterial;
+      const freed: string[] = [];
+      steel.addEventListener('dispose', () => freed.push(steel.name));
+
+      build(file);
+
+      expect(freed).toEqual(['Hall_Steel']);
     });
 
     it('gives each lamp the beam that the file gives it, where the hall is', () => {
@@ -254,10 +301,10 @@ describe('Hall', () => {
     });
 
     it('leaves the parts without baked light, steel, shades and glass, to the picture of the hall', () => {
-      const file = madeUpHall();
       const parts = ['Hall_Steelwork', 'Hall_Lamps', 'Door_01'];
-      const before = parts.map((name) => (file.getObjectByName(name) as Mesh).material);
-      const hall = build(file);
+      const hall = build();
+      // As the hall made them: the steel has its copy with the light around dimmed in its channels.
+      const before = parts.map((name) => materialOf(hall, name));
 
       hall.useBakedLight(new Texture());
 

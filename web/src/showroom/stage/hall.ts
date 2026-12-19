@@ -17,6 +17,7 @@ import {
 import { Exposure, exposureAt, exposureOf } from './exposure';
 import { paintedGlow } from './glow';
 import { Beam, LightBank, Tint } from './lights';
+import { withOcclusion } from './occlusion';
 
 /** A place for one car. */
 export interface Bay {
@@ -202,6 +203,14 @@ export class Hall {
       }
     }
     this.ground = this.boxOf('Floor') ?? this.boxOf('Hall_Shell') ?? HALL_OF_THE_PLAN.clone();
+    this.dimSteel();
+    // The edge of a leaf is cut where its picture turns clear. With this, each of the samples of a pixel is cut
+    // on its own, so that the edge is as smooth as that of any other shape, and not a staircase.
+    this.root.getObjectByName('Trees')?.traverse((part) => {
+      if (part instanceof Mesh) {
+        materialsOf(part).forEach((material) => (material.alphaToCoverage = true));
+      }
+    });
     this.lamps = this.bank((lamp) => numberIn(lamp.userData, 'brightness') ?? LAMP_BRIGHTNESS);
     this.glow = paintedGlow(this.lamps);
     this.root.add(this.glow);
@@ -216,6 +225,40 @@ export class Hall {
       const at = point.getWorldPosition(new Vector3());
       return { anchor: point.name, at, side: at.x >= this.camera.doors.x ? 1 : -1 };
     });
+  }
+
+  /**
+   * Gives each shape that says how much of the light around reaches its corners, as hall.py writes it for the
+   * steel, a copy of its material that dims that light by it. Parts that share a material share its copy, and a
+   * material that no part shows any more is freed.
+   */
+  private dimSteel(): void {
+    const copies = new Map<Material, Material>();
+    this.root.traverse((part) => {
+      if (!(part instanceof Mesh) || !part.geometry.getAttribute('_occlusion')) {
+        return;
+      }
+      const shown = materialsOf(part).map((was) => {
+        if (!(was instanceof MeshStandardMaterial)) {
+          return was;
+        }
+        const copy = copies.get(was) ?? withOcclusion(was);
+        copies.set(was, copy);
+        return copy;
+      });
+      part.material = Array.isArray(part.material) ? shown : shown[0];
+    });
+    const shownStill = new Set<Material>();
+    this.root.traverse((part) => {
+      if (part instanceof Mesh) {
+        materialsOf(part).forEach((material) => shownStill.add(material));
+      }
+    });
+    for (const was of copies.keys()) {
+      if (!shownStill.has(was)) {
+        was.dispose();
+      }
+    }
   }
 
   /** The named point, for example to put a car there. A name that the file does not have is reported. */
