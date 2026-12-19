@@ -8,7 +8,7 @@ Every measurement goes here: date, commit, device, level and numbers ([section 3
 | Mid-range laptop, 1080p | High or Medium | 60 frames a second | Below 45 |
 | Mid-range phone | Medium or Low | 45 frames a second | Below 30 |
 
-The heaviest view is the front of the first car with the whole hall behind it: at most 260 draw calls and 500,000 triangles on High, the floor's mirror image included.
+The heaviest view is the front of the first car with the whole hall behind it: at most 260 draw calls and 500,000 triangles on High. Since milestone 4 the floor mirrors nothing.
 
 ## How to measure
 
@@ -21,7 +21,7 @@ What the panel shows:
 
 - **Frame**: the middle frame time of the last second, and the slowest. A screen that shows 60 frames a second gives about 16.7 ms even when the computer could do more. The slowest frame is what the goal of the desktop is about. A frame that misses its turn takes twice the screen's time, 33.3 ms at 60 frames a second, so a slowest frame of 16.8 ms on such a screen is its own time plus a little measuring noise.
 - **Graphics**: how long the graphics card worked on a frame. Many phones, and the browser of the tests, cannot measure it. The panel then says "not available", and the cell here stays empty.
-- **Draw calls** and **triangles**: everything the last frame drew, in all its passes, the floor's mirror image included.
+- **Draw calls** and **triangles**: everything the last frame drew, in all its passes.
 
 A phone shows the panel on its own screen. To see its messages as well, connect it by USB and open `chrome://inspect` in Chrome on the computer.
 
@@ -34,6 +34,7 @@ Made by `assets/pipeline/build-car.mjs`. The budgets are those of section 3.6.
 | 2026-12-18 | `stand-in/v1/hero.glb` | 2.25 MB | 150,789 | 40 | 4.1 MB, 155,000, 45 |
 | 2026-12-18 | `stand-in/v1/lite.glb` | 1.45 MB | 82,142 | 40 | 2.4 MB, 85,000, 45 |
 | 2026-12-18 | `stand-in/v1/far.glb` | 0.41 MB | 30,220 | 15 | 0.6 MB, 32,000, 18 |
+| 2026-12-20 | `hall/v2/hall.glb` and `hall/v2/light.webp` | 0.58 + 0.12 = 0.70 MB | 13,971 as drawn | 27 once the 44 lamps are one mesh (70 in the file) | 0.8 MB, 20,000, 30 |
 
 ## Frames
 
@@ -53,9 +54,15 @@ Made by `assets/pipeline/build-car.mjs`. The budgets are those of section 3.6.
 | 2026-12-18 | `f7955b1` | iPhone 14, Brave, Low Power Mode off | Upright, 60 Hz | High | Front | 33.0 / 36.0 ms | | 81 | 188,715 |
 | 2026-12-18 | `f7955b1` | iPhone 14, Brave, Low Power Mode off | Upright, 60 Hz | Low | Doorway | 33.0 / 43.0 ms | | 41 | 73,280 |
 | 2026-12-18 | `f7955b1` | iPhone 14, Brave, Low Power Mode off | Upright, 60 Hz | Low | Front | 33.0 / 34.0 ms | | 49 | 86,914 |
+| 2026-12-20 | `3f145ed` | Desktop, AMD Radeon RX 9060 XT, Edge | 1920 × 1080, 179 Hz | High | Doorway | 5.6 / 5.7 ms | 1.0 ms | 81 | 172,458 |
+| 2026-12-20 | `3f145ed` | Desktop, AMD Radeon RX 9060 XT, Edge | 1920 × 1080, 179 Hz | High | Front | 5.6 / 5.7 ms | 1.0 ms | 74 | 172,000 |
+| 2026-12-20 | `3f145ed` | Desktop, AMD Radeon RX 9060 XT, Edge | 1920 × 1080, 179 Hz | Low | Doorway | 5.6 / 5.7 ms | 0.3 ms | 66 | 100,561 |
+| 2026-12-20 | `3f145ed` | Desktop, AMD Radeon RX 9060 XT, Edge | 1920 × 1080, 179 Hz | Low | Front | 5.6 / 5.7 ms | 0.9 ms | 59 | 100,103 |
 
 The 180 Hz lines were read through the browser extension, once a second for five seconds at each place. Their frame times stayed the same in all five seconds, and their graphics time is the middle of the five readings.
 
 Milestone 3 skipped the laptop, because none was at hand.
+
+**Milestone 4.** The lines of `3f145ed` show the factory hall of milestone 4, in Edge started by Playwright with the graphics card, full screen, read from the panel once a second for five seconds at each place. The graphics time is the middle of the five readings. The window ran at 179 Hz in both places where it was put, so there are no lines for 60 Hz: a frame of 5.6 ms leaves more than 11 ms to spare in a frame of 60 Hz. Next to milestone 3 in Brave, the graphics card works less than half as long on both levels, because the floor no longer draws the scene a second time ([ADR 12](adr/0012-factory-hall-in-baked-light-on-a-matte-floor.md)). High draws fewer draw calls and triangles than in milestone 3. Low draws a few more, because the new hall has more parts and triangles than the old one. The first hall v2, before its rebuild in round 3 of the brief, measured 0.9 ms on High and 0.9 to 1.6 ms on Low in the same way, for 69 to 76 and 54 to 61 draw calls.
 
 The iPhone drew 30 frames a second at every place and on both levels, with Low Power Mode on and off, its battery at 5 to 10% and not charging. In the same browser a page without 3D, [TestUFO](https://www.testufo.com), ran at 60 frames a second, so the hall's own work holds the frames back: it takes more than 16.7 ms a frame even on Low, which draws less than half the triangles and a quarter of the pixels of High. Something that does not shrink with the level takes the time. Milestone 10 finds it. Brave on an iPhone runs on Safari's engine, which gives times in whole milliseconds and cannot measure the graphics time.

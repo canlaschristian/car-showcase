@@ -1,6 +1,6 @@
 # Brief: a hall of your own
 
-Date: 2026-12-19. Milestone 4 of [the plan](../PLAN.md#milestone-4-a-hall-of-your-own). Status: round 2, approved on 2026-12-19. Picked on 2026-12-19: [E, white brick](#what-was-picked). Rebuilt in [round 3](#round-3-a-real-frame-and-real-light), on 2026-12-19, as you asked.
+Date: 2026-12-19. Milestone 4 of [the plan](../PLAN.md#milestone-4-a-hall-of-your-own). Status: round 2, approved on 2026-12-19. Picked on 2026-12-19: [E, white brick](#what-was-picked). Rebuilt in [round 3](#round-3-a-real-frame-and-real-light), on 2026-12-19, as you asked. Built and checked on 2026-12-20: see [what round 3 delivered](#what-round-3-delivered).
 
 ## Why
 
@@ -110,6 +110,23 @@ You saw E built as `hall/v2` and found it cheap: the outside, the architecture i
    - After each build, it checks the light at about 30 points against the design's numbers.
    - At the end, Blender's own renders of four views lie next to the browser's pictures of the same views. They show that the browser shows the light that Blender worked out.
 
+## What round 3 delivered
+
+Built as `hall/v2` and checked on 2026-12-20, with [ADR 12](adr/0012-factory-hall-in-baked-light-on-a-matte-floor.md). Of the four decisions above:
+
+1. **Done.** Each car's light picture is taken 1.6 m above its bay and holds the bay's two spotlights as discs 45 cm wide, so the paint shows them.
+2. **Not done: moved to milestone 5.** The layer of the light walls' light is not in `hall/v2`. Nothing could show it or check it before the light walls exist, so it would only have added to the download. Milestone 5 bakes it together with the light walls, as `hall/v3`. Its five lamps are already in the Blender file.
+3. **Done.** Low keeps its painted glow. Like the lamps on High, it now glows only where a lamp's light goes, so a spotlight seen from behind stays dark.
+4. **Done for two of the four views.**
+   - Before the build, Blender's units agreed within 0.2%.
+   - After it, all 30 light points passed. The light that falls on the inside surfaces is 1.24 times what the lamps send out, as bouncing light adds to it.
+   - The browser's pictures of the doorway and the street match Blender's renders. Every area that counts is within the limit of 10%: most within 3.4%, the forecourt within 7.1%. The steel, which mirrors the picture of the hall instead of showing a light map, is within 7%.
+   - The two views along the walk follow in milestone 6, when the camera can stand at those points.
+
+**The floor near the detailed car,** where round 3 changed decision 3, also moves to milestone 5, where the first real car stands in its bay.
+
+**Two light points of the design changed** while the hall was baked. O7 now lies on the forecourt beside a lantern's post. E3, high on the end wall, is reached only by bouncing light, so physics gives no number for it. It now expects 80 lux, as Cycles found 76 there.
+
 ## The three factories
 
 | | D. Red brick | E. White brick | F. Dark brick |
@@ -145,6 +162,8 @@ As agreed in round 1. When the site loads, the visitor stands outside at night. 
 **Download.** [Section 3.6](../PLAN.md#36-performance-budget) allows 0.3 MB for the hall file and 4 MB for the first view: the hall, five `far` cars, code and fonts. The galleries weighed 0.014 to 0.025 MB. A real hall carries pictures: brick, concrete, asphalt, the light map and the layer of the light walls' light, each about 0.1 to 0.4 MB at 1024 pixels. I expect 1 to 1.5 MB per hall, and a first view of about 4.7 MB once all five cars are in. Triangles (20,000) and draw calls (30) should stay within the budget.
 
 **Proposed correction**, made only with the measured numbers of the chosen hall: `hall.glb` at most its measured size rounded up to the next 0.1 MB, and never more than 1.5 MB. The first view at most 5 MB. Until then the old lines stay.
+
+**Made on 2026-12-20,** with the measured 0.70 MB of `hall/v2`: the hall file and its light picture at most 0.8 MB, and the first view at most 4.5 MB, the old 4 MB plus the 0.5 MB by which the hall's limit grew.
 
 **The phone.** The pictures need about 40 to 60 MB more graphics memory, as much as one detailed car. Milestone 10's comparison of WebP and KTX2 covers this.
 

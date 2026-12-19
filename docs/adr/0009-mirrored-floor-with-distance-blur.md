@@ -1,6 +1,6 @@
 # 9. Mirrored floor with distance blur
 
-Date: 2026-12-18. Status: accepted.
+Date: 2026-12-18. Status: replaced by [ADR 12](0012-factory-hall-in-baked-light-on-a-matte-floor.md): since milestone 4 the floor mirrors nothing.
 
 ## Context
 
