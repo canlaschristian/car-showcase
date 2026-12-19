@@ -1380,14 +1380,24 @@ describe('ThreeShowroom', () => {
       clock.tick();
     });
 
-    it('follows the wheel at once, and tells the dial', () => {
-      listen('hallPosition', String);
+    it('follows the wheel softly, and tells the dial on the way', () => {
+      listen('hallPosition', (position) =>
+        position > 0 && position < 0.5 ? 'on the way' : String(position),
+      );
 
       wheel(200);
+      // The first frame after a rest only starts the clock. The next one moves the camera a little.
+      clock.tick();
       clock.tick();
 
-      expect(heard).toEqual(['hallPosition 0.5']);
-      expect(painter.view?.from).toEqual([0, 1.9, -3]);
+      expect(heard).toEqual(['hallPosition on the way']);
+      // On the way to the 0.5 that the wheel asked for, which lies at -3.
+      expect(painter.view?.from[2]).toBeLessThan(0);
+      expect(painter.view?.from[2]).toBeGreaterThan(-3);
+
+      untilItRests();
+
+      expect(heard.at(-1)).toBe('hallPosition 1');
     });
 
     it('glides on to the nearer position when the wheel stops, and then stands still', () => {
