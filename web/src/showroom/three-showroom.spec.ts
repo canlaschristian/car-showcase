@@ -18,7 +18,7 @@ import { DrawingSize } from './render/drawing-size';
 import { HandClock } from './render/hand-clock.testing';
 import { Light, Painter, PictureCost } from './render/painter';
 import { ALL_OF_A_CAR, madeUpCar, watchFreed } from './stage/made-up-car.testing';
-import { madeUpHall, without } from './stage/made-up-hall.testing';
+import { madeUpHall, withSpotlights, without } from './stage/made-up-hall.testing';
 import { ShowroomParts, ThreeShowroom } from './three-showroom';
 
 // "+ 0" turns the -0 that rounding can give into 0.
@@ -39,6 +39,7 @@ class CountingPainter implements Painter {
     texture: Texture;
     freed: boolean;
     freedShapes: string[];
+    lampColours: number[];
   }[] = [];
   painted = 0;
   disposed = 0;
@@ -101,9 +102,12 @@ class CountingPainter implements Painter {
   }
 
   makeLight(lamps: Scene, from: Vector3): Light {
+    const bank = lamps.getObjectByName('Lamps') as Mesh | undefined;
     const made = {
       lamps: lamps.children.map((lamp) => lamp.name).sort(),
       from: round(from.toArray()),
+      // How bright each corner of the lamps is while the picture is made.
+      lampColours: Array.from(bank?.geometry.getAttribute('color').array ?? []),
       litBy: lamps.environment,
       strength: lamps.environmentIntensity,
       texture: new Texture(),
@@ -802,6 +806,75 @@ describe('ThreeShowroom', () => {
       >[];
     /** Lets everything that waits for a file that has come go on. */
     const settle = () => new Promise((resolve) => setTimeout(resolve));
+
+    describe('in the light of its bay', () => {
+      beforeEach(() => {
+        fetchHall = () => Promise.resolve(withSpotlights(madeUpHall()));
+        canvasIs(1280, 720);
+      });
+      /** Each lamp of the made-up hall has 6 corners of 3 colours, so 18 numbers. */
+      const lampIn = (colours: number[], lamp: number) => colours.slice(lamp * 18, lamp * 18 + 18);
+
+      it('mirrors a picture of the hall from above its bay, with its spotlights as discs of the same strength', async () => {
+        await engine.load([porsche]);
+        clock.tick();
+
+        const [hall, bay] = painter.lights;
+        expect(painter.lights).toHaveLength(2);
+        // 1.6 m above the floor of the bay: about 1 m above the middle of a car.
+        expect(bay.from).toEqual([3.5, 1.6, -18]);
+        expect(bay.lamps).toEqual([...hall.lamps, 'Key_Discs'].sort());
+        expect(painter.view?.litBy).toBe(bay.texture);
+      });
+
+      it('switches the spotlights of the bay off while that picture is made, and on again', async () => {
+        await engine.load([porsche]);
+        clock.tick();
+
+        const [hall, bay] = painter.lights;
+        const now = Array.from(
+          (painter.scene?.getObjectByName('Lamps') as Mesh).geometry.getAttribute('color').array,
+        );
+        // Lamps 1 and 2 are the spotlights of bay 1, and lamp 3 is not.
+        expect([0, 1, 2].map((lamp) => Math.max(...lampIn(bay.lampColours, lamp)))).toEqual([
+          0, 0, 1,
+        ]);
+        expect(now).toEqual(hall.lampColours);
+      });
+
+      it('keeps the picture of the whole hall on its steel, shades and glass', async () => {
+        await engine.load([porsche]);
+        clock.tick();
+
+        const [hall] = painter.lights;
+        for (const name of ['Hall_Steelwork', 'Hall_Lamps', 'Door_01']) {
+          const material = (painter.scene?.getObjectByName(name) as Mesh)
+            .material as MeshStandardMaterial;
+          expect(material.envMap, name).toBe(hall.texture);
+        }
+      });
+
+      it('makes the picture of a bay once, also when its car comes again for another level', async () => {
+        await engine.load([porsche]);
+        engine.setQuality('low');
+        await settle();
+        clock.tick();
+
+        expect(painter.lights).toHaveLength(2);
+        expect(modelsAt('Bay_01')).toEqual(['stand-in/v1/lite.glb']);
+      });
+
+      it('gives back the picture of the bay with everything else, and its discs once the picture is made', async () => {
+        await engine.load([porsche]);
+        clock.tick();
+        const [, bay] = painter.lights;
+        expect(bay.freedShapes).toContain('Key_Discs');
+
+        engine.dispose();
+
+        expect(painter.lights.map((picture) => picture.freed)).toEqual([true, true]);
+      });
+    });
 
     it('fetches the detailed car together with the hall', async () => {
       await engine.load([porsche]);

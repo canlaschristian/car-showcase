@@ -15,6 +15,7 @@ import { watchSize } from './render/watch-size';
 import { ContactShadows } from './stage/contact-shadow';
 import { freeModel } from './stage/free-model';
 import { Hall } from './stage/hall';
+import { LightBank } from './stage/lights';
 import { loadGlb, LoadModel, LoadPicture, readPicture } from './stage/load-model';
 
 /** The background of the page (section 2.3 of PLAN.md). */
@@ -64,8 +65,17 @@ interface Stage {
   hall: Hall;
   path: HallPath;
   walk: HallWalk;
+  /** The picture of the whole hall, which its steel, shades and glass mirror. */
   light: Light;
+  /** The picture of the bay of the car that was put there last, which the cars mirror. */
+  bayLight: { anchor: string; light: Light } | null;
 }
+
+/**
+ * Where the picture of a bay is made: this high above the floor of the bay, about 1 m above the middle of a car,
+ * in metres.
+ */
+const ABOVE_THE_BAY_M = 1.6;
 
 /** A model that has come, and its file below /models/, for example "stand-in/v1/hero.glb". */
 interface Model {
@@ -239,6 +249,7 @@ export class ThreeShowroom implements ShowroomEngine {
     // The shadows too: they all share one shape, which the hall would free once for each of them.
     this.shadows.dispose();
     this.stage?.light.dispose();
+    this.stage?.bayLight?.light.dispose();
     this.stage?.hall.dispose();
     this.stage = null;
     this.painter.dispose();
@@ -273,7 +284,9 @@ export class ThreeShowroom implements ShowroomEngine {
     );
     const walk = new HallWalk(path.last);
     // The hall lies on its own floor, whose light Blender baked with the rest: it mirrors nothing.
-    this.stage = { hall, path, walk, light: this.lightOf(hall) };
+    const middle = hall.ground.getCenter(new Vector3()).setY(hall.camera.doors.y);
+    this.stage = { hall, path, walk, light: this.lightOf(hall, middle), bayLight: null };
+    hall.reflect(this.stage.light.texture);
     this.scene.add(hall.root);
     this.useKit(this.kit);
     this.scene.environment = this.stage.light.texture;
@@ -320,6 +333,7 @@ export class ThreeShowroom implements ShowroomEngine {
     this.shadows.lay(bay, model.root);
     // A child of the bay stands where the bay is, turned as the bay is turned.
     bay.add(model.root);
+    this.lightTheBay(anchor, bay);
 
     const replaced = this.parked.get(anchor);
     replaced?.root.removeFromParent();
@@ -374,18 +388,52 @@ export class ThreeShowroom implements ShowroomEngine {
   }
 
   /**
-   * The picture that lights the cars and the steel, seen from the middle of the floor at the height of the eye.
-   * It shows the hall in its baked light, lamps included: so the cars and the steel mirror its walls, its floor and
-   * its ceiling as they are lit, and are lit by them. Steel, shades and glass have no light of their own in that
-   * picture, so they are left out of it.
+   * A picture of the hall that lights what mirrors it, seen from one point. It shows the hall in its baked light,
+   * lamps included: so the cars and the steel mirror its walls, its floor and its ceiling as they are lit, and are
+   * lit by them. Steel, shades and glass have no light of their own in that picture, so they are left out of it.
+   * Each lens shows only where its light goes, as seen from that point.
+   *
+   * @param from For the whole hall, the middle of its floor at the height of the eye. For a bay, above its car.
+   * @param spotlights For a bay, its spotlights as discs, and the lamps they stand in for, which are off meanwhile.
    */
-  private lightOf(hall: Hall): Light {
-    const middle = hall.ground.getCenter(new Vector3()).setY(hall.camera.doors.y);
+  private lightOf(
+    hall: Hall,
+    from: Vector3,
+    spotlights: { discs: LightBank; keys: number[] } | null = null,
+  ): Light {
     const shown = new Scene();
     for (const part of [...hall.bakedParts, hall.lamps.mesh]) {
       shown.add(copyOf(part));
     }
-    return this.painter.makeLight(shown, middle);
+    const levels = spotlights?.keys.map((key) => hall.lamps.level(key)) ?? [];
+    spotlights?.keys.forEach((key) => hall.lamps.set(key, 0));
+    if (spotlights) {
+      shown.add(spotlights.discs.mesh);
+    }
+    try {
+      return this.painter.makeLight(shown, from);
+    } finally {
+      spotlights?.keys.forEach((key, index) => hall.lamps.set(key, levels[index]));
+      spotlights?.discs.dispose();
+    }
+  }
+
+  /**
+   * Lets the cars mirror the picture of the bay of the car that was put there last, made once for each bay.
+   * Seen from above its car, the bay's spotlights shine at it, and the car gets their light: from the middle of
+   * the floor they face away, and give the car none. Each bay gets its own picture in milestone 9, when the hall
+   * has more than one car.
+   */
+  private lightTheBay(anchor: string, bay: Object3D): void {
+    if (!this.stage || this.stage.bayLight?.anchor === anchor) {
+      return;
+    }
+    const { hall } = this.stage;
+    const from = bay.getWorldPosition(new Vector3()).add(new Vector3(0, ABOVE_THE_BAY_M, 0));
+    const light = this.lightOf(hall, from, hall.keyDiscs(anchor));
+    this.stage.bayLight?.light.dispose();
+    this.stage.bayLight = { anchor, light };
+    this.scene.environment = light.texture;
   }
 
   /** Applies what a quality level changes. The new number of pixels follows with the next picture. */

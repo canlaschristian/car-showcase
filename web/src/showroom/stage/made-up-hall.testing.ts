@@ -179,6 +179,25 @@ export function madeUpHall(): Group {
 }
 
 /** Takes one named thing out of a made-up hall, as if the file had been exported without it. */
+/**
+ * The hall with its first two lamps as the two spotlights of the first bay, as hall.py writes them: lenses that
+ * shine down in a cone of 40°, in a light a little warmer than white.
+ */
+export function withSpotlights(hall: Group): Group {
+  for (const name of ['Light_01', 'Light_02']) {
+    Object.assign((hall.getObjectByName(name) as Mesh).userData, {
+      kind: 'key',
+      bay: 1,
+      axis: [0, -1, 0],
+      shape: 'lens',
+      cone_deg: 40,
+      blend: 0.5,
+      colour: [1, 0.9, 0.8],
+    });
+  }
+  return hall;
+}
+
 export function without(hall: Group, ...names: string[]): Group {
   for (const name of names) {
     hall.getObjectByName(name)?.removeFromParent();

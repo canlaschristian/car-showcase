@@ -1,6 +1,7 @@
 import {
   Box3,
   BufferGeometry,
+  CircleGeometry,
   LinearFilter,
   Material,
   MathUtils,
@@ -117,6 +118,21 @@ const beamIn = (written: Record<string, unknown>, turn: Quaternion): Beam | null
     : { axis: facing, cosHalf: 0, blend: 0 };
 };
 
+/** How wide a disc is that stands in for a spotlight in the light of its bay, in metres (brief, round 3). */
+const KEY_DISC_M = 0.45;
+/** The sides of such a disc. */
+const DISC_SIDES = 24;
+
+/** The area of a lamp's triangles, given as their corners, three after three. */
+const areaOf = (corners: readonly Vector3[]): number => {
+  let area = 0;
+  for (let first = 0; first + 2 < corners.length; first += 3) {
+    const [a, b, c] = corners.slice(first, first + 3);
+    area += b.clone().sub(a).cross(c.clone().sub(a)).length() / 2;
+  }
+  return area;
+};
+
 /** The materials of a mesh: one, or one for each part of its shape. */
 const materialsOf = (mesh: Mesh): Material[] => [mesh.material].flat();
 
@@ -155,6 +171,8 @@ export class Hall {
   readonly root: Object3D;
   /** All lamps of the hall together, as one mesh. */
   readonly lamps: LightBank;
+  /** What the file says of each lamp of the bank, in its order: its extras, brightness and colour. */
+  private lampsOfFile: { extras: Record<string, unknown>; brightness: number; tint: Tint }[] = [];
   /** A cheap glow around the lamps, for a level without bloom. Hidden until such a level asks for it. */
   readonly glow: Mesh<BufferGeometry, ShaderMaterial>;
   readonly bays: readonly Bay[];
@@ -259,6 +277,82 @@ export class Hall {
         was.dispose();
       }
     }
+  }
+
+  /**
+   * The spotlights of a bay, its lamps of the kind "key", as discs 45 cm wide, for the picture of light that the
+   * bay's car mirrors (brief, round 3). A lens 3 cm wide covers too few pixels of that picture to be counted
+   * right, and a disc of 45 cm covers enough. Each disc lies where its lens is, faces where it faces, and has its
+   * colour and beam. It sends as much light as the lens, at the lens's level: its brightness is the lens's, times
+   * the lens's area over its own. Null for a bay without spotlights.
+   *
+   * @returns The discs, placed as the lamps are, and the lamps of the bank that they stand in for, which are to be
+   *   off while that picture is made.
+   */
+  keyDiscs(anchor: string): { discs: LightBank; keys: number[] } | null {
+    const bay = Number(/(\d+)$/.exec(anchor)?.[1]);
+    const keys = this.lampsOfFile.flatMap(({ extras }, lamp) =>
+      extras['kind'] === 'key' && extras['bay'] === bay ? [lamp] : [],
+    );
+    if (keys.length === 0) {
+      return null;
+    }
+    const radius = KEY_DISC_M / 2;
+    const discArea = (DISC_SIDES / 2) * radius * radius * Math.sin((2 * Math.PI) / DISC_SIDES);
+    const up = new Vector3(0, 0, 1);
+    const beams = keys.map((key) => this.lamps.beamOf(key));
+    const shapes = beams.map(({ centre, axis }) => {
+      const disc = new Mesh(new CircleGeometry(radius, DISC_SIDES));
+      disc.position.copy(centre);
+      // A circle faces +Z.
+      if (axis.lengthSq() > 0) {
+        disc.quaternion.setFromUnitVectors(up, axis.clone().normalize());
+      }
+      return disc;
+    });
+    const discs = new LightBank(
+      shapes,
+      keys.map(
+        (key) =>
+          (this.lampsOfFile[key].brightness *
+            this.lamps.level(key) *
+            areaOf(this.lamps.cornersOf(key))) /
+          discArea,
+      ),
+      'Key_Discs',
+      keys.map((key) => this.lampsOfFile[key].tint),
+      beams.map(({ axis, cone: [cosHalf, blend] }) =>
+        axis.lengthSq() > 0 ? { axis, cosHalf, blend } : null,
+      ),
+    );
+    for (const shape of shapes) {
+      shape.geometry.dispose();
+    }
+    // The discs' corners are where the lamps' corners are: so they stand as the lamps stand.
+    this.lamps.mesh.updateWorldMatrix(true, false);
+    this.lamps.mesh.matrixWorld.decompose(
+      discs.mesh.position,
+      discs.mesh.quaternion,
+      discs.mesh.scale,
+    );
+    return { discs, keys };
+  }
+
+  /**
+   * Lets every part of the hall that mirrors (steel, shades and glass) mirror one picture of the hall, also when the
+   * cars mirror the picture of their bay.
+   */
+  reflect(picture: Texture): void {
+    this.root.traverse((part) => {
+      if (part instanceof Mesh && part !== this.lamps.mesh && part !== this.glow) {
+        for (const material of materialsOf(part)) {
+          if (material instanceof MeshStandardMaterial) {
+            material.envMap = picture;
+            material.needsUpdate = true;
+          }
+        }
+      }
+    });
   }
 
   /** The named point, for example to put a car there. A name that the file does not have is reported. */
@@ -401,7 +495,13 @@ export class Hall {
     // The file wrote each axis in its own coordinates, and the corners of the lamps are read where the hall is.
     const turn = this.root.getWorldQuaternion(new Quaternion());
     const beams = lamps.map((lamp) => beamIn(lamp.userData, turn));
-    const bank = new LightBank(lamps, lamps.map(brightness), 'Lamps', tints, beams);
+    const brightnesses = lamps.map(brightness);
+    this.lampsOfFile = lamps.map((lamp, index) => ({
+      extras: lamp.userData,
+      brightness: brightnesses[index],
+      tint: tints[index],
+    }));
+    const bank = new LightBank(lamps, brightnesses, 'Lamps', tints, beams);
     for (const lamp of lamps) {
       lamp.removeFromParent();
     }

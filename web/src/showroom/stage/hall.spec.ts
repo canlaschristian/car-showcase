@@ -13,7 +13,7 @@ import {
   Vector3,
 } from 'three';
 import { Hall } from './hall';
-import { madeUpHall, without } from './made-up-hall.testing';
+import { madeUpHall, withSpotlights, without } from './made-up-hall.testing';
 
 // "+ 0" turns the -0 that rounding can give into 0.
 const round = (numbers: number[]) => numbers.map((number) => Math.round(number * 1000) / 1000 + 0);
@@ -153,6 +153,39 @@ describe('Hall', () => {
       build(file);
 
       expect(freed).toEqual(['Hall_Steel']);
+    });
+
+    it('stands in for the spotlights of a bay with discs 45 cm wide, each as strong as its spotlight', () => {
+      const hall = build(withSpotlights(madeUpHall()));
+
+      const { discs, keys } = hall.keyDiscs('Bay_01') ?? { discs: null, keys: [] };
+      const corners = discs?.cornersOf(0) ?? [];
+      const middle = corners
+        .reduce((sum: Vector3, corner: Vector3) => sum.add(corner), new Vector3())
+        .divideScalar(corners.length);
+      const widest = Math.max(...corners.map((corner: Vector3) => corner.distanceTo(middle))) * 2;
+      const material = discs?.mesh.material;
+      const colours = discs?.mesh.geometry.getAttribute('color');
+
+      expect(keys).toEqual([0, 1]);
+      // Where the lens is, as wide as the brief says.
+      expect([round(middle.toArray()), round([widest])[0]]).toEqual([[3.5, 6.65, -18], 0.45]);
+      // The lens of 0.5 × 0.5 m and brightness 2.5 sends 0.625 per steradian. A disc of 24 sides and 45 cm has
+      // 0.1572 m², so it is 3.975 bright, in the colour of the lens. The second lamp is half as bright.
+      expect(
+        round([
+          (material?.color.r ?? 0) * (colours?.getX(0) ?? 0),
+          (material?.color.g ?? 0) * (colours?.getY(0) ?? 0),
+          (material?.color.r ?? 0) * (colours?.getX(corners.length) ?? 0),
+        ]),
+      ).toEqual([3.975, 3.578, 1.988]);
+      // It faces where its lens faces, with its beam.
+      expect(round(discs?.beamOf(0).axis.toArray() ?? [])).toEqual([0, -1, 0]);
+      expect(round([...(discs?.beamOf(0).cone ?? [])])).toEqual([0.94, 0.5]);
+    });
+
+    it('has no discs for a bay without spotlights', () => {
+      expect(build(withSpotlights(madeUpHall())).keyDiscs('Bay_02')).toBeNull();
     });
 
     it('gives each lamp the beam that the file gives it, where the hall is', () => {
