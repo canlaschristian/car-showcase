@@ -1,12 +1,14 @@
 // The halls to try in milestone 4, as build-designs.mjs makes them from the design files in
-// assets/blender/halls/. Each must hold what the engine looks for in a gallery (docs/hall-brief.md and section
-// 3.3 of PLAN.md), take its colours from its design file and stay inside the budget of section 3.6. Git ignores
+// assets/blender/halls/: factories whose light Blender baked (docs/hall-brief.md). Each must hold what the engine
+// looks for in such a hall (section 3.3 of PLAN.md), bring its picture of light and its photos, take its colours
+// from its design file and stay inside the budget of section 3.6, as the brief proposes to correct it. Git ignores
 // these files, so on GitHub there are none, and this file checks nothing there.
 import { getBounds, NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptDecoder } from 'meshoptimizer';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import sharp from 'sharp';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { countTriangles } from './car-steps.mjs';
 import { drawCalls, names, node } from './testing/made-up-models.mjs';
@@ -30,6 +32,22 @@ const linear = (colour) =>
 /** The lens of the hall: 38° from the top of the picture to the bottom. */
 const HALF_LENS = (19 * Math.PI) / 180;
 
+/** The parts whose light bake.py bakes. Steel, shades, glass, doors, lamps and the crane are lit on the website. */
+const BAKED = ['Floor', 'Ground', 'Ground_Far', 'Hall_Ceiling', 'Hall_Outside', 'Hall_Shell'];
+
+/** The smallest and the largest of all numbers of an attribute. */
+const rangeOf = (attribute) => {
+  const element = [];
+  let smallest = Infinity;
+  let largest = -Infinity;
+  for (let index = 0; index < attribute.getCount(); index++) {
+    attribute.getElement(index, element);
+    smallest = Math.min(smallest, ...element);
+    largest = Math.max(largest, ...element);
+  }
+  return [smallest, largest];
+};
+
 if (designs.length === 0) {
   it.skip('finds no hall to try: node assets/pipeline/build-designs.mjs builds them', () => {});
 }
@@ -41,12 +59,20 @@ describe.each(designs)('the hall to try "%s"', (name) => {
   );
   let hall;
   const lamps = () => names(hall).filter((found) => /^Light_\d+$/.test(found));
+  const primitivesOf = (part) => node(hall, part).getMesh().listPrimitives();
+  const material = (named) =>
+    hall
+      .getRoot()
+      .listMaterials()
+      .find((found) => found.getName() === named);
+  /** The custom properties of the file's scene, which bake.py wrote. */
+  const baked = () => hall.getRoot().listScenes()[0].getExtras();
 
   beforeAll(async () => {
     hall = await io.read(file);
   });
 
-  it('has every part that the engine looks for in a gallery, each once, and none of the hall after the video', () => {
+  it('has every part that the engine looks for in a factory, each once, and none of the hall after the video', () => {
     const found = names(hall);
     const parts = ['Hall_Shell', 'Hall_Ceiling', 'Hall_Outside', 'Ground', 'Floor', 'Light_01'];
     const points = ['Cam_Outside', 'Cam_Doors', 'Cam_Hall_Start', 'Cam_Hall_End'];
@@ -66,12 +92,13 @@ describe.each(designs)('the hall to try "%s"', (name) => {
     }
   });
 
-  it('is 16 m wide, reaches 68 m from the doors to the end wall, and has a ceiling of at least 6.5 m', () => {
-    const walls = getBounds(node(hall, 'Hall_Shell'));
+  it('is 16 m wide inside, reaches 68 m from the doors to the end wall, and has a ceiling of at least 6.5 m', () => {
+    // The floor lies between the walls. The walls themselves reach into the openings of their windows.
+    const floor = getBounds(node(hall, 'Floor'));
 
-    expect(walls.min[0]).toBeCloseTo(-8, 2);
-    expect(walls.max[0]).toBeCloseTo(8, 2);
-    expect(walls.min[2]).toBeCloseTo(-68, 2);
+    expect(floor.min[0]).toBeCloseTo(-8, 2);
+    expect(floor.max[0]).toBeCloseTo(8, 2);
+    expect(getBounds(node(hall, 'Hall_Shell')).min[2]).toBeCloseTo(-68, 2);
     expect(getBounds(node(hall, 'Hall_Ceiling')).min[1]).toBeGreaterThanOrEqual(6.5);
   });
 
@@ -85,21 +112,68 @@ describe.each(designs)('the hall to try "%s"', (name) => {
     expect(max[2]).toBeGreaterThan(0);
   });
 
-  it('takes the colours and the roughness of its walls, ceiling and floor from its design file', () => {
-    for (const [part, look] of [
-      ['Hall_Shell', design.walls],
-      ['Hall_Ceiling', design.ceiling],
-      ['Floor', design.floor],
+  it('takes the colours of its ceiling, steel and sills from its design file, and shows photos on the rest', () => {
+    for (const [named, colour] of [
+      ['Hall_Ceiling', design.ceiling.colour],
+      ['Hall_Steel', design.steel.colour],
+      ['Hall_Sill', design.sills.colour],
     ]) {
-      const material = node(hall, part).getMesh().listPrimitives()[0].getMaterial();
-      material
+      material(named)
         .getBaseColorFactor()
         .slice(0, 3)
         .forEach((value, channel) =>
-          expect(value, `${part}, channel ${channel}`).toBeCloseTo(linear(look.colour)[channel], 3),
+          expect(value, `${named}, channel ${channel}`).toBeCloseTo(linear(colour)[channel], 3),
         );
-      expect(material.getRoughnessFactor(), part).toBeCloseTo(look.roughness, 3);
     }
+    for (const named of ['Hall_Brick', 'Hall_Floor', 'Hall_Ground']) {
+      expect(material(named).getBaseColorTexture(), named).not.toBeNull();
+    }
+  });
+
+  it('names its picture of light, which lies next to it: a WebP of 2048 by 2048 pixels', async () => {
+    const { light_map: picture, light_scale: scale } = baked();
+    // Read whole, because sharp keeps a file open that it reads itself.
+    const light = readFileSync(new URL(`${name}/${picture}`, halls));
+    const { format, width, height } = await sharp(light).metadata();
+
+    expect(picture).toBe('light.webp');
+    expect(scale).toBeGreaterThan(0);
+    expect([format, width, height]).toEqual(['webp', 2048, 2048]);
+  });
+
+  it('lays the light of its walls, front, ceiling, floor and ground into that picture, and of nothing else', () => {
+    // The engine shows every part with these coordinates in its baked light, so no other part may have them.
+    const withLight = hall
+      .getRoot()
+      .listNodes()
+      .filter((found) =>
+        found
+          .getMesh()
+          ?.listPrimitives()
+          .some((primitive) => primitive.getAttribute('TEXCOORD_1')),
+      )
+      .map((found) => found.getName())
+      .sort();
+
+    expect(withLight).toEqual(BAKED);
+    for (const part of BAKED) {
+      for (const primitive of primitivesOf(part)) {
+        const coordinates = primitive.getAttribute('TEXCOORD_1');
+        expect(coordinates, part).not.toBeNull();
+        const [smallest, largest] = rangeOf(coordinates);
+        expect(smallest, part).toBeGreaterThanOrEqual(0);
+        expect(largest, part).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+
+  it('shows the joints of its floor, on the third coordinates of the floor', () => {
+    const [floor] = primitivesOf('Floor');
+    const look = floor.getMaterial();
+
+    expect(look.getOcclusionTexture()).not.toBeNull();
+    expect(look.getOcclusionTextureInfo().getTexCoord()).toBe(2);
+    expect(floor.getAttribute('TEXCOORD_2')).not.toBeNull();
   });
 
   it('numbers its lamps from the doors, and gives each a brightness', () => {
@@ -113,32 +187,9 @@ describe.each(designs)('the hall to try "%s"', (name) => {
     for (const lamp of lamps()) expect(node(hall, lamp).getExtras().brightness).toBeGreaterThan(0);
   });
 
-  it('paints a pool of light under every lamp, 1 cm above the floor, if its design has pools', () => {
-    const pools = node(hall, 'Pools');
-    if (!design.pools) {
-      expect(pools).toBeUndefined();
-      return;
-    }
-    const { min, max } = getBounds(pools);
-
-    expect(min[1]).toBeCloseTo(0.01, 3);
-    expect(max[1]).toBeCloseTo(0.01, 3);
-    expect(pools.getMesh().listPrimitives()[0].getAttribute('TEXCOORD_0')).not.toBeNull();
-    // Two triangles for each pool.
-    const [shape] = pools.getMesh().listPrimitives();
-    expect((shape.getIndices() ?? shape.getAttribute('POSITION')).getCount() / 3).toBe(
-      2 * lamps().length,
-    );
-    expect(pools.getExtras().brightness).toBeGreaterThan(0);
-  });
-
-  it('marks five bays, right and left in turn, where a car stands with its nose to the doors', () => {
-    const plinths = node(hall, 'Plinths');
-    const lift = plinths ? getBounds(plinths).max[1] : 0;
-
-    expect(Boolean(plinths)).toBe(Boolean(design.plinths));
+  it('marks five bays on the floor, right and left in turn, where a car stands with its nose to the doors', () => {
     numbered('Bay', 5).forEach((bay, index) => {
-      expectAt(node(hall, bay).getTranslation(), [bays[index].x, lift, bays[index].z], bay);
+      expectAt(node(hall, bay).getTranslation(), [bays[index].x, 0, bays[index].z], bay);
       expectAt(direction(node(hall, bay), [0, 0, 1]), [0, 0, 1], `nose at ${bay}`);
     });
   });
@@ -176,32 +227,37 @@ describe.each(designs)('the hall to try "%s"', (name) => {
     expect(Math.atan(front[0] / away)).toBeLessThan(Math.atan((Math.tan(HALF_LENS) * 16) / 9));
   });
 
-  it('lets you see into the hall through glass doors, and gives the outside a share of the light', () => {
-    for (const door of names(hall).filter((found) => found.startsWith('Door_'))) {
-      const glass = node(hall, door).getMesh().listPrimitives()[0].getMaterial();
-      expect(glass.getAlphaMode(), door).toBe('BLEND');
-      expect(glass.getBaseColorFactor()[3], door).toBeLessThan(0.5);
-    }
-    for (const part of ['Hall_Outside', 'Ground']) {
-      const { light } = node(hall, part).getExtras();
-      expect(light, part).toBeGreaterThan(0);
-      expect(light, part).toBeLessThan(1);
+  it('lets you see into the hall through the glass of its doors', () => {
+    for (const door of names(hall).filter((found) => /^Door_\d+$/.test(found))) {
+      const glass = primitivesOf(door)
+        .map((primitive) => primitive.getMaterial())
+        .filter((look) => look.getAlphaMode() === 'BLEND');
+
+      expect(glass.length, door).toBeGreaterThan(0);
+      for (const pane of glass) expect(pane.getBaseColorFactor()[3], door).toBeLessThan(0.5);
     }
   });
 
-  it('stays inside the budget of section 3.6', () => {
-    expect(statSync(file).size).toBeLessThanOrEqual(300_000);
-    expect(countTriangles(hall)).toBeLessThanOrEqual(20_000);
-    expect(drawCalls(hall)).toBeLessThanOrEqual(30);
-  });
-
-  it('brings no pictures, and is compressed with Meshopt', () => {
-    expect(hall.getRoot().listTextures()).toEqual([]);
+  it('brings its photos as WebP of at most 1024 pixels, and is compressed with Meshopt', () => {
+    for (const picture of hall.getRoot().listTextures()) {
+      expect(picture.getMimeType(), picture.getName()).toBe('image/webp');
+      expect(Math.max(...picture.getSize()), picture.getName()).toBeLessThanOrEqual(1024);
+    }
     expect(
       hall
         .getRoot()
         .listExtensionsRequired()
         .map((extension) => extension.extensionName),
     ).toContain('EXT_meshopt_compression');
+  });
+
+  it('stays inside the budget of section 3.6, as docs/hall-brief.md proposes to correct it', () => {
+    const light = fileURLToPath(new URL(`${name}/${baked().light_map}`, halls));
+
+    expect(countTriangles(hall)).toBeLessThanOrEqual(20_000);
+    // The engine draws all lamps as one mesh, so together they cost one draw call.
+    expect(drawCalls(hall) - lamps().length + 1).toBeLessThanOrEqual(30);
+    // Both files of the hall, until the measured size of the chosen hall sets the line.
+    expect(statSync(file).size + statSync(light).size).toBeLessThanOrEqual(1_500_000);
   });
 });

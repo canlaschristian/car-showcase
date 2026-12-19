@@ -1,14 +1,22 @@
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptDecoder } from 'meshoptimizer';
-import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { build } from './build-car.mjs';
 import { countTriangles } from './car-steps.mjs';
-import { madeUpCar, madeUpHall, names, node } from './testing/made-up-models.mjs';
+import {
+  madeUpBakedHall,
+  madeUpCar,
+  madeUpHall,
+  madeUpLight,
+  names,
+  node,
+} from './testing/made-up-models.mjs';
 
 const io = new NodeIO()
   .registerExtensions(ALL_EXTENSIONS)
@@ -132,6 +140,79 @@ describe('a hall to try', () => {
 
     expect(made.map(({ file }) => file)).toEqual(['hall/designs/made-up/hall.glb']);
     expect(names(await read('hall', 'designs', 'made-up', 'hall.glb'))).toContain('Light_01');
+  });
+});
+
+describe('a hall with baked light', () => {
+  const source = (...path) => join(folder, 'source', 'hall', 'designs', 'baked', ...path);
+  let original;
+  let made;
+  let hall;
+
+  beforeAll(async () => {
+    original = await madeUpBakedHall();
+    await mkdir(source(), { recursive: true });
+    await io.write(source('export.glb'), original);
+    await writeFile(source('light.png'), await madeUpLight());
+    made = await build('hall', 'designs/baked', { ...folders, from: 'hall/designs/baked' });
+    hall = await read('hall', 'designs', 'baked', 'hall.glb');
+  });
+
+  const lightCoordinates = (doc) =>
+    node(doc, 'Hall_Shell').getMesh().listPrimitives()[0].getAttribute('TEXCOORD_1');
+
+  it('gets its picture of light next to it, as the website asks for it, in WebP', async () => {
+    expect(made.map(({ file }) => file)).toEqual([
+      'hall/designs/baked/hall.glb',
+      'hall/designs/baked/light.webp',
+    ]);
+    const light = await sharp(
+      await readFile(join(folder, 'models', 'hall', 'designs', 'baked', 'light.webp')),
+    ).metadata();
+    expect(light).toMatchObject({ format: 'webp', width: 256, height: 256 });
+    expect(made[1].bytes).toBeGreaterThan(0);
+  });
+
+  it('keeps the name of the picture and the number its light is divided by', () => {
+    expect(hall.getRoot().listScenes()[0].getExtras()).toEqual({
+      light_map: 'light.webp',
+      light_scale: 2.5,
+    });
+  });
+
+  it('gets its photos in WebP, at most 1024 pixels wide', async () => {
+    const [bricks] = hall.getRoot().listTextures();
+    expect(bricks.getMimeType()).toBe('image/webp');
+    expect(bricks.getSize()).toEqual([1024, 1024]);
+  });
+
+  it('keeps each point within an eighth of a pixel of where it lies in the picture of light', () => {
+    const all = (accessor) =>
+      Array.from({ length: accessor.getCount() }, (_, index) => accessor.getElement(index, []));
+    const before = all(lightCoordinates(original));
+    // Meshopt puts the points in another order, so each is compared with the original nearest to it.
+    const largest = Math.max(
+      ...all(lightCoordinates(hall)).map(([x, y]) =>
+        Math.min(...before.map(([u, v]) => Math.max(Math.abs(u - x), Math.abs(v - y)))),
+      ),
+    );
+    expect(largest).toBeLessThan(1 / 2048 / 8);
+  });
+
+  it('is never changed in place, nor its picture of light', async () => {
+    await rm(join(folder, 'models', 'hall', 'designs', 'baked', 'hall.glb'));
+    await expect(
+      build('hall', 'designs/baked', { ...folders, from: 'hall/designs/baked' }),
+    ).rejects.toThrow(/hall\/designs\/baked\/light\.webp is there already/);
+  });
+
+  it('names the picture of light when Blender has not baked it', async () => {
+    await mkdir(source('..', 'unbaked'), { recursive: true });
+    await io.write(source('..', 'unbaked', 'export.glb'), original);
+
+    await expect(
+      build('hall', 'designs/unbaked', { ...folders, from: 'hall/designs/unbaked' }),
+    ).rejects.toThrow(/unbaked[\\/]light\.png is missing.*bake\.py/s);
   });
 });
 

@@ -1,0 +1,70 @@
+{
+  "about": "E. White brick: light and calm, about 1930. White steel, a raised strip of windows along the middle of the roof, and long lamps in two lines.",
+  "height_m": 9.0,
+  "strip": { "width_m": 6.0, "raise_m": 3.0, "glass_from_m": 0.7, "glass_to_m": 2.5, "mullions_every_m": 1.7 },
+  "walls": {
+    "texture": "whitewashed_brick",
+    "colour": "whitewashed_brick_diff_2k.jpg",
+    "arm": "whitewashed_brick_arm_2k.jpg",
+    "width_m": 2.0
+  },
+  "sills": { "colour": "#A29D93" },
+  "floor": {
+    "texture": "concrete_floor_worn_001",
+    "colour": "concrete_floor_worn_001_diff_2k.jpg",
+    "arm": "concrete_floor_worn_001_arm_2k.jpg",
+    "width_m": 3.0,
+    "tint": 2.6
+  },
+  "ground": {
+    "texture": "clean_asphalt",
+    "colour": "clean_asphalt_diff_1k.jpg",
+    "arm": "clean_asphalt_arm_1k.jpg",
+    "width_m": 2.1
+  },
+  "steel": { "colour": "#E2E0DA" },
+  "beams": { "depth_m": 0.6, "below_ceiling_m": 0.0 },
+  "ceiling": { "colour": "#D6D3CC" },
+  "windows": {
+    "kind": "straight",
+    "width_m": 2.2,
+    "bottom_m": 1.2,
+    "spring_m": 5.6,
+    "bars_across": 2,
+    "pane_m": 0.6
+  },
+  "lamps": {
+    "kind": "lines",
+    "rows_m": [-3.6, 3.6],
+    "first_m": 2.0,
+    "length_m": 4.0,
+    "gap_m": 1.0,
+    "bottom_m": 8.3,
+    "watts": 350,
+    "light": "#FFF3E4",
+    "shade": "#EDEBE6",
+    "inside": "#FFFFFF",
+    "brightness": 2.2
+  },
+  "glass": { "colour": "#C9D3D6", "opacity": 0.12, "roughness": 0.05 },
+  "front": {
+    "width_m": 17.5,
+    "height_m": 10.5,
+    "depth_m": 0.6,
+    "band_m": 9.4,
+    "door": { "width_m": 8.0, "height_m": 4.8, "leaves": 4, "rails": 2 },
+    "windows": [],
+    "lamps": {
+      "kind": "uplight",
+      "at_m": [-7.6, -5.4, 5.4, 7.6],
+      "out_m": 0.35,
+      "cone_deg": 50,
+      "watts": 60,
+      "light": "#FFF1DE",
+      "brightness": 2.0
+    }
+  },
+  "moon": { "strength": 0.4, "colour": "#AFC6FF", "elevation_deg": 30, "from_deg": 220 },
+  "sky": "#04060B",
+  "outside": { "before_doors_m": 24.0, "above_ground_m": 1.7, "upwards_deg": 6.0 }
+}

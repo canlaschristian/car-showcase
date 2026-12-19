@@ -1,11 +1,12 @@
 // Builds the halls to try in the design round of milestone 4 (docs/hall-brief.md), each from its design file in
 // assets/blender/halls/:
 //
-//   node assets/pipeline/build-designs.mjs          every design
-//   node assets/pipeline/build-designs.mjs grey     one of them
+//   node assets/pipeline/build-designs.mjs              every design
+//   node assets/pipeline/build-designs.mjs red-brick    one of them
 //
-// For each design, Blender runs hall.py and export.py into assets/source/hall/designs/<name>/, and build-car.mjs
-// compresses the export into web/public/models/hall/designs/<name>/hall.glb. Git ignores that folder, and
+// For each design, Blender runs hall.py, bake.py and export.py in assets/source/hall/designs/<name>/: it builds the
+// hall, bakes its light on the graphics card, which takes about two minutes, and exports it. build-car.mjs then
+// makes web/public/models/hall/designs/<name>/hall.glb and light.webp. Git ignores that folder, and
 // /hall?design=<name> loads it. These files are never online, so a new run writes over them.
 //
 // Blender is not on the PATH. The script takes the program that BLENDER names, or else Blender 5.2 where it
@@ -50,6 +51,7 @@ try {
       design,
       work,
     );
+    inBlender(work, '--python-exit-code', '1', '--python', path('assets/blender/bake.py'));
     inBlender(work, '--python-exit-code', '1', '--python', path('assets/blender/export.py'));
     made.push(
       ...(await build('hall', `designs/${name}`, { from: `hall/designs/${name}`, replace: true })),

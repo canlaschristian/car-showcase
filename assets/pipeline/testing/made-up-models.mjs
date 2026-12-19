@@ -316,6 +316,64 @@ export function madeUpHall() {
   return doc;
 }
 
+/**
+ * A hall whose light Blender has baked (bake.py): its shell has a photo of bricks, too large for the website, and
+ * a second set of coordinates, "Light", that says where each point lies in the picture of the light. The scene
+ * names that picture and the number its light is divided by.
+ */
+export async function madeUpBakedHall() {
+  const doc = madeUpHall();
+  doc.getRoot().listScenes()[0].setExtras({ light_map: 'light.webp', light_scale: 2.5 });
+  const shell = doc
+    .getRoot()
+    .listNodes()
+    .find((node) => node.getName() === 'Hall_Shell')
+    .getMesh()
+    .listPrimitives()[0];
+  const flat = shell.getAttribute('TEXCOORD_0').getArray();
+  // Between the pixels of the picture, as the coordinates of a real bake are.
+  const light = flat.map((value, index) => 0.01 + value * 0.98 + (index % 7) * 1e-6);
+  shell.setAttribute(
+    'TEXCOORD_1',
+    doc
+      .createAccessor()
+      .setType('VEC2')
+      .setArray(new Float32Array(light))
+      .setBuffer(doc.getRoot().listBuffers()[0]),
+  );
+  const bricks = await sharp({
+    create: {
+      width: 2048,
+      height: 2048,
+      channels: 3,
+      background: { r: 120, g: 60, b: 40 },
+      noise: { type: 'gaussian', mean: 90, sigma: 30 },
+    },
+  })
+    .png()
+    .toBuffer();
+  shell
+    .getMaterial()
+    .setBaseColorTexture(
+      doc.createTexture('bricks').setImage(bricks).setMimeType('image/png').setURI('bricks.png'),
+    );
+  return doc;
+}
+
+/** A picture of baked light, as bake.py writes it next to the export: light.png. */
+export const madeUpLight = () =>
+  sharp({
+    create: {
+      width: 256,
+      height: 256,
+      channels: 3,
+      background: { r: 200, g: 170, b: 130 },
+      noise: { type: 'gaussian', mean: 150, sigma: 10 },
+    },
+  })
+    .png()
+    .toBuffer();
+
 /** The steps report every removed part. A test wants to hear only of problems. */
 function quietDocument() {
   return new Document().setLogger(new Logger(Logger.Verbosity.WARN));
