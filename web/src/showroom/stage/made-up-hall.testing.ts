@@ -17,7 +17,10 @@ const numbered = (name: string, number: number) => `${name}_${String(number).pad
 /**
  * A hall with the names and the places of the real one (section 3.3 of PLAN.md and docs/hall-brief.md), built from
  * boxes, as the loader hands it over after reading hall.glb: a group with meshes and with named points. Its scene
- * names its picture of light and the number its light is divided by (bake.py). Its walls, ceiling, front, ground
+ * names its picture of light, the number its light is divided by (bake.py), and how far the camera opens up
+ * outside and inside (hall.json). bake.py scaled the light of each group of parts by its own number, which the
+ * part carries: the hall's walls and floor, the roof, the front and the street, and the far ground. Its walls,
+ * ceiling, front, ground, the workshops across the street and the far ground
  * and floor have the coordinates of that picture, "uv1", and photos of their own: bricks and the joints of the
  * floor. Its steel, its lamps' shades and its glass door have neither, and three lamps of two brightnesses hang
  * above the cars on the right.
@@ -25,7 +28,11 @@ const numbered = (name: string, number: number) => `${name}_${String(number).pad
 export function madeUpHall(): Group {
   const hall = new Group();
   // The loader puts the custom properties of the file's scene here.
-  hall.userData = { light_map: 'light.webp', light_scale: 2.5 };
+  hall.userData = {
+    light_map: 'light.webp',
+    light_scale: 2.5,
+    exposure: { inside: 2, outside: 8, from_y_m: -6, to_y_m: 0 },
+  };
   const look = (
     name: string,
     colour: string,
@@ -67,6 +74,8 @@ export function madeUpHall(): Group {
   const walls = new Group();
   walls.name = 'Hall_Shell';
   walls.position.set(0, 4.5, -34);
+  // The loader puts the custom properties of a part of several materials on the group.
+  walls.userData = { light_scale: 2.5 };
   hall.add(walls);
   const wall = new Mesh(baked(new BoxGeometry(16, 9, 68)), brick);
   wall.name = 'Hall_Shell_1';
@@ -80,8 +89,11 @@ export function madeUpHall(): Group {
     baked(new BoxGeometry(16, 0, 68)),
     look('Hall_Ceiling', '#4B3727', 0.8),
     [0, 9, -34],
+    { light_scale: 0.5 },
   );
-  part('Hall_Outside', baked(new BoxGeometry(17.5, 11, 0.6)), brick, [0, 5.5, 0.3]);
+  part('Hall_Outside', baked(new BoxGeometry(17.5, 11, 0.6)), brick, [0, 5.5, 0.3], {
+    light_scale: 0.4,
+  });
   const asphalt = new Texture();
   asphalt.name = 'Asphalt';
   part(
@@ -89,6 +101,21 @@ export function madeUpHall(): Group {
     baked(new BoxGeometry(120, 0, 60)),
     look('Hall_Ground', '#FFFFFF', 0.9, { map: asphalt }),
     [0, 0, 30.6],
+    { light_scale: 0.4 },
+  );
+  part(
+    'Neighbours',
+    baked(new BoxGeometry(60, 12, 10)),
+    look('Hall_Neighbours', '#9A8F84', 0.9),
+    [0, 6, 66],
+    { light_scale: 0.4 },
+  );
+  part(
+    'Ground_Far',
+    baked(new BoxGeometry(400, 0, 300)),
+    look('Hall_Ground_Far', '#2B2B2B', 1),
+    [0, -0.1, 210],
+    { light_scale: 0.05 },
   );
   const concrete = new Texture();
   concrete.name = 'Concrete';
@@ -102,6 +129,7 @@ export function madeUpHall(): Group {
     baked(new BoxGeometry(16, 0, 68.6)),
     look('Hall_Floor', '#FFFFFF', 0.9, { map: concrete, aoMap: joints }),
     [0, 0, -33.7],
+    { light_scale: 2.5 },
   );
   part(
     'Hall_Steelwork',

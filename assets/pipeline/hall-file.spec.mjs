@@ -336,6 +336,26 @@ describe('the hall', () => {
     expect([format, width, height]).toEqual(['webp', 2048, 2048]);
   });
 
+  it('scales the light of each group of baked parts by its own brightest light', () => {
+    // The street at blue hour is far darker than the hall. With one scale for both, its light would keep only a
+    // few of the picture's shades.
+    const groups = {
+      inside: ['Floor', 'Hall_Shell'],
+      roof: ['Hall_Ceiling'],
+      front: ['Hall_Outside', 'Ground', 'Neighbours'],
+      far: ['Ground_Far'],
+    };
+    const scales = Object.entries(groups).map(([group, parts]) => {
+      const found = parts.map((part) => node(hall, part).getExtras().light_scale);
+      for (const scale of found) expect(scale, group).toBeGreaterThan(0);
+      expect(new Set(found).size, group).toBe(1);
+      return found[0];
+    });
+
+    expect(new Set(scales).size).toBe(4);
+    expect(baked().light_scale).toBe(scales[0]);
+  });
+
   it('lays the light of its walls, front, ceiling, floor and ground into that picture, and of nothing else', () => {
     // The engine shows every part with these coordinates in its baked light, so no other part may have them.
     const withLight = hall

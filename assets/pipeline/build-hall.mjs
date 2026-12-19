@@ -4,8 +4,9 @@
 //   node assets/pipeline/build-hall.mjs v2 --replace    that version again, as long as it was never online
 //
 // Blender runs hall.py, bake.py and export.py in assets/source/hall/: it builds the hall, bakes its light on the
-// graphics card, which takes about four minutes, and exports it. build-car.mjs then makes hall.glb and light.webp
-// in web/public/models/hall/<version>/. A released file never changes (rule 5 of CLAUDE.md): a changed hall gets a
+// graphics card and checks it, which takes about five minutes, and exports it. What the scripts report is shown,
+// such as the light at each light point. build-car.mjs then makes hall.glb and light.webp in
+// web/public/models/hall/<version>/. A released file never changes (rule 5 of CLAUDE.md): a changed hall gets a
 // new version, and HALL_FILE in web/src/showroom/three-showroom.ts names the one that the page loads.
 //
 // Blender is not on the PATH. The script takes the program that BLENDER names, or else Blender 5.2 where it
@@ -20,9 +21,39 @@ const path = (relative) => fileURLToPath(new URL(relative, repository));
 const blender =
   process.env.BLENDER ?? 'C:\\Program Files\\Blender Foundation\\Blender 5.2\\blender.exe';
 
-/** Runs Blender without a window. It talks a lot, so only its errors are shown. */
-const inBlender = (...args) =>
-  execFileSync(blender, ['--background', ...args], { stdio: ['ignore', 'ignore', 'inherit'] });
+/** What Blender itself writes, as opposed to what the scripts report: it talks a lot. */
+const CHATTER = [
+  /^\s*$/,
+  /^Blender /,
+  /^\d\d:\d\d\.\d+ /,
+  /^Fra:/,
+  /^Info: /,
+  /^INFO: /,
+  /^Saved: /,
+];
+
+/** Shows what the scripts reported. */
+const show = (said) => {
+  for (const line of String(said ?? '').split(/\r?\n|\r/)) {
+    if (!CHATTER.some((pattern) => pattern.test(line))) console.log(line);
+  }
+};
+
+/** Runs Blender without a window. Its errors are shown at once, and the scripts' report after each step. */
+const inBlender = (...args) => {
+  let said;
+  try {
+    said = execFileSync(blender, ['--background', ...args], {
+      stdio: ['ignore', 'pipe', 'inherit'],
+      encoding: 'utf8',
+      maxBuffer: 256 * 1024 * 1024,
+    });
+  } catch (error) {
+    show(error.stdout);
+    throw error;
+  }
+  show(said);
+};
 
 const [version, flag] = process.argv.slice(2);
 if (!/^v\d+$/.test(version ?? '') || (flag !== undefined && flag !== '--replace')) {

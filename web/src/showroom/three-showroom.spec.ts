@@ -44,6 +44,8 @@ class CountingPainter implements Painter {
   disposed = 0;
   /** Whether the finished picture gets a glow around very bright things. Empty until it is told. */
   bloom: boolean | null = null;
+  /** How far the camera opens up, as the engine last said. Empty until it is told. */
+  exposure: number | null = null;
   /** Whether the engine asked to time the graphics card. */
   timing = false;
   /** What every picture costs, as a real painter would measure it. */
@@ -70,6 +72,10 @@ class CountingPainter implements Painter {
 
   setBloom(on: boolean): void {
     this.bloom = on;
+  }
+
+  setExposure(factor: number): void {
+    this.exposure = factor;
   }
 
   paint(scene: Scene, camera: Camera): void {
@@ -381,6 +387,7 @@ describe('ThreeShowroom', () => {
         'Door_01',
         'Floor',
         'Ground',
+        'Ground_Far',
         'Hall_Ceiling',
         'Hall_Lamps',
         'Hall_Outside',
@@ -388,6 +395,7 @@ describe('ThreeShowroom', () => {
         'Hall_Shell_2',
         'Hall_Steelwork',
         'Lamps',
+        'Neighbours',
       ]);
     });
 
@@ -400,11 +408,13 @@ describe('ThreeShowroom', () => {
       expect(around.lamps).toEqual([
         'Floor',
         'Ground',
+        'Ground_Far',
         'Hall_Ceiling',
         'Hall_Outside',
         'Hall_Shell_1',
         'Hall_Shell_2',
         'Lamps',
+        'Neighbours',
       ]);
       // The floor reaches 0.6 m out of the hall, into the doorway.
       expect(around.from).toEqual([0, 1.9, -33.7]);
@@ -648,6 +658,47 @@ describe('ThreeShowroom', () => {
 
       expect(painter.view?.from).toEqual([0, 1.9, 0]);
       expect(painter.view?.looks).toEqual([0, 0, -1]);
+    });
+
+    it('opens up 2 times in the doorway and inside, as its file says', async () => {
+      canvasIs(1280, 720);
+      engine.goTo({ at: 'hall', position: 0 });
+      await engine.load([]);
+      clock.tick();
+      const doorway = painter.exposure;
+
+      engine.goTo({ at: 'hall', position: 2 });
+      clock.tick();
+
+      expect([doorway, painter.exposure]).toEqual([2, 2]);
+    });
+
+    it('opens up 8 times before its doors, at blue hour, also when the hall is turned', async () => {
+      const hall = madeUpHall();
+      hall.rotation.y = Math.PI / 2;
+      fetchHall = () => Promise.resolve(hall);
+      canvasIs(1280, 720);
+      engine.goTo({ at: 'entrance' });
+
+      await engine.load([]);
+      clock.tick();
+
+      expect(painter.exposure).toBe(8);
+    });
+
+    it('opens up 1 time for a file that does not say how far, and reports it', async () => {
+      const hall = madeUpHall();
+      delete hall.userData['exposure'];
+      fetchHall = () => Promise.resolve(hall);
+      listen('problem', ({ kind, detail }) => `${kind} ${detail}`);
+      canvasIs(1280, 720);
+      engine.goTo({ at: 'entrance' });
+
+      await engine.load([]);
+      clock.tick();
+
+      expect(heard).toEqual(['problem missing-target exposure']);
+      expect(painter.exposure).toBe(1);
     });
 
     it('stands 12 m before the second car at position 2, turned 16° to the left', async () => {

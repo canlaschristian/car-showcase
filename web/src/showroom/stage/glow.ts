@@ -6,7 +6,7 @@ import {
   ShaderMaterial,
   Vector3,
 } from 'three';
-import { LightBank } from './lights';
+import { LAMP_BEAM, LightBank } from './lights';
 
 /** How far the glow reaches beyond a lamp, in metres: about as far as bloom draws it on High. */
 const SPREAD = 0.12;
@@ -26,6 +26,9 @@ const STRENGTH = 0.4;
 export function paintedGlow(lamps: LightBank): Mesh<BufferGeometry, ShaderMaterial> {
   const places: number[] = [];
   const reach: number[] = [];
+  const centres: number[] = [];
+  const axes: number[] = [];
+  const cones: number[] = [];
   const order: number[] = [];
   const corners: { first: number; count: number }[] = [];
   for (let lamp = 0; lamp < lamps.count; lamp++) {
@@ -38,6 +41,13 @@ export function paintedGlow(lamps: LightBank): Mesh<BufferGeometry, ShaderMateri
     for (const corner of outer) {
       places.push(corner.x, corner.y, corner.z);
       reach.push(1);
+    }
+    // A lens glows only where its light goes, as the lamp itself does.
+    const { centre, axis, cone } = lamps.beamOf(lamp);
+    for (let corner = 0; corner < 8; corner++) {
+      centres.push(...centre.toArray());
+      axes.push(...axis.toArray());
+      cones.push(...cone);
     }
     // The lamp, and four pieces of rim between its sides and the outer edge. Each turns left, seen from in front.
     order.push(first, first + 1, first + 2, first, first + 2, first + 3);
@@ -53,6 +63,9 @@ export function paintedGlow(lamps: LightBank): Mesh<BufferGeometry, ShaderMateri
   const geometry = new BufferGeometry()
     .setAttribute('position', new Float32BufferAttribute(places, 3))
     .setAttribute('reach', new Float32BufferAttribute(reach, 1))
+    .setAttribute('lampCentre', new Float32BufferAttribute(centres, 3))
+    .setAttribute('lampAxis', new Float32BufferAttribute(axes, 3))
+    .setAttribute('lampCone', new Float32BufferAttribute(cones, 2))
     .setAttribute('color', colours)
     .setIndex(order);
   lamps.follow(colours, corners);
@@ -65,9 +78,10 @@ export function paintedGlow(lamps: LightBank): Mesh<BufferGeometry, ShaderMateri
       attribute float reach;
       varying float vFade;
       varying float vLevel;
+      ${LAMP_BEAM}
 
       void main() {
-        vLevel = color.r;
+        vLevel = color.r * lampBeam();
         vFade = 1. - reach;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
       }

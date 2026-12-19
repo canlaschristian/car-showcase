@@ -14,8 +14,9 @@ import {
   Texture,
   Vector3,
 } from 'three';
+import { Exposure, exposureAt, exposureOf } from './exposure';
 import { paintedGlow } from './glow';
-import { LightBank } from './lights';
+import { Beam, LightBank, Tint } from './lights';
 
 /** A place for one car. */
 export interface Bay {
@@ -31,7 +32,15 @@ export interface Bay {
 const LAMP_BRIGHTNESS = 1;
 
 /** The parts that the hall has, besides its lamps (docs/hall-brief.md). Blender baked the light of each. */
-const BAKED_PARTS = ['Hall_Shell', 'Hall_Ceiling', 'Hall_Outside', 'Ground', 'Floor'] as const;
+const BAKED_PARTS = [
+  'Hall_Shell',
+  'Hall_Ceiling',
+  'Hall_Outside',
+  'Ground',
+  'Floor',
+  'Ground_Far',
+  'Neighbours',
+] as const;
 
 /** The name of a picture of light: a plain file next to hall.glb, so that the engine fetches nothing else. */
 const PICTURE_NAME = /^[a-z0-9-]+\.webp$/;
@@ -54,6 +63,57 @@ const byName = (a: Object3D, b: Object3D) => a.name.localeCompare(b.name);
 const numberIn = (written: Record<string, unknown>, key: string): number | null => {
   const value = written[key];
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
+};
+
+/** A number above 0 that the file wrote into the custom properties of a part, or nothing. */
+const positiveIn = (written: Record<string, unknown>, key: string): number | null => {
+  const value = numberIn(written, key);
+  return value !== null && value > 0 ? value : null;
+};
+
+/**
+ * The number that bake.py divided the light of a part by: each group of parts has its own, which the part
+ * carries, or the group that the loader makes of a part with several materials. Else the number of the file.
+ */
+const scaleOf = (part: Mesh, file: number): number =>
+  positiveIn(part.userData, 'light_scale') ??
+  (part.parent ? positiveIn(part.parent.userData, 'light_scale') : null) ??
+  file;
+
+/** The colour of a lamp's light that the file wrote, as red, green and blue, or nothing. */
+const tintIn = (written: Record<string, unknown>): Tint | null => {
+  const value = written['colour'];
+  return Array.isArray(value) &&
+    value.length === 3 &&
+    value.every((part) => typeof part === 'number' && Number.isFinite(part) && part >= 0)
+    ? [value[0], value[1], value[2]]
+    : null;
+};
+
+/**
+ * Where a lamp sends its light, as the file wrote it in the coordinates of the website, turned as the hall is.
+ * Nothing when the file gives the lamp no axis.
+ */
+const beamIn = (written: Record<string, unknown>, turn: Quaternion): Beam | null => {
+  const axis = written['axis'];
+  if (
+    !Array.isArray(axis) ||
+    axis.length !== 3 ||
+    !axis.every((part) => typeof part === 'number' && Number.isFinite(part))
+  ) {
+    return null;
+  }
+  const facing = new Vector3(axis[0], axis[1], axis[2]).normalize().applyQuaternion(turn);
+  const cone = numberIn(written, 'cone_deg');
+  const blend = numberIn(written, 'blend');
+  // A lens sends its light into its cone. Anything else is a diffuser, which the blend of 0 marks.
+  return written['shape'] === 'lens' && cone !== null && cone > 0 && cone < 180 && blend !== null
+    ? {
+        axis: facing,
+        cosHalf: Math.cos(MathUtils.degToRad(cone / 2)),
+        blend: MathUtils.clamp(blend, 0.001, 1),
+      }
+    : { axis: facing, cosHalf: 0, blend: 0 };
 };
 
 /** The materials of a mesh: one, or one for each part of its shape. */
@@ -108,6 +168,8 @@ export class Hall {
    * by, so that the picture could hold it. Empty when the file names none.
    */
   readonly baked: { picture: string; scale: number } | null;
+  /** How far the camera opens up outside and inside, as the file says. Empty when it says nothing. */
+  readonly exposure: Exposure | null;
 
   /** The parts that show their baked light, once its picture has come. */
   private readonly lit: Mesh[] = [];
@@ -128,6 +190,11 @@ export class Hall {
     if (!this.baked) {
       // Without it the parts show the materials of the file, lit by the picture of the lamps alone.
       this.missing('light_map');
+    }
+    this.exposure = exposureOf(file.userData);
+    if (!this.exposure) {
+      // Then the camera opens up as far outside as inside, and the street stays almost black.
+      this.missing('exposure');
     }
     for (const name of BAKED_PARTS) {
       if (!hasShape(file.getObjectByName(name))) {
@@ -160,6 +227,14 @@ export class Hall {
     return found;
   }
 
+  /**
+   * How far the camera opens up where it stands. The file says it along the hall, which the hall's own z
+   * measures, also when the hall is turned.
+   */
+  exposureFor(camera: Vector3): number {
+    return exposureAt(this.root.worldToLocal(camera.clone()).z, this.exposure);
+  }
+
   /** The parts that show their baked light. Empty until its picture has come. */
   get bakedParts(): readonly Mesh[] {
     return this.lit;
@@ -171,8 +246,8 @@ export class Hall {
    * the materials of the file.
    *
    * @param light The picture of light, as bake.py writes it: its parts lie on the second coordinates of the
-   *   shapes, "uv1", its first row is at the top, it stores colours as a screen shows them, and its light is
-   *   divided by the scale of the file.
+   *   shapes, "uv1", its first row is at the top, it stores colours as a screen shows them, and the light of
+   *   each part is divided by the number that the part carries, or else by the number of the file.
    */
   useBakedLight(light: Texture): void {
     if (!this.baked) {
@@ -185,10 +260,10 @@ export class Hall {
     light.generateMipmaps = false;
     light.minFilter = LinearFilter;
     this.light = light;
-    // Three.js divides the light of such a picture by π, as it does with all light that comes from around.
-    const intensity = Math.PI * this.baked.scale;
-    const made = new Map<Material, MeshBasicMaterial>();
-    const inTheLight = (was: Material) => {
+    const file = this.baked.scale;
+    // One new material for each material of the file and each number its light was divided by.
+    const made = new Map<Material, Map<number, MeshBasicMaterial>>();
+    const inTheLight = (was: Material, scale: number) => {
       const { name, side, color, map, aoMap, aoMapIntensity } = was as MeshStandardMaterial;
       return new MeshBasicMaterial({
         name,
@@ -198,17 +273,20 @@ export class Hall {
         aoMap,
         aoMapIntensity,
         lightMap: light,
-        lightMapIntensity: intensity,
+        // Three.js divides the light of such a picture by π, as it does with all light that comes from around.
+        lightMapIntensity: Math.PI * scale,
       });
     };
     this.root.traverse((part) => {
       if (!(part instanceof Mesh) || !part.geometry.getAttribute('uv1')) {
         return;
       }
-      // Parts that share a material go on sharing one.
+      // Parts that share a material and a number go on sharing one.
+      const scale = scaleOf(part, file);
       const shown = materialsOf(part).map((was) => {
-        const material = made.get(was) ?? inTheLight(was);
-        made.set(was, material);
+        const byScale = made.get(was) ?? new Map<number, MeshBasicMaterial>();
+        const material = byScale.get(scale) ?? inTheLight(was, scale);
+        made.set(was, byScale.set(scale, material));
         return material;
       });
       part.material = Array.isArray(part.material) ? shown : shown[0];
@@ -269,13 +347,18 @@ export class Hall {
   }
 
   /**
-   * All lamps of the file, "Light_01" and on, as one mesh.
+   * All lamps of the file, "Light_01" and on, as one mesh, each in the colour of its light, or white, and with
+   * the beam that the file gives it.
    *
    * @param brightness The brightness of one lamp of the file.
    */
   private bank(brightness: (lamp: Mesh) => number): LightBank {
     const lamps = this.numbered('Light').filter((thing) => thing instanceof Mesh);
-    const bank = new LightBank(lamps, lamps.map(brightness), 'Lamps');
+    const tints = lamps.map((lamp) => tintIn(lamp.userData) ?? ([1, 1, 1] as const));
+    // The file wrote each axis in its own coordinates, and the corners of the lamps are read where the hall is.
+    const turn = this.root.getWorldQuaternion(new Quaternion());
+    const beams = lamps.map((lamp) => beamIn(lamp.userData, turn));
+    const bank = new LightBank(lamps, lamps.map(brightness), 'Lamps', tints, beams);
     for (const lamp of lamps) {
       lamp.removeFromParent();
     }

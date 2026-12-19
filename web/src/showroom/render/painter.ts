@@ -1,4 +1,5 @@
 import {
+  BlendFunction,
   BloomEffect,
   EffectComposer,
   EffectPass,
@@ -27,6 +28,11 @@ export interface Painter {
   resize(size: DrawingSize): void;
   /** Whether very bright things get a glow around them. Off on Low, where it costs too much. */
   setBloom(on: boolean): void;
+  /**
+   * How far the camera opens up: every colour of the picture is multiplied by it, after the glow and before the
+   * tone mapping, so that the glow follows the lamps.
+   */
+  setExposure(factor: number): void;
   /** Draws a picture. The painter always draws the same scene through the same camera. */
   paint(scene: Scene, camera: Camera): void;
   /**
@@ -63,14 +69,18 @@ export interface Light {
   dispose(): void;
 }
 
-/** The settings of section 2.4 of PLAN.md, which worked in the test page. */
+/**
+ * The glow of the hall's design (docs/hall-brief.md). The lamps glow as brightly as their light is, hundreds of
+ * times brighter than white, so a small share of their light makes the glow, as in the lens of a camera. Only
+ * what is brighter than twice white glows before the exposure: the lamps, and no surface, as bake.py checks.
+ */
 const BLOOM = {
+  blendFunction: BlendFunction.ADD,
   mipmapBlur: true,
-  // Only what is brighter than white glows: the lamps, and nothing else.
-  luminanceThreshold: 1,
-  luminanceSmoothing: 0.15,
-  intensity: 0.8,
-  radius: 0.65,
+  luminanceThreshold: 2,
+  luminanceSmoothing: 0.5,
+  intensity: 0.02,
+  radius: 0.85,
 };
 
 export function webglPainter(canvas: HTMLCanvasElement): Painter {
@@ -123,6 +133,10 @@ export function webglPainter(canvas: HTMLCanvasElement): Painter {
     },
     setBloom(on) {
       bloom = on;
+    },
+    setExposure(factor) {
+      // The tone mapping pass multiplies by it, as Three.js' own tone mapping does.
+      renderer.toneMappingExposure = factor;
     },
     paint(scene, camera) {
       if (!last) {

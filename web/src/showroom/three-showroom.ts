@@ -515,6 +515,7 @@ export class ThreeShowroom implements ShowroomEngine {
       this.camera.aspect = width / height;
       this.camera.updateProjectionMatrix();
     }
+    this.painter.setExposure(this.stage?.hall.exposureFor(this.camera.position) ?? 1);
     this.painter.paint(this.scene, this.camera);
     this.frames++;
   }

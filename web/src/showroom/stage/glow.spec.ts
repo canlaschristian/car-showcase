@@ -48,6 +48,20 @@ describe('paintedGlow', () => {
     expect(round(box.max.toArray())).toEqual([3.79, 8.3, -17.91]);
   });
 
+  it('glows around a lens only where its light goes, as the lamp does: each corner has the beam of its lamp', () => {
+    const lamps = longLamps();
+    const glow = paintedGlow(lamps);
+    const axes = glow.geometry.getAttribute('lampAxis');
+    const centres = glow.geometry.getAttribute('lampCentre');
+
+    expect(glow.material.vertexShader).toContain('vLevel = color.r * lampBeam()');
+    // The 8 corners of the second lamp carry its middle, where its beam starts.
+    expect(round(new Vector3().fromBufferAttribute(centres, 8 + 3).toArray())).toEqual(
+      round(lamps.beamOf(1).centre.toArray()),
+    );
+    expect(axes.count).toBe(16);
+  });
+
   it('fades from the edge of the lamp, at full strength, to nothing at the edge of the rim', () => {
     const { geometry } = paintedGlow(longLamps());
     const places = geometry.getAttribute('position');
