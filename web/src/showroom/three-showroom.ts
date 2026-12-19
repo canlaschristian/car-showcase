@@ -1,15 +1,4 @@
-import {
-  Box3,
-  Color,
-  Mesh,
-  MeshStandardMaterial,
-  Object3D,
-  PerspectiveCamera,
-  PlaneGeometry,
-  Scene,
-  Texture,
-  Vector3,
-} from 'three';
+import { Box3, Color, Mesh, Object3D, PerspectiveCamera, Scene, Texture, Vector3 } from 'three';
 import { carPlace, CarPose, carPose } from './camera/car-view';
 import { listenToVisitor } from './camera/hall-input';
 import { HallPath } from './camera/hall-path';
@@ -24,11 +13,19 @@ import { Light, Painter, webglPainter } from './render/painter';
 import { createStageKit, StageKit } from './render/stage-kit';
 import { watchSize } from './render/watch-size';
 import { ContactShadows } from './stage/contact-shadow';
-import { CarsFloor, darkConcrete, Floor, FloorKind, HallFloor, MatteFloor } from './stage/floor';
+import {
+  CarsFloor,
+  CarsMirror,
+  FileFloor,
+  Floor,
+  FloorKind,
+  HallFloor,
+  MatteFloor,
+} from './stage/floor';
 import { freeModel } from './stage/free-model';
 import { Hall } from './stage/hall';
 import { DETAILED_CAR, LAYER_NAMES, MIRROR_ONLY, SHADOWS } from './stage/layers';
-import { loadGlb, LoadModel } from './stage/load-model';
+import { loadGlb, LoadModel, LoadPicture, readPicture } from './stage/load-model';
 
 /** The background of the page (section 2.3 of PLAN.md). */
 const NIGHT = '#07080A';
@@ -42,11 +39,10 @@ const DESIGN_NAME = /^[a-z0-9-]+$/;
 /** How strongly the picture of the lamps lights the hall. With 2 the walls are about as bright as in the video. */
 const LIGHT_STRENGTH = 2;
 /**
- * How strongly the pictures of a gallery light it: as light does, so that no wall is brighter than the lamp that
- * lights it. Its lamps are large and need no more. With 2, the white walls of a gallery came out as bright as
- * its glowing ceiling.
+ * How strongly the picture of a hall with baked light lights the cars and the steel: as bright as the light that
+ * Blender worked out. With 2, a car would outshine the wall behind it.
  */
-const GALLERY_LIGHT_STRENGTH = 1;
+const BAKED_LIGHT_STRENGTH = 1;
 
 /** The lens in the hall, in degrees (section 3.3 of PLAN.md). Every view of a car brings its own. */
 const HALL_LENS = 38;
@@ -76,6 +72,8 @@ export interface ShowroomParts {
   ) => () => void;
   /** Fetches a model file. */
   loadModel: LoadModel;
+  /** Fetches a picture: the picture of light of a hall whose light Blender baked. */
+  loadPicture: LoadPicture;
 }
 
 /** The hall with everything that exists only once it is loaded. */
@@ -111,12 +109,13 @@ export class ThreeShowroom implements ShowroomEngine {
   private readonly loop: FrameLoop;
   private readonly deviceRatio: () => number;
   private readonly loadModel: LoadModel;
+  private readonly loadPicture: LoadPicture;
   private readonly stopWatching: () => void;
   private readonly stopListening: () => void;
   private readonly hideState: () => void;
   /** The hall's file below /models/: the hall of the site, or a design to try. */
   private readonly hallFile: string;
-  /** The floor asked for. A gallery turns "polished" into "matte" when it arrives. */
+  /** The floor asked for. A hall with baked light turns "polished" into "matte" when it arrives. */
   private floorKind: FloorKind;
   /** Sums up the frames of each second. Only when the engine measures, for the ?perf panel. */
   private readonly meter: FrameMeter | null;
@@ -158,6 +157,7 @@ export class ThreeShowroom implements ShowroomEngine {
     this.kit = createStageKit(this.level, this.floorKind);
     this.deviceRatio = parts.deviceRatio ?? (() => window.devicePixelRatio);
     this.loadModel = parts.loadModel ?? loadGlb;
+    this.loadPicture = parts.loadPicture ?? readPicture;
     this.painter = (parts.painter ?? webglPainter)(canvas);
     this.painter.setBloom(this.kit.bloom);
     this.loop = new FrameLoop((elapsedMs) => this.frame(elapsedMs), parts.clock ?? browserClock);
@@ -289,25 +289,38 @@ export class ThreeShowroom implements ShowroomEngine {
       return;
     }
     const hall = new Hall(file.root, (name) => this.report('missing-target', name));
+    // The light of a hall that Blender baked comes in a picture next to its file.
+    const light =
+      hall.baked && !this.disposed
+        ? await this.fetchPicture(folderOf(this.hallFile) + hall.baked.picture)
+        : null;
     if (this.disposed) {
-      // The visitor left the page while the file was on its way.
+      // The visitor left the page while a file was on its way.
+      light?.dispose();
       hall.dispose();
       return;
+    }
+    if (light) {
+      hall.useBakedLight(light);
     }
     const path = new HallPath(
       hall.camera,
       hall.bays.map((bay) => bay.side),
     );
     const walk = new HallWalk(path.last);
-    if (hall.gallery && this.floorKind === 'polished') {
-      // A gallery never mirrors its lamps (docs/hall-brief.md): without a floor asked for, it is matte.
+    if (hall.baked && this.floorKind === 'polished') {
+      // A hall with baked light never mirrors its lamps (docs/hall-brief.md): without a floor asked for, it is
+      // matte.
       this.floorKind = 'matte';
       this.kit = createStageKit(this.level, this.floorKind);
     }
     const floor = floorFor(this.floorKind, hall);
-    const strength = hall.gallery ? GALLERY_LIGHT_STRENGTH : LIGHT_STRENGTH;
-    this.stage = { hall, floor, path, walk, light: this.lightOf(hall, strength) };
-    this.scene.add(hall.root, floor.mesh);
+    const strength = light ? BAKED_LIGHT_STRENGTH : LIGHT_STRENGTH;
+    this.stage = { hall, floor, path, walk, light: this.lightOf(hall) };
+    this.scene.add(hall.root);
+    if (floor.mesh) {
+      this.scene.add(floor.mesh);
+    }
     this.useKit(this.kit);
     this.scene.environment = this.stage.light.texture;
     this.scene.environmentIntensity = strength;
@@ -394,6 +407,19 @@ export class ThreeShowroom implements ShowroomEngine {
     }
   }
 
+  /** Fetches a picture below /models/, which the loading screen counts as it counts a model. */
+  private async fetchPicture(file: string): Promise<Texture | null> {
+    this.downloads.set(file, { loaded: 0, total: 0 });
+    try {
+      return await this.loadPicture(MODELS + file, (loaded, total) =>
+        this.downloaded(file, loaded, total),
+      );
+    } catch {
+      this.report('model-failed', file);
+      return null;
+    }
+  }
+
   /** Tells the loading screen how much of all files has come. While one file does not know its size, nobody does. */
   private downloaded(file: string, loaded: number, total: number): void {
     this.downloads.set(file, { loaded, total });
@@ -408,30 +434,17 @@ export class ThreeShowroom implements ShowroomEngine {
 
   /**
    * The picture that lights the hall, seen from the middle of its floor at the height of the eye. For the hall
-   * of milestone 3 it shows its strips and panels. A gallery is pictured twice: the first picture shows its
-   * lamps alone and lights the room, and the second shows that lit room. So the cars mirror bright walls, and
-   * the ceiling between the lamps gets the light that the floor and the walls throw back, as in a real room. A
-   * darker room throws back less, without a number for it.
-   *
-   * @param strength How strongly the picture lights the hall, and the first picture of a gallery its room.
+   * of milestone 3 it shows its strips and panels. For a hall with baked light it shows the hall in that light,
+   * lamps included: so the cars and the steel mirror its walls, its floor and its ceiling as they are lit, and are
+   * lit by them. Steel, shades and glass have no light of their own in that picture, so they are left out of it.
    */
-  private lightOf(hall: Hall, strength: number): Light {
+  private lightOf(hall: Hall): Light {
     const middle = hall.ground.getCenter(new Vector3()).setY(hall.camera.doors.y);
-    const lamps = new Scene();
-    for (const bank of hall.lamps) {
-      lamps.add(copyOf(bank.mesh));
+    const shown = new Scene();
+    for (const part of [...hall.bakedParts, ...hall.lamps.map((bank) => bank.mesh)]) {
+      shown.add(copyOf(part));
     }
-    const light = this.painter.makeLight(lamps, middle);
-    if (!hall.gallery) {
-      return light;
-    }
-    hall.useLight(light.texture, strength);
-    const room = litRoom(hall, light.texture, strength);
-    const lit = this.painter.makeLight(room.scene, middle);
-    room.dispose();
-    hall.useLight(lit.texture, strength);
-    light.dispose();
-    return lit;
+    return this.painter.makeLight(shown, middle);
   }
 
   /** Applies what a quality level changes. The new size of the mirror image follows with the next picture. */
@@ -609,17 +622,27 @@ export class ThreeShowroom implements ShowroomEngine {
   }
 }
 
-/** The floor of the kind asked for, in the look of the hall's file when it brings one. */
+/**
+ * The floor of the kind asked for. A hall with baked light brings its own floor, lit like the rest: the engine
+ * adds at most the mirror image of the cars to it.
+ */
 function floorFor(kind: FloorKind, hall: Hall): HallFloor {
-  const look = hall.floorLook ?? undefined;
+  if (hall.ownFloor) {
+    return kind === 'cars' ? new CarsMirror(hall.ground) : new FileFloor();
+  }
   switch (kind) {
     case 'matte':
-      return new MatteFloor(hall.ground, look);
+      return new MatteFloor(hall.ground);
     case 'cars':
-      return new CarsFloor(hall.ground, look);
+      return new CarsFloor(hall.ground);
     default:
       return new Floor(hall.ground);
   }
+}
+
+/** The folder of a file below /models/, for the files that lie next to it. */
+function folderOf(file: string): string {
+  return file.slice(0, file.lastIndexOf('/') + 1);
 }
 
 /**
@@ -632,51 +655,6 @@ function copyOf(mesh: Mesh): Mesh {
   mesh.updateWorldMatrix(true, false);
   mesh.matrixWorld.decompose(copy.position, copy.quaternion, copy.scale);
   return copy;
-}
-
-/**
- * The room of a gallery for its second picture: every part that light cannot pass through, lamps included, on a
- * floor of the hall's look where the engine's floor lies, lit by the picture of the lamps. Pools of light and
- * glass are left out. Only the floor is made for this picture: dispose() frees it.
- *
- * @param strength How strongly the picture of the lamps lights the room, as it will light the hall.
- */
-function litRoom(
-  hall: Hall,
-  light: Texture,
-  strength: number,
-): { scene: Scene; dispose: () => void } {
-  const scene = new Scene();
-  scene.environment = light;
-  scene.environmentIntensity = strength;
-  hall.root.traverseVisible((part) => {
-    if (part instanceof Mesh && ![part.material].flat().some((material) => material.transparent)) {
-      scene.add(copyOf(part));
-    }
-  });
-  const { colour, roughness } = hall.floorLook ?? darkConcrete();
-  const size = hall.ground.getSize(new Vector3());
-  const floor = new Mesh(
-    new PlaneGeometry(size.x, size.z),
-    new MeshStandardMaterial({
-      name: 'Floor_For_The_Light',
-      color: colour,
-      roughness,
-      metalness: 0,
-    }),
-  );
-  floor.name = 'Floor';
-  // A plane stands upright and faces +Z. Laid down, it faces up.
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.copy(hall.ground.getCenter(new Vector3())).setY(hall.ground.min.y);
-  scene.add(floor);
-  return {
-    scene,
-    dispose: () => {
-      floor.geometry.dispose();
-      floor.material.dispose();
-    },
-  };
 }
 
 /** The file of the hall to load: a design to try, if its name is one, or else the hall of the site. */

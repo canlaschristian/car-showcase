@@ -1,21 +1,22 @@
 import {
   Box3,
   BufferGeometry,
+  LinearFilter,
   Material,
   MathUtils,
   Mesh,
+  MeshBasicMaterial,
   MeshStandardMaterial,
   Object3D,
   Quaternion,
   ShaderMaterial,
+  SRGBColorSpace,
   Texture,
   Vector3,
 } from 'three';
-import { darkConcrete, FloorLook } from './floor';
 import { paintedGlow } from './glow';
 import { LAMPS } from './layers';
 import { LightBank } from './lights';
-import { layPools } from './pools';
 
 /** A place for one car. */
 export interface Bay {
@@ -30,13 +31,14 @@ export interface Bay {
 /** Brightness of the lamps (section 2.4 of PLAN.md). Above 1 the bloom effect makes them glow. */
 const STRIP_BRIGHTNESS = 3.2;
 const PANEL_BRIGHTNESS = 2.2;
-/** A lamp of a gallery whose file gives no brightness: white, so that it does not glow. */
+/** A lamp of a hall with baked light whose file gives no brightness: white, so that it does not glow. */
 const LAMP_BRIGHTNESS = 1;
-/** Pools of light whose file gives no brightness: they add as much light as the floor has colour. */
-const POOL_BRIGHTNESS = 1;
 
-/** The parts that every gallery has, besides its lamps and its floor (docs/hall-brief.md). */
-const GALLERY_PARTS = ['Hall_Shell', 'Hall_Ceiling', 'Hall_Outside', 'Ground'] as const;
+/** The parts that every hall with baked light has, besides its lamps and its floor (docs/hall-brief.md). */
+const BAKED_PARTS = ['Hall_Shell', 'Hall_Ceiling', 'Hall_Outside', 'Ground'] as const;
+
+/** The name of a picture of light: a plain file next to hall.glb, so that the engine fetches nothing else. */
+const PICTURE_NAME = /^[a-z0-9-]+\.webp$/;
 
 /** Where the camera stands when the file does not say it: the numbers of section 3.3 of PLAN.md. */
 const CAMERA_OF_THE_PLAN = {
@@ -62,24 +64,47 @@ const numberIn = (written: Record<string, unknown>, key: string): number | null 
 const materialsOf = (mesh: Mesh): Material[] => [mesh.material].flat();
 
 /**
+ * Whether a part of the file has a shape: a mesh, or a group of meshes, which is what the loader makes of a part
+ * with several materials.
+ */
+const hasShape = (part: Object3D | undefined): part is Object3D => {
+  let found = false;
+  part?.traverse((thing) => (found ||= thing instanceof Mesh));
+  return found;
+};
+
+/**
+ * The picture of light that the custom properties of a file's scene name, and the number that bake.py divided
+ * the light by. Empty when they name none, or not in a way that the engine can use.
+ */
+function bakedLightOf(written: Record<string, unknown>): Hall['baked'] {
+  const picture = written['light_map'];
+  const scale = numberIn(written, 'light_scale');
+  return typeof picture === 'string' && PICTURE_NAME.test(picture) && scale !== null && scale > 0
+    ? { picture, scale }
+    : null;
+}
+
+/**
  * The hall as the engine uses it. It is made from what the loader read in hall.glb: plain shapes with names,
  * and named points without a shape (anchors). Whatever the file lacks is reported, and the rest is still shown.
  *
  * A file comes in one of two kinds. The hall of milestone 3 brings no materials worth keeping, so they are set
- * here. A gallery of milestone 4 (docs/hall-brief.md) is known by its lamps, `Light_01` and up: its file brings
- * the colours and the roughness of its design as its materials, which stay.
+ * here. A hall of milestone 4 (docs/hall-brief.md) is known by the picture of light that its scene names: Blender
+ * worked out the light of its lamps and stored it in that picture, next to the file. Its file brings the colours
+ * and the photos of its design as its materials, which stay, and its own floor. useBakedLight() adds the light.
  */
 export class Hall {
   /** Everything of the hall that is drawn. */
   readonly root: Object3D;
   /**
    * The lamps, each kind as one mesh: in the hall of milestone 3 its light strips and then its hanging light
-   * panels, in a gallery all its lamps together.
+   * panels, in a hall with baked light all its lamps together.
    */
   readonly lamps: readonly LightBank[];
   /**
-   * A cheap glow around the strips, for a level without bloom. Hidden until such a level asks for it. A gallery
-   * has none yet: this glow would draw each of its flat lamps a second time, a little lower.
+   * A cheap glow around the strips, for a level without bloom. Hidden until such a level asks for it. A hall with
+   * baked light has none yet: this glow would draw each of its lamps a second time, a little lower.
    */
   readonly glow: Mesh<BufferGeometry, ShaderMaterial> | null;
   readonly bays: readonly Bay[];
@@ -92,17 +117,20 @@ export class Hall {
    * from its middle. In the hall of milestone 3 it is the box around walls and roof.
    */
   readonly ground: Box3;
-  /** The floor's colour and roughness from a gallery's file. Empty for the hall of milestone 3. */
-  readonly floorLook: FloorLook | null;
-  /** Whether the file is a gallery of milestone 4, which brings its own materials. */
-  readonly gallery: boolean;
+  /**
+   * The picture of light that the file names, next to hall.glb, and the number that bake.py divided the light
+   * by, so that the picture could hold it. Empty for the hall of milestone 3.
+   */
+  readonly baked: { picture: string; scale: number } | null;
+  /** The floor that a hall with baked light brings. Empty for the hall of milestone 3, and when the file lacks it. */
+  readonly ownFloor: Object3D | null;
 
   /** The materials that the hall made itself. The file's own are freed with the parts that keep them. */
   private readonly materials: Material[] = [];
-  /** The pictures that the hall made itself: the soft patch of the pools of light. */
-  private readonly textures: Texture[] = [];
-  /** The materials that the light of the hall reaches only in part, with the share that the file gives them. */
-  private readonly dimmed: { material: MeshStandardMaterial; share: number }[] = [];
+  /** The parts that show their baked light, once its picture has come. */
+  private readonly lit: Mesh[] = [];
+  /** The picture of light, once it has come. */
+  private light: Texture | null = null;
 
   /**
    * @param file What the loader made of hall.glb. It becomes part of this hall.
@@ -114,17 +142,20 @@ export class Hall {
   ) {
     this.root = file;
     file.updateWorldMatrix(true, true);
-    this.gallery = file.getObjectByName('Light_01') !== undefined;
+    this.baked = bakedLightOf(file.userData);
 
-    if (this.gallery) {
-      for (const name of GALLERY_PARTS) {
-        if (!(file.getObjectByName(name) instanceof Mesh)) {
+    if (this.baked) {
+      for (const name of BAKED_PARTS) {
+        if (!hasShape(file.getObjectByName(name))) {
           this.missing(name);
         }
       }
-      const floor = this.takeFloor();
-      this.ground = floor?.box ?? this.boxOf('Hall_Shell') ?? HALL_OF_THE_PLAN.clone();
-      this.floorLook = floor?.look ?? null;
+      const floor = file.getObjectByName('Floor');
+      this.ownFloor = hasShape(floor) ? floor : null;
+      if (!this.ownFloor) {
+        this.missing('Floor');
+      }
+      this.ground = this.boxOf('Floor') ?? this.boxOf('Hall_Shell') ?? HALL_OF_THE_PLAN.clone();
       this.lamps = [
         this.bank(
           'Light',
@@ -132,11 +163,9 @@ export class Hall {
           'Lamps',
         ),
       ];
-      this.layPools(this.floorLook ?? darkConcrete());
-      this.dimmed = this.dimmedParts();
     } else {
       this.ground = this.paintParts() ?? HALL_OF_THE_PLAN.clone();
-      this.floorLook = null;
+      this.ownFloor = null;
       this.lamps = [
         this.bank('Strip', () => STRIP_BRIGHTNESS, 'Strips'),
         this.bank('Softbox', () => PANEL_BRIGHTNESS, 'Panels'),
@@ -149,7 +178,7 @@ export class Hall {
       last: this.cameraPoint('Cam_Hall_End'),
     };
     this.outside = this.outsidePoint();
-    if (this.gallery) {
+    if (this.baked) {
       this.glow = null;
     } else {
       // From the doors to the last car is the direction of the hall, whichever way the file turns it.
@@ -171,48 +200,98 @@ export class Hall {
     return found;
   }
 
+  /** The parts that show their baked light. Empty until its picture has come. */
+  get bakedParts(): readonly Mesh[] {
+    return this.lit;
+  }
+
   /**
-   * Lights the parts that the light of the hall reaches only in part, the outside of a gallery: with the same
-   * picture, but only with the share of its strength that the file gives them. Three.js lights a material with
-   * the scene's picture and the scene's strength only while the material has no picture of its own, so each
-   * of these gets one.
+   * Shows every part that has baked light in its colour and photo times that light, as Blender worked it out:
+   * such a part needs no lamp and no picture of the hall to be lit. Steel, shades and glass have none, and keep
+   * the materials of the file.
    *
-   * @param light The picture that lights the hall.
-   * @param strength The strength with which it lights the inside.
+   * @param light The picture of light, as bake.py writes it: its parts lie on the second coordinates of the
+   *   shapes, "uv1", its first row is at the top, it stores colours as a screen shows them, and its light is
+   *   divided by the scale of the file.
    */
-  useLight(light: Texture, strength: number): void {
-    for (const { material, share } of this.dimmed) {
-      material.envMap = light;
-      material.envMapIntensity = strength * share;
-      material.needsUpdate = true;
+  useBakedLight(light: Texture): void {
+    if (!this.baked) {
+      return;
+    }
+    light.flipY = false;
+    light.colorSpace = SRGBColorSpace;
+    light.channel = 1;
+    // Without smaller copies, the parts that lie side by side in the picture do not bleed into each other.
+    light.generateMipmaps = false;
+    light.minFilter = LinearFilter;
+    this.light = light;
+    // Three.js divides the light of such a picture by π, as it does with all light that comes from around.
+    const intensity = Math.PI * this.baked.scale;
+    const made = new Map<Material, MeshBasicMaterial>();
+    const inTheLight = (was: Material) => {
+      const { name, side, color, map, aoMap, aoMapIntensity } = was as MeshStandardMaterial;
+      return new MeshBasicMaterial({
+        name,
+        side,
+        color,
+        map,
+        aoMap,
+        aoMapIntensity,
+        lightMap: light,
+        lightMapIntensity: intensity,
+      });
+    };
+    this.root.traverse((part) => {
+      if (!(part instanceof Mesh) || !part.geometry.getAttribute('uv1')) {
+        return;
+      }
+      // Parts that share a material go on sharing one.
+      const shown = materialsOf(part).map((was) => {
+        const material = made.get(was) ?? inTheLight(was);
+        made.set(was, material);
+        return material;
+      });
+      part.material = Array.isArray(part.material) ? shown : shown[0];
+      this.lit.push(part);
+    });
+    // The photos stay: the new materials show them.
+    for (const was of made.keys()) {
+      was.dispose();
     }
   }
 
   dispose(): void {
     // The glow has the shape of the strips: the strips free it.
-    const freedElsewhere: Object3D[] = this.lamps.map((lamps) => lamps.mesh);
+    const freedElsewhere = new Set<Object3D>(this.lamps.map((lamps) => lamps.mesh));
     for (const lamps of this.lamps) {
       lamps.dispose();
     }
     if (this.glow) {
-      freedElsewhere.push(this.glow);
+      freedElsewhere.add(this.glow);
       this.glow.material.dispose();
     }
-    // Several parts may share a material, which is freed once.
+    // Several parts may share a shape, a material or a picture, which is freed once.
+    const shapes = new Set<BufferGeometry>();
     const materials = new Set<Material>(this.materials);
     this.root.traverse((thing) => {
-      if (thing instanceof Mesh && !freedElsewhere.includes(thing)) {
-        thing.geometry.dispose();
+      if (thing instanceof Mesh && !freedElsewhere.has(thing)) {
+        shapes.add(thing.geometry);
         for (const material of materialsOf(thing)) {
           materials.add(material);
         }
       }
     });
+    // A material holds its pictures under many names: map, aoMap, lightMap and more.
+    const pictures = new Set<Texture>(this.light ? [this.light] : []);
     for (const material of materials) {
-      material.dispose();
+      for (const value of Object.values(material)) {
+        if (value instanceof Texture) {
+          pictures.add(value);
+        }
+      }
     }
-    for (const texture of this.textures) {
-      texture.dispose();
+    for (const thing of [...shapes, ...materials, ...pictures]) {
+      thing.dispose();
     }
   }
 
@@ -257,66 +336,6 @@ export class Hall {
   private boxOf(name: string): Box3 | null {
     const found = this.root.getObjectByName(name);
     return found ? new Box3().setFromObject(found) : null;
-  }
-
-  /**
-   * Reads the floor of a gallery's file, where it lies and what it looks like, and takes it away: the engine
-   * lays its own floor there, matte or with a mirror image.
-   */
-  private takeFloor(): { box: Box3; look: FloorLook } | null {
-    const floor = this.root.getObjectByName('Floor');
-    if (!(floor instanceof Mesh)) {
-      this.missing('Floor');
-      return null;
-    }
-    const box = new Box3().setFromObject(floor);
-    const [material] = materialsOf(floor);
-    const fallback = darkConcrete();
-    const look =
-      material instanceof MeshStandardMaterial
-        ? { colour: material.color.clone(), roughness: material.roughness }
-        : fallback;
-    floor.removeFromParent();
-    floor.geometry.dispose();
-    for (const used of materialsOf(floor)) {
-      used.dispose();
-    }
-    return { box, look };
-  }
-
-  /** Gives the pools of light of a gallery, if it has any, the light that they add to the floor. */
-  private layPools(floor: FloorLook): void {
-    const pools = this.root.getObjectByName('Pools');
-    if (!(pools instanceof Mesh)) {
-      return;
-    }
-    const brightness = numberIn(pools.userData, 'brightness') ?? POOL_BRIGHTNESS;
-    const material = layPools(pools, floor.colour, brightness);
-    this.materials.push(material);
-    if (material.map) {
-      this.textures.push(material.map);
-    }
-  }
-
-  /** The materials of every part that the file gives a share of the light, with that share. */
-  private dimmedParts(): { material: MeshStandardMaterial; share: number }[] {
-    const found: { material: MeshStandardMaterial; share: number }[] = [];
-    this.root.traverse((part) => {
-      const share = numberIn(part.userData, 'light');
-      if (share === null) {
-        return;
-      }
-      part.traverse((thing) => {
-        if (thing instanceof Mesh) {
-          for (const material of materialsOf(thing)) {
-            if (material instanceof MeshStandardMaterial) {
-              found.push({ material, share });
-            }
-          }
-        }
-      });
-    });
-    return found;
   }
 
   /** Everything called "Name_01", "Name_02" and so on, in that order. */

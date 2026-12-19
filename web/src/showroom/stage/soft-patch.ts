@@ -4,7 +4,7 @@ import { MathUtils } from 'three';
  * How much there is of a soft patch at each texel of a square picture: 1 in the middle, falling smoothly to
  * exactly 0 at every edge over the given share of each side. The outer texels are 0, because the edge of the
  * shape shows them: anything else would draw a faint rectangle around the patch. The shadows under the cars
- * and the pools of light on the floor are such patches.
+ * are such patches.
  *
  * @param texels Texels along each side.
  * @param fade The share of each side over which the patch fades out, for example 0.25.

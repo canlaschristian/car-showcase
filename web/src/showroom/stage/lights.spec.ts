@@ -148,7 +148,7 @@ describe('LightBank', () => {
     expect(bank.mesh.material.vertexColors).toBe(true);
   });
 
-  describe('with a brightness for each lamp, as the lamps of a gallery have it', () => {
+  describe('with a brightness for each lamp, as the lamps of a factory have it', () => {
     it('takes the colour of its brightest lamp, and gives each other lamp its share of that', () => {
       const bank = new LightBank(bars(), [3, 1.5, 0.75], 'Lamps');
 

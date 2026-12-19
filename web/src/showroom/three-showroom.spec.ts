@@ -21,7 +21,7 @@ import { Light, Painter, PictureCost } from './render/painter';
 import { FloorKind } from './stage/floor';
 import { DETAILED_CAR, HALL, LAMPS, MIRROR_ONLY, SHADOWS } from './stage/layers';
 import { ALL_OF_A_CAR, madeUpCar, watchFreed } from './stage/made-up-car.testing';
-import { madeUpGallery, madeUpHall, without } from './stage/made-up-hall.testing';
+import { madeUpBakedHall, madeUpHall, without } from './stage/made-up-hall.testing';
 import { ShowroomParts, ThreeShowroom } from './three-showroom';
 
 // "+ 0" turns the -0 that rounding can give into 0.
@@ -163,6 +163,8 @@ describe('ThreeShowroom', () => {
   let fetchHall: (progress: (loaded: number, total: number) => void) => Promise<Group>;
   /** How the file of a car comes. */
   let fetchCar: (url: string, progress: (loaded: number, total: number) => void) => Promise<Group>;
+  /** How a picture comes: the picture of light of a hall whose light Blender baked. */
+  let fetchPicture: (progress: (loaded: number, total: number) => void) => Promise<Texture>;
 
   /** Starts the engine with what the page asks for: a level, measuring, a hall and a floor to try. */
   const start = (
@@ -182,6 +184,10 @@ describe('ThreeShowroom', () => {
       loadModel: (url, progress) => {
         asked.push(url);
         return url.startsWith('/models/hall/') ? fetchHall(progress) : fetchCar(url, progress);
+      },
+      loadPicture: (url, progress) => {
+        asked.push(url);
+        return fetchPicture(progress);
       },
     });
   };
@@ -206,6 +212,7 @@ describe('ThreeShowroom', () => {
     asked = [];
     fetchHall = () => Promise.resolve(madeUpHall());
     fetchCar = () => Promise.resolve(madeUpCar());
+    fetchPicture = () => Promise.resolve(new Texture());
     start();
   });
 
@@ -428,92 +435,130 @@ describe('ThreeShowroom', () => {
     });
   });
 
-  describe('a gallery', () => {
-    /** Starts with a gallery as the hall, loads it and draws it on a canvas of 1280 by 720. */
-    const inTheGallery = async (fromThePage: { floor?: FloorKind; quality?: Quality } = {}) => {
+  describe('a hall with baked light', () => {
+    /** The picture of light that comes for it. */
+    let light: Texture;
+    /** Starts with a factory of the design round as the hall, loads it and draws it on a canvas of 1280 by 720. */
+    const inTheFactory = async (
+      fromThePage: { floor?: FloorKind; quality?: Quality } = {},
+      file = madeUpBakedHall(),
+    ) => {
       engine.dispose();
-      fetchHall = () => Promise.resolve(madeUpGallery());
-      start(fromThePage);
+      asked = [];
+      fetchHall = () => Promise.resolve(file);
+      start({ design: 'red-brick', ...fromThePage });
       canvasIs(1280, 720);
       await engine.load([]);
       clock.tick();
     };
-    const floorColour = () =>
-      (
-        painter.scene?.getObjectByName('Floor') as Mesh<PlaneGeometry, MeshStandardMaterial>
-      ).material.color.getHexString();
+    const materialOf = (name: string) =>
+      (painter.scene?.getObjectByName(name) as Mesh).material as MeshBasicMaterial;
 
-    it('draws its parts, all its lamps as one mesh, and a floor of the engine instead of the one in its file', async () => {
-      await inTheGallery();
+    beforeEach(() => {
+      light = new Texture();
+      fetchPicture = () => Promise.resolve(light);
+    });
+
+    it('fetches the picture of light that its file names, from the folder of the file', async () => {
+      await inTheFactory();
+
+      expect(asked).toEqual([
+        '/models/hall/designs/red-brick/hall.glb',
+        '/models/hall/designs/red-brick/light.webp',
+      ]);
+      expect(window.__showroom?.problems).toEqual([]);
+    });
+
+    it('counts the picture on the loading screen, after the file of the hall', async () => {
+      engine.dispose();
+      fetchHall = (progress) => {
+        progress(300, 300);
+        return Promise.resolve(madeUpBakedHall());
+      };
+      fetchPicture = (progress) => {
+        progress(100, 200);
+        progress(200, 200);
+        return Promise.resolve(light);
+      };
+      start({ design: 'red-brick' });
+      listen('progress', ({ loaded, total }) => `${loaded} of ${total}`);
+
+      await engine.load([]);
+
+      expect(heard).toEqual(['progress 300 of 300', 'progress 400 of 500', 'progress 500 of 500']);
+    });
+
+    it('shows each part with baked light in the light of that picture', async () => {
+      await inTheFactory();
+
+      expect(materialOf('Hall_Shell_1').lightMap).toBe(light);
+      expect(materialOf('Floor').lightMap).toBe(light);
+      // The steel has none: it is lit by the picture of the hall, as the cars are.
+      expect(materialOf('Hall_Steelwork')).toBeInstanceOf(MeshStandardMaterial);
+    });
+
+    it('draws the parts of its file, its own floor among them, and all its lamps as one mesh', async () => {
+      await inTheFactory();
 
       expect(painter.view?.shapes).toEqual([
         'Door_01',
         'Floor',
         'Ground',
         'Hall_Ceiling',
+        'Hall_Lamps',
         'Hall_Outside',
-        'Hall_Shell',
+        'Hall_Shell_1',
+        'Hall_Shell_2',
+        'Hall_Steelwork',
         'Lamps',
-        'Plinths',
-        'Pools',
       ]);
-      expect(window.__showroom?.problems).toEqual([]);
     });
 
-    it('is lit by two pictures: one of its lamps, and then one of the room that they light', async () => {
-      await inTheGallery();
+    it('is lit by one picture of itself in its baked light, from the middle of its floor at the height of the eye', async () => {
+      await inTheFactory();
 
-      const [lamps, room] = painter.lights;
-      expect(painter.lights).toHaveLength(2);
-      expect(lamps.lamps).toEqual(['Lamps']);
-      // Seen from the middle of its floor, which reaches into the doorway, at the height of the eye.
-      expect(lamps.from).toEqual([0, 1.9, -33.25]);
-      // The room without what lets light through, on a floor of its own colour, in the light of the lamps.
-      expect(room.lamps).toEqual([
+      const [around] = painter.lights;
+      expect(painter.lights).toHaveLength(1);
+      // Steel, shades and glass have no light of their own in that picture, so they are left out of it.
+      expect(around.lamps).toEqual([
         'Floor',
         'Ground',
         'Hall_Ceiling',
         'Hall_Outside',
-        'Hall_Shell',
+        'Hall_Shell_1',
+        'Hall_Shell_2',
         'Lamps',
-        'Plinths',
       ]);
-      expect(room.from).toEqual(lamps.from);
-      expect(room.litBy).toBe(lamps.texture);
-      expect(painter.view?.litBy).toBe(room.texture);
+      // The floor reaches 0.6 m out of the hall, into the doorway.
+      expect(around.from).toEqual([0, 1.9, -33.7]);
+      expect(painter.view?.litBy).toBe(around.texture);
     });
 
-    it('lights no wall brighter than the lamps that light it, unlike the hall of milestone 3', async () => {
-      await inTheGallery();
+    it('lights the cars and the steel as brightly as that picture is, and no brighter', async () => {
+      await inTheFactory();
 
-      // Its large lamps need no more. With 2, its white walls came out as bright as its glowing ceiling.
-      expect(painter.lights[1].strength).toBe(1);
+      // Blender worked that light out. With 2, as in the hall of milestone 3, a car would outshine the wall behind it.
       expect(painter.view?.lightStrength).toBe(1);
     });
 
-    it('frees the first picture, and the floor that it laid only for the second', async () => {
-      await inTheGallery();
+    it('reports a picture of light that does not come, and is then lit by its lamps, as the hall of milestone 3 is', async () => {
+      fetchPicture = () => Promise.reject(new Error('Not Found'));
 
-      const [lamps, room] = painter.lights;
-      expect([lamps.freed, room.freed]).toEqual([true, false]);
-      expect(room.freedShapes).toEqual(['Floor']);
+      await inTheFactory();
+
+      expect(window.__showroom?.problems).toEqual([
+        'model-failed: hall/designs/red-brick/light.webp',
+      ]);
+      expect(materialOf('Hall_Shell_1')).toBeInstanceOf(MeshStandardMaterial);
+      expect(painter.lights.map((picture) => picture.lamps)).toEqual([['Lamps']]);
+      expect(painter.view?.lightStrength).toBe(2);
     });
 
-    it('lights its outside with a share of the light of the room, as the file says', async () => {
-      await inTheGallery();
-
-      const outside = (painter.scene?.getObjectByName('Hall_Outside') as Mesh)
-        .material as MeshStandardMaterial;
-      expect(outside.envMap).toBe(painter.lights[1].texture);
-      // The file gives it 0.1 of the light of the room, which lights with 1.
-      expect(outside.envMapIntensity).toBeCloseTo(0.1, 6);
-    });
-
-    it('lies on a matte floor of its own colour when the page asks for none, as a gallery never mirrors its lamps', async () => {
-      await inTheGallery();
+    it('lies on its own floor when the page asks for none, and never mirrors its lamps', async () => {
+      await inTheFactory();
       expect(window.__showroom?.floor).toEqual({ kind: 'matte', mirrors: [] });
       expect(painter.view?.mirror).toBeNull();
-      expect(floorColour()).toBe('bfc1c4');
+      expect(materialOf('Floor').lightMap).toBe(light);
 
       engine.setQuality('low');
       clock.tick();
@@ -522,27 +567,73 @@ describe('ThreeShowroom', () => {
       expect(painter.view?.mirror).toBeNull();
     });
 
-    it('mirrors only the cars on the floor "cars", which has the colour of its own floor', async () => {
-      await inTheGallery({ floor: 'cars' });
+    it('mirrors only the cars on the floor "cars", 1 mm above its own floor', async () => {
+      await inTheFactory({ floor: 'cars' });
 
       expect(window.__showroom?.floor).toEqual({ kind: 'cars', mirrors: ['cars'] });
       expect(painter.view?.mirror).toEqual({ size: [640, 360], shows: [MIRROR_ONLY] });
-      expect(floorColour()).toBe('bfc1c4');
+      expect(painter.view?.shapes).toContain('Floor_Mirror');
+      expect(materialOf('Floor').lightMap).toBe(light);
+    });
+
+    it('lays the matte floor of the engine under its walls when its file brings no floor', async () => {
+      await inTheFactory({}, without(madeUpBakedHall(), 'Floor'));
+
+      expect(window.__showroom?.problems).toEqual(['missing-target: Floor']);
+      expect(window.__showroom?.floor).toEqual({ kind: 'matte', mirrors: [] });
+      expect(
+        (painter.scene?.getObjectByName('Floor') as Mesh<PlaneGeometry, MeshStandardMaterial>)
+          .material.name,
+      ).toBe('Matte_Floor');
     });
 
     it('draws no painted glow on Low yet', async () => {
-      await inTheGallery({ quality: 'low' });
+      await inTheFactory({ quality: 'low' });
 
       expect(painter.bloom).toBe(false);
       expect(painter.view?.shapes.filter((name) => name.endsWith('_Glow'))).toEqual([]);
     });
 
-    it('gives back the memory of both pictures', async () => {
-      await inTheGallery();
+    it('gives back its picture of light, and the picture of itself that lights the rest', async () => {
+      await inTheFactory();
+      const freed: string[] = [];
+      light.addEventListener('dispose', () => freed.push('light'));
 
       engine.dispose();
 
-      expect(painter.lights.map((light) => light.freed)).toEqual([true, true]);
+      expect(freed).toEqual(['light']);
+      expect(painter.lights.map((picture) => picture.freed)).toEqual([true]);
+    });
+
+    it('gives back a picture of light that arrives after the visitor has left the page', async () => {
+      let deliver!: (picture: Texture) => void;
+      const fetched = new Promise<void>((called) => {
+        fetchPicture = () => {
+          called();
+          return new Promise((resolve) => (deliver = resolve));
+        };
+      });
+      engine.dispose();
+      const hall = madeUpBakedHall();
+      const freed: string[] = [];
+      (hall.getObjectByName('Hall_Shell_1') as Mesh).geometry.addEventListener('dispose', () =>
+        freed.push('walls'),
+      );
+      light.addEventListener('dispose', () => freed.push('light'));
+      fetchHall = () => Promise.resolve(hall);
+      start({ design: 'red-brick' });
+      listen('arrived', place);
+      engine.goTo({ at: 'hall', position: 0 });
+      const loading = engine.load([]);
+      await fetched;
+
+      engine.dispose();
+      deliver(light);
+      await loading;
+
+      expect(freed.sort()).toEqual(['light', 'walls']);
+      expect(painter.lights).toEqual([]);
+      expect(heard).toEqual([]);
     });
   });
 
