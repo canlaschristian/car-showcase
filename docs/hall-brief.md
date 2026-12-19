@@ -1,6 +1,6 @@
 # Brief: a hall of your own
 
-Date: 2026-12-19. Milestone 4 of [the plan](../PLAN.md#milestone-4-a-hall-of-your-own). Status: round 2, approved on 2026-12-19. Picked on 2026-12-19: [E, white brick](#what-was-picked).
+Date: 2026-12-19. Milestone 4 of [the plan](../PLAN.md#milestone-4-a-hall-of-your-own). Status: round 2, approved on 2026-12-19. Picked on 2026-12-19: [E, white brick](#what-was-picked). Rebuilt in [round 3](#round-3-a-real-frame-and-real-light), on 2026-12-19, as you asked.
 
 ## Why
 
@@ -62,6 +62,53 @@ The cars are not baked, because they change. They get their light from a picture
 E, white brick, on a matte floor that mirrors nothing and shows only the soft shadow of each car. Two changes came with the pick: E's front got the depth and the night sky that its row in the table below describes, and the camera's walk from car to car lands softly, without a jolt at its end.
 
 E is now the hall of the website, `hall/v2`. Its design file is `assets/blender/hall.json`, and `node assets/pipeline/build-hall.mjs <version>` builds it. The trial halls D and F, the addresses `?design` and `&floor`, the mirror floor and the far copy of each car are gone. Git keeps them: the design files of all three factories are in the commit "Give hall E a front with depth and a night sky".
+
+## Round 3: a real frame and real light
+
+You saw E built as `hall/v2` and found it cheap: the outside, the architecture inside, and above all the "columns". You asked me to take my pick, to let several agents deliberate, and to light the hall so that the light is not the same everywhere and does not break the laws of physics. `hall/v2` was never online, so it is rebuilt in place.
+
+**How it was decided.** Three agents each wrote a proposal: an architect, a lighting designer and an engineer for the browser. Each read the other two, objected and revised. A lead merged the three into one design. A skeptic checked it against the real files and found 17 problems, and the lead fixed all of them. The design is kept outside git, in `assets/source/hall/design/final.md`.
+
+**Inside.** A workshop of about 1930 that now serves as a showroom.
+
+- White-limed brick between brick piers, with a dark grey-green band 1.2 m high along the foot of the walls.
+- Every 10 m a frame of dark steel: two H-shaped columns on bolted plates, joined by a truss 1.8 m deep. Above, a ceiling of limewashed boards. Each car stands between two frames like a painting in its frame.
+- The light comes from lamps you can point at:
+  - two spotlights on the trusses for each car;
+  - an enamel lamp hanging over the walk beside each car;
+  - a narrow lamp on every column that grazes the brick;
+  - lamps on the trusses that wash the boards;
+  - two lamps on the old goods gate in the end wall.
+- The car is the brightest thing in the hall. Then come the floor around it, the walk, the brick and the boards. The steel stays dark and shows its shape in soft highlights.
+- Along the walk the light changes. There are pools at the cars and scallops beside the columns, with darker stretches between.
+
+**Outside, at blue hour, just after sunset.**
+
+- The front is deeper, of brick and stone, with a parapet on top and steel girders over the glass gate. Two floodlights and the lamps at the foot of the piers light it.
+- Before it lie a forecourt, a pavement with two lanterns, and a road.
+- On the left stands a blank fire wall with a factory chimney behind it.
+- On the right are a yard wall, a workshop with two lit windows, and three lime trees.
+- Far behind lies a low skyline with lit windows.
+
+**What changes from E as you picked it.**
+
+- The raised strip of roof windows goes, and so does the box above the front. At night the strip was a dark slot.
+- The steel is dark instead of white, and the ceiling is boards instead of paint.
+- The light has contrast instead of E's even, bright light. The walk is about five times darker than the pool around a car.
+- There is no moon any more: E's moon was about 1,000 times brighter than real moonlight. The sky is the deep blue just after sunset.
+- The hall file may weigh its measured size rounded up to the next 0.1 MB, as [What being real costs](#what-being-real-costs) proposed. Expected: 0.8 or 0.9 MB.
+- Decision 3 below changes in one place. Near the detailed car, the browser works out the light of that car's two spotlights and its hanging lamp on the floor. That lets the car cast the shadows that those lamps would cast. All other light stays baked.
+- Decision 10 below changes in one place. The steel is no longer baked, so in milestone 5 the columns get a light wall's colour as a reflection.
+
+**Decided by Claude, to check.**
+
+1. **No real-time lamps on the car.** The car gets its spotlights' light from its light picture, which holds each spotlight as a disc 45 cm wide of the same strength. The lead proposed two real-time spotlights with shadows for the car. They would be the first real-time lamps in the project, against [section 2.4](../PLAN.md#24-the-3d-engine), and they would cost the phone time. What they add, the car's shadows on itself, can come with milestone 10.
+2. **The light walls' layer is baked into `hall/v2` now,** as decision 10 says. The engine colours it from milestone 5 on.
+3. **Low keeps its painted glow,** unless the pictures show that it no longer matches High.
+4. **Proof of the physics.**
+   - Before each build, Blender checks its own units on three test lamps.
+   - After each build, it checks the light at about 30 points against the design's numbers.
+   - At the end, Blender's own renders of four views lie next to the browser's pictures of the same views. They show that the browser shows the light that Blender worked out.
 
 ## The three factories
 
@@ -127,14 +174,14 @@ As in round 1: each hall with the stand-in car at `/hall?design=<name>`, with `&
 
 1. The room, the five places, the points behind the cars and the camera points stay where they are, so no camera code changes.
 2. Each design is a file of numbers in `assets/blender/halls/`, and `hall.py` builds the hall that a file describes. The three factory files replace the three gallery files; git keeps the old ones.
-3. Blender's renderer Cycles bakes the light in a step after `hall.py`, into one light map per hall, which travels in the hall file. The browser computes no light per lamp, and nothing casts a shadow while the page runs.
+3. Blender's renderer Cycles bakes the light in a step after `hall.py`, into one light map per hall, which travels in the hall file. The browser computes no light per lamp, and nothing casts a shadow while the page runs. Changed in [round 3](#round-3-a-real-frame-and-real-light): the floor around the detailed car.
 4. Surface pictures go into the hall file in WebP, at 1024 pixels at most, as the car files do.
 5. The ceiling, steel, frames, lamps and glass get plain colours, because paint and metal look plain at this distance. The surfaces get no normal maps (pictures that fake bumps): with baked light they change too little to pay for their size.
 6. The textures get no row in `AssetCredits`: CC0 asks for no credit, and rule 6 is about models. They are listed in `assets/SOURCES.md`.
 7. The light picture of the cars is taken from the lit hall, so their paint reflects the real lamps and the brick.
 8. The glass doors stay separate parts, so that milestone 9 can open them. All glass is plain see-through glass, never glass that bends the light.
-9. The hall stays at night, as agreed in round 1. The front has lamps of its own, because a faint moonlight alone would leave its brick almost black next to the lit hall. They are baked like the lamps inside.
-10. The light that the light walls throw onto the floor, the columns and the brick is baked in this round, for all five walls, into a layer of its own in the hall file. From milestone 5 on, the engine colours and fades each wall's part of that layer together with the wall. So the chosen hall needs no new version when the light walls come. In this round's pictures the light walls are not there yet, the same in all three halls.
+9. The hall stays at night, as agreed in round 1. The front has lamps of its own, because a faint moonlight alone would leave its brick almost black next to the lit hall. They are baked like the lamps inside. Changed in [round 3](#round-3-a-real-frame-and-real-light): no moon, and a sky at blue hour.
+10. The light that the light walls throw onto the floor, the columns and the brick is baked in this round, for all five walls, into a layer of its own in the hall file. From milestone 5 on, the engine colours and fades each wall's part of that layer together with the wall. So the chosen hall needs no new version when the light walls come. In this round's pictures the light walls are not there yet, the same in all three halls. Changed in [round 3](#round-3-a-real-frame-and-real-light): the columns get that light as a reflection.
 11. The joints of the floor are part of its pictures, not separate shapes.
 12. Left to Claude: how the light map and the light walls' layer travel in the file, the numbers of each design in its design file, the brightness of the lamps, and the settings of the bake.
 
