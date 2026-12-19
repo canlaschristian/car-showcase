@@ -1281,6 +1281,7 @@ Milestone 3 built a hall after the video, and its tag `m3` keeps it. This milest
 - [ ] **You:** prepare and publish the Mazda, the Audi and the Lancia, one at a time. Tune their views, and give neighbouring bays different default paints.
 - [ ] Add the sign over the gate at `Sign_Front`, the headline and the *Open the hall* button. The front and the street came with milestone 4.
 - [ ] Swing the four leaves of the glass gate, `Door_01` to `Door_04`, open on their hinges. A click on the gate or on the button starts the opening.
+- [ ] Fit the front to the screen, as milestone 6 fits a car: on an upright phone the lens widens until the whole gate and both tall windows show. In milestone 4's pictures from the iPhone, the view from the street cuts off the sides of the front.
 - [ ] Put the opening on one timeline of about 7 seconds, as [the brief](docs/hall-brief.md#the-first-picture-and-the-opening) describes: the gate opens, the camera glides in, the dial appears, and last the five light walls light up one after another, each in the colour of its car's paint. The lamps are on from the start, and the exposure follows the camera, as it does since milestone 4. The glide starts fast and lands softly, as the moves of milestone 6 do. *Skip* is there from the first moment. Returning visitors start in the hall.
 - [ ] Give each car the light picture of its own bay, as milestone 4 did for the stand-in car.
 - [ ] Plan the downloads: all `far` cars first, `hero` for the car you head to or come near, neighbours when idle. Cancel what is no longer needed.
