@@ -1,0 +1,73 @@
+{
+  "car": "Porsche 911 Turbo 3.0 (1975) by Lionsharp Studios, from the glTF that Sketchfab made of it (assets/SOURCES.md)",
+  "delete": {
+    "parts": [
+      { "part": "Circle.000", "why": "the clear coat shell, because Three.js makes its own clear coat" },
+      { "part": "Plane.015", "why": "the shadow under the car, because the hall lays its own" },
+      { "part": "Circle.036", "why": "a second glass over the lamps, which only refraction needed" },
+      { "part": "Plane.005", "why": "the air freshener on the mirror, a brand of its own" },
+      { "part": "Plane.010", "why": "the crest on the front lid" },
+      { "part": "Plane.011", "why": "the raised turbo lettering on the engine lid" }
+    ],
+    "materials": {
+      "930_stickers": "the stickers: a dealer's, the BRD oval and the plates' seals"
+    }
+  },
+  "thin": [
+    { "part": "Circle.027", "ratio": 0.5, "why": "the grilles of the engine lid, whose crossed wires alone had more triangles than the whole far car may have" }
+  ],
+  "size": {
+    "wheelbase_m": 2.272,
+    "length_m": 4.291,
+    "not_in_size": ["Cylinder.002", "Cylinder.006", "Cube.006", "Cylinder.009"]
+  },
+  "wheels": {
+    "materials": { "rim": "930_rim", "tyre": "930_tire" },
+    "FL": { "part": "Circle.051", "with": ["Circle.048"] },
+    "FR": { "part": "Circle.037" },
+    "RL": { "part": "Circle.050" },
+    "RR": { "part": "Circle.038" }
+  },
+  "brakes": {
+    "disc_material": "Disc_Metal",
+    "disc": { "color": "#8A8B8D", "metallic": 1, "roughness": 0.45 },
+    "caliper": { "color": "#1A1B1E", "roughness": 0.4 },
+    "disc_diameter_m": 0.28,
+    "disc_thickness_m": 0.024,
+    "caliper_reach_m": 0.022,
+    "gap_m": 0.012,
+    "caliper_depth_m": 0.045,
+    "caliper_lip_m": 0.016,
+    "caliper_deg": 20,
+    "caliper_span_deg": 50
+  },
+  "materials": {
+    "paint": { "name": "Body_Paint", "plain": { "color": "#B5121B", "roughness": 0.35 } },
+    "glass": { "name": "Glass", "plain": { "color": "#060607", "roughness": 0.05, "alpha": 0.35 } },
+    "930_chromes": { "name": "Trim_Chrome", "plain": { "color": "#CFCFCF", "metallic": 1, "roughness": 0.12 } },
+    "black": { "name": "Trim_Black", "plain": { "color": "#0B0B0C", "roughness": 0.5 } },
+    "plate": { "name": "Plate", "plain": { "color": "#E6E6E1", "roughness": 0.45 } },
+    "930_rim": { "name": "Rim_Metal" },
+    "930_tire": { "name": "Tyre_Rubber", "unlink": ["Metallic", "Roughness", "Occlusion"], "Metallic": 0, "Roughness": 0.85 },
+    "930_plastics": { "name": "Trim_Dark", "unlink": ["Metallic", "Roughness"], "Metallic": 0, "Roughness": 0.55 },
+    "930_lights": { "name": "Lamp_Lens", "unlink": ["Metallic", "Roughness", "Alpha"], "Metallic": 0, "Roughness": 0.15 }
+  },
+  "material_names": [
+    "Body_Paint", "Glass", "Trim_Chrome", "Trim_Black", "Plate", "Rim_Metal", "Tyre_Rubber", "Trim_Dark", "Lamp_Lens",
+    "Disc_Metal", "Caliper_Paint"
+  ],
+  "lamps": {
+    "material": "Lamp_Lens",
+    "glow": [
+      { "name": "Headlight", "material": "Headlight_Glow", "parts": ["Circle.005"], "where": { "circle": [410, 1400, 390] } },
+      { "name": "Taillight", "material": "Taillight_Glow", "parts": ["Circle.008"], "where": { "red": 6, "not_in": [[0, 1800, 2048, 2048]], "above_m": 0.43 } }
+    ]
+  },
+  "cover": [
+    { "picture": "930_lights_baseColor", "what": "PORSCHE on the reflector between the tail lights", "rows": [100, 1885, 1965, 2015] },
+    { "picture": "930_lights_baseColor", "what": "BOSCH on the headlight lenses", "columns": [1188, 1120, 1334, 1168] },
+    { "picture": "930_lights_normal", "what": "BOSCH, raised, on the headlight lenses", "columns": [1188, 1120, 1334, 1168] },
+    { "picture": "930_tire_baseColor", "what": "the tyre maker's lettering round the side walls", "ring": [1024, 1024, 800, 1022], "fill": "median" },
+    { "picture": "930_tire_normal", "what": "the same lettering, raised", "ring": [1024, 1024, 800, 1022], "fill": "flat" }
+  ]
+}
