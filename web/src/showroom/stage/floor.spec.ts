@@ -12,17 +12,14 @@ import { Reflector } from 'three/addons/objects/Reflector.js';
 import { ContactShadows } from './contact-shadow';
 import { CarsFloor, CarsMirror, FileFloor, Floor, HallFloor, MatteFloor } from './floor';
 import { HALL, LAMPS, MIRROR_ONLY } from './layers';
+import { madeUpCar } from './made-up-car.testing';
 
 // "+ 0" turns the -0 that rounding can give into 0.
 const round = (numbers: number[]) => numbers.map((number) => Math.round(number * 1000) / 1000 + 0);
 /** The foot of the hall of the plan. */
 const ground = () => new Box3(new Vector3(-8, 0, -68.2), new Vector3(8, 8.6, 0));
 /** A shadow under a car, as the engine lays one. */
-const aShadow = () =>
-  new ContactShadows().lay(
-    new Group(),
-    new Box3(new Vector3(-0.9, 0, -2.2), new Vector3(0.9, 1.2, 2.2)),
-  );
+const aShadow = () => new ContactShadows().lay(new Group(), madeUpCar());
 
 describe('Floor', () => {
   it('lies flat under the whole hall, with its mirror side up', () => {

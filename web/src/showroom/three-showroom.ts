@@ -1,4 +1,4 @@
-import { Box3, Color, Mesh, Object3D, PerspectiveCamera, Scene, Texture, Vector3 } from 'three';
+import { Color, Mesh, Object3D, PerspectiveCamera, Scene, Texture, Vector3 } from 'three';
 import { carPlace, CarPose, carPose } from './camera/car-view';
 import { listenToVisitor } from './camera/hall-input';
 import { HallPath } from './camera/hall-path';
@@ -371,9 +371,9 @@ export class ThreeShowroom implements ShowroomEngine {
       part.layers.set(copy === 'detailed' ? DETAILED_CAR : MIRROR_ONLY),
     );
     if (copy === 'detailed') {
-      // The shadow follows the car that the visitor sees. Measured before the car stands in the bay, the box
+      // The shadow follows the car that the visitor sees. Measured before the car stands in the bay, the car
       // has the bay's directions.
-      this.shadows.lay(bay, new Box3().setFromObject(model.root));
+      this.shadows.lay(bay, model.root);
     }
     // A child of the bay stands where the bay is, turned as the bay is turned.
     bay.add(model.root);

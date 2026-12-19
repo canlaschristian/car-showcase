@@ -1020,7 +1020,7 @@ describe('ThreeShowroom', () => {
       expect(painter.view?.mirror?.shows).not.toContain(SHADOWS);
     });
 
-    it('fits the shadow to the size of the car: 0.3 m more on every side', async () => {
+    it('fits the shadow to the size of the car: 0.55 m more on every side', async () => {
       canvasIs(1280, 720);
 
       await engine.load([porsche]);
@@ -1030,7 +1030,7 @@ describe('ThreeShowroom', () => {
       const [shadow] = shadowsAt('Bay_01');
       const box = new Box3().setFromObject(shadow);
       expect(round([box.min.x, box.max.x, box.min.z, box.max.z])).toEqual([
-        2.3, 4.93, -20.5, -15.5,
+        2.05, 5.18, -20.75, -15.25,
       ]);
     });
 
