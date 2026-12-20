@@ -1046,19 +1046,19 @@ WebGPU is left out because the `postprocessing` library works only with `WebGLRe
 
 | # | Milestone | Hours | Really spent | Total | Ends in week at 5 h | at 10 h | at 15 h |
 |---|---|---|---|---|---|---|---|
-| 1 | A page, an API and a database online | 18 | about 8 | 18 | 4 | 2 | 2 |
-| 2 | The catalogue | 19 | about 15 | 37 | 8 | 4 | 3 |
-| 3 | The hall | 27 | about 12 | 64 | 13 | 7 | 5 |
-| 4 | A hall of your own | 16 | 16 | 80 | 16 | 8 | 6 |
-| 5 | The first real car in its bay | 25 | 19 | 105 | 21 | 11 | 7 |
-| 6 | Camera and navigation | 20 | | 125 | 25 | 13 | 9 |
-| 7 | The configurator | 26 | | 151 | 31 | 16 | 11 |
-| 8 | Save and share | 14 | | 165 | 33 | 17 | 11 |
-| 9 | All five cars and the opening | 28 | | 193 | 39 | 20 | 13 |
-| 10 | Speed, phones, accessibility | 22 | | 215 | 43 | 22 | 15 |
-| 11 | Launch | 14 | | 229 | 46 | 23 | 16 |
+| 1 | A page, an API and a database online | 18 | about 8 | 8 | 2 | 1 | 1 |
+| 2 | The catalogue | 19 | about 15 | 23 | 5 | 3 | 2 |
+| 3 | The hall | 27 | about 12 | 35 | 7 | 4 | 3 |
+| 4 | A hall of your own | 16 | 16 | 51 | 11 | 6 | 4 |
+| 5 | The first real car in its bay | 25 | 19 | 70 | 14 | 7 | 5 |
+| 6 | Camera and navigation | 16 | | 86 | 18 | 9 | 6 |
+| 7 | The configurator | 21 | | 107 | 22 | 11 | 8 |
+| 8 | Save and share | 11 | | 118 | 24 | 12 | 8 |
+| 9 | All five cars and the opening | 22 | | 140 | 28 | 14 | 10 |
+| 10 | Speed, phones, accessibility | 18 | | 158 | 32 | 16 | 11 |
+| 11 | Launch | 11 | | 169 | 34 | 17 | 12 |
 
-These are your hours: deciding, reviewing, accounts, Blender, testing on devices. The time Claude Code needs to write the code is small next to them and is not counted. They are estimates, so compare them with the hours you really spent after milestones 2 and 5, and adjust the rest. Milestone 4 took 3 hours from milestone 9: the front and the street are built, and there are no blades to open. Milestone 5 loses its blades too, but gains the light of the light walls on the room and on the floor near the car, so it keeps its 25.
+These are your hours: deciding, reviewing, accounts, Blender, testing on devices. The time Claude Code needs to write the code is small next to them and is not counted. They are estimates, so compare them with the hours you really spent after milestones 2 and 5, and adjust the rest. Milestone 4 took 3 hours from milestone 9: the front and the street are built, and there are no blades to open. Milestone 5 loses its blades too, but gains the light of the light walls on the room and on the floor near the car, so it keeps its 25. After milestone 5, milestones 1 to 5 had taken 70 of the 105 hours planned. Milestones 2, 4 and 5, where you decided, prepared a car in Blender and reviewed pictures as the rest asks of you, took 50 of 60. So milestones 6 to 11 keep 80% of their hours, 99 of 124, and *Total* counts the real hours of the milestones that are done. Milestone 6 times the BMW, which sets the three cars of milestone 9 again.
 
 **You can show the site on a computer from the end of milestone 7:** two real cars, fully configurable, with a working link. Phones follow in milestone 10. Milestone 8 adds the part that shows most .NET skill. If time runs short, cut in this order: the fifth car, the fourth car, accent light. The end wall is part of the hall since milestone 4. Three cars are enough for the MVP.
 
