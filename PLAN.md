@@ -1050,7 +1050,7 @@ WebGPU is left out because the `postprocessing` library works only with `WebGLRe
 | 2 | The catalogue | 19 | about 15 | 37 | 8 | 4 | 3 |
 | 3 | The hall | 27 | about 12 | 64 | 13 | 7 | 5 |
 | 4 | A hall of your own | 16 | 16 | 80 | 16 | 8 | 6 |
-| 5 | The first real car in its bay | 25 | | 105 | 21 | 11 | 7 |
+| 5 | The first real car in its bay | 25 | 19 | 105 | 21 | 11 | 7 |
 | 6 | Camera and navigation | 20 | | 125 | 25 | 13 | 9 |
 | 7 | The configurator | 26 | | 151 | 31 | 16 | 11 |
 | 8 | Save and share | 14 | | 165 | 33 | 17 | 11 |
