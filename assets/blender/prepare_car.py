@@ -54,6 +54,7 @@ MAX_PICTURES = 12  # section 3.6: a car file holds at most 12 pictures
 REPORT = "longhall_report"
 DONE = "longhall_done"
 FAILED = "longhall_failed"
+CHECKED = "longhall_checked"  # the last stage was a Check that passed, or an Export, which checks first
 PIVOT = "longhall_pivot"
 
 
@@ -933,6 +934,23 @@ def done(scene):
     return [key for key in scene.get(DONE, "").split(",") if key]
 
 
+def panel_rows(scene):
+    """What the panel shows for each stage, in order, as (number, key, title, state). "done" is a tick in place of the
+    button, because the stage must not run twice. "ready" is a button, "waiting" one that cannot be clicked yet.
+    Check changes nothing and keeps its button: "passed" puts a tick on it while the last Check passed."""
+    finished = done(scene)
+    rows, ready = [], True
+    for number, (key, title, _) in enumerate(STAGES, 1):
+        if key in finished and key != "check":
+            state = "done"
+        else:
+            state = ("passed" if key == "check" and scene.get(CHECKED) else "ready") if ready else "waiting"
+            if key != "check":
+                ready = False
+        rows.append((number, key, title, state))
+    return rows
+
+
 def run(key):
     """Runs one stage after the ones before it, and keeps what it said in the file."""
     scene = bpy.context.scene
@@ -953,8 +971,10 @@ def run(key):
     except StageError as error:
         scene[REPORT] = f"{title} failed:\n{error}"
         scene[FAILED] = True
+        scene[CHECKED] = False
         raise
     scene[FAILED] = False
+    scene[CHECKED] = key in ("check", "export")
     if key not in finished:
         scene[DONE] = ",".join([*finished, key])
     scene[REPORT] = f"{title}:\n" + "\n".join(lines)
@@ -991,18 +1011,15 @@ class LONGHALL_PT_car(bpy.types.Panel):
         layout = self.layout
         path, slug = recipe_path()
         layout.label(text=f"Recipe: {slug}.json" if os.path.exists(path) else "No recipe: save as <slug>/work.blend")
-        finished = done(context.scene)
         column = layout.column(align=True)
-        ready = True
-        for number, (key, title, _) in enumerate(STAGES, 1):
+        for number, key, title, state in panel_rows(context.scene):
             row = column.row()
-            if key in finished and key != "check":
+            if state == "done":
                 row.label(text=f"{number}. {title}", icon="CHECKMARK")
                 continue
-            row.enabled = ready
-            row.operator("longhall.stage", text=f"{number}. {title}").stage = key
-            if key != "check":
-                ready = False
+            row.enabled = state != "waiting"
+            icon = "CHECKMARK" if state == "passed" else "NONE"
+            row.operator("longhall.stage", text=f"{number}. {title}", icon=icon).stage = key
         if context.scene.get(FAILED):
             layout.operator("wm.revert_mainfile", text="Go back to the saved file", icon="FILE_REFRESH")
         report = layout.box().column(align=True)
