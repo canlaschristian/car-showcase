@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { arrival, errorsOf, showroom } from './showroom';
+import { arrival, errorsOf, hallAtRest, showroom } from './showroom';
 
 // CI machines draw without a graphics card. A small picture on the Low level keeps that quick.
 test.use({ viewport: { width: 640, height: 360 } });
@@ -32,12 +32,25 @@ test.describe('the hall', () => {
   }) => {
     await page.goto('/hall?quality=low');
     await arrival(page);
+    await hallAtRest(page, ['hall/v2/hall.glb', 'stand-in/v1/lite.glb']);
     await page.waitForTimeout(500);
     const before = (await showroom(page))?.frames;
 
     await page.waitForTimeout(1500);
 
     expect((await showroom(page))?.frames).toBe(before);
+  });
+
+  test('lights the wall behind the car in the colour of its paint, with its name', async ({ page }) => {
+    await page.goto('/hall?quality=low');
+    await arrival(page);
+
+    const [wall] = (await hallAtRest(page, ['hall/v2/hall.glb', 'stand-in/v1/lite.glb'])).walls;
+
+    // Signal red, the paint that the car comes in, gives its wall this colour.
+    expect(wall).toMatchObject({ bay: 'Bay_01', text: '911 TURBO', open: 1, color: '#d8232d' });
+    expect(wall.nameShare).toBeGreaterThan(0.3);
+    expect(wall.nameShare).toBeLessThanOrEqual(0.8);
   });
 
   test('takes the visitor to the first car with an arrow key, and stands still there', async ({

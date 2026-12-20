@@ -37,6 +37,16 @@ export class SceneStore {
    * From milestone 7 on, the BuildStore holds what the visitor chooses.
    */
   readonly tried = signal<{ slug: string; effects: readonly OptionEffect[] } | null>(null);
+  /** A name that the ?perf panel tries on the light wall of a car, such as the widest that a wall must hold. */
+  readonly triedWallText = signal<{ slug: string; text: string } | null>(null);
+  /**
+   * Whether the ?perf panel lit the light walls or faded them down. Empty: as the engine decides, which lights
+   * them in the hall (section 2.4 of PLAN.md).
+   */
+  readonly wallsLit = signal<boolean | null>(null);
+
+  /** True when the engine was started to measure its frames, as "?perf" asks: then the panel shows them. */
+  readonly measuring = signal(false);
 
   /** What the frames of the last second cost. Only while the engine measures them for the ?perf panel. */
   readonly measured = signal<EngineEvents['measured'] | null>(null);

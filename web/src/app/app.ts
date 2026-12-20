@@ -1,5 +1,6 @@
 import { Component, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
+import { PerfPanel } from './core/perf-panel';
 import { ShowroomCanvas } from './core/showroom-canvas';
 import { CatalogueStore } from './data/catalogue-store';
 import { PAGE_COMMIT } from './data/page-commit';
@@ -8,7 +9,7 @@ import { SceneStore } from './data/scene-store';
 /** The frame around every page. */
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, ShowroomCanvas],
+  imports: [RouterOutlet, ShowroomCanvas, PerfPanel],
   host: { '[class.over-hall]': 'scene.destination() !== null' },
   template: `
     <app-showroom-canvas />
@@ -38,6 +39,9 @@ import { SceneStore } from './data/scene-store';
       }
       <p>Commit {{ commit }}</p>
     </footer>
+    @if (scene.measuring() && scene.destination()) {
+      <app-perf-panel />
+    }
   `,
   styles: `
     :host {

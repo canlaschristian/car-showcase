@@ -152,6 +152,8 @@ describe('PerfPanel', () => {
       'Level',
       'Porsche 911 Turbo',
       'Paint of the Porsche 911 Turbo',
+      'Wall text of the Porsche 911 Turbo',
+      'Light walls',
       'Places',
     ]);
     expect(buttons('Porsche 911 Turbo').map(words)).toEqual([
@@ -188,6 +190,38 @@ describe('PerfPanel', () => {
       slug: 'porsche-911-turbo-1975',
       effects: effectsOf(porsche, { paint: 'paint-lagoon-blue' }),
     });
+  });
+
+  it('offers the name of the car for its light wall, and the widest name that a wall must hold', () => {
+    expect(buttons('Wall text of the Porsche 911 Turbo').map(words)).toEqual([
+      '911 TURBO',
+      'WWWWWWWWWWWWWWWW',
+    ]);
+  });
+
+  it('tries a name on the light wall, and the name of the car again', async () => {
+    const wall = 'Wall text of the Porsche 911 Turbo';
+
+    await click(buttons(wall).find(named('WWWWWWWWWWWWWWWW')));
+    const widest = scene.triedWallText();
+    await click(buttons(wall).find(named('911 TURBO')));
+
+    expect([widest, scene.triedWallText()]).toEqual([
+      { slug: 'porsche-911-turbo-1975', text: 'WWWWWWWWWWWWWWWW' },
+      { slug: 'porsche-911-turbo-1975', text: '911 TURBO' },
+    ]);
+  });
+
+  it('fades the light walls down and up, and marks what they do', async () => {
+    const lit = pressed('Light walls');
+
+    await click(buttons('Light walls').find(named('Fade down')));
+    const down = [scene.wallsLit(), pressed('Light walls')];
+    await click(buttons('Light walls').find(named('Fade up')));
+
+    expect(lit).toEqual(['Fade up']);
+    expect(down).toEqual([false, ['Fade down']]);
+    expect([scene.wallsLit(), pressed('Light walls')]).toEqual([true, ['Fade up']]);
   });
 
   it('goes back to the hall, where the visitor left it', async () => {

@@ -194,6 +194,8 @@ export class Hall {
   private readonly lit: Mesh[] = [];
   /** The picture of light, once it has come. */
   private light: Texture | null = null;
+  /** The materials that mirror the picture of the hall. Empty until it first does. */
+  private mirroring: MeshStandardMaterial[] | null = null;
 
   /**
    * @param file What the loader made of hall.glb. It becomes part of this hall.
@@ -340,19 +342,33 @@ export class Hall {
 
   /**
    * Lets every part of the hall that mirrors (steel, shades and glass) mirror one picture of the hall, also when the
-   * cars mirror the picture of their bay.
+   * cars mirror the picture of their bay. A new picture replaces the last, for example when a light wall changes.
    */
   reflect(picture: Texture): void {
+    // The hall's own materials, as they are the first time: cars and light walls that stand on its points later
+    // keep their own light.
+    this.mirroring ??= this.ownMaterials();
+    for (const material of this.mirroring) {
+      if (material.envMap === null) {
+        // A material that mirrored nothing needs another shader. A new picture only needs to be bound.
+        material.needsUpdate = true;
+      }
+      material.envMap = picture;
+    }
+  }
+
+  private ownMaterials(): MeshStandardMaterial[] {
+    const own = new Set<MeshStandardMaterial>();
     this.root.traverse((part) => {
       if (part instanceof Mesh && part !== this.lamps.mesh && part !== this.glow) {
         for (const material of materialsOf(part)) {
           if (material instanceof MeshStandardMaterial) {
-            material.envMap = picture;
-            material.needsUpdate = true;
+            own.add(material);
           }
         }
       }
     });
+    return [...own];
   }
 
   /** The named point, for example to put a car there. A name that the file does not have is reported. */

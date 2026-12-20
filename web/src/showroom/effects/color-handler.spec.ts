@@ -1,4 +1,4 @@
-import { BoxGeometry, Mesh, MeshStandardMaterial } from 'three';
+import { BoxGeometry, Color, Mesh, MeshStandardMaterial } from 'three';
 import { PartIndex } from '../cars/part-index';
 import { OptionEffect } from '../contract';
 import { madeUpCar } from '../stage/made-up-car.testing';
@@ -69,6 +69,49 @@ describe('ColorHandler', () => {
     expect(() =>
       handler.apply(effect('Caliper_Paint', '#C8102E'), new PartIndex(car), atOnce),
     ).not.toThrow();
+  });
+
+  it('gives the light wall behind the car the colour of the option', () => {
+    const wall = new Color('#D8232D');
+
+    handler.apply(
+      effect('Light_Wall', '#F0B400', 'wall'),
+      { materials: () => [], wallColor: wall },
+      atOnce,
+    );
+
+    expect(wall.getHexString()).toBe('f0b400');
+  });
+
+  it('lets the wall glide with the paint', () => {
+    const wall = new Color('#D8232D');
+    const glides = new Glides();
+
+    handler.apply(
+      effect('Light_Wall', '#1E78D2', 'wall'),
+      { materials: () => [], wallColor: wall },
+      glides,
+    );
+
+    glides.advance(300);
+    expect(wall.getHexString()).not.toBe('d8232d');
+    glides.advance(300);
+    expect(wall.getHexString()).toBe('1e78d2');
+  });
+
+  it('changes only the wall for the wall, and only the material for a material', () => {
+    const car = madeUpCar();
+    const paint = (car.getObjectByName('Body') as Part).material;
+    paint.color.set('#B5121B');
+    const wall = new Color('#D8232D');
+    const parts = new PartIndex(car);
+    const targets = { materials: (name: string) => parts.materials(name), wallColor: wall };
+
+    handler.apply(effect('Light_Wall', '#1E78D2', 'wall'), targets, atOnce);
+    expect([paint.color.getHexString(), wall.getHexString()]).toEqual(['b5121b', '1e78d2']);
+
+    handler.apply(effect('Body_Paint', '#0B4F8A'), targets, atOnce);
+    expect([paint.color.getHexString(), wall.getHexString()]).toEqual(['0b4f8a', '1e78d2']);
   });
 });
 

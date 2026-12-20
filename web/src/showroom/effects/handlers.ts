@@ -1,15 +1,26 @@
-import { PartIndex } from '../cars/part-index';
+import { Color, Material } from 'three';
 import { EffectAction, OptionEffect } from '../contract';
 import { ColorHandler } from './color-handler';
 import { Motion } from './glides';
 
+/**
+ * What an effect may change: the parts of one detail level of a car, which its PartIndex finds by name, or what
+ * the engine made for the car. A PartIndex is such a target.
+ */
+export interface Targets {
+  /** The materials of a name. Empty for a target that is no model. */
+  materials(name: string): readonly Material[];
+  /** The colour of the light wall behind the car, which its shader shows. Empty for a model. */
+  readonly wallColor?: Color | null;
+}
+
 /** Carries out one action of an option on one car (section 2.6 of PLAN.md). */
 export interface EffectHandler {
   /**
-   * @param parts The car, or one of its detail levels.
+   * @param targets One detail level of the car, or its light wall.
    * @param motion At once for a car that has just come, and gliding when the visitor chooses.
    */
-  apply(effect: OptionEffect, parts: PartIndex, motion: Motion): void;
+  apply(effect: OptionEffect, targets: Targets, motion: Motion): void;
 }
 
 /**

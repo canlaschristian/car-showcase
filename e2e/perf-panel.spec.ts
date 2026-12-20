@@ -1,5 +1,5 @@
 import { expect, Page, test } from '@playwright/test';
-import { arrival, errorsOf, showroom } from './showroom';
+import { arrival, errorsOf, hallAtRest, showroom } from './showroom';
 
 // CI machines draw without a graphics card. A small picture keeps that quick.
 test.use({ viewport: { width: 640, height: 360 } });
@@ -64,6 +64,37 @@ test.describe('the ?perf panel', () => {
 
     expect((await showroom(page))?.memory).toEqual(before);
     expect(errors).toEqual([]);
+  });
+
+  test('fits the widest name of 16 characters to 80% of the width of its wall', async ({ page }) => {
+    await page.goto('/hall?perf&quality=low');
+    await arrival(page);
+    await hallAtRest(page, models.low);
+
+    await page
+      .getByRole('group', { name: 'Wall text of the Porsche 911 Turbo' })
+      .getByRole('button', { name: 'WWWWWWWWWWWWWWWW' })
+      .click();
+
+    await expect
+      .poll(async () => (await showroom(page))?.walls.map(({ text }) => text), { timeout: 15_000 })
+      .toEqual(['WWWWWWWWWWWWWWWW']);
+    const [wall] = (await showroom(page))?.walls ?? [];
+    expect(wall.nameShare).toBeGreaterThan(0.75);
+    expect(wall.nameShare).toBeLessThanOrEqual(0.8);
+  });
+
+  test('fades the light walls down and up again', async ({ page }) => {
+    await page.goto('/hall?perf&quality=low');
+    await arrival(page);
+    await hallAtRest(page, models.low);
+    const walls = page.getByRole('group', { name: 'Light walls' });
+    const brightness = async () => (await showroom(page))?.walls.map(({ open }) => open);
+
+    await walls.getByRole('button', { name: 'Fade down' }).click();
+    await expect.poll(brightness, { timeout: 15_000 }).toEqual([0]);
+    await walls.getByRole('button', { name: 'Fade up' }).click();
+    await expect.poll(brightness, { timeout: 15_000 }).toEqual([1]);
   });
 
   test('shows what the frames of the last second cost', async ({ page }) => {

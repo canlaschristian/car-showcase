@@ -15,21 +15,22 @@ export class SceneBridge {
   private readonly engine = signal<ShowroomEngine | null>(null);
 
   /** Empty until the catalogue has come. */
-  private readonly cars = computed<readonly BayCar[] | null>(() =>
-    this.catalogue.state() === 'ready'
+  private readonly cars = computed<readonly BayCar[] | null>(() => {
+    const triedText = this.scene.triedWallText();
+    return this.catalogue.state() === 'ready'
       ? this.catalogue.bays().map(({ anchor, car }) => {
           const options = this.catalogue.find(car.slug);
           return {
             anchor,
             slug: car.slug,
             assetFolder: car.assetFolder,
-            wallText: car.wallText,
+            wallText: triedText?.slug === car.slug ? triedText.text : car.wallText,
             // Until somebody chooses, a car shows its default options.
             effects: options ? effectsOf(options) : [],
           };
         })
-      : null,
-  );
+      : null;
+  });
 
   constructor() {
     effect(() => {
@@ -53,6 +54,13 @@ export class SceneBridge {
       const tried = this.scene.tried();
       if (engine && tried) {
         untracked(() => engine.applyEffects(tried.slug, tried.effects));
+      }
+    });
+    effect(() => {
+      const engine = this.engine();
+      const lit = this.scene.wallsLit();
+      if (engine && lit !== null) {
+        untracked(() => engine.setLightWalls(lit));
       }
     });
     effect(() => {

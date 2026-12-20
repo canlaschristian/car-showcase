@@ -110,6 +110,40 @@ describe('SceneBridge', () => {
       expect(engine.chosen.get('bmw-m3-1986')).toEqual(blue);
     });
 
+    it('hands over the name that the ?perf panel tries on the light wall of a car', () => {
+      start();
+      bridge.attach(engine);
+      TestBed.tick();
+
+      scene.triedWallText.set({ slug: 'bmw-m3-1986', text: 'WWWWWWWWWWWWWWWW' });
+      TestBed.tick();
+
+      expect(told('load')).toHaveLength(2);
+      expect(engine.loaded.map(({ wallText }) => wallText)).toEqual([
+        '911 TURBO',
+        'WWWWWWWWWWWWWWWW',
+        'RX-7',
+      ]);
+    });
+
+    it('leaves the light walls to the engine until the ?perf panel fades them', () => {
+      start();
+      bridge.attach(engine);
+      TestBed.tick();
+      const untouched = engine.told.filter((command) => command.includes('walls'));
+
+      scene.wallsLit.set(false);
+      TestBed.tick();
+      scene.wallsLit.set(true);
+      TestBed.tick();
+
+      expect(untouched).toEqual([]);
+      expect(engine.told.filter((command) => command.includes('walls'))).toEqual([
+        'fade the walls down',
+        'light the walls',
+      ]);
+    });
+
     it('waits with that until the catalogue has come', async () => {
       const file = new Subject<Catalogue>();
       start(file);

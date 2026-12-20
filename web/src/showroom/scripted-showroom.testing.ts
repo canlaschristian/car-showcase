@@ -50,6 +50,10 @@ export class ScriptedShowroom implements ShowroomEngine {
     this.told.push(`quality ${level}`);
   }
 
+  setLightWalls(lit: boolean): void {
+    this.told.push(lit ? 'light the walls' : 'fade the walls down');
+  }
+
   on<K extends keyof EngineEvents>(
     type: K,
     listener: (event: EngineEvents[K]) => void,

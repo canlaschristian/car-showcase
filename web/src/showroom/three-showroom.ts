@@ -15,7 +15,7 @@ import {
   ShowroomEngine,
 } from './contract';
 import { atOnce, Glides, Motion } from './effects/glides';
-import { handlerFor } from './effects/handlers';
+import { handlerFor, Targets } from './effects/handlers';
 import { Emitter } from './events';
 import { exposeState, ShowroomState } from './probe';
 import { pixelRatioFor } from './render/drawing-size';
@@ -27,8 +27,10 @@ import { watchSize } from './render/watch-size';
 import { ContactShadows } from './stage/contact-shadow';
 import { freeModel } from './stage/free-model';
 import { Hall } from './stage/hall';
+import { LightWall, wallSpec } from './stage/light-wall';
 import { LightBank } from './stage/lights';
 import { loadGlb, LoadModel, LoadPicture, readPicture } from './stage/load-model';
+import { DrawWall, drawWallPattern } from './stage/wall-pattern';
 
 /** The background of the page (section 2.3 of PLAN.md). */
 const NIGHT = '#07080A';
@@ -70,6 +72,8 @@ export interface ShowroomParts {
   loadModel: LoadModel;
   /** Fetches a picture: the picture of light of a hall whose light Blender baked. */
   loadPicture: LoadPicture;
+  /** Draws the shapes of a light wall with the name of its car, once its typeface has come. */
+  drawWall: DrawWall;
 }
 
 /** The hall with everything that exists only once it is loaded. */
@@ -78,10 +82,19 @@ interface Stage {
   path: HallPath;
   walk: HallWalk;
   /** The picture of the whole hall, which its steel, shades and glass mirror. */
-  light: Light;
-  /** The picture of the bay of the car that was put there last, which the cars mirror. */
-  bayLight: { anchor: string; light: Light } | null;
+  hallLight: Picture;
+  /** The picture of the bay of the car that was put there last, which the cars mirror, and where it was made. */
+  bayLight: (Picture & { anchor: string; from: Vector3 }) | null;
 }
+
+/** A picture of light, and what the light walls showed when it was made: it is made again when they change. */
+interface Picture {
+  light: Light;
+  walls: string;
+}
+
+/** The point of the light wall behind a car: Wall_Bay_01 belongs to the bay Bay_01 (section 3.3 of PLAN.md). */
+const wallPointOf = (bay: string) => bay.replace('Bay_', 'Wall_Bay_');
 
 /**
  * Where the picture of a bay is made: this high above the floor of the bay, about 1 m above the middle of a car,
@@ -130,6 +143,7 @@ export class ThreeShowroom implements ShowroomEngine {
   private readonly deviceRatio: () => number;
   private readonly loadModel: LoadModel;
   private readonly loadPicture: LoadPicture;
+  private readonly drawWall: DrawWall;
   private readonly stopWatching: () => void;
   private readonly stopListening: () => void;
   private readonly hideState: () => void;
@@ -158,8 +172,17 @@ export class ThreeShowroom implements ShowroomEngine {
   private readonly chosen = new Map<string, readonly OptionEffect[]>();
   /** Colours on their way to what the visitor chose. */
   private readonly glides = new Glides();
-  /** Ends the frames that follow one another while a colour glides. Empty while none does. */
-  private endGliding: (() => void) | null = null;
+  /** The light wall behind each car, by the name of its bay, and the name of the car that it shows. */
+  private readonly walls = new Map<string, { wall: LightWall; text: string }>();
+  /**
+   * Whether the light walls glow. In the hall they all do (section 2.4 of PLAN.md). Until milestone 6 fades them
+   * by the visitor's place, only the ?perf panel fades them down.
+   */
+  private wallsLit = true;
+  /** Ends the frames that follow one another while a colour glides or a wall fades. Empty while nothing does. */
+  private endChanging: (() => void) | null = null;
+  /** The time since the pictures of light were last made again while a light wall changed. */
+  private sinceRelit = 0;
   /** The soft dark patch under each car. */
   private readonly shadows = new ContactShadows();
   /** The last work for each bay. The next waits for it, so that no file is fetched twice. */
@@ -178,6 +201,7 @@ export class ThreeShowroom implements ShowroomEngine {
     this.deviceRatio = parts.deviceRatio ?? (() => window.devicePixelRatio);
     this.loadModel = parts.loadModel ?? loadGlb;
     this.loadPicture = parts.loadPicture ?? readPicture;
+    this.drawWall = parts.drawWall ?? drawWallPattern;
     this.painter = (parts.painter ?? webglPainter)(canvas);
     this.painter.setBloom(this.kit.bloom);
     this.loop = new FrameLoop((elapsedMs) => this.frame(elapsedMs), parts.clock ?? browserClock);
@@ -246,7 +270,7 @@ export class ThreeShowroom implements ShowroomEngine {
     // The opening follows in milestone 9.
   }
 
-  /** The colours glide there. A car that is not in the hall yet shows them when it comes. */
+  /** The colours glide there, on the car and on its light wall. A car that is not in the hall yet shows them when it comes. */
   applyEffects(slug: string, effects: readonly OptionEffect[]): void {
     this.chosen.set(slug, effects);
     for (const car of this.cars.filter((asked) => asked.slug === slug)) {
@@ -256,15 +280,25 @@ export class ThreeShowroom implements ShowroomEngine {
           this.dress(model, effects, this.glides);
         }
       }
+      const standing = this.walls.get(car.anchor);
+      if (standing) {
+        this.dressWall(standing.wall, effects, this.glides);
+      }
     }
-    if (this.glides.moving) {
-      this.endGliding ??= this.loop.keepRunning();
-    }
-    this.loop.invalidate();
+    this.keepChanging();
   }
 
   setCoveredArea(): void {
     // The panel follows in milestone 7.
+  }
+
+  /** Fades every light wall up or down, and the walls that come later follow. */
+  setLightWalls(lit: boolean): void {
+    this.wallsLit = lit;
+    for (const { wall } of this.walls.values()) {
+      wall.fade(lit ? 'up' : 'down');
+    }
+    this.keepChanging();
   }
 
   /** Until milestone 10 the engine does not choose a level by itself, so "auto" means High. */
@@ -306,9 +340,15 @@ export class ThreeShowroom implements ShowroomEngine {
       }
     }
     this.parked.clear();
+    // The light walls too: they stand on points of the hall, which would free their shapes but not their pictures.
+    for (const { wall } of this.walls.values()) {
+      wall.mesh.removeFromParent();
+      wall.dispose();
+    }
+    this.walls.clear();
     // The shadows too: they all share one shape, which the hall would free once for each of them.
     this.shadows.dispose();
-    this.stage?.light.dispose();
+    this.stage?.hallLight.light.dispose();
     this.stage?.bayLight?.light.dispose();
     this.stage?.hall.dispose();
     this.stage = null;
@@ -344,12 +384,12 @@ export class ThreeShowroom implements ShowroomEngine {
     );
     const walk = new HallWalk(path.last);
     // The hall lies on its own floor, whose light Blender baked with the rest: it mirrors nothing.
-    const middle = hall.ground.getCenter(new Vector3()).setY(hall.camera.doors.y);
-    this.stage = { hall, path, walk, light: this.lightOf(hall, middle), bayLight: null };
-    hall.reflect(this.stage.light.texture);
+    const hallLight = { light: this.lightOf(hall, middleOf(hall)), walls: this.wallsNow() };
+    this.stage = { hall, path, walk, hallLight, bayLight: null };
+    hall.reflect(hallLight.light.texture);
     this.scene.add(hall.root);
     this.useKit(this.kit);
-    this.scene.environment = this.stage.light.texture;
+    this.scene.environment = hallLight.light.texture;
     this.scene.environmentIntensity = LIGHT_STRENGTH;
 
     walk.cutTo(this.hallPosition);
@@ -384,19 +424,60 @@ export class ThreeShowroom implements ShowroomEngine {
     // Only the hall knows where the bay is, and it may still be on its way.
     await this.fetching;
     const bay = this.stage && !this.disposed ? this.stage.hall.anchor(car.anchor) : null;
+    // The wall waits for its typeface, and the car does not wait for the wall.
+    const wall = bay && this.stage ? this.raiseWall(car, this.stage.hall) : null;
     if (far) {
       this.put(far, car.anchor, bay);
     }
     shown();
 
     const wanted = this.fileOf(car.assetFolder);
-    if (!bay || this.parked.get(car.anchor)?.detailed?.file === wanted) {
+    if (bay && this.parked.get(car.anchor)?.detailed?.file !== wanted) {
+      const detailed = await this.fetchCar(wanted);
+      if (detailed) {
+        this.put(detailed, car.anchor, this.disposed ? null : bay);
+      }
+    }
+    await wall;
+  }
+
+  /**
+   * Puts up the light wall behind a car, or gives the wall that stands there the car's new name. Its picture waits
+   * for the typeface, so a new wall fades up a moment after its car is shown, if the walls are lit.
+   */
+  private async raiseWall(car: BayCar, hall: Hall): Promise<void> {
+    const standing = this.walls.get(car.anchor);
+    if (standing?.text === car.wallText) {
       return;
     }
-    const detailed = await this.fetchCar(wanted);
-    if (detailed) {
-      this.put(detailed, car.anchor, this.disposed ? null : bay);
+    const point = hall.anchor(wallPointOf(car.anchor));
+    if (!point) {
+      return;
     }
+    const spec = wallSpec(point);
+    const pattern = await this.drawWall(car.wallText, spec).catch(() => null);
+    const asked = this.cars.find((other) => other.anchor === car.anchor);
+    if (!pattern || this.disposed || asked?.wallText !== car.wallText) {
+      // It could not be drawn, the visitor has left, or the page asks for another name meanwhile.
+      pattern?.texture.dispose();
+      return;
+    }
+    const effects = this.chosen.get(car.slug) ?? car.effects;
+    if (standing) {
+      standing.wall.usePattern(pattern);
+      standing.text = car.wallText;
+      this.dressWall(standing.wall, effects, this.glides);
+      this.relight();
+    } else {
+      const wall = new LightWall(spec, pattern);
+      this.dressWall(wall, effects, atOnce);
+      point.add(wall.mesh);
+      this.walls.set(car.anchor, { wall, text: car.wallText });
+      if (this.wallsLit) {
+        wall.fade('up');
+      }
+    }
+    this.keepChanging();
   }
 
   /**
@@ -451,6 +532,10 @@ export class ThreeShowroom implements ShowroomEngine {
   private dress(model: CarModel, effects: readonly OptionEffect[], motion: Motion): void {
     for (const effect of effects) {
       const name = effect.targetName;
+      if (effect.targetKind === 'wall') {
+        // The light wall stands in the bay and not in the model: dressWall changes it.
+        continue;
+      }
       if (MADE_BY_THE_ENGINE.has(name) || model.parts.has(effect.targetKind, name)) {
         handlerFor(effect.action)?.apply(effect, model.parts, motion);
       } else if (model.detailed && !model.missing.has(name)) {
@@ -458,6 +543,83 @@ export class ThreeShowroom implements ShowroomEngine {
         this.report('missing-target', `${name} in ${model.file}`);
       }
     }
+  }
+
+  /** Changes the light wall behind a car as the options of the car say. */
+  private dressWall(wall: LightWall, effects: readonly OptionEffect[], motion: Motion): void {
+    const targets: Targets = { materials: () => [], wallColor: wall.color };
+    for (const effect of effects) {
+      if (effect.targetKind === 'wall') {
+        handlerFor(effect.action)?.apply(effect, targets, motion);
+      }
+    }
+  }
+
+  /** Lets frames follow one another while colours glide or walls fade, and draws the next one. */
+  private keepChanging(): void {
+    if (this.glides.moving || this.wallsMoving()) {
+      this.endChanging ??= this.loop.keepRunning();
+    }
+    this.loop.invalidate();
+  }
+
+  private wallsMoving(): boolean {
+    return [...this.walls.values()].some(({ wall }) => wall.moving);
+  }
+
+  /**
+   * Moves the glides and the fades on. While a light wall changes, the pictures of light are made again as often
+   * as the level allows, and once more when everything has come to rest.
+   */
+  private change(elapsedMs: number): void {
+    this.glides.advance(elapsedMs);
+    for (const { wall } of this.walls.values()) {
+      wall.advance(elapsedMs);
+    }
+    this.sinceRelit += elapsedMs;
+    const still = !this.glides.moving && !this.wallsMoving();
+    const every = this.kit.relightEveryMs;
+    if (still || (every !== null && this.sinceRelit >= every)) {
+      this.relight();
+    }
+    if (still) {
+      this.endChanging?.();
+      this.endChanging = null;
+    }
+  }
+
+  /**
+   * Makes a picture of light again where the light walls have changed since it was made: the picture that the
+   * cars mirror, and the one that the steel mirrors, so that the columns show a wall's colour (section 2.4 of
+   * PLAN.md).
+   */
+  private relight(): void {
+    this.sinceRelit = 0;
+    const stage = this.stage;
+    if (!stage) {
+      return;
+    }
+    const walls = this.wallsNow();
+    const { hall, hallLight, bayLight } = stage;
+    if (hallLight.walls !== walls) {
+      stage.hallLight = { light: this.lightOf(hall, middleOf(hall)), walls };
+      hall.reflect(stage.hallLight.light.texture);
+      hallLight.light.dispose();
+    }
+    if (bayLight && bayLight.walls !== walls) {
+      const light = this.lightOf(hall, bayLight.from, hall.keyDiscs(bayLight.anchor));
+      stage.bayLight = { ...bayLight, light, walls };
+      bayLight.light.dispose();
+    }
+    this.scene.environment = (stage.bayLight ?? stage.hallLight).light.texture;
+    this.loop.invalidate();
+  }
+
+  /** What the light walls show, as far as a picture of light sees it: their names, colours and brightness. */
+  private wallsNow(): string {
+    return [...this.walls.values()]
+      .map(({ wall, text }) => `${text} ${wall.color.getHexString()} ${wall.open.toFixed(2)}`)
+      .join(' | ');
   }
 
   /** The file of a car on the current level. */
@@ -523,7 +685,7 @@ export class ThreeShowroom implements ShowroomEngine {
   /**
    * A picture of the hall that lights what mirrors it, seen from one point. It shows the hall in its baked light,
    * lamps included: so the cars and the steel mirror its walls, its floor and its ceiling as they are lit, and are
-   * lit by them. Steel, shades and glass have no light of their own in that picture, so they are left out of it.
+   * lit by them. The light walls are in it as brightly as they glow at that moment, each in its colour. Steel, shades and glass have no light of their own in that picture, so they are left out of it.
    * Each lens shows only where its light goes, as seen from that point.
    *
    * @param from For the whole hall, the middle of its floor at the height of the eye. For a bay, above its car.
@@ -535,7 +697,8 @@ export class ThreeShowroom implements ShowroomEngine {
     spotlights: { discs: LightBank; keys: number[] } | null = null,
   ): Light {
     const shown = new Scene();
-    for (const part of [...hall.bakedParts, hall.lamps.mesh]) {
+    const walls = [...this.walls.values()].map(({ wall }) => wall.mesh);
+    for (const part of [...hall.bakedParts, hall.lamps.mesh, ...walls]) {
       shown.add(copyOf(part));
     }
     const levels = spotlights?.keys.map((key) => hall.lamps.level(key)) ?? [];
@@ -565,7 +728,7 @@ export class ThreeShowroom implements ShowroomEngine {
     const from = bay.getWorldPosition(new Vector3()).add(new Vector3(0, ABOVE_THE_BAY_M, 0));
     const light = this.lightOf(hall, from, hall.keyDiscs(anchor));
     this.stage.bayLight?.light.dispose();
-    this.stage.bayLight = { anchor, light };
+    this.stage.bayLight = { anchor, from, light, walls: this.wallsNow() };
     this.scene.environment = light.texture;
   }
 
@@ -658,17 +821,13 @@ export class ThreeShowroom implements ShowroomEngine {
     }
     // Each bay has its light wall, by the names of section 3.3 of PLAN.md: Bay_01 and Wall_Bay_01.
     const bay = hall.anchor(car.anchor);
-    const wall = hall.anchor(car.anchor.replace('Bay_', 'Wall_Bay_'));
+    const wall = hall.anchor(wallPointOf(car.anchor));
     return bay && wall ? carPose(carPlace(bay, wall), view) : null;
   }
 
   private frame(elapsedMs: number): void {
-    if (this.endGliding) {
-      this.glides.advance(elapsedMs);
-      if (!this.glides.moving) {
-        this.endGliding();
-        this.endGliding = null;
-      }
+    if (this.endChanging) {
+      this.change(elapsedMs);
     }
     const walk = this.stage?.walk;
     if (walk && this.endMoving) {
@@ -731,9 +890,21 @@ export class ThreeShowroom implements ShowroomEngine {
       frames: this.frames,
       memory: this.painter.memory(),
       models: this.models(),
+      walls: [...this.walls.entries()].map(([bay, { wall, text }]) => ({
+        bay,
+        text,
+        ...wall.drawn,
+        open: Math.round(wall.open * 100) / 100,
+        color: `#${wall.color.getHexString()}`,
+      })),
       problems: this.problems,
     };
   }
+}
+
+/** The middle of the hall's floor at the height of the eye, where the picture that the steel mirrors is made. */
+function middleOf(hall: Hall): Vector3 {
+  return hall.ground.getCenter(new Vector3()).setY(hall.camera.doors.y);
 }
 
 /** The folder of a file below /models/, for the files that lie next to it. */

@@ -6,7 +6,6 @@ import {
   ElementRef,
   inject,
   PendingTasks,
-  signal,
   untracked,
   viewChild,
 } from '@angular/core';
@@ -16,7 +15,6 @@ import { NullShowroom } from '../../showroom/null-showroom';
 import { CatalogueStore } from '../data/catalogue-store';
 import { SceneStore } from '../data/scene-store';
 import { LoadingScreen } from '../ui/loading-screen';
-import { PerfPanel } from './perf-panel';
 import { SceneBridge } from './scene-bridge';
 import { START_ENGINE } from './showroom-engine';
 
@@ -28,7 +26,7 @@ const levels: readonly string[] = ['high', 'medium', 'low'] satisfies Quality[];
  */
 @Component({
   selector: 'app-showroom-canvas',
-  imports: [LoadingScreen, PerfPanel],
+  imports: [LoadingScreen],
   template: `
     <canvas
       #canvas
@@ -55,9 +53,6 @@ const levels: readonly string[] = ['high', 'medium', 'low'] satisfies Quality[];
       @case ('loading') {
         <app-loading-screen [progress]="scene.progress()" />
       }
-    }
-    @if (measuring() && scene.destination()) {
-      <app-perf-panel />
     }
   `,
   styles: `
@@ -127,9 +122,6 @@ export class ShowroomCanvas {
   private readonly tasks = inject(PendingTasks);
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
 
-  /** True when the engine was started to measure its frames: then the ?perf panel shows what it measured. */
-  protected readonly measuring = signal(false);
-
   private engine: ShowroomEngine | null = null;
   private starting = false;
   private gone = false;
@@ -188,7 +180,7 @@ export class ShowroomCanvas {
         this.scene.canDraw.set(engine !== null);
         // Without WebGL 2 an engine that draws nothing takes its place, and nobody else needs to know.
         this.engine = engine ?? new NullShowroom();
-        this.measuring.set(start.measure);
+        this.scene.measuring.set(start.measure);
         this.bridge.attach(this.engine);
       } catch {
         this.scene.report({ kind: 'model-failed', detail: 'The 3D engine did not come.' });

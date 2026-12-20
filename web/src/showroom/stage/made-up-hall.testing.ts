@@ -168,7 +168,11 @@ export function madeUpHall(): Group {
     const side = bay % 2 ? 1 : -1;
     const z = -18 - 10 * (bay - 1);
     point(numbered('Bay', bay), [side * 3.5, 0, z]);
-    point(numbered('Wall_Bay', bay), [side * 7.65, 0, z], { width_m: 8.8, height_m: 4.7 });
+    // Turned as hall.glb turns it, so that a plane on it faces the middle of the hall.
+    point(numbered('Wall_Bay', bay), [side * 7.65, 0, z], {
+      width_m: 8.8,
+      height_m: 4.7,
+    }).rotation.y = (-side * Math.PI) / 2;
   }
   // 24 m before the doors and looking up 6°, so that the whole front is in the picture.
   point('Cam_Outside', [0, 1.7, 24]).rotation.x = MathUtils.degToRad(6);

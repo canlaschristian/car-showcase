@@ -138,6 +138,13 @@ describe('ShowroomCanvas', () => {
       expect(panel()).not.toBeNull();
     });
 
+    it('lies over the whole page, so that no text or link of the page covers its buttons', async () => {
+      await open('/hall?perf');
+
+      // Of the parts that lie over each other, the browser draws the later one on top.
+      expect(page().querySelector('footer ~ app-perf-panel')).not.toBeNull();
+    });
+
     it('is not there without ?perf', async () => {
       await open('/hall');
 
