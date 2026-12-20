@@ -78,8 +78,8 @@ test.describe('the hall', () => {
   }) => {
     await page.goto('/hall?quality=low');
     await arrival(page);
-    await page.getByRole('link', { name: 'All cars' }).click();
-    await expect(page.getByRole('heading', { name: 'Longhall' })).toBeVisible();
+    await page.getByRole('contentinfo').getByRole('link', { name: 'Credits' }).click();
+    await expect(page.getByRole('heading', { name: 'Credits' })).toBeVisible();
     // A listener added now hears the key after the engine, and sees whether the engine kept it from the page.
     await page.evaluate(() =>
       window.addEventListener('keydown', (event) => {
@@ -91,7 +91,7 @@ test.describe('the hall', () => {
     await page.waitForTimeout(1_000);
 
     expect(await page.evaluate(() => document.body.dataset['keptFromPage'])).toBe('false');
-    // The hall behind the list stays where the visitor left it.
+    // The hall behind the page stays where the visitor left it.
     expect((await showroom(page))?.hallPosition).toBe(0);
   });
 
@@ -111,8 +111,22 @@ test.describe('the hall', () => {
       .toEqual({ at: 'hall', position: 1 });
   });
 
-  test('is not fetched for the list of cars, which needs no 3D', async ({ page }) => {
-    await page.goto('/');
+  test('opens the page of a car that the visitor clicks in the picture', async ({ page }) => {
+    await page.goto('/hall?quality=low');
+    await arrival(page);
+    await page.keyboard.press('ArrowUp');
+    await expect
+      .poll(async () => (await showroom(page))?.place, { timeout: 15_000 })
+      .toEqual({ at: 'hall', position: 1 });
+
+    // 12 m before the first car and turned towards it, the camera sees the car in the middle of the picture, low.
+    await page.mouse.click(320, 225);
+
+    await expect(page).toHaveURL('/cars/porsche-911-turbo-1975');
+  });
+
+  test('is not fetched for a page without the hall, which needs no 3D', async ({ page }) => {
+    await page.goto('/credits');
     await page.waitForLoadState('networkidle');
 
     expect(await showroom(page)).toBeUndefined();
@@ -142,10 +156,10 @@ test.describe('the hall', () => {
   test('says when the 3D engine did not come, and fetches it again on a click', async ({
     page,
   }) => {
-    await page.goto('/');
+    await page.goto('/credits');
     await page.route('**/*.js', (route) => route.abort());
 
-    await page.getByRole('link', { name: 'Look into the hall' }).click();
+    await page.getByRole('link', { name: 'Back to the hall' }).click();
     await expect(page.getByRole('alert')).toContainText('The hall did not load.');
 
     await page.unroute('**/*.js');

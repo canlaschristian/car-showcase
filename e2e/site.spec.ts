@@ -4,27 +4,14 @@ import { apiAddress, commit } from './playwright.config';
 const shortCommit = commit.slice(0, 7);
 
 test.describe('the start page', () => {
-  test('shows the project and the commit that is live', async ({ page }) => {
+  // Until the opening of milestone 9 the visitor starts in the hall. That the hall and the cars ask the API
+  // nothing, so that the database can sleep, cars.spec.ts shows on the way through them.
+  test('is the hall, and shows the commit that is live', async ({ page }) => {
     await page.goto('/');
 
-    await expect(page.getByRole('heading', { name: 'Longhall' })).toBeVisible();
+    await expect(page).toHaveURL('/hall');
+    await expect(page).toHaveTitle('The hall · Longhall');
     await expect(page.getByText(`Commit ${shortCommit}`)).toBeVisible();
-  });
-
-  test('asks the API nothing, so that the database can sleep', async ({ page }) => {
-    const calls: string[] = [];
-    page.on('request', (request) => {
-      if (new URL(request.url()).pathname.startsWith('/api/')) {
-        calls.push(request.url());
-      }
-    });
-    await page.clock.install();
-
-    await page.goto('/');
-    await expect(page.getByRole('heading', { name: 'Longhall' })).toBeVisible();
-    await page.clock.runFor('10:00');
-
-    expect(calls).toEqual([]);
   });
 });
 

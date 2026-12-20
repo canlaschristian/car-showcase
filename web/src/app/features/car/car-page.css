@@ -20,7 +20,6 @@
 
 app-hall-dial {
   grid-column: 1 / -1;
-  pointer-events: auto;
 }
 
 .year,

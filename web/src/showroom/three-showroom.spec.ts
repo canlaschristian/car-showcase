@@ -9,6 +9,7 @@ import {
   MeshBasicMaterial,
   MeshPhysicalMaterial,
   MeshStandardMaterial,
+  PerspectiveCamera,
   PlaneGeometry,
   Quaternion,
   Scene,
@@ -2329,6 +2330,30 @@ describe('ThreeShowroom', () => {
       const steps = across.slice(1).map((x, k) => Math.abs(x - across[k]));
       expect(Math.max(...steps)).toBeLessThan(0.1);
       expect(across.at(-1)).toBeCloseTo(-0.3125, 3);
+    });
+
+    it('makes room for the panel in the dark of a cut, and not while the picture fades', () => {
+      engine.goTo({ at: 'hall', position: 1 });
+      untilItRests();
+
+      engine.goTo(atPorsche(side), 'cut');
+      engine.setCoveredArea({ right: 400, bottom: 0 });
+      clock.tick();
+      const shown: { from: string; offset: number }[] = [];
+      for (let frame = 0; frame < 60 && clock.waiting > 0; frame++) {
+        clock.tick(16);
+        const { view } = painter.camera as PerspectiveCamera;
+        shown.push({
+          from: painter.view!.from.join(' '),
+          offset: view?.enabled ? view.offsetX : 0,
+        });
+      }
+
+      // Until the cut the hall stands as it stood. From the cut on the picture leaves the panel its place.
+      const cut = shown.findIndex(({ from }) => from !== '0 1.9 -6');
+      expect(cut).toBeGreaterThan(5);
+      expect(new Set(shown.slice(0, cut).map(({ offset }) => offset))).toEqual(new Set([0]));
+      expect(new Set(shown.slice(cut).map(({ offset }) => offset))).toEqual(new Set([400]));
     });
 
     it('lights every wall in the hall, only the car’s own at a car, and the next one as the camera arrives', () => {

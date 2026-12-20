@@ -4,6 +4,12 @@ import { expect, Page } from '@playwright/test';
 export interface ShowroomState {
   place: { at: string; position?: number; slug?: string; view?: { code: string } } | null;
   arrived: boolean;
+  /** The state of the camera rig, as section 2.4 of PLAN.md names them. */
+  rig: string;
+  /** Where the camera is, in metres, to the millimetre. */
+  eye: number[] | null;
+  /** The height of the picture in degrees. */
+  lens: number;
   hallPosition: number;
   quality: string;
   /** Frames drawn since the start. */
@@ -48,6 +54,82 @@ export async function hallAtRest(page: Page, models: string[]): Promise<Showroom
     )
     .toEqual([models, [1]]);
   return (await showroom(page)) as ShowroomState;
+}
+
+/** What the engine showed in a frame: whether it stood at its place, and where the camera was. */
+export interface Frame {
+  arrived: boolean;
+  eye: number[] | null;
+}
+
+/**
+ * From now on writes down every frame of the page, and returns what it wrote. A frame of the page reads the state
+ * that the engine's last frame left.
+ */
+export async function recordFrames(page: Page): Promise<() => Promise<Frame[]>> {
+  await page.evaluate(() => {
+    const frames: Frame[] = [];
+    const record = () => {
+      const state = (window as { __showroom?: ShowroomState }).__showroom;
+      if (state) {
+        frames.push({ arrived: state.arrived, eye: state.eye });
+      }
+      requestAnimationFrame(record);
+    };
+    (window as { __frames?: Frame[] }).__frames = frames;
+    requestAnimationFrame(record);
+  });
+  return () => page.evaluate(() => (window as { __frames?: Frame[] }).__frames ?? []);
+}
+
+/**
+ * A second car for the tests until the BMW has a model of its own: the BMW in the second bay, with its own name,
+ * figures and light wall, and the model of the Porsche. The page gets it in place of the catalogue file.
+ */
+export async function withSecondCar(page: Page): Promise<void> {
+  await page.route('**/catalogue/catalogue.json', async (route) => {
+    const response = await route.fetch();
+    const catalogue = await response.json();
+    const [porsche] = catalogue.cars;
+    const figures: Record<string, number> = {
+      power: 200,
+      'zero-to-100': 6.7,
+      'top-speed': 235,
+      weight: 1165,
+    };
+    const card = {
+      ...porsche.card,
+      slug: 'bmw-m3-1986',
+      make: 'BMW',
+      model: 'M3',
+      variant: 'E30',
+      year: 1986,
+      wallText: 'M3',
+      headline: porsche.card.headline.map((figure: { key: string }) => ({
+        ...figure,
+        number: figures[figure.key],
+      })),
+    };
+    catalogue.cars.push({ ...porsche, card });
+    catalogue.showroom.bays.push({ anchor: 'Bay_02', sequence: 2, car: card });
+    await route.fulfill({ response, json: catalogue });
+  });
+}
+
+/** Waits until the engine draws no more frames: everything has loaded and stands still. */
+export async function atRest(page: Page): Promise<void> {
+  let last = -1;
+  await expect
+    .poll(
+      async () => {
+        const frames = (await showroom(page))?.frames ?? -1;
+        const resting = frames === last;
+        last = frames;
+        return resting;
+      },
+      { timeout: 30_000, intervals: [500] },
+    )
+    .toBe(true);
 }
 
 /** Collects what goes wrong on a page, so that a test can expect nothing. */

@@ -95,9 +95,9 @@ describe('Credits', () => {
     expect(latest).not.toHaveBeenCalled();
   });
 
-  it('leads back to the cars', async () => {
+  it('leads back to the hall', async () => {
     const page = await open();
 
-    expect(page.querySelector('a[href="/"]')?.textContent.trim()).toBe('All cars');
+    expect(page.querySelector('a[href="/hall"]')?.textContent.trim()).toBe('Back to the hall');
   });
 });

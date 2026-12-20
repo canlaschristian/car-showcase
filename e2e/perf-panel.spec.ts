@@ -117,7 +117,7 @@ test.describe('the ?perf panel', () => {
     await expect(value('Triangles')).toHaveText(/^[1-9][\d,]*$/);
   });
 
-  test('cuts to a view of the car, and goes back to the hall', async ({ page }) => {
+  test('opens a view of the car in the configurator, and goes back to the hall', async ({ page }) => {
     await page.goto('/hall?perf&quality=low');
     await arrival(page);
 
@@ -125,15 +125,25 @@ test.describe('the ?perf panel', () => {
       .getByRole('group', { name: 'Porsche 911 Turbo' })
       .getByRole('button', { name: 'Front' })
       .click();
+    await expect(page).toHaveURL('/cars/porsche-911-turbo-1975/configure?v=front');
     await expect
-      .poll(async () => (await showroom(page))?.place)
-      .toMatchObject({ at: 'car', slug: 'porsche-911-turbo-1975', view: { code: 'front' } });
-    expect((await showroom(page))?.arrived).toBe(true);
+      .poll(
+        async () => {
+          const state = await showroom(page);
+          return { place: state?.place, arrived: state?.arrived };
+        },
+        { timeout: 15_000 },
+      )
+      .toMatchObject({
+        place: { at: 'configure', slug: 'porsche-911-turbo-1975', view: { code: 'front' } },
+        arrived: true,
+      });
 
     await page.getByRole('button', { name: 'Hall', exact: true }).click();
 
+    await expect(page).toHaveURL('/hall');
     await expect
-      .poll(async () => (await showroom(page))?.place)
+      .poll(async () => (await showroom(page))?.place, { timeout: 15_000 })
       .toEqual({ at: 'hall', position: 0 });
   });
 

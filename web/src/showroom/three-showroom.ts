@@ -1308,8 +1308,9 @@ export class ThreeShowroom implements ShowroomEngine {
     if (veil) {
       veil.elapsedMs += elapsedMs;
       if (!veil.cut && veil.elapsedMs >= FADE_MS) {
-        // Now that the picture is dark, the camera moves.
+        // Now that the picture is dark, the camera moves, and the picture leaves the panels their place.
         veil.cut = true;
+        this.covered.shown = { ...this.covered.wanted };
         this.putCamera(this.place);
       }
       if (veil.elapsedMs >= 2 * FADE_MS) {
@@ -1377,6 +1378,10 @@ export class ThreeShowroom implements ShowroomEngine {
     const { wanted, shown } = this.covered;
     if (shown.right === wanted.right && shown.bottom === wanted.bottom) {
       return false;
+    }
+    // A cut moves nothing that the visitor sees: the picture waits for the dark, and then stands in its place.
+    if (this.veil && !this.veil.cut) {
+      return true;
     }
     // The first frame after a rest takes no time, and moves nothing: the glide is still on its way.
     const share = 1 - Math.exp(-elapsedMs / COVER_MS);

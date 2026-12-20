@@ -19,11 +19,6 @@ import { SceneStore } from '../../data/scene-store';
       display: grid;
       align-content: end;
     }
-
-    /* The frame of the page lets clicks through to the picture. The dial takes its own. */
-    app-hall-dial {
-      pointer-events: auto;
-    }
   `,
 })
 export class Hall {
