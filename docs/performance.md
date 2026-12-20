@@ -35,6 +35,7 @@ Made by `assets/pipeline/build-car.mjs`. The budgets are those of section 3.6.
 | 2026-12-18 | `stand-in/v1/lite.glb` | 1.45 MB | 82,142 | 40 | 2.4 MB, 85,000, 45 |
 | 2026-12-18 | `stand-in/v1/far.glb` | 0.41 MB | 30,220 | 15 | 0.6 MB, 32,000, 18 |
 | 2026-12-20 | `hall/v2/hall.glb` and `hall/v2/light.webp` | 0.58 + 0.12 = 0.70 MB | 13,971 as drawn | 27 once the 44 lamps are one mesh (70 in the file) | 0.8 MB, 20,000, 30 |
+| 2026-12-20 | `hall/v3/hall.glb`, `light.webp` and `walls.webp` | 0.58 + 0.12 + 0.05 = 0.76 MB | 13,971 as drawn | 27 once the 44 lamps are one mesh (70 in the file) | 0.8 MB, 20,000, 30 |
 
 ## Frames
 
@@ -64,6 +65,14 @@ Made by `assets/pipeline/build-car.mjs`. The budgets are those of section 3.6.
 | 2026-12-20 | `4c2edcc` | iPhone 14, Brave, Low Power Mode on | Upright, 60 Hz | Low | Doorway | 33.0 / 35.0 ms | | 55 | 86,050 |
 | 2026-12-20 | `4c2edcc` | iPhone 14, Brave, Low Power Mode on | Upright, 60 Hz | Low | Front | 33.0 / 35.0 ms | | 58 | 99,229 |
 | 2026-12-20 | `4c2edcc` | iPhone 14, Brave, Low Power Mode on | Upright, 60 Hz | Low | Outside | 33.0 / 34.0 ms | | 71 | 100,751 |
+| 2026-12-20 | `43e8eef` on `hall/v2` | Desktop, AMD Radeon RX 9060 XT, Edge | 1920 × 1080, 143 Hz | High | Doorway | 7.0 / 7.6 ms | 1.2 ms | 82 | 172,460 |
+| 2026-12-20 | `43e8eef` on `hall/v2` | Desktop, AMD Radeon RX 9060 XT, Edge | 1920 × 1080, 143 Hz | High | Front | 7.0 / 7.6 ms | 1.2 ms | 75 | 172,002 |
+| 2026-12-20 | `43e8eef` on `hall/v2` | Desktop, AMD Radeon RX 9060 XT, Edge | 1920 × 1080, 143 Hz | Low | Doorway | 7.0 / 7.5 ms | 0.5 ms | 67 | 100,563 |
+| 2026-12-20 | `43e8eef` on `hall/v2` | Desktop, AMD Radeon RX 9060 XT, Edge | 1920 × 1080, 143 Hz | Low | Front | 7.0 / 7.6 ms | 0.5 ms | 60 | 100,105 |
+| 2026-12-20 | `43e8eef` | Desktop, AMD Radeon RX 9060 XT, Edge | 1920 × 1080, 143 Hz | High | Doorway | 7.0 / 7.6 ms | 1.0 ms | 82 | 172,460 |
+| 2026-12-20 | `43e8eef` | Desktop, AMD Radeon RX 9060 XT, Edge | 1920 × 1080, 143 Hz | High | Front | 7.0 / 7.5 ms | 1.2 ms | 75 | 172,002 |
+| 2026-12-20 | `43e8eef` | Desktop, AMD Radeon RX 9060 XT, Edge | 1920 × 1080, 143 Hz | Low | Doorway | 7.0 / 7.5 ms | 0.5 ms | 67 | 100,563 |
+| 2026-12-20 | `43e8eef` | Desktop, AMD Radeon RX 9060 XT, Edge | 1920 × 1080, 143 Hz | Low | Front | 7.0 / 7.6 ms | 0.5 ms | 60 | 100,105 |
 
 The 180 Hz lines were read through the browser extension, once a second for five seconds at each place. Their frame times stayed the same in all five seconds, and their graphics time is the middle of the five readings.
 
@@ -74,3 +83,5 @@ Milestone 3 skipped the laptop, because none was at hand.
 The iPhone lines of `4c2edcc` were read on the live site, from the panel on the phone's own screen, with Low Power Mode on: the battery showed yellow, at 13%. The iPhone again drew 30 frames a second at every place and on both levels, now also outside. In Low Power Mode Safari's engine shows no more than 30 frames a second anyway, so these lines cannot show whether the new hall is faster on the phone. Milestone 3 found 30 with Low Power Mode off as well. The slowest frame is 34 or 35 ms everywhere, where milestone 3 had up to 43 ms. The first hall v2, before its rebuild in round 3 of the brief, measured 0.9 ms on High and 0.9 to 1.6 ms on Low in the same way, for 69 to 76 and 54 to 61 draw calls.
 
 The iPhone drew 30 frames a second at every place and on both levels, with Low Power Mode on and off, its battery at 5 to 10% and not charging. In the same browser a page without 3D, [TestUFO](https://www.testufo.com), ran at 60 frames a second, so the hall's own work holds the frames back: it takes more than 16.7 ms a frame even on Low, which draws less than half the triangles and a quarter of the pixels of High. Something that does not shrink with the level takes the time. Milestone 10 finds it. Brave on an iPhone runs on Safari's engine, which gives times in whole milliseconds and cannot measure the graphics time.
+
+**Milestone 5.** The lines of `43e8eef` measure the light of the light walls on the floor, the brick and the boards (`hall/v3`) against the same code on `hall/v2`, which has no layer for that light and draws as `2950857` did. Both were read in Edge started by Playwright with the graphics card, full screen, once a second for five seconds at each place, with the stand-in's red wall lit. The walls' light costs nothing that can be measured: its three more texture reads for each pixel of those parts stay within the 0.1 to 0.2 ms by which the five readings of one place differ, and it adds no draw call and no triangle. Next to milestone 4, each place draws one more draw call and two more triangles, which are the light wall itself. The browser drew 143 frames a second, also on the list of cars, which draws no 3D, while Windows reports the screen at 180 Hz. Milestone 4 had 179. A frame of 7.0 ms leaves more than 9 ms to spare in a frame of 60 Hz.
