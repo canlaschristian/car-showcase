@@ -1,67 +1,18 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
 import { of } from 'rxjs';
 import { EngineEvents } from '../../showroom/contract';
-import { CarViewDto } from '../data/api/models';
 import { catalogue } from '../data/catalogue.testing';
 import { Catalogue, CatalogueRepository } from '../data/catalogue-repository';
 import { effectsOf } from '../data/chosen-effects';
 import { SceneStore } from '../data/scene-store';
 import { PerfPanel } from './perf-panel';
 
-/** The five views of the Porsche's seed file. */
-const views: CarViewDto[] = [
-  {
-    code: 'three-quarter',
-    label: 'Three-quarter',
-    azimuthDeg: 34,
-    elevationDeg: 5,
-    distanceM: 7.4,
-    targetHeightM: 1,
-    fovDeg: 42,
-  },
-  {
-    code: 'front',
-    label: 'Front',
-    azimuthDeg: 70,
-    elevationDeg: 5,
-    distanceM: 6.4,
-    targetHeightM: 0.85,
-    fovDeg: 42,
-  },
-  {
-    code: 'side',
-    label: 'Side',
-    azimuthDeg: 0,
-    elevationDeg: 4,
-    distanceM: 7,
-    targetHeightM: 1.1,
-    fovDeg: 42,
-  },
-  {
-    code: 'rear',
-    label: 'Rear',
-    azimuthDeg: -60,
-    elevationDeg: 7,
-    distanceM: 6.8,
-    targetHeightM: 1,
-    fovDeg: 42,
-  },
-  {
-    code: 'top',
-    label: 'Top',
-    azimuthDeg: 0,
-    elevationDeg: 80,
-    distanceM: 4.6,
-    targetHeightM: 0.4,
-    fovDeg: 55,
-  },
-];
-
 /** The catalogue of the tests, in which only the Porsche has views. */
 const withViews: Catalogue = {
   ...catalogue,
   cars: catalogue.cars.map((car) =>
-    car.card.slug === 'porsche-911-turbo-1975' ? { ...car, views } : car,
+    car.card.slug === 'porsche-911-turbo-1975' ? car : { ...car, views: [] },
   ),
 };
 
@@ -79,7 +30,10 @@ describe('PerfPanel', () => {
 
   beforeEach(async () => {
     TestBed.configureTestingModule({
-      providers: [{ provide: CatalogueRepository, useValue: { load: () => of(withViews) } }],
+      providers: [
+        { provide: CatalogueRepository, useValue: { load: () => of(withViews) } },
+        provideRouter([{ path: '**', children: [] }]),
+      ],
     });
     scene = TestBed.inject(SceneStore);
     panel = TestBed.createComponent(PerfPanel);
@@ -165,14 +119,10 @@ describe('PerfPanel', () => {
     ]);
   });
 
-  it('cuts to a view of a car', async () => {
+  it('opens a view of a car in the configurator, whose address says so', async () => {
     await click(buttons('Porsche 911 Turbo').find(named('Front')));
 
-    expect(scene.destination()).toEqual({
-      at: 'car',
-      slug: 'porsche-911-turbo-1975',
-      view: views[1],
-    });
+    expect(TestBed.inject(Router).url).toBe('/cars/porsche-911-turbo-1975/configure?v=front');
   });
 
   it('offers the paints of those cars, to try them on the car', () => {
@@ -224,13 +174,12 @@ describe('PerfPanel', () => {
     expect([scene.wallsLit(), pressed('Light walls')]).toEqual([true, ['Fade up']]);
   });
 
-  it('goes back to the hall, where the visitor left it', async () => {
-    scene.hallPosition.set(2);
+  it('goes back to the hall', async () => {
     await click(buttons('Porsche 911 Turbo').find(named('Front')));
 
     await click([...element().querySelectorAll('button')].find(named('Hall')));
 
-    expect(scene.destination()).toEqual({ at: 'hall', position: 2 });
+    expect(TestBed.inject(Router).url).toBe('/hall');
   });
 
   it('cuts to the point outside, before the doors, next to the way back into the hall', async () => {

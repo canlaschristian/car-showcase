@@ -6,7 +6,7 @@ import { RouterLink } from '@angular/router';
   imports: [RouterLink],
   template: `
     <h1><ng-content>There is nothing at this address.</ng-content></h1>
-    <p><a routerLink="/">All cars</a></p>
+    <p><a routerLink="/hall">Back to the hall</a></p>
   `,
   styles: `
     h1 {

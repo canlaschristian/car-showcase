@@ -1,17 +1,20 @@
 import { computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
+import { Router } from '@angular/router';
 import { BayCar, ShowroomEngine } from '../../showroom/contract';
 import { CatalogueStore } from '../data/catalogue-store';
 import { effectsOf } from '../data/chosen-effects';
 import { SceneStore } from '../data/scene-store';
 
 /**
- * The only class that talks to the 3D engine. It turns state into commands, and the engine's events into state.
- * What the visitor chooses for a car follows with the BuildStore in milestone 7.
+ * The only class that talks to the 3D engine. It turns state into commands, and the engine's events into state:
+ * a click on a car in the picture becomes the address of its page (section 2.3 of PLAN.md). What the visitor
+ * chooses for a car follows with the BuildStore in milestone 7.
  */
 @Injectable({ providedIn: 'root' })
 export class SceneBridge {
   private readonly catalogue = inject(CatalogueStore);
   private readonly scene = inject(SceneStore);
+  private readonly router = inject(Router);
   private readonly engine = signal<ShowroomEngine | null>(null);
 
   /** Empty until the catalogue has come. */
@@ -36,8 +39,17 @@ export class SceneBridge {
     effect(() => {
       const engine = this.engine();
       const to = this.scene.destination();
+      // A second press of a view button changes no address, but takes the camera back to the view.
+      this.scene.viewPresses();
       if (engine && to) {
-        untracked(() => engine.goTo(to));
+        untracked(() => engine.goTo(to, this.scene.moveStyle()));
+      }
+    });
+    effect(() => {
+      const engine = this.engine();
+      const covered = this.scene.covered();
+      if (engine) {
+        untracked(() => engine.setCoveredArea(covered));
       }
     });
     effect(() => {
@@ -74,12 +86,27 @@ export class SceneBridge {
 
   attach(engine: ShowroomEngine): void {
     engine.on('progress', (progress) => this.scene.progress.set(progress));
-    engine.on('departed', () => this.scene.arrived.set(null));
+    engine.on('departed', () => {
+      this.scene.arrived.set(null);
+      // The engine follows its rule for the light walls again after every move.
+      this.scene.wallsLit.set(null);
+    });
+    engine.on('clicked', (thing) => {
+      if (thing.thing === 'car') {
+        void this.router.navigate(['/cars', thing.slug]);
+      }
+    });
     engine.on('arrived', (place) => {
       this.scene.arrived.set(place);
       this.scene.ready.set(true);
     });
-    engine.on('hallPosition', (position) => this.scene.hallPosition.set(position));
+    engine.on('hallPosition', (position) => {
+      this.scene.hallPosition.set(position);
+      // Only a step in the hall moves the visitor's place there. In a flight the needle goes on alone.
+      if (this.scene.arrived()?.at === 'hall') {
+        this.scene.standingInHall.set(position);
+      }
+    });
     engine.on('quality', ({ level }) => this.scene.quality.set(level));
     engine.on('problem', (problem) => this.scene.report(problem));
     engine.on('measured', (second) => this.scene.measured.set(second));

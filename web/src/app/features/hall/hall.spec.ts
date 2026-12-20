@@ -37,11 +37,12 @@ describe('Hall', () => {
     expect(page().querySelector('h1')?.textContent).toBe('The hall');
   });
 
-  it('comes back to where the visitor left the hall', async () => {
+  it('comes back to where the visitor stood in the hall, not to where the needle went with them', async () => {
     await go('/hall');
-    scene.hallPosition.set(2);
+    scene.standingInHall.set(2);
+    scene.hallPosition.set(4);
 
-    await go('/');
+    await go('/credits');
     await go('/hall');
 
     expect(scene.destination()).toEqual({ at: 'hall', position: 2 });
@@ -50,16 +51,20 @@ describe('Hall', () => {
   it('asks for no hall any more when another page opens', async () => {
     await go('/hall');
 
-    await go('/');
+    await go('/credits');
 
     expect(scene.destination()).toBeNull();
   });
 
-  it('leads back to the list of cars', async () => {
+  it('shows the dial with every car, each leading to its page', async () => {
     await go('/hall');
 
-    const link = page().querySelector('a');
-    expect(link?.textContent.trim()).toBe('All cars');
-    expect(link?.getAttribute('href')).toBe('/');
+    const links = [...page().querySelectorAll('app-dial a')];
+    expect(links.map((link) => link.textContent.trim())).toEqual([
+      'Porsche 911 Turbo',
+      'BMW M3',
+      'Mazda RX-7',
+    ]);
+    expect(links[1].getAttribute('href')).toBe('/cars/bmw-m3-1986');
   });
 });

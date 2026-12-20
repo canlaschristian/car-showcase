@@ -1,10 +1,12 @@
-import { ApplicationRef } from '@angular/core';
+import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
 import { of, Subject } from 'rxjs';
 import { ScriptedShowroom } from '../../showroom/scripted-showroom.testing';
 import { catalogue } from '../data/catalogue.testing';
 import { Catalogue, CatalogueRepository } from '../data/catalogue-repository';
 import { SceneStore } from '../data/scene-store';
+import { PREFERS_REDUCED_MOTION } from './reduced-motion';
 import { SceneBridge } from './scene-bridge';
 import { OptionEffect } from '../../showroom/contract';
 import { effectsOf } from '../data/chosen-effects';
@@ -20,10 +22,24 @@ describe('SceneBridge', () => {
   let engine: ScriptedShowroom;
   let scene: SceneStore;
   let bridge: SceneBridge;
+  const reduced = signal(false);
+  const side = {
+    code: 'side',
+    azimuthDeg: 0,
+    elevationDeg: 4,
+    distanceM: 7,
+    targetHeightM: 1.1,
+    fovDeg: 42,
+  };
 
   const start = (file = of(catalogue)) => {
+    reduced.set(false);
     TestBed.configureTestingModule({
-      providers: [{ provide: CatalogueRepository, useValue: { load: () => file } }],
+      providers: [
+        { provide: CatalogueRepository, useValue: { load: () => file } },
+        { provide: PREFERS_REDUCED_MOTION, useValue: reduced },
+        provideRouter([{ path: '**', children: [] }]),
+      ],
     });
     engine = new ScriptedShowroom();
     scene = TestBed.inject(SceneStore);
@@ -123,6 +139,52 @@ describe('SceneBridge', () => {
         '911 TURBO',
         'WWWWWWWWWWWWWWWW',
         'RX-7',
+      ]);
+    });
+
+    it('cuts with a short fade for a visitor who asked for less motion', () => {
+      start();
+      bridge.attach(engine);
+      scene.destination.set({ at: 'hall', position: 0 });
+      TestBed.tick();
+
+      reduced.set(true);
+      scene.destination.set({ at: 'car', slug: 'bmw-m3-1986', view: side });
+      TestBed.tick();
+
+      expect(told('go to')).toEqual(['go to hall 0', 'go to car bmw-m3-1986 side, cut']);
+    });
+
+    it('sends it to the same view again when its button is pressed again', () => {
+      start();
+      bridge.attach(engine);
+      scene.destination.set({ at: 'configure', slug: 'bmw-m3-1986', view: side });
+      TestBed.tick();
+
+      scene.viewPresses.update((presses) => presses + 1);
+      TestBed.tick();
+
+      expect(told('go to')).toEqual([
+        'go to configure bmw-m3-1986 side',
+        'go to configure bmw-m3-1986 side',
+      ]);
+    });
+
+    it('tells the engine how much of the picture the panels take', () => {
+      start();
+      bridge.attach(engine);
+      TestBed.tick();
+      const card = Symbol('card');
+
+      scene.cover(card, { right: 380, bottom: 0 });
+      TestBed.tick();
+      scene.uncover(card);
+      TestBed.tick();
+
+      expect(told('cover')).toEqual([
+        'cover 0 right, 0 bottom',
+        'cover 380 right, 0 bottom',
+        'cover 0 right, 0 bottom',
       ]);
     });
 
@@ -228,10 +290,41 @@ describe('SceneBridge', () => {
       expect(scene.ready()).toBe(true);
     });
 
+    it('forgets that the ?perf panel faded the walls, as the engine does, once the camera moves on', () => {
+      scene.wallsLit.set(false);
+
+      engine.say('departed', { at: 'hall', position: 3 });
+
+      expect(scene.wallsLit()).toBeNull();
+    });
+
+    it('opens the page of a car that the visitor clicked in the picture', async () => {
+      const router = TestBed.inject(Router);
+
+      engine.say('clicked', { thing: 'car', slug: 'bmw-m3-1986' });
+      await TestBed.inject(ApplicationRef).whenStable();
+
+      expect(router.url).toBe('/cars/bmw-m3-1986');
+    });
+
     it('writes down where in the hall the visitor is', () => {
       engine.say('hallPosition', 2.5);
 
       expect(scene.hallPosition()).toBe(2.5);
+    });
+
+    it('remembers where the visitor stood in the hall, not where the needle passed in a flight', () => {
+      engine.say('arrived', { at: 'hall', position: 0 });
+      engine.say('hallPosition', 1);
+      const walked = scene.standingInHall();
+
+      engine.say('departed', { at: 'car', slug: 'bmw-m3-1986', view: side });
+      engine.say('hallPosition', 1.6);
+      engine.say('hallPosition', 2);
+      engine.say('arrived', { at: 'car', slug: 'bmw-m3-1986', view: side });
+
+      expect(walked).toBe(1);
+      expect([scene.hallPosition(), scene.standingInHall()]).toEqual([2, 1]);
     });
 
     it('writes down the quality level', () => {

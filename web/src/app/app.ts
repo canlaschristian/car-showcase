@@ -110,6 +110,12 @@ import { SceneStore } from './data/scene-store';
       pointer-events: none;
     }
 
+    /* The page over the hall fills the space above the footer: its panels lie at the edges of the picture. */
+    :host(.over-hall) main {
+      display: flex;
+      flex-direction: column;
+    }
+
     /* Only its links, so that a visitor can still open the source of a model and its licence. */
     :host(.over-hall) footer a {
       pointer-events: auto;

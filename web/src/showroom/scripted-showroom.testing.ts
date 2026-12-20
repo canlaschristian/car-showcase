@@ -27,10 +27,14 @@ export class ScriptedShowroom implements ShowroomEngine {
     return Promise.resolve();
   }
 
-  goTo(destination: Destination): void {
-    this.told.push(
-      destination.at === 'hall' ? `go to hall ${destination.position}` : `go to ${destination.at}`,
-    );
+  goTo(destination: Destination, how: 'fly' | 'cut' = 'fly'): void {
+    const place =
+      destination.at === 'hall'
+        ? `hall ${destination.position}`
+        : destination.at === 'entrance'
+          ? 'entrance'
+          : `${destination.at} ${destination.slug} ${destination.view.code}`;
+    this.told.push(`go to ${place}${how === 'cut' ? ', cut' : ''}`);
   }
 
   skipOpening(): void {
@@ -42,8 +46,8 @@ export class ScriptedShowroom implements ShowroomEngine {
     this.told.push(`change ${slug}`);
   }
 
-  setCoveredArea(): void {
-    this.told.push('cover');
+  setCoveredArea({ right, bottom }: { right: number; bottom: number }): void {
+    this.told.push(`cover ${right} right, ${bottom} bottom`);
   }
 
   setQuality(level: Quality | 'auto'): void {

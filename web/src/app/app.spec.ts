@@ -30,11 +30,11 @@ describe('App', () => {
   };
   let settled: () => Promise<unknown>;
 
-  it('opens with the name of the project and the list of cars', async () => {
+  it('opens in the hall, until the opening of milestone 9 comes', async () => {
     const page = await open('/');
 
-    expect(page.querySelector('h1')?.textContent).toBe('Longhall');
-    expect(page.textContent).toContain('3D car showroom');
+    expect(TestBed.inject(Router).url).toBe('/hall');
+    expect(page.querySelector('h1')?.textContent).toBe('The hall');
     expect(page.textContent).toContain('BMW M3');
   });
 
@@ -111,6 +111,6 @@ describe('App', () => {
     const page = await open('/garage');
 
     expect(page.textContent).toContain('There is nothing at this address.');
-    expect(page.querySelector('main a')?.getAttribute('href')).toBe('/');
+    expect(page.querySelector('main a')?.getAttribute('href')).toBe('/hall');
   });
 });
