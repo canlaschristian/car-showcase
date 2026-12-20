@@ -142,6 +142,8 @@ test("the Credits page names author, source, licence and changes of every model,
     }
   });
   await page.goto("/");
+  // No page shows the stand-in any more, so the footer, which is on every page, does not credit it.
+  await expect(page.getByRole("contentinfo")).not.toContainText("Car Concept");
 
   await page
     .getByRole("contentinfo")
@@ -150,10 +152,11 @@ test("the Credits page names author, source, licence and changes of every model,
 
   await expect(page).toHaveURL("/credits");
   await expect(page).toHaveTitle("Credits · Longhall");
-  // The stand-in, which no car shows any more, but whose files are still online.
+  // The stand-in, which no car shows any more, but whose files are still online. It names the car it stood in for.
   const standIn = page
     .getByRole("listitem")
     .filter({ has: page.getByRole("heading", { name: "Car Concept" }) });
+  await expect(standIn).toContainText("Porsche 911 Turbo");
   await expect(standIn).toContainText(
     "Eric Chadwick, Darmstadt Graphics Group GmbH",
   );
