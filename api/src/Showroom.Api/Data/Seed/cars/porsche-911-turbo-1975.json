@@ -8,7 +8,7 @@
   "blurb": "The first 911 you could buy with a turbocharger. Wide hips, a wing like a whale's tail and an engine behind the rear axle put it on bedroom walls around the world.",
   "basePrice": 148000,
   "bay": "Bay_01",
-  "assetFolder": "stand-in/v1",
+  "assetFolder": "porsche-911-turbo-1975/v1",
   "isPublished": true,
   "specs": [
     { "key": "engine", "label": "Engine", "text": "3.0 flat six, turbo", "sourceUrl": "https://www.auto-data.net/en/porsche-911-coupe-type-930-3.0-turbo-260hp-6649" },

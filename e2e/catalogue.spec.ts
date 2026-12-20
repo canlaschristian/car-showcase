@@ -150,7 +150,7 @@ test("the Credits page names author, source, licence and changes of every model,
 
   await expect(page).toHaveURL("/credits");
   await expect(page).toHaveTitle("Credits · Longhall");
-  // The stand-in, which every car without a model of its own shows.
+  // The stand-in, which no car shows any more, but whose files are still online.
   const standIn = page
     .getByRole("listitem")
     .filter({ has: page.getByRole("heading", { name: "Car Concept" }) });

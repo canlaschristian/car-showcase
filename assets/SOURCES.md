@@ -16,8 +16,18 @@ The hall in `web/public/models/hall/` is the one model that this project makes i
   - `free-1975-porsche-911-930-turbo.zip`, the author's Blender file with 33 pictures. Two pairs of pictures in it share a name (`930_rim_AO.png` and `930_tire_AO.png`), so unpack it with a tool that keeps both. SHA-256 `9e0b148cf5cabe60661a0bfd64d3f9af939ccbb74d5bb4f9eeba85a930d45d7f`
   - `free_1975_porsche_911_930_turbo.zip`, Sketchfab's glTF version with its `license.txt`. SHA-256 `cc42cc70a8a3a43f089e91989b899615259490f89035dda99a2ef01b4b040729`
 - **Made by the author:** the download holds the author's own Blender file, and the page describes how the model was built
-- **NoAI mark:** none on 18 December 2026
-- **Changes:** none yet
+- **NoAI mark:** none on 18 December 2026, nor on 20 December 2026, the day it was prepared
+- **Changes:** `assets/blender/prepare_car.py` in Blender 5.2, with the recipe `assets/blender/cars/porsche-911-turbo-1975.json`, on a copy of the glTF version, in eight stages:
+  1. Tidy: deletes the clear coat shell (Three.js makes its own), the shadow under the car, a second glass over the lamps, the air freshener on the mirror, the crest on the front lid, the raised turbo lettering on the engine lid and the stickers (a dealer's, the BRD oval, the seals of the plates). Thins the grilles of the engine lid from 32,822 to 16,410 triangles, and joins the pieces of each part: 177,214 triangles instead of 241,260
+  2. Size: scales the car by 0.8789 to the real wheelbase of 2.272 m. It is then 4.292 m long; Porsche says 4.291 m
+  3. Wheels and brakes: straightens the front wheels, which were turned by 18.5°, hangs each rim and tyre from a point of its own that can turn, `Wheel_FL` to `Wheel_RR`, and adds a brake disc of 280 mm and a caliper behind each wheel
+  4. Materials: gives the 13 materials the names of [section 3.3 of the plan](../PLAN.md#33-names). Paint, glass, chrome, the black trim and the number plates become plain colours without pictures, so the plates are blank. The car then uses 8 of the model's 33 pictures
+  5. Lamps: makes the head and tail lights parts of their own that glow, and gives every name letters, digits and underscores only
+  6. Cover lettering: paints over PORSCHE on the reflector between the tail lights, BOSCH on the headlights and the tyre maker's lettering on the side walls, in the colour pictures and in the bumps. The covered pictures are new files beside the Blender file
+  7. and 8. Check and Export: check the names the engine looks for, and write `export.glb`
+
+  `build-car.mjs` then makes `web/public/models/porsche-911-turbo-1975/v1/` with fewer triangles and smaller pictures: `hero.glb` 2.01 MB and 151,204 triangles, `lite.glb` 1.08 MB and 82,248, `far.glb` 0.33 MB and 31,055
+- **Watch out:** at the real wheelbase the body is 1.895 m wide and 1.262 m high, about 12 cm wider and 5 cm lower than the real car, which is 1.775 m wide and 1.311 to 1.320 m high ([Wikipedia](https://en.wikipedia.org/wiki/Porsche_930), [auto-data.net](https://www.auto-data.net/en/porsche-911-coupe-type-930-3.0-turbo-260hp-6649)). It keeps the author's proportions, because a narrower body would make the round headlights oval
 
 ## BMW M3 E30 (1986)
 
@@ -73,7 +83,7 @@ The hall in `web/public/models/hall/` is the one model that this project makes i
 
 ## Stand-in car: Car Concept
 
-It stands in the Porsche's bay until the Porsche's own model is ready in milestone 5.
+It stood in the Porsche's bay until milestone 5 brought the Porsche's own model. Its files stay for one more release, as rule 5 asks of a model that was online.
 
 - **Page, author:** ["Car Concept"](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept) in the glTF sample models of the Khronos Group. Its `metadata.json` names Eric Chadwick as the artist of model and textures, and Darmstadt Graphics Group GmbH as the owner, 2024
 - **Licence:** [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). It leaves out the Khronos and 3D Commerce logos on the car, which are trademarks of the Khronos Group

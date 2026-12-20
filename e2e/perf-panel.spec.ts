@@ -6,8 +6,8 @@ test.use({ viewport: { width: 640, height: 360 } });
 
 /** The model files in the picture on each level. */
 const models = {
-  high: ['hall/v3/hall.glb', 'stand-in/v1/hero.glb'],
-  low: ['hall/v3/hall.glb', 'stand-in/v1/lite.glb'],
+  high: ['hall/v3/hall.glb', 'porsche-911-turbo-1975/v1/hero.glb'],
+  low: ['hall/v3/hall.glb', 'porsche-911-turbo-1975/v1/lite.glb'],
 };
 
 /** With ?perf the engine draws frame after frame. A few more, and everything new is on the graphics card. */
