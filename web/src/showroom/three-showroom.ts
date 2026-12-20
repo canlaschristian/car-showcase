@@ -82,8 +82,13 @@ interface Stage {
   hall: Hall;
   path: HallPath;
   walk: HallWalk;
-  /** The picture of the whole hall, which its steel, shades and glass mirror. */
+  /** The picture of the hall from Probe_Hall, which its steel, shades and glass mirror, and the cars until a bay has one. */
   hallLight: Picture;
+  /**
+   * The picture of the street from Probe_Outside, which the steel, shades and glass mirror where they face the
+   * street. It is made once: the light walls, deep in the hall, hardly reach it. Null when the file has no point for it.
+   */
+  streetLight: Light | null;
   /** The picture of the bay of the car that was put there last, which the cars mirror, and where it was made. */
   bayLight: (Picture & { anchor: string; from: Vector3 }) | null;
 }
@@ -353,6 +358,7 @@ export class ThreeShowroom implements ShowroomEngine {
     this.shadows.dispose();
     this.lampShadows.dispose();
     this.stage?.hallLight.light.dispose();
+    this.stage?.streetLight?.dispose();
     this.stage?.bayLight?.light.dispose();
     this.stage?.hall.dispose();
     this.stage = null;
@@ -403,9 +409,14 @@ export class ThreeShowroom implements ShowroomEngine {
     );
     const walk = new HallWalk(path.last);
     // The hall lies on its own floor, whose light Blender baked with the rest: it mirrors nothing.
-    const hallLight = { light: this.lightOf(hall, middleOf(hall)), walls: this.wallsNow() };
-    this.stage = { hall, path, walk, hallLight, bayLight: null };
-    hall.reflect(hallLight.light.texture);
+    const at = hall.probePoints;
+    const hallLight = {
+      light: this.lightOf(hall, at.hall ?? middleOf(hall)),
+      walls: this.wallsNow(),
+    };
+    const streetLight = at.street ? this.lightOf(hall, at.street) : null;
+    this.stage = { hall, path, walk, hallLight, streetLight, bayLight: null };
+    hall.reflect(hallLight.light.texture, streetLight?.texture ?? null);
     this.scene.add(hall.root);
     this.useKit(this.kit);
     this.scene.environment = hallLight.light.texture;
@@ -633,8 +644,11 @@ export class ThreeShowroom implements ShowroomEngine {
     const walls = this.wallsNow();
     const { hall, hallLight, bayLight } = stage;
     if (hallLight.walls !== walls) {
-      stage.hallLight = { light: this.lightOf(hall, middleOf(hall)), walls };
-      hall.reflect(stage.hallLight.light.texture);
+      stage.hallLight = {
+        light: this.lightOf(hall, hall.probePoints.hall ?? middleOf(hall)),
+        walls,
+      };
+      hall.reflect(stage.hallLight.light.texture, stage.streetLight?.texture ?? null);
       hallLight.light.dispose();
     }
     if (bayLight && bayLight.walls !== walls) {
@@ -715,11 +729,12 @@ export class ThreeShowroom implements ShowroomEngine {
 
   /**
    * A picture of the hall that lights what mirrors it, seen from one point. It shows the hall in its baked light,
-   * lamps included: so the cars and the steel mirror its walls, its floor and its ceiling as they are lit, and are
-   * lit by them. The light walls are in it as brightly as they glow at that moment, each in its colour. Steel, shades and glass have no light of their own in that picture, so they are left out of it.
-   * Each lens shows only where its light goes, as seen from that point.
+   * lamps included, under its sky and among its trees: so the cars and the steel mirror its walls, its floor and
+   * its ceiling as they are lit, and are lit by them. The light walls are in it as brightly as they glow at that
+   * moment, each in its colour. Steel, shades and glass have no light of their own in that picture, so they are
+   * left out of it. Each lens shows only where its light goes, as seen from that point.
    *
-   * @param from For the whole hall, the middle of its floor at the height of the eye. For a bay, above its car.
+   * @param from For the hall and the street, the points of the file. For a bay, above its car.
    * @param spotlights For a bay, its spotlights as discs, and the lamps they stand in for, which are off meanwhile.
    */
   private lightOf(
@@ -729,7 +744,7 @@ export class ThreeShowroom implements ShowroomEngine {
   ): Light {
     const shown = new Scene();
     const walls = [...this.walls.values()].map(({ wall }) => wall.mesh);
-    for (const part of [...hall.bakedParts, hall.lamps.mesh, ...walls]) {
+    for (const part of [...hall.bakedParts, ...hall.skyParts, hall.lamps.mesh, ...walls]) {
       shown.add(copyOf(part));
     }
     const levels = spotlights?.keys.map((key) => hall.lamps.level(key)) ?? [];
@@ -933,7 +948,10 @@ export class ThreeShowroom implements ShowroomEngine {
   }
 }
 
-/** The middle of the hall's floor at the height of the eye, where the picture that the steel mirrors is made. */
+/**
+ * The middle of the hall's floor at the height of the eye, where the picture that the steel mirrors is made when the
+ * file has no point for it.
+ */
 function middleOf(hall: Hall): Vector3 {
   return hall.ground.getCenter(new Vector3()).setY(hall.camera.doors.y);
 }

@@ -23,7 +23,13 @@ import { DrawingSize } from './render/drawing-size';
 import { HandClock } from './render/hand-clock.testing';
 import { Light, Painter, PictureCost } from './render/painter';
 import { ALL_OF_A_CAR, madeUpCar, watchFreed } from './stage/made-up-car.testing';
-import { madeUpHall, withBayLamps, withSpotlights, without } from './stage/made-up-hall.testing';
+import {
+  madeUpHall,
+  withBayLamps,
+  withSky,
+  withSpotlights,
+  without,
+} from './stage/made-up-hall.testing';
 import { DrawWall, WallPattern } from './stage/wall-pattern';
 import { ShowroomParts, ThreeShowroom } from './three-showroom';
 
@@ -454,12 +460,13 @@ describe('ThreeShowroom', () => {
       ]);
     });
 
-    it('is lit by one picture of itself in its baked light, from the middle of its floor at the height of the eye', async () => {
+    it('is lit by a picture of itself in its baked light from Probe_Hall, and mirrors the street from Probe_Outside', async () => {
       await inTheFactory();
 
-      const [around] = painter.lights;
-      expect(painter.lights).toHaveLength(1);
-      // Steel, shades and glass have no light of their own in that picture, so they are left out of it.
+      const [around, street] = painter.lights;
+      expect(painter.lights).toHaveLength(2);
+      // Steel, shades and glass have no light of their own in those pictures, so they are left out of them.
+      expect(street.lamps).toEqual(around.lamps);
       expect(around.lamps).toEqual([
         'Floor',
         'Ground',
@@ -471,9 +478,43 @@ describe('ThreeShowroom', () => {
         'Lamps',
         'Neighbours',
       ]);
-      // The floor reaches 0.6 m out of the hall, into the doorway.
-      expect(around.from).toEqual([0, 1.9, -33.7]);
+      expect(around.from).toEqual([0, 2, -34]);
+      expect(street.from).toEqual([0, 2.5, 6]);
       expect(painter.view?.litBy).toBe(around.texture);
+      // The steel, shades and glass mirror both, each fitted to its box.
+      const shades = (painter.scene?.getObjectByName('Hall_Lamps') as Mesh)
+        .material as MeshStandardMaterial;
+      const shader = {
+        uniforms: {} as Record<string, { value: unknown }>,
+        vertexShader: ShaderLib.physical.vertexShader,
+        fragmentShader: ShaderLib.physical.fragmentShader,
+      };
+      shades.onBeforeCompile(shader as never, {} as never);
+      expect(shades.envMap).toBe(around.texture);
+      expect(shader.uniforms['probeStreet'].value).toBe(street.texture);
+      expect(shader.uniforms['probeStreetShown'].value).toBe(true);
+    });
+
+    it('makes its picture in the middle of its floor, at the height of the eye, when the file has no point for it', async () => {
+      await inTheFactory({}, without(madeUpHall(), 'Probe_Hall', 'Probe_Outside'));
+
+      expect(window.__showroom?.problems).toEqual([
+        'missing-target: Probe_Hall',
+        'missing-target: Probe_Outside',
+      ]);
+      // The floor reaches 0.6 m out of the hall, into the doorway.
+      expect(painter.lights.map(({ from }) => from)).toEqual([[0, 1.9, -33.7]]);
+    });
+
+    it('shows the sky and the trees, which glow by themselves, in its pictures of light', async () => {
+      await inTheFactory({}, withSky(madeUpHall()));
+
+      expect(
+        painter.lights.map(({ lamps }) => lamps.filter((name) => ['Sky', 'Trees'].includes(name))),
+      ).toEqual([
+        ['Sky', 'Trees'],
+        ['Sky', 'Trees'],
+      ]);
     });
 
     it('lights the cars and the steel as brightly as that picture is, and no brighter', async () => {
@@ -496,7 +537,7 @@ describe('ThreeShowroom', () => {
 
       expect(window.__showroom?.problems).toEqual(['model-failed: hall/v3/light.webp']);
       expect(materialOf('Hall_Shell_1')).toBeInstanceOf(MeshStandardMaterial);
-      expect(painter.lights.map((picture) => picture.lamps)).toEqual([['Lamps']]);
+      expect(painter.lights.map((picture) => picture.lamps)).toEqual([['Lamps'], ['Lamps']]);
       // The light walls' light adds to the light of that picture, so without it it is not needed.
       expect(freed).toBe(true);
     });
@@ -539,7 +580,7 @@ describe('ThreeShowroom', () => {
       expect(painter.lights[0].lamps).not.toContain('Lamps_Glow');
     });
 
-    it('gives back its pictures of light, and the picture of itself that lights the rest', async () => {
+    it('gives back its pictures of light, and the pictures of itself and of the street that light the rest', async () => {
       const wallsLight = new Texture();
       fetchPicture = (_progress, url) =>
         Promise.resolve(url.endsWith('light.webp') ? light : wallsLight);
@@ -551,7 +592,7 @@ describe('ThreeShowroom', () => {
       engine.dispose();
 
       expect(freed.sort()).toEqual(['light', "light walls' light"]);
-      expect(painter.lights.map((picture) => picture.freed)).toEqual([true]);
+      expect(painter.lights.map((picture) => picture.freed)).toEqual([true, true]);
     });
 
     it('gives back pictures of light that arrive after the visitor has left the page', async () => {
@@ -930,8 +971,8 @@ describe('ThreeShowroom', () => {
         await engine.load([porsche]);
         clock.tick();
 
-        const [hall, bay] = painter.lights;
-        expect(painter.lights).toHaveLength(2);
+        const [hall, , bay] = painter.lights;
+        expect(painter.lights).toHaveLength(3);
         // 1.6 m above the floor of the bay: about 1 m above the middle of a car.
         expect(bay.from).toEqual([3.5, 1.6, -18]);
         expect(bay.lamps).toEqual([...hall.lamps, 'Key_Discs'].sort());
@@ -942,7 +983,7 @@ describe('ThreeShowroom', () => {
         await engine.load([porsche]);
         clock.tick();
 
-        const [hall, bay] = painter.lights;
+        const [hall, , bay] = painter.lights;
         const now = Array.from(
           (painter.scene?.getObjectByName('Lamps') as Mesh).geometry.getAttribute('color').array,
         );
@@ -971,19 +1012,19 @@ describe('ThreeShowroom', () => {
         await settle();
         clock.tick();
 
-        expect(painter.lights).toHaveLength(2);
+        expect(painter.lights).toHaveLength(3);
         expect(modelsAt('Bay_01')).toEqual(['stand-in/v1/lite.glb']);
       });
 
       it('gives back the picture of the bay with everything else, and its discs once the picture is made', async () => {
         await engine.load([porsche]);
         clock.tick();
-        const [, bay] = painter.lights;
+        const [, , bay] = painter.lights;
         expect(bay.freedShapes).toContain('Key_Discs');
 
         engine.dispose();
 
-        expect(painter.lights.map((picture) => picture.freed)).toEqual([true, true]);
+        expect(painter.lights.map((picture) => picture.freed)).toEqual([true, true, true]);
       });
     });
 
@@ -1378,8 +1419,13 @@ describe('ThreeShowroom', () => {
         expect(bay.lamps).toContain('Light_Wall');
         expect(bay.from).toEqual([3.5, 1.6, -18]);
         expect(painter.view?.litBy).toBe(bay.texture);
-        // The pictures of the dark wall are freed.
-        expect(painter.lights.slice(0, -2).every(({ freed }) => freed)).toBe(true);
+        // The pictures of the dark wall are freed. The street's stays: the walls hardly reach it.
+        expect(
+          painter.lights
+            .slice(0, -2)
+            .filter(({ freed }) => !freed)
+            .map(({ from }) => from),
+        ).toEqual([[0, 2.5, 6]]);
       });
 
       it('glides to the colour of a new paint with the car, and the light on the car follows a few times on High', async () => {
@@ -2113,7 +2159,8 @@ describe('ThreeShowroom', () => {
       engine.dispose();
 
       expect(freed.sort()).toEqual(['floor', 'walls']);
-      expect(painter.lights.map((light) => light.freed)).toEqual([true]);
+      // The pictures of the hall and of the street.
+      expect(painter.lights.map((light) => light.freed)).toEqual([true, true]);
     });
 
     it('gives back a hall that arrives after the visitor has left the page', async () => {

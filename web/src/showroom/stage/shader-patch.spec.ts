@@ -1,5 +1,5 @@
 import { MeshBasicMaterial } from 'three';
-import { insert, patchShader, ShaderPatch } from './shader-patch';
+import { insert, patchShader, ShaderPatch, swap } from './shader-patch';
 
 /** What onBeforeCompile gets: here only the part of a shader that the patches change. */
 const shaderOf = (fragmentShader: string) =>
@@ -92,6 +92,20 @@ describe('insert', () => {
   it('fails when Three.js no longer has the line, and names what needs it', () => {
     expect(() => insert(source, '#include <common>', 'x', 'after', 'The test')).toThrow(
       'The test needs the line "#include <common>" in three.js\'s shader.',
+    );
+  });
+});
+
+describe('swap', () => {
+  it('puts other lines in the place of each line of three.js that it names', () => {
+    expect(swap('a = read( map ); b = read( map );', 'read( map )', 'mine()', 'A test')).toBe(
+      'a = mine(); b = mine();',
+    );
+  });
+
+  it('fails when three.js no longer has that line, and says what needs it', () => {
+    expect(() => swap('a = read( map );', 'read( other )', 'mine()', 'A test')).toThrow(
+      'A test needs the line "read( other )" in three.js\'s shader.',
     );
   });
 });

@@ -34,6 +34,19 @@ export function patchShader(material: Material, patch: ShaderPatch): void {
 }
 
 /**
+ * The shader, or a part of one, with other lines in the place of each line of Three.js that it names. It fails
+ * when Three.js no longer has that line.
+ *
+ * @param needs What needs the line, for the message: for example "The mirror images".
+ */
+export function swap(source: string, line: string, lines: string, needs: string): string {
+  if (!source.includes(line)) {
+    throw new Error(`${needs} needs the line "${line}" in three.js's shader.`);
+  }
+  return source.split(line).join(lines);
+}
+
+/**
  * The shader with lines put next to a line of Three.js. It fails when Three.js no longer has that line.
  *
  * @param needs What needs the line, for the message: for example "The light walls' light".

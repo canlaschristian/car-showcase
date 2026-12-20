@@ -173,8 +173,9 @@ export function webglPainter(canvas: HTMLCanvasElement): Painter {
     },
     makeLight(lamps, from) {
       lightMaker ??= new PMREMGenerator(renderer);
-      // No extra blur, everything from 10 cm to 100 m, and 256 pixels along each side of the picture.
-      const made = lightMaker.fromScene(lamps, 0, 0.1, 100, { size: 256, position: from });
+      // No extra blur, everything from 10 cm to 200 m, and 256 pixels along each side of the picture. The sky
+      // reaches 130 m around the middle of the hall.
+      const made = lightMaker.fromScene(lamps, 0, 0.1, 200, { size: 256, position: from });
       return { texture: made.texture, dispose: () => made.dispose() };
     },
     paintPicture(scene, camera, width, height) {

@@ -17,10 +17,12 @@ import {
   Vector3,
 } from 'three';
 import { Exposure, exposureAt, exposureOf } from './exposure';
+import { asGlass } from './glass';
 import { paintedGlow } from './glow';
 import { BayLamp, LampShadows } from './lamp-shadows';
 import { Beam, LightBank, Tint } from './lights';
 import { withOcclusion } from './occlusion';
+import { Probe, Probes } from './probes';
 import { LAYERS, WallInLayer, WallsLight } from './walls-light';
 
 /** A place for one car. */
@@ -49,6 +51,9 @@ const BAKED_PARTS = [
 
 /** The parts of the hall's inside, on which the light walls throw their light. */
 const INSIDE_PARTS = ['Floor', 'Hall_Shell', 'Hall_Ceiling'];
+
+/** The parts around the hall that glow by themselves, which its pictures of light show too. */
+const GLOWING_PARTS = ['Sky', 'Trees'];
 
 /** The name of a picture of light: a plain file next to hall.glb, so that the engine fetches nothing else. */
 const PICTURE_NAME = /^[a-z0-9-]+\.webp$/;
@@ -95,6 +100,16 @@ const tintIn = (written: Record<string, unknown>): Tint | null => {
     value.length === 3 &&
     value.every((part) => typeof part === 'number' && Number.isFinite(part) && part >= 0)
     ? [value[0], value[1], value[2]]
+    : null;
+};
+
+/** Three numbers that the file wrote into the custom properties of a part, as a point, or nothing. */
+const pointIn = (written: Record<string, unknown>, key: string): Vector3 | null => {
+  const value = written[key];
+  return Array.isArray(value) &&
+    value.length === 3 &&
+    value.every((part) => typeof part === 'number' && Number.isFinite(part))
+    ? new Vector3(value[0], value[1], value[2])
     : null;
 };
 
@@ -220,6 +235,11 @@ export class Hall {
   private walls: WallsLight | null = null;
   /** The materials that mirror the picture of the hall. Empty until it first does. */
   private mirroring: MeshStandardMaterial[] | null = null;
+  /**
+   * The mirror images of the hall and of the street, when the file has the point of the hall's picture. Without
+   * it, every material mirrors one picture of the hall, read by direction alone.
+   */
+  private readonly probes: Probes | null;
 
   /**
    * @param file What the loader made of hall.glb. It becomes part of this hall.
@@ -263,6 +283,14 @@ export class Hall {
     this.lamps = this.bank((lamp) => numberIn(lamp.userData, 'brightness') ?? LAMP_BRIGHTNESS);
     this.glow = paintedGlow(this.lamps);
     this.root.add(this.glow);
+    const [hall, street] = ['Probe_Hall', 'Probe_Outside'].map((name) => this.probeOf(name));
+    this.probes = hall ? new Probes(hall, street) : null;
+    // The hall's see-through materials are its glass, which mirrors more where it is seen at a glancing angle.
+    for (const material of this.ownMaterials()) {
+      if (material.transparent) {
+        asGlass(material);
+      }
+    }
 
     this.camera = {
       doors: this.cameraPoint('Cam_Doors'),
@@ -401,20 +429,52 @@ export class Hall {
   }
 
   /**
-   * Lets every part of the hall that mirrors (steel, shades and glass) mirror one picture of the hall, also when the
-   * cars mirror the picture of their bay. A new picture replaces the last, for example when a light wall changes.
+   * Lets every part of the hall that mirrors (steel, shades and glass) mirror the picture of the hall, and that of the
+   * street where the file has a point for it: a face takes the picture of the box that its mirrored ray goes into
+   * first. The cars mirror the picture of their bay instead. A new picture replaces the last, for example when a
+   * light wall changes.
    */
-  reflect(picture: Texture): void {
-    // The hall's own materials, as they are the first time: cars and light walls that stand on its points later
-    // keep their own light.
-    this.mirroring ??= this.ownMaterials();
+  reflect(hall: Texture, street: Texture | null): void {
+    if (!this.mirroring) {
+      // The hall's own materials, as they are the first time: cars and light walls that stand on its points later
+      // keep their own light.
+      this.mirroring = this.ownMaterials();
+      for (const material of this.mirroring) {
+        this.probes?.patch(material);
+      }
+    }
     for (const material of this.mirroring) {
       if (material.envMap === null) {
         // A material that mirrored nothing needs another shader. A new picture only needs to be bound.
         material.needsUpdate = true;
       }
-      material.envMap = picture;
+      material.envMap = hall;
     }
+    this.probes?.show(street, this.root.matrixWorld);
+  }
+
+  /**
+   * Where the pictures of light that the steel, shades and glass mirror are to be made, in the world: that of the
+   * hall and that of the street. Null where the file has no such point. Without the hall's, its picture is made in
+   * the middle of the floor.
+   */
+  get probePoints(): { hall: Vector3 | null; street: Vector3 | null } {
+    const inWorld = (probe: Probe | null | undefined) =>
+      probe ? probe.at.clone().applyMatrix4(this.root.matrixWorld) : null;
+    return { hall: inWorld(this.probes?.hall), street: inWorld(this.probes?.street) };
+  }
+
+  /** The sky and the trees, which glow by themselves: the pictures of light show them too. */
+  get skyParts(): readonly Mesh[] {
+    const found: Mesh[] = [];
+    for (const name of GLOWING_PARTS) {
+      this.root.getObjectByName(name)?.traverse((thing) => {
+        if (thing instanceof Mesh) {
+          found.push(thing);
+        }
+      });
+    }
+    return found;
   }
 
   private ownMaterials(): MeshStandardMaterial[] {
@@ -586,6 +646,27 @@ export class Hall {
     for (const thing of [...shapes, ...materials, ...pictures]) {
       thing.dispose();
     }
+  }
+
+  /**
+   * A point where a picture of light is to be made, with the box that its picture stands for, in the coordinates of
+   * the hall. Reported when the file has no such point, or gives it no box.
+   */
+  private probeOf(name: string): Probe | null {
+    const point = this.root.getObjectByName(name);
+    if (!point) {
+      this.missing(name);
+      return null;
+    }
+    const [low, high] = ['box_min', 'box_max'].map((key) => pointIn(point.userData, key));
+    if (!low || !high || !(low.x < high.x && low.y < high.y && low.z < high.z)) {
+      this.missing(`box of ${name}`);
+      return null;
+    }
+    return {
+      at: this.root.worldToLocal(point.getWorldPosition(new Vector3())),
+      box: new Box3(low, high),
+    };
   }
 
   /** The box around a part, or nothing when the file has no such part. */

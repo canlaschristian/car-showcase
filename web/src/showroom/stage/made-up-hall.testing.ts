@@ -1,15 +1,19 @@
 import {
+  BackSide,
   BoxGeometry,
   BufferGeometry,
+  DoubleSide,
   Float32BufferAttribute,
   Group,
   Material,
   MathUtils,
   Mesh,
+  MeshBasicMaterial,
   MeshStandardMaterial,
   MeshStandardMaterialParameters,
   Object3D,
   PlaneGeometry,
+  SphereGeometry,
   Texture,
 } from 'three';
 
@@ -184,6 +188,30 @@ export function madeUpHall(): Group {
   point('Cam_Doors', [0, 1.9, 0]);
   point('Cam_Hall_Start', [0, 1.9, -6]);
   point('Cam_Hall_End', [0, 1.9, -46]);
+  // As hall.py writes them: where the pictures of the hall and of the street are made, each in its box.
+  point('Probe_Hall', [0, 2, -34], { box_min: [-8, 0, -68], box_max: [8, 9, 0] });
+  point('Probe_Outside', [0, 2.5, 6], { box_min: [-11, 0, 0.6], box_max: [11, 12, 17] });
+  return hall;
+}
+
+/**
+ * The hall under its sky, with a tree on the street, as hall.py makes them: shapes that glow by themselves, and
+ * leaves that are cut out of a picture.
+ */
+export function withSky(hall: Group): Group {
+  const sky = new Mesh(
+    new SphereGeometry(130, 8, 4),
+    new MeshBasicMaterial({ name: 'Hall_Sky', color: '#1B2A4A', side: BackSide }),
+  );
+  sky.name = 'Sky';
+  sky.position.set(0, 0, -11);
+  const trees = new Mesh(
+    new PlaneGeometry(4, 8),
+    new MeshBasicMaterial({ name: 'Hall_Trees', alphaTest: 0.5, side: DoubleSide }),
+  );
+  trees.name = 'Trees';
+  trees.position.set(14, 4, -2);
+  hall.add(sky, trees);
   return hall;
 }
 
