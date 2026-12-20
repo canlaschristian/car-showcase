@@ -1,10 +1,12 @@
 import { Box3, Color, Mesh, Object3D, Path, ShaderMaterial, Shape, ShapeGeometry } from 'three';
 
 /**
- * How brightly it glows, where white is 1. The bloom of the level High begins at twice white: a white outline is
- * bright enough for it, and an amber or a blue one, which is darker, glows without it.
+ * How brightly it glows, where white is 1. Inside the hall the exposure of 2 doubles it, and the tone mapping still
+ * shows amber and blue in the colours of their swatches. At 2.6, the plan's first number, it turned them into pale
+ * tints of white. It stays below the bloom of the level High, which begins at twice white: the outline is a bright
+ * line with sharp edges, in every colour.
  */
-export const ACCENT_BRIGHTNESS = 2.6;
+export const ACCENT_BRIGHTNESS = 1;
 /** How far the middle of the strip lies from the car, all around: the outline is half a metre longer and wider. */
 const AROUND_M = 0.25;
 /** The width of the strip. */
