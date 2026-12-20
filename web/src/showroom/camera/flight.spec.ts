@@ -1,6 +1,13 @@
 import { Vector3 } from 'three';
 import { FIRST, HALL, SECOND, view } from './camera.testing';
-import { alongTheHall, aroundTheCar, Course, fly, startsFastLandsSoftly } from './flight';
+import {
+  alongTheHall,
+  aroundTheCar,
+  Course,
+  fly,
+  startsFastLandsSoftly,
+  towardsLens,
+} from './flight';
 import { orbitOf, orbitShot } from './orbit';
 import { Shot } from './shot';
 
@@ -189,6 +196,30 @@ describe('a move that a new destination interrupts', () => {
     const { shots } = interrupted(300, (from) => alongTheHall(from, atFirst, HALL.middle));
 
     expect(atOf(shots.at(-1)!)).toEqual(atOf(atFirst));
+  });
+
+  it('keeps arriving at a lens that changes on the way, while the next move takes over', () => {
+    // As at a car whose panel comes after the move began: the lens to arrive at grows from 42° to 60°.
+    let fits = 42;
+    const first = towardsLens(fly(alongTheHall(atFirst, atSecond, HALL.middle)), 42, () => fits);
+    const lenses = [first.shot.lensDeg];
+    for (let frame = 0; frame < 20; frame++) {
+      fits = Math.min(60, fits + 2);
+      first.advance(1000 / 60);
+      lenses.push(first.shot.lensDeg);
+    }
+    const shown = first.shot;
+    const next = fly(alongTheHall(shown, atFirst, HALL.middle), first);
+    next.advance(1000 / 60);
+    lenses.push(next.shot.lensDeg);
+
+    const [before, after] = [lenses[20] - lenses[19], lenses[21] - lenses[20]];
+    expect(first.shot.lensDeg).toBeGreaterThan(42);
+    // The old move goes on widening as it did, while the picture goes over to the new one: the lens does not turn
+    // back at once, nor jump.
+    expect(before).toBeGreaterThan(0);
+    expect(after).toBeGreaterThan(0);
+    expect(after).toBeLessThan(1.5 * before);
   });
 
   it('ends at the right car after Next, Previous and Next in quick succession, in one move', () => {

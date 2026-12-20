@@ -13,7 +13,7 @@ import {
   Vector3,
 } from 'three';
 import { CarPlace, carPlace } from './camera/car-view';
-import { alongTheHall, aroundTheCar, Course, fly } from './camera/flight';
+import { alongTheHall, aroundTheCar, Course, fly, towardsLens } from './camera/flight';
 import { listenToVisitor } from './camera/hall-input';
 import { HallPath } from './camera/hall-path';
 import { HallWalk } from './camera/hall-walk';
@@ -255,11 +255,6 @@ export class ThreeShowroom implements ShowroomEngine {
   private shot: Shot | null = null;
   /** The move under way. Empty while the camera stands. */
   private course: Course | null = null;
-  /**
-   * The lens that the move planned to arrive with at a car. The panel may change meanwhile: the move then
-   * arrives with the lens that fits the car then. Empty for a move to the hall.
-   */
-  private plannedLensDeg: number | null = null;
   /** The positions on the dial where the move began and where it ends. The needle goes from one to the other. */
   private needle = { from: 0, to: 0 };
   /** During a move around a car: its slug, and the views as numbers that the move goes from and to. */
@@ -273,6 +268,8 @@ export class ThreeShowroom implements ShowroomEngine {
   private covered = { wanted: { right: 0, bottom: 0 }, shown: { right: 0, bottom: 0 } };
   /** A cut in progress: how long it has faded, and whether the camera has been moved. Empty without one. */
   private veil: { elapsedMs: number; cut: boolean } | null = null;
+  /** How the camera moves: it flies, or it cuts with a short fade for a visitor who asked for less motion. */
+  private moveStyle: 'fly' | 'cut' = 'fly';
   /** Ends the frames that follow one another while the camera flies, fades, or follows the panel. */
   private endFlying: (() => void) | null = null;
   /** The box of the car that each bay shows, in the scene, by the name of the bay. */
@@ -308,6 +305,15 @@ export class ThreeShowroom implements ShowroomEngine {
   private readonly lampShadows = new LampShadows();
   /** The last work for each bay. The next waits for it, so that no file is fetched twice. */
   private readonly parking = new Map<string, Promise<void>>();
+  /**
+   * What waits until the camera stands, because each takes longer than a frame and a fast screen would show a
+   * frame of a move twice meanwhile: the bays whose shown model casts the shadows of their lamps anew, and the bay
+   * whose picture of light the cars mirror next.
+   */
+  private readonly waiting = {
+    shadows: new Map<string, Object3D>(),
+    light: null as { anchor: string; bay: Object3D } | null,
+  };
   /** How much of each file has come, for the loading screen. */
   private readonly downloads = new Map<string, { loaded: number; total: number }>();
   /** Ends the frames that follow one another while the visitor moves. Empty while everything stands still. */
@@ -376,7 +382,7 @@ export class ThreeShowroom implements ShowroomEngine {
    * in milestone 9, fades down and up again. Asked again for the place where it is, it goes back to the view as it
    * was before the visitor turned or zoomed it.
    */
-  goTo(destination: Destination, how: 'fly' | 'cut' = 'fly'): void {
+  goTo(destination: Destination, how: 'fly' | 'cut' = this.moveStyle): void {
     const before = this.place;
     const first = !this.placed;
     this.placed = true;
@@ -401,6 +407,14 @@ export class ThreeShowroom implements ShowroomEngine {
 
   skipOpening(): void {
     // The opening follows in milestone 9.
+  }
+
+  setMoveStyle(how: 'fly' | 'cut'): void {
+    this.moveStyle = how;
+    if (this.stage) {
+      // A glide under way stops, and the camera goes on behind the fade.
+      this.stage.walk.glides = how === 'fly';
+    }
   }
 
   /** The colours glide there, on the car and on its light wall. A car that is not in the hall yet shows them when it comes. */
@@ -546,6 +560,7 @@ export class ThreeShowroom implements ShowroomEngine {
       hall.bays.map((bay) => bay.side),
     );
     const walk = new HallWalk(path.last);
+    walk.glides = this.moveStyle === 'fly';
     const { doors, last } = hall.camera;
     const middle = { at: doors.clone(), along: last.clone().sub(doors).setY(0).normalize() };
     // The hall lies on its own floor, whose light Blender baked with the rest: it mirrors nothing.
@@ -609,6 +624,9 @@ export class ThreeShowroom implements ShowroomEngine {
     if (bay && this.parked.get(car.anchor)?.detailed?.file !== wanted) {
       const detailed = await this.fetchCar(wanted);
       if (detailed) {
+        // It may come while the camera moves, and its first picture would stop the move. If it cannot be got ready,
+        // it is shown all the same, and its first picture waits.
+        await this.painter.prepare(detailed.root, this.scene, this.camera).catch(() => undefined);
         this.put(detailed, car.anchor, this.disposed ? null : bay);
       }
     }
@@ -690,9 +708,8 @@ export class ThreeShowroom implements ShowroomEngine {
       now.far.root.visible = false;
     }
     if (model.root.visible) {
-      // The shadow and the accent light follow the model that is shown. Measured before the model stands in the
-      // bay, it has the bay's directions.
-      this.shadows.lay(bay, model.root);
+      // The accent light follows the model that is shown. Measured before the model stands in the bay, it has the
+      // bay's directions.
       this.accentIn(anchor, bay, effects).fit(model.root);
     }
     // A child of the bay stands where the bay is, turned as the bay is turned.
@@ -703,18 +720,13 @@ export class ThreeShowroom implements ShowroomEngine {
       // A car that the camera stands at gets a lens that fits it.
       this.reshow();
     }
-    if (model.root.visible && this.stage) {
-      // The shadows under the bay's lamps follow the model that is shown, as it stands in its bay.
-      this.lampShadows.cast(
-        model.root,
-        bay,
-        this.stage.hall.bayLamps(anchor),
-        ({ scene, camera, width, height }) =>
-          this.painter.paintPicture(scene, camera, width, height),
-      );
+    // The shadows follow the model that is shown.
+    if (model.root.visible) {
+      this.waiting.shadows.set(anchor, bay);
     }
-    this.lightTheBay(anchor, bay);
+    this.waiting.light = { anchor, bay };
     this.parked.set(anchor, now);
+    this.settle();
     // The accent light may glide to the colour of a new car in the bay.
     this.keepChanging();
   }
@@ -1052,12 +1064,11 @@ export class ThreeShowroom implements ShowroomEngine {
   private putCamera(place: Destination | null): void {
     this.course = null;
     this.around = null;
-    this.plannedLensDeg = null;
     this.zoom = 0;
     this.atCar = carViewOf(place);
     const stage = this.stage;
     if (place?.at === 'hall') {
-      stage?.walk.cutTo(place.position);
+      stage?.walk.landAt(place.position);
       this.setNeedle(stage ? stage.walk.position : place.position);
     } else if (place && stage) {
       this.setNeedle(this.positionOf(place, stage));
@@ -1071,7 +1082,6 @@ export class ThreeShowroom implements ShowroomEngine {
   private fade(): void {
     this.course = null;
     this.around = null;
-    this.plannedLensDeg = null;
     // A cut while the picture fades up after another fades down again from as bright as the picture is.
     this.veil = this.veil?.cut
       ? { elapsedMs: FADE_MS * (1 - this.brightness()), cut: false }
@@ -1102,15 +1112,22 @@ export class ThreeShowroom implements ShowroomEngine {
       this.cutTo(place);
       return;
     }
+    // Both ways start at the picture shown now, whose lens may have widened on the way for a panel that came later.
+    let course: Course;
     if (car && bay && now?.slug === car.slug) {
+      const from = { ...now.orbit, lensDeg: this.shot!.lensDeg };
       const to = this.fitted(orbitOf(car.view), bay);
-      this.around = { slug: car.slug, from: now.orbit, to };
-      this.course = fly(aroundTheCar(bay.place, now.orbit, to), this.course);
+      this.around = { slug: car.slug, from, to };
+      course = fly(aroundTheCar(bay.place, from, to), this.course);
     } else {
       this.around = null;
-      this.course = fly(alongTheHall(this.shot!, end, stage.middle), this.course);
+      course = fly(alongTheHall(this.shot!, end, stage.middle), this.course);
     }
-    this.plannedLensDeg = car ? end.lensDeg : null;
+    // At a car the lens arrives at the fit of the car as the panel is then, which may come after the move began.
+    this.course =
+      car && bay
+        ? towardsLens(course, end.lensDeg, () => this.fitted(orbitOf(car.view), bay).lensDeg)
+        : course;
     this.zoom = 0;
     this.atCar = null;
     this.needle = { from: this.hallPosition, to: this.positionOf(place, stage) };
@@ -1339,7 +1356,7 @@ export class ThreeShowroom implements ShowroomEngine {
     const course = this.course;
     if (course) {
       course.advance(elapsedMs);
-      this.show(this.correctedLens(course));
+      this.show(course.shot);
       this.setNeedle(MathUtils.lerp(this.needle.from, this.needle.to, course.progress));
       if (course.leftMs <= OPEN_BEFORE_ARRIVAL_MS) {
         this.lightWalls(true);
@@ -1352,29 +1369,14 @@ export class ThreeShowroom implements ShowroomEngine {
     if (!this.course && !this.veil && !following) {
       this.endFlying?.();
       this.endFlying = null;
+      this.settleNext();
     }
-  }
-
-  /**
-   * The shot of the move, with a lens that arrives at the fit of the car as the panel is now: the change since the
-   * move was planned grows with the way.
-   */
-  private correctedLens(course: Course): Shot {
-    const shot = course.shot;
-    const car = carViewOf(this.place);
-    const bay = car && this.stage ? this.bayOf(car.slug, this.stage) : null;
-    if (!car || !bay || this.plannedLensDeg === null) {
-      return shot;
-    }
-    const fits = this.fitted(orbitOf(car.view), bay).lensDeg;
-    return { ...shot, lensDeg: shot.lensDeg + (fits - this.plannedLensDeg) * course.progress };
   }
 
   /** The move has ended, and the camera stands at its place. */
   private landed(): void {
     this.course = null;
     this.around = null;
-    this.plannedLensDeg = null;
     this.atCar = carViewOf(this.place);
     if (this.place?.at === 'hall') {
       this.stage?.walk.cutTo(this.place.position);
@@ -1416,6 +1418,8 @@ export class ThreeShowroom implements ShowroomEngine {
   }
 
   private frame(elapsedMs: number): void {
+    // What waited for the camera to stand comes before anything moves on, after the picture where it stood still.
+    this.settle();
     if (this.endChanging) {
       this.change(elapsedMs);
     }
@@ -1424,11 +1428,21 @@ export class ThreeShowroom implements ShowroomEngine {
       if (walk.advance(elapsedMs)) {
         this.walkedTo(walk.position);
       }
+      const jump = walk.jump;
+      if (jump !== null) {
+        // For a visitor who asked for less motion: the camera goes there behind a short fade, which puts it at
+        // the place once the picture is dark.
+        this.place = { at: 'hall', position: jump };
+        if (!this.veil || this.veil.cut) {
+          this.fade();
+        }
+      }
       if (!walk.moving) {
         // The visitor stands still: the hall rests, and this is the place where they are now.
         this.endMoving();
         this.endMoving = null;
         this.place = { at: 'hall', position: walk.position };
+        this.settleNext();
       }
     }
     if (this.endFlying) {
@@ -1467,6 +1481,50 @@ export class ThreeShowroom implements ShowroomEngine {
     this.events.emit('problem', { kind, detail });
   }
 
+  /**
+   * Does what waits until the camera stands: in the frame after the one where it came to rest, so that no picture
+   * of a move waits for it. A model that comes while the camera moves is shown at once, because then nobody
+   * notices (section 2.4 of PLAN.md), and the shadows of the model that it replaces stand in for its own until then.
+   */
+  private settle(): void {
+    if (this.endFlying || this.endMoving || this.disposed || !this.stage) {
+      return;
+    }
+    const { hall } = this.stage;
+    for (const [anchor, bay] of this.waiting.shadows) {
+      const { far, detailed } = this.parked.get(anchor) ?? { far: null, detailed: null };
+      const shown = detailed ?? far;
+      if (shown) {
+        // The soft shadow is measured out of the bay, so that the model has the bay's directions. The shadows of
+        // the bay's lamps fall from the model as it stands in its bay.
+        bay.remove(shown.root);
+        this.shadows.lay(bay, shown.root);
+        bay.add(shown.root);
+        bay.updateWorldMatrix(true, true);
+        this.lampShadows.cast(
+          shown.root,
+          bay,
+          hall.bayLamps(anchor),
+          ({ scene, camera, width, height }) =>
+            this.painter.paintPicture(scene, camera, width, height),
+        );
+      }
+    }
+    this.waiting.shadows.clear();
+    const light = this.waiting.light;
+    this.waiting.light = null;
+    if (light) {
+      this.lightTheBay(light.anchor, light.bay);
+    }
+  }
+
+  /** Asks for one more frame when work waits for the camera, which has just come to rest. */
+  private settleNext(): void {
+    if (this.waiting.shadows.size > 0 || this.waiting.light) {
+      this.loop.invalidate();
+    }
+  }
+
   /** The model files in the picture: of each car the one that is shown. */
   private models(): string[] {
     const cars = [...this.parked.values()].flatMap(({ far, detailed }) => {
@@ -1490,13 +1548,16 @@ export class ThreeShowroom implements ShowroomEngine {
       frames: this.frames,
       memory: this.painter.memory(),
       models: this.models(),
-      walls: [...this.walls.entries()].map(([bay, { wall, text }]) => ({
-        bay,
-        text,
-        ...wall.drawn,
-        open: Math.round(wall.open * 100) / 100,
-        color: `#${wall.color.getHexString()}`,
-      })),
+      // By their bay: the walls go up in the order in which their names are drawn.
+      walls: [...this.walls.entries()]
+        .sort(([one], [other]) => one.localeCompare(other))
+        .map(([bay, { wall, text }]) => ({
+          bay,
+          text,
+          ...wall.drawn,
+          open: Math.round(wall.open * 100) / 100,
+          color: `#${wall.color.getHexString()}`,
+        })),
       problems: this.problems,
     };
   }

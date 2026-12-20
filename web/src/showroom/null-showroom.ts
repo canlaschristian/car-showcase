@@ -34,6 +34,10 @@ export class NullShowroom implements ShowroomEngine {
     // There is no picture to shift.
   }
 
+  setMoveStyle(): void {
+    // There is no camera to move.
+  }
+
   setLightWalls(): void {
     // There is no wall to light.
   }

@@ -145,6 +145,36 @@ describe('the camera in the hall', () => {
     expect(touched).toEqual([]);
   });
 
+  it('stays clear on 200 points of every path from a car that the visitor turned by hand', () => {
+    const touched: string[] = [];
+    let paths = 0;
+    for (const [index, bay] of HALL.bays.entries()) {
+      for (const view of VIEWS) {
+        for (let around = -LIMITS.aroundDeg; around <= LIMITS.aroundDeg; around += 20) {
+          for (const up of [LIMITS.lowestDeg, 20, 45, LIMITS.highestDeg]) {
+            const orbit = turned(orbitOf(view), around, up);
+            const from = orbitShot(bay, orbit);
+            for (const to of places) {
+              // As the engine flies: around the car to one of its own views, and along the hall to anywhere else.
+              const path =
+                to.bay === index && to.orbit
+                  ? aroundTheCar(bay, orbit, to.orbit)
+                  : alongTheHall(from, to.shot, HALL.middle);
+              paths++;
+              const name = `bay ${index + 1}, ${view.code} turned to ${around}°, ${up}°, to ${to.name}`;
+              const touch = firstTouch(name, path);
+              if (touch) touched.push(touch);
+            }
+          }
+        }
+      }
+    }
+
+    // 5 cars, 5 views, 11 directions around and 4 heights, to each of the 31 places.
+    expect(paths).toBe(5 * 5 * 11 * 4 * 31);
+    expect(touched).toEqual([]);
+  });
+
   it('never rises above 5 m while the visitor turns a car', () => {
     const heights = VIEWS.flatMap((view) =>
       [3, 30, 60, 80, 90].map((up) => orbitShot(HALL.bays[0], turned(orbitOf(view), 0, up)).at.y),

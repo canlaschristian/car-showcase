@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { arrival, errorsOf, hallAtRest, showroom } from './showroom';
+import { arrival, errorsOf, hallAtRest, recordFrames, showroom } from './showroom';
 
 // CI machines draw without a graphics card. A small picture on the Low level keeps that quick.
 test.use({ viewport: { width: 640, height: 360 } });
@@ -71,6 +71,29 @@ test.describe('the hall', () => {
       .poll(async () => (await showroom(page))?.place, { timeout: 15_000 })
       .toEqual({ at: 'hall', position: 1 });
     expect((await showroom(page))?.hallPosition).toBe(1);
+  });
+
+  test('with less motion asked for, goes to the first car behind a short fade, and glides nowhere', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/hall?quality=low');
+    await arrival(page);
+    const frames = await recordFrames(page);
+
+    await page.keyboard.press('ArrowUp');
+    await expect
+      .poll(async () => (await showroom(page))?.place, { timeout: 15_000 })
+      .toEqual({ at: 'hall', position: 1 });
+    await page.mouse.move(320, 180);
+    await page.mouse.wheel(0, 100);
+    await expect
+      .poll(async () => (await showroom(page))?.place, { timeout: 15_000 })
+      .toEqual({ at: 'hall', position: 2 });
+
+    // The camera stood at the doors, at the first car and at the second: never anywhere between them.
+    const eyes = new Set((await frames()).map(({ eye }) => JSON.stringify(eye)));
+    expect(eyes.size).toBe(3);
   });
 
   test('gives the arrow keys back to the page when the visitor leaves the hall', async ({

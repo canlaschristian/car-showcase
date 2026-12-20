@@ -102,6 +102,47 @@ export function fly(path: Path, interrupted: Course | null = null): Course {
   return interrupted && !interrupted.done ? new Takeover(interrupted, flight) : flight;
 }
 
+/**
+ * A move that arrives at a lens which is known only on the way: the change since the move was planned grows with the
+ * way. At a car the lens fits what the panel leaves free, and the page shows its panel after the move began. A move
+ * that takes over from this one lets it go on so, and the lens neither jumps nor turns back.
+ *
+ * @param plannedDeg The lens at the end of the path, as the move was planned.
+ * @param lensNow The lens to arrive at, as it is now.
+ */
+export function towardsLens(course: Course, plannedDeg: number, lensNow: () => number): Course {
+  return new TowardsLens(course, plannedDeg, lensNow);
+}
+
+class TowardsLens implements Course {
+  constructor(
+    private readonly course: Course,
+    private readonly plannedDeg: number,
+    private readonly lensNow: () => number,
+  ) {}
+
+  advance(elapsedMs: number): void {
+    this.course.advance(elapsedMs);
+  }
+
+  get shot(): Shot {
+    const shot = this.course.shot;
+    return { ...shot, lensDeg: shot.lensDeg + (this.lensNow() - this.plannedDeg) * this.progress };
+  }
+
+  get progress(): number {
+    return this.course.progress;
+  }
+
+  get leftMs(): number {
+    return this.course.leftMs;
+  }
+
+  get done(): boolean {
+    return this.course.done;
+  }
+}
+
 class Flight implements Course {
   private elapsedMs = 0;
 

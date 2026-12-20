@@ -12,7 +12,9 @@ import {
   Color,
   HalfFloatType,
   LinearFilter,
+  Mesh,
   NoToneMapping,
+  Object3D,
   PMREMGenerator,
   Scene,
   Texture,
@@ -54,6 +56,12 @@ export interface Painter {
    * keeps plain numbers: no colour space and no tone mapping.
    */
   paintPicture(scene: Scene, camera: Camera, width: number, height: number): Picture;
+  /**
+   * Gets a model ready to be drawn without a stop: compiles the shaders of its materials in the background, as
+   * they are drawn in the scene, and sends its pictures to the graphics card. Its first picture waits for both
+   * otherwise: a detailed car held a frame for 100 ms.
+   */
+  prepare(model: Object3D, scene: Scene, camera: Camera): Promise<void>;
   /** How many shapes and pictures the graphics card holds at this moment. */
   memory(): { geometries: number; textures: number };
   /** From now on the time of the graphics card is measured too. It costs a little, so only the ?perf panel asks. */
@@ -125,6 +133,11 @@ export function webglPainter(canvas: HTMLCanvasElement): Painter {
   let drawn = { drawCalls: 0, triangles: 0 };
   /** Times the graphics card, once the ?perf panel has asked for it. */
   let timer: StatsProfiler | null = null;
+  /**
+   * Bound while shaders are compiled for a model. The scene is drawn into a buffer of the composer, and Three.js
+   * compiles another shader for a buffer than for the canvas: one for the canvas would be compiled for nothing.
+   */
+  let compiledFor: WebGLRenderTarget | null = null;
 
   const finish = (camera: Camera): EffectPass => {
     // Tone mapping turns brightness above 1 into colours a screen can show, and dark colours much darker.
@@ -205,6 +218,30 @@ export function webglPainter(canvas: HTMLCanvasElement): Painter {
       }
       return { texture: target.texture, dispose: () => target.dispose() };
     },
+    async prepare(model, scene, camera) {
+      compiledFor ??= new WebGLRenderTarget(1, 1);
+      const before = renderer.getRenderTarget();
+      renderer.setRenderTarget(compiledFor);
+      let compiling: Promise<unknown>;
+      try {
+        // The browser compiles them while the frames go on, and the promise says when they are ready.
+        compiling = renderer.compileAsync(model, camera, scene);
+      } finally {
+        renderer.setRenderTarget(before);
+      }
+      await compiling;
+      model.traverse((part) => {
+        if (part instanceof Mesh) {
+          for (const material of [part.material].flat()) {
+            for (const value of Object.values(material)) {
+              if (value instanceof Texture) {
+                renderer.initTexture(value);
+              }
+            }
+          }
+        }
+      });
+    },
     memory: () => ({ ...renderer.info.memory }),
     startTiming() {
       // stats-gl comes only now, as a file of its own: no visitor needs it.
@@ -224,6 +261,7 @@ export function webglPainter(canvas: HTMLCanvasElement): Painter {
     },
     dispose() {
       timer?.dispose();
+      compiledFor?.dispose();
       composer.dispose();
       lightMaker?.dispose();
       renderer.dispose();

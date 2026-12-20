@@ -54,6 +54,10 @@ export class ScriptedShowroom implements ShowroomEngine {
     this.told.push(`quality ${level}`);
   }
 
+  setMoveStyle(how: 'fly' | 'cut'): void {
+    this.told.push(`moves ${how}`);
+  }
+
   setLightWalls(lit: boolean): void {
     this.told.push(lit ? 'light the walls' : 'fade the walls down');
   }

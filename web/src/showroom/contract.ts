@@ -80,6 +80,11 @@ export interface ShowroomEngine {
   setCoveredArea(pixels: { right: number; bottom: number }): void;
   setQuality(level: Quality | 'auto'): void;
   /**
+   * How the camera moves from now on: it flies, or it cuts with a short fade for a visitor who asked for less
+   * motion. The visitor's own steps through the hall follow it, and so does `goTo` without a `how`.
+   */
+  setMoveStyle(how: 'fly' | 'cut'): void;
+  /**
    * Fades every light wall up or down, for the ?perf panel. From milestone 6 on the engine also fades them by
    * itself, as the visitor goes from car to car (section 2.4 of PLAN.md).
    */

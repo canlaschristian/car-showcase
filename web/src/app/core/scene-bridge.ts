@@ -38,6 +38,13 @@ export class SceneBridge {
   constructor() {
     effect(() => {
       const engine = this.engine();
+      const how = this.scene.moveStyle();
+      if (engine) {
+        untracked(() => engine.setMoveStyle(how));
+      }
+    });
+    effect(() => {
+      const engine = this.engine();
       const to = this.scene.destination();
       // A second press of a view button changes no address, but takes the camera back to the view.
       this.scene.viewPresses();

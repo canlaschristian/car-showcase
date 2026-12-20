@@ -155,6 +155,17 @@ describe('SceneBridge', () => {
       expect(told('go to')).toEqual(['go to hall 0', 'go to car bmw-m3-1986 side, cut']);
     });
 
+    it('tells the engine how the camera moves, which a walk through the hall follows as well', () => {
+      start();
+      bridge.attach(engine);
+      TestBed.tick();
+
+      reduced.set(true);
+      TestBed.tick();
+
+      expect(told('moves')).toEqual(['moves fly', 'moves cut']);
+    });
+
     it('sends it to the same view again when its button is pressed again', () => {
       start();
       bridge.attach(engine);

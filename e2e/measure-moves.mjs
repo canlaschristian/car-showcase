@@ -5,9 +5,11 @@
  * fifth of that time, and how often the screen showed a picture twice: for each of its refreshes the engine must
  * draw a new picture, and in time.
  *
- *   node e2e/measure-moves.mjs [site] [high|low]
+ *   node e2e/measure-moves.mjs [site] [high|low] [--late]
  *
- * Without a site it measures http://localhost:4200, and without a level both levels. Measure a production build:
+ * Without a site it measures http://localhost:4200, and without a level both levels. With --late it measures only
+ * the first move, while the detailed models come: the page gets them 300 ms after the click, as a visitor who goes
+ * to a car at once would on a slow line. Measure a production build:
  * Angular's development mode adds work to every frame. Each level gets a fresh browser, as a first visit has: the
  * first time that a browser draws something new it compiles a shader for it, which can hold a frame for 70 ms. The
  * window fills the screen that it opens on, and the script
@@ -17,13 +19,16 @@
  */
 import { chromium } from "@playwright/test";
 
-const site = process.argv[2] ?? "http://localhost:4200";
-const levels = process.argv[3] ? [process.argv[3]] : ["high", "low"];
+const late = process.argv.includes("--late");
+const [site = "http://localhost:4200", level] = process.argv.slice(2).filter((arg) => !arg.startsWith("--"));
+const levels = level ? [level] : ["high", "low"];
+/** How long after the click on the first car its detailed model comes, with --late. */
+const LATE_MS = 300;
 
 const VIEWS = "app-configurator [role=group] button";
 
 /** The moves in the order that a visitor makes them: an element to click, found by selector and text, or a key. */
-const MOVES = [
+const ALL_MOVES = [
   { name: "doorway to the Porsche", click: ["app-hall-dial a", "Porsche 911 Turbo"] },
   { name: "Porsche to the BMW", click: ["app-car-page a[rel=next]"] },
   { name: "BMW to the Porsche", click: ["app-car-page a[rel=prev]"] },
@@ -38,6 +43,24 @@ const MOVES = [
   { name: "BMW to the doorway", click: ["app-car-page a.back"] },
   { name: "a step along the hall", key: "ArrowUp" },
 ];
+const MOVES = late
+  ? [{ ...ALL_MOVES[0], name: "doorway to the Porsche, late model" }]
+  : ALL_MOVES;
+
+/**
+ * Holds the detailed models back until the page lets them come: their files are fetched at once, and handed over
+ * then, so that they come at that moment.
+ */
+async function holdDetailedModels(page) {
+  let letThemCome;
+  const held = new Promise((resolve) => (letThemCome = resolve));
+  await page.route(/\/models\/.+\/(hero|lite)\.glb$/, async (route) => {
+    const response = await route.fetch();
+    await held;
+    await route.fulfill({ response });
+  });
+  return letThemCome;
+}
 
 /** The BMW in the second bay, with the figures of its seed file and the model of the Porsche. */
 async function withSecondCar(page) {
@@ -173,6 +196,7 @@ for (const level of levels) {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await withSecondCar(page);
+  const letModelsCome = late ? await holdDetailedModels(page) : null;
   // The whole screen, as F11 gives it.
   const cdp = await context.newCDPSession(page);
   const { windowId } = await cdp.send("Browser.getWindowForTarget");
@@ -206,6 +230,10 @@ for (const level of levels) {
       if (!found) {
         throw new Error(`Nothing to click for "${move.name}": ${move.click.join(", ")}`);
       }
+    }
+    if (letModelsCome) {
+      await page.waitForTimeout(LATE_MS);
+      letModelsCome();
     }
     // The rolling counter and the light walls go on for 1.1 s after the camera has arrived.
     await page.waitForTimeout(300);

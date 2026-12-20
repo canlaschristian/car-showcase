@@ -32,8 +32,22 @@ export class HallWalk {
   /** @param last The position before the last car. */
   constructor(private readonly last: number) {}
 
+  /**
+   * Whether the camera glides to where the visitor wants to be. For a visitor who asked for less motion it does
+   * not: it stays where it is until the visitor has chosen a whole position, and `jump` names it.
+   */
+  glides = true;
+
   get position(): number {
     return this.at;
+  }
+
+  /**
+   * Where the camera goes at once, behind a short fade, when it does not glide: the whole position that the
+   * visitor chose. Empty while they still scroll, and once the camera is there.
+   */
+  get jump(): number | null {
+    return !this.glides && this.quietFor === null && this.goal !== this.at ? this.goal : null;
   }
 
   /** Whether the next frame can change the position. A hall that stands still draws nothing. */
@@ -63,6 +77,18 @@ export class HallWalk {
   }
 
   /**
+   * The camera is there now, behind a cut. A scroll that came on the way, while the picture faded down, still
+   * counts, from there.
+   */
+  landAt(position: number): void {
+    this.at = this.clamp(position);
+    this.speed = 0;
+    if (this.quietFor === null) {
+      this.goal = this.at;
+    }
+  }
+
+  /**
    * One frame later.
    *
    * @returns Whether the visitor has moved.
@@ -72,10 +98,10 @@ export class HallWalk {
       this.quietFor += elapsedMs;
       if (this.quietFor >= PAUSE_MS) {
         this.quietFor = null;
-        this.goal = Math.round(this.goal);
+        this.goal = this.glides ? Math.round(this.goal) : this.wholeStepTo(this.goal);
       }
     }
-    if (this.at === this.goal && this.speed === 0) {
+    if (!this.glides || (this.at === this.goal && this.speed === 0)) {
       return false;
     }
     // The exact course of a spring that is just strong enough never to swing past its goal ("critically
@@ -91,6 +117,18 @@ export class HallWalk {
       this.speed = 0;
     }
     return true;
+  }
+
+  /**
+   * Without the glide nothing moves while the visitor scrolls. So the shortest scroll goes on to the next
+   * position, and a longer one as many positions as it asked for.
+   */
+  private wholeStepTo(goal: number): number {
+    const from = Math.round(this.at);
+    const by = goal - from;
+    return by === 0
+      ? from
+      : this.clamp(from + Math.sign(by) * Math.max(1, Math.round(Math.abs(by))));
   }
 
   private clamp(position: number): number {

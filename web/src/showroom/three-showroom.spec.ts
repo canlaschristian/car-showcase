@@ -9,6 +9,7 @@ import {
   MeshBasicMaterial,
   MeshPhysicalMaterial,
   MeshStandardMaterial,
+  Object3D,
   PerspectiveCamera,
   PlaneGeometry,
   Quaternion,
@@ -156,6 +157,14 @@ class CountingPainter implements Painter {
     const made = { width, height, shapes, texture: new Texture(), freed: false };
     this.pictures.push(made);
     return { texture: made.texture, dispose: () => (made.freed = true) };
+  }
+
+  /** Every model that was made ready to be drawn, with the scene and the camera it was made ready for. */
+  readonly prepared: { model: Object3D; scene: Scene; camera: Camera }[] = [];
+
+  prepare(model: Object3D, scene: Scene, camera: Camera): Promise<void> {
+    this.prepared.push({ model, scene, camera });
+    return Promise.resolve();
   }
 
   memory(): { geometries: number; textures: number } {
@@ -1083,6 +1092,73 @@ describe('ThreeShowroom', () => {
         expect(floorUniforms().uniforms['lampShadows'].value).toBe(painter.pictures[2].texture);
       });
 
+      it('casts those of a detailed model that comes on the way once the camera stands, and lights its bay then', async () => {
+        // As on the first visit of a quick visitor: the Porsche's detailed model comes while the camera flies there.
+        // The BMW's models came first, and the cars mirror the picture of its bay.
+        const bmw: BayCar = {
+          ...porsche,
+          anchor: 'Bay_02',
+          slug: 'bmw-m3-1986',
+          assetFolder: 'bmw/v1',
+          wallText: 'M3',
+        };
+        const side: CarView = {
+          code: 'side',
+          azimuthDeg: 0,
+          elevationDeg: 4,
+          distanceM: 7,
+          targetHeightM: 1.1,
+          fovDeg: 42,
+        };
+        let comes!: () => void;
+        const late = new Promise<void>((resolve) => (comes = resolve));
+        // A light model of half the size lays a smaller shadow than the detailed one.
+        const small = madeUpCar();
+        small.scale.setScalar(0.5);
+        fetchCar = (url) =>
+          url === HERO
+            ? late.then(() => madeUpCar())
+            : Promise.resolve(url === FAR ? small : madeUpCar());
+        const shadowWidth = () =>
+          round([new Box3().setFromObject(shadowsAt('Bay_01')[0]).getSize(new Vector3()).x])[0];
+        const loading = engine.load([porsche, bmw]);
+        await settle();
+        engine.goTo({ at: 'hall', position: 1 });
+        untilItRests();
+        const made = () => ({
+          pictures: painter.pictures.length,
+          lights: painter.lights.length,
+          shadow: shadowWidth(),
+        });
+        const before = made();
+
+        engine.goTo({ at: 'car', slug: porsche.slug, view: side });
+        for (let frame = 0; frame < 10; frame++) {
+          clock.tick(16);
+        }
+        comes();
+        await loading;
+        const onTheWay = [{ ...made(), arrived: window.__showroom!.arrived }];
+        // It is shown at once, while the camera still moves: then nobody notices (section 2.4 of PLAN.md).
+        expect(modelsAt('Bay_01')).toEqual(['stand-in/v1/hero.glb']);
+        while (!window.__showroom!.arrived && clock.waiting > 0) {
+          clock.tick(16);
+          onTheWay.push({ ...made(), arrived: window.__showroom!.arrived });
+        }
+        untilItRests();
+
+        // Each takes longer than a frame, and a fast screen would show a picture of the move twice: they come after
+        // the picture where the camera lands.
+        expect(onTheWay.at(-1)!.arrived).toBe(true);
+        for (const { arrived, ...counts } of onTheWay) {
+          expect(counts, `arrived: ${arrived}`).toEqual(before);
+        }
+        expect(painter.pictures.length).toBe(before.pictures + 1);
+        expect([before.shadow, shadowWidth()]).toEqual([2.115, 3.13]);
+        const aboveBay01 = painter.lights.filter(({ from }) => from[0] === 3.5 && from[2] === -18);
+        expect(painter.view!.litBy).toBe(aboveBay01.at(-1)!.texture);
+      });
+
       it('casts none in a bay without such lamps', async () => {
         fetchHall = () => Promise.resolve(madeUpHall());
 
@@ -1141,6 +1217,31 @@ describe('ThreeShowroom', () => {
           'stand-in/v1/hero.glb',
         ]);
         expect(window.__showroom?.models).toEqual(['hall/v3/hall.glb', 'stand-in/v1/hero.glb']);
+      });
+
+      it('gets the detailed model ready to be drawn before it shows it, and shows the light one until then', async () => {
+        let ready!: () => void;
+        const getting: { model: Object3D; scene: Scene; camera: Camera }[] = [];
+        painter.prepare = (model, scene, camera) => {
+          getting.push({ model, scene, camera });
+          return new Promise((resolve) => (ready = resolve));
+        };
+        const loading = engine.load([porsche]);
+        await settle();
+        clock.tick();
+
+        // Its shaders are compiled and its pictures sent to the graphics card meanwhile.
+        expect(modelsAt('Bay_01')).toEqual(['stand-in/v1/far.glb']);
+        expect(getting).toHaveLength(1);
+        ready();
+        await loading;
+        clock.tick();
+
+        expect(modelsAt('Bay_01')).toEqual(['stand-in/v1/hero.glb']);
+        expect(getting[0].model.name).toBe('stand-in/v1/hero.glb');
+        // As it is drawn: in the scene of the hall, through the camera of the visitor.
+        expect(getting[0].scene).toBe(painter.scene);
+        expect(getting[0].camera).toBe(painter.camera);
       });
 
       it('keeps the light model when the detailed one does not come, and says which file did not', async () => {
@@ -1562,6 +1663,31 @@ describe('ThreeShowroom', () => {
         // The car and the steel mirror the new name: the picture of the hall, then the one of the bay.
         expect(painter.lights.length - before).toBe(2);
         expect(painter.view?.litBy).toBe(painter.lights.at(-1)?.texture);
+      });
+
+      it('lists the walls by their bay, whichever name is drawn first', async () => {
+        const waiting = new Map<string, (pattern: WallPattern) => void>();
+        drawWall = (text) => new Promise((resolve) => waiting.set(text, resolve));
+        const pattern = () => ({
+          texture: new Texture(),
+          nameShare: 0.6,
+          typeface: 'Mona Sans Wide',
+        });
+        const second: BayCar = {
+          ...porsche,
+          anchor: 'Bay_02',
+          slug: 'bmw-m3-1986',
+          wallText: 'M3',
+        };
+
+        const loading = engine.load([porsche, second]);
+        await settle();
+        waiting.get('M3')!(pattern());
+        await settle();
+        waiting.get('911 TURBO')!(pattern());
+        await loading;
+
+        expect(walls().map(({ bay }) => bay)).toEqual(['Bay_01', 'Bay_02']);
       });
 
       it('shows only the last name, when the page asks for another while the first is drawn', async () => {
@@ -2255,6 +2381,75 @@ describe('ThreeShowroom', () => {
       expect(painter.view?.from).toEqual([0, 1.9, -6]);
     });
 
+    describe('when the panel comes after the move began, as on a phone, and the visitor goes on', () => {
+      // The page measures its panel once it has drawn it, a frame after it asked for the place. The engine then
+      // widens the lens of the move on the way, so that the car fits what the panel leaves free.
+      const card = { right: 0, bottom: 300 };
+      /** The lens of every picture, unrounded. */
+      let lenses: number[];
+      const run = (count: number) => {
+        for (let frame = 0; frame < count && clock.waiting > 0; frame++) {
+          clock.tick(16);
+          const half = 1 / painter.camera!.projectionMatrix.elements[5];
+          lenses.push(MathUtils.radToDeg(2 * Math.atan(half)));
+        }
+      };
+      /**
+       * No picture moves the lens much farther than the pictures before and after it do, as a jump would. The last
+       * half pixel of the panel's glide comes at once, which moves the lens by less than a tenth of a degree.
+       */
+      const expectNoJump = () => {
+        const steps = lenses.slice(1).map((lens, k) => Math.abs(lens - lenses[k]));
+        for (let k = 1; k < steps.length - 1; k++) {
+          const around = Math.max(steps[k - 1], steps[k + 1]);
+          expect(steps[k], `step ${k} of ${steps.length}`).toBeLessThanOrEqual(1.5 * around + 0.1);
+        }
+      };
+
+      beforeEach(() => {
+        canvasIs(390, 664);
+        lenses = [];
+      });
+
+      for (const [name, next] of [
+        ['the next car', atBmw(threeQuarter)],
+        ['the hall', { at: 'hall', position: 1 }],
+      ] as const) {
+        it(`keeps the lens on its way when the visitor goes on to ${name}`, () => {
+          engine.goTo({ at: 'hall', position: 1 });
+          untilItRests();
+          engine.goTo(atPorsche(threeQuarter));
+          clock.tick(16);
+          engine.setCoveredArea(card);
+          run(30);
+
+          engine.goTo(next);
+          run(200);
+
+          expectNoJump();
+        });
+      }
+
+      it('keeps the lens on its way when the visitor chooses another view while the configurator comes', () => {
+        engine.goTo(atPorsche(threeQuarter));
+        engine.setCoveredArea(card);
+        untilItRests();
+        engine.goTo(configuring(front));
+        clock.tick(16);
+        // The bar of the configurator takes less room than the card of the car.
+        engine.setCoveredArea({ right: 0, bottom: 120 });
+        run(15);
+
+        engine.goTo(configuring(rear));
+        run(200);
+
+        expectNoJump();
+        // Both moves widen the lens there: it goes on widening, and does not turn back for a moment.
+        expect(lenses[14] - lenses[13]).toBeGreaterThan(0);
+        expect(lenses[15] - lenses[14]).toBeGreaterThan(0);
+      });
+    });
+
     it('cuts with a short fade when the page asks for a cut, and flies nowhere', () => {
       engine.goTo(atPorsche());
       untilItRests();
@@ -2755,6 +2950,72 @@ describe('ThreeShowroom', () => {
 
       expect(window.__showroom?.place).toEqual({ at: 'entrance' });
       expect(clock.waiting).toBe(0);
+    });
+
+    describe('for a visitor who asked for less motion', () => {
+      /** Where the camera stood in each frame until it rested, and how bright the picture was. */
+      const shown = () => {
+        const frames: { from: string; exposure: number }[] = [];
+        for (let frame = 0; frame < 2000 && clock.waiting > 0; frame++) {
+          clock.tick();
+          frames.push({ from: painter.view!.from.join(' '), exposure: painter.exposure! });
+        }
+        return frames;
+      };
+
+      beforeEach(() => engine.setMoveStyle('cut'));
+
+      it('goes to the first car behind a short fade after an arrow key, and is never between the two', () => {
+        listen('hallPosition', String);
+
+        press('ArrowUp');
+        const frames = shown();
+
+        expect(new Set(frames.map(({ from }) => from)).size).toBe(2);
+        const cut = frames.findIndex(({ from }) => from === '0 1.9 -6');
+        // In the hall the camera opens up 2 stops.
+        expect(frames[cut - 1].exposure).toBeLessThan(0.1 * 2);
+        expect(frames.at(-1)?.exposure).toBe(2);
+        expect(heard).toEqual(['hallPosition 1']);
+        expect(window.__showroom?.place).toEqual({ at: 'hall', position: 1 });
+      });
+
+      it('goes on once the wheel stops, at least to the next car, behind the same fade', () => {
+        listen('hallPosition', String);
+
+        wheel(100);
+        const frames = shown();
+
+        expect(new Set(frames.map(({ from }) => from)).size).toBe(2);
+        expect(frames.at(-1)).toEqual({ from: '0 1.9 -6', exposure: 2 });
+        expect(heard).toEqual(['hallPosition 1']);
+      });
+
+      it('goes on to where the visitor headed last, when the arrow keys come quicker than the fade', () => {
+        press('ArrowUp');
+        clock.tick();
+        clock.tick(50);
+        press('ArrowUp');
+        const frames = shown();
+
+        expect(new Set(frames.map(({ from }) => from)).size).toBe(2);
+        expect(window.__showroom?.hallPosition).toBe(2);
+      });
+
+      it('keeps a scroll that comes while the picture fades down, and goes on from the first car', () => {
+        press('ArrowUp');
+        clock.tick();
+        clock.tick(50);
+        wheel(100);
+        const frames = shown();
+
+        expect([...new Set(frames.map(({ from }) => from))]).toEqual([
+          '0 1.9 0',
+          '0 1.9 -6',
+          '0 1.9 -16',
+        ]);
+        expect(window.__showroom?.place).toEqual({ at: 'hall', position: 2 });
+      });
     });
 
     it('is not possible away from the hall', () => {
