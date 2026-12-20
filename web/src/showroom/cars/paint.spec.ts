@@ -28,19 +28,28 @@ describe('usePaint', () => {
     expect(paint.clearcoatRoughness).toBe(0.03);
   });
 
-  it('keeps the colour, the roughness and the metal of the file, until an option sets them', () => {
+  it('keeps the colour and the roughness of the file, until an option sets them', () => {
     const car = madeUpCar();
     const old = (car.getObjectByName('Body') as Part).material;
     old.color.set('#B5121B');
     old.roughness = 0.35;
-    old.metalness = 0.2;
 
     usePaint(car);
 
     const paint = (car.getObjectByName('Body') as Part).material;
     expect(paint.color.getHexString()).toBe('b5121b');
     expect(paint.color).not.toBe(old.color);
-    expect([paint.roughness, paint.metalness]).toEqual([0.35, 0.2]);
+    expect(paint.roughness).toBe(0.35);
+  });
+
+  it('starts as solid paint without metal, as the default finish has it, whatever the file says', () => {
+    const car = madeUpCar();
+    // A glTF file that gives a material no metal value means all metal: a white car would look like chrome.
+    (car.getObjectByName('Body') as Part).material.metalness = 1;
+
+    usePaint(car);
+
+    expect((car.getObjectByName('Body') as Part).material.metalness).toBe(0);
   });
 
   it('keeps the pictures of the file: the bumps of the surface and the shade in its creases', () => {
