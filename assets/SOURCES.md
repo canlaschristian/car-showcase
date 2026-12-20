@@ -84,6 +84,20 @@ It stands in the Porsche's bay until the Porsche's own model is ready in milesto
 - **NoAI mark:** does not apply, because the model is not on Sketchfab
 - **Changes:** `rename-stand-in.mjs` gives the parts the names of this project and removes the three pictures with logos (the glow picture of `Rim1`, and the colour and the bump picture of the tyre sides), the number plate and the wipers. `build-car.mjs` then makes `web/public/models/stand-in/v1/` with fewer triangles and smaller pictures
 
+## Typeface: Mona Sans
+
+The names on the light walls, in its widest cut, from milestone 5 on. `web/src/styles.css` offers that cut as the family `Mona Sans Wide`, because Safari cannot ask a canvas for wide type ([milestone 5 of the plan](../PLAN.md#milestone-5-the-first-real-car-in-its-bay)).
+
+- **Page, authors:** [Mona Sans](https://github.com/github/mona-sans), "Copyright 2022 The Mona Sans Project Authors". The web files come from [Fontsource](https://fontsource.org/fonts/mona-sans), which makes them from the files in [Google Fonts](https://github.com/google/fonts)
+- **Licence:** [SIL Open Font License 1.1](https://openfontlicense.org), with the Reserved Font Name "Mona". The package keeps the licence in its `LICENSE`. It asks for no credit on the site, so the font is not on the Credits page
+- **Downloaded:** 20 December 2026, with npm: the package `@fontsource-variable/mona-sans` 5.3.1, pinned in `web/package-lock.json` with its checksum
+- **Files:** the variable font with its widths and weights, one file for each group of letters. A browser loads only the files whose letters a name uses, so a Latin name loads only the first:
+  - `mona-sans-latin-wdth-normal.woff2`, 98,124 bytes, SHA-256 `5ea3740633e5ac7af56c13d7e8ec32bcae12e7723e53d34284469a8947ccb2f3`
+  - `mona-sans-latin-ext-wdth-normal.woff2`, 32,800 bytes, SHA-256 `5658cdeea602a52f3e70a1a940fd7a7f05154651361e683f941afee32377425b`
+  - `mona-sans-vietnamese-wdth-normal.woff2`, 13,812 bytes, SHA-256 `071ace1eaecee67939c3d7071aff711787309c13f85af76fbc1a212789b3f2bb`
+- **Watch out:** a changed version of the files may not carry the name "Mona". These are unchanged: `Mona Sans Wide` is only the name under which the styles offer them
+- **Changes:** none. The build copies the files as they are
+
 ## Surface pictures of the hall
 
 Photos of real surfaces from [Poly Haven](https://polyhaven.com/license), for the factory halls of milestone 4 ([the brief](../docs/hall-brief.md)). Poly Haven publishes them under [CC0](https://creativecommons.org/publicdomain/zero/1.0/): anyone may use them for anything, without credit. This list names the authors anyway.

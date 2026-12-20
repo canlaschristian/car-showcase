@@ -37,6 +37,8 @@ Made by `assets/pipeline/build-car.mjs`. The budgets are those of section 3.6.
 | 2026-12-20 | `hall/v2/hall.glb` and `hall/v2/light.webp` | 0.58 + 0.12 = 0.70 MB | 13,971 as drawn | 27 once the 44 lamps are one mesh (70 in the file) | 0.8 MB, 20,000, 30 |
 | 2026-12-20 | `hall/v3/hall.glb`, `light.webp` and `walls.webp` | 0.58 + 0.12 + 0.05 = 0.76 MB | 13,971 as drawn | 27 once the 44 lamps are one mesh (70 in the file) | 0.8 MB, 20,000, 30 |
 
+Since milestone 5 the hall also loads one file of the typeface, for the names on the light walls: `mona-sans-latin-wdth-normal.woff2`, 98,124 bytes (0.10 MB) of the first view's 4.5 MB. Measured on 2026-12-20 in Chromium: the list of cars loads no font, and the hall loads only this file for a name in Latin letters. A frame costs the same as before, because the wall's picture keeps its size and is drawn once.
+
 ## Frames
 
 | Date | Commit | Device | Screen | Level | Place | Frame, middle and slowest | Graphics | Draw calls | Triangles |

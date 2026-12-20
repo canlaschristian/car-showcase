@@ -47,8 +47,14 @@ test.describe('the hall', () => {
 
     const [wall] = (await hallAtRest(page, ['hall/v3/hall.glb', 'stand-in/v1/lite.glb'])).walls;
 
-    // Signal red, the paint that the car comes in, gives its wall this colour.
-    expect(wall).toMatchObject({ bay: 'Bay_01', text: '911 TURBO', open: 1, color: '#d8232d' });
+    // Signal red, the paint that the car comes in, gives its wall this colour. The name is in the wide Mona Sans.
+    expect(wall).toMatchObject({
+      bay: 'Bay_01',
+      text: '911 TURBO',
+      open: 1,
+      color: '#d8232d',
+      typeface: 'Mona Sans Wide',
+    });
     expect(wall.nameShare).toBeGreaterThan(0.3);
     expect(wall.nameShare).toBeLessThanOrEqual(0.8);
   });
