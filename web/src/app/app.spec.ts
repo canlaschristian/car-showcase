@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { Title } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { App } from './app';
@@ -59,7 +60,7 @@ describe('App', () => {
       licenceUrl: 'https://creativecommons.org/licenses/by/4.0/',
       changesMade: 'Parts renamed, logos removed.',
     };
-    // The model of a car is credited on the car's page and on the Credits page of milestone 5.
+    // The model of a car is credited with the car, and on the Credits page.
     const porsche: CreditDto = {
       ...standIn,
       carSlug: 'porsche-911-turbo-1975',
@@ -78,6 +79,20 @@ describe('App', () => {
       'https://creativecommons.org/licenses/by/4.0/',
     ]);
     expect(document.body.textContent).not.toContain('Lionsharp');
+  });
+
+  it('leads from every page to the Credits page, which has an address of its own', async () => {
+    const page = await open('/');
+    const link = [...page.querySelectorAll('footer a')].find(
+      ({ textContent }) => textContent.trim() === 'Credits',
+    ) as HTMLAnchorElement | undefined;
+    expect(link?.getAttribute('href')).toBe('/credits');
+
+    link?.click();
+    await settled();
+
+    expect(page.querySelector('h1')?.textContent).toBe('Credits');
+    expect(TestBed.inject(Title).getTitle()).toBe('Credits · Longhall');
   });
 
   it('says when the cars did not load, and tries again on a click', async () => {

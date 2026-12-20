@@ -30,6 +30,11 @@ export class CatalogueStore {
     return bays.map((bay) => ({ ...bay, car: this.latest().get(bay.car.slug)?.card ?? bay.car }));
   });
 
+  /** Every model of the showroom: who made it, where it comes from, its licence and what was changed. */
+  readonly credits = computed<readonly CreditDto[]>(() =>
+    this.file.hasValue() ? this.file.value().credits : [],
+  );
+
   /**
    * Credits of models that stand for no car of their own, such as the car that stands in for one. Every page
    * shows them. The model of a car is credited with the car.

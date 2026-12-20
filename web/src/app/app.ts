@@ -1,5 +1,5 @@
 import { Component, inject } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { RouterLink, RouterOutlet } from '@angular/router';
 import { PerfPanel } from './core/perf-panel';
 import { ShowroomCanvas } from './core/showroom-canvas';
 import { CatalogueStore } from './data/catalogue-store';
@@ -9,7 +9,7 @@ import { SceneStore } from './data/scene-store';
 /** The frame around every page. */
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, ShowroomCanvas, PerfPanel],
+  imports: [RouterLink, RouterOutlet, ShowroomCanvas, PerfPanel],
   host: { '[class.over-hall]': 'scene.destination() !== null' },
   template: `
     <app-showroom-canvas />
@@ -37,7 +37,7 @@ import { SceneStore } from './data/scene-store';
           {{ credit.changesMade }}
         </p>
       }
-      <p>Commit {{ commit }}</p>
+      <p><a routerLink="/credits">Credits</a> · Commit {{ commit }}</p>
     </footer>
     @if (scene.measuring() && scene.destination()) {
       <app-perf-panel />
