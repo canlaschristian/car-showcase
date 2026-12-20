@@ -222,20 +222,23 @@ web/                        Angular workspace
   public/catalogue/         catalogue file, made by the script in tools/, not in git
   public/stills/            one picture per car for devices without 3D
   tools/make-catalogue.mjs  saves the API's answers as the catalogue file
+  tools/check-live.mjs      waits until the page and the API of a commit are online
   worker/index.ts           Cloudflare Worker
 api/
   src/Showroom.Api/         Catalogue/ Builds/ Credits/ Pricing/ Data/ Reference/ Security/ Status/
   tests/Showroom.UnitTests/
   tests/Showroom.IntegrationTests/
 assets/
-  blender/                  hall.py, export.py
-  pipeline/                 rename-stand-in.mjs, car-steps.mjs, build-car.mjs, check-models.mjs, budgets.json
+  blender/                  hall.json, hall.py, bake.py, export.py, render_views.py, test_hall.py,
+                            prepare_car.py, cars/<slug>.json (what prepare_car.py does to each car)
+  pipeline/                 rename-stand-in.mjs, car-steps.mjs, build-car.mjs, build-hall.mjs, check-models.mjs,
+                            budgets.json
   source/                   downloads and .blend files: ignored by git, back them up yourself
   SOURCES.md                where each model came from
 shared/openapi.json         description of the API, written by the build. The web client is made from it
 shared/price-cases.json     price examples used by the API tests and the web tests
 e2e/                        Playwright tests
-docs/                       adr/, performance.md, runbook.md
+docs/                       adr/, hall-brief.md, performance.md, runbook.md
 .github/workflows/          ci.yml, deploy.yml
 ```
 
@@ -892,7 +895,7 @@ export async function buildLevel(doc, level, encoder) {
 }
 ```
 
-`build-car.mjs` around it reads `assets/source/<slug>/export.glb`, calls `buildLevel` once per level with `sharp` as the encoder, and writes `web/public/models/<slug>/<version>/hero.glb`, `lite.glb` and `far.glb`. It makes the other files too. With `hall v1` it runs only `meshopt()` at level `medium`, because pruning would delete the named points, and writes `hall/v1/hall.glb`. With `rims/mesh v1` or `rims/turbo v1` it calls `buildLevel` once, with `{ triangles: 11_000, error: 0.002, texture: 512 }`, and writes `rim.glb`. `prune()` also drops texture coordinates that no texture uses, so give it `keepAttributes: true` if you ever add liveries. For KTX2 later, the step needs [KTX-Software](https://github.com/KhronosGroup/KTX-Software/releases) 4.4 or newer and a decoder in the app.
+`build-car.mjs` around it reads `assets/source/<slug>/export.glb`, calls `buildLevel` once per level with `sharp` as the encoder, and writes `web/public/models/<slug>/<version>/hero.glb`, `lite.glb` and `far.glb`. It makes the other files too. With `hall <version>` it only compresses, because pruning would delete the named points: the seven steel frames become one shape that the graphics card draws seven times (`EXT_mesh_gpu_instancing`), the photos become WebP of at most 1024 pixels, and `meshopt()` at level `medium` keeps 14 bits for the coordinates in pictures and 16 for colours. It writes `hall/<version>/hall.glb` and, as WebP, the picture of light that `bake.py` left as `light.png` beside the export. `build-hall.mjs` runs `hall.py`, `bake.py`, `export.py` and this step in one go. With `rims/mesh v1` or `rims/turbo v1` it calls `buildLevel` once, with `{ triangles: 11_000, error: 0.002, texture: 512 }`, and writes `rim.glb`. `prune()` also drops texture coordinates that no texture uses, so give it `keepAttributes: true` if you ever add liveries. For KTX2 later, the step needs [KTX-Software](https://github.com/KhronosGroup/KTX-Software/releases) 4.4 or newer and a decoder in the app.
 
 ### 3.6 Performance budget
 
