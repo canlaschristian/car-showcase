@@ -1,7 +1,7 @@
 # Longhall: a 3D car showroom in the browser
 
 Project plan and step-by-step build plan, written 17 December 2026.
-**Status:** [milestone 1](#milestone-1-a-page-an-api-and-a-database-online), [milestone 2](#milestone-2-the-catalogue), [milestone 3](#milestone-3-the-hall) and [milestone 4](#milestone-4-a-hall-of-your-own) are built and online. Next: [milestone 5](#milestone-5-the-first-real-car-in-its-bay).
+**Status:** [milestone 1](#milestone-1-a-page-an-api-and-a-database-online), [milestone 2](#milestone-2-the-catalogue), [milestone 3](#milestone-3-the-hall), [milestone 4](#milestone-4-a-hall-of-your-own) and [milestone 5](#milestone-5-the-first-real-car-in-its-bay) are built and online. Next: [milestone 6](#milestone-6-camera-and-navigation).
 
 Longhall (a working name: check that it is free before you buy a domain) is a dark hall you travel through in the browser. Five real cars stand in their own bays, each in front of a glowing wall with its name in huge letters. You stop at one, change its paint, wheels and lights, watch the price follow, and share the result with a link. Cars, options and prices come from an ASP.NET Core API with SQL Server.
 
@@ -842,12 +842,14 @@ node assets/pipeline/check-models.mjs
 
 ```js
 // assets/pipeline/car-steps.mjs
-import { clearNodeParent, clearNodeTransform, dedup, join, meshopt, prune, simplify, textureCompress, weld } from '@gltf-transform/functions';
+import { Primitive } from '@gltf-transform/core';
+import { clearNodeParent, clearNodeTransform, compactPrimitive, dedup, join, meshopt, prune, simplify, simplifyPrimitive, textureCompress, weld } from '@gltf-transform/functions';
 import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 
+// "normals": at 1, normals that turn by 1 over a distance count as much as a surface that moves by that distance.
 export const LEVELS = {
-  hero: { triangles: 150_000, error: 0.0005, texture: 1024 },
-  lite: { triangles: 80_000, error: 0.002, texture: 512 },
+  hero: { triangles: 150_000, error: 0.0005, texture: 1024, normals: 1 },
+  lite: { triangles: 80_000, error: 0.002, texture: 512, normals: 1 },
   far: { triangles: 30_000, error: 0.006, texture: 128, outsideOnly: true },
 };
 const UNUSED = ['KHR_materials_variants', 'KHR_materials_transmission', 'KHR_materials_iridescence'];
@@ -884,13 +886,48 @@ const groupByPart = ({ outsideOnly }) => (doc) => {
   for (const [n, part] of partOf) if (part && part !== n) n.setName('');
 };
 
+/**
+ * Where paint folds into a gap, its normals turn within a few millimetres. By position alone, the simplifier stretched
+ * the triangles along such a fold far into the lid, and the turn of the light with them: dark streaks on the Porsche.
+ * So this weighs the normals too. The wheels keep the old way: weighed, their rims and tyres kept 12,400 more
+ * triangles in "lite", over its budget, although their small shapes showed no streaks.
+ */
+const simplifyKeepingTheLight = (ratio, { error, normals: weight }) => (doc) => {
+  for (const mesh of doc.getRoot().listMeshes()) {
+    const onWheel = mesh.listParents().some((p) => p.propertyType === 'Node' && ownPart(p)?.getName().startsWith('Wheel_'));
+    for (const piece of mesh.listPrimitives()) {
+      if (onWheel || !weighable(piece)) simplifyPrimitive(piece, { simplifier: MeshoptSimplifier, ratio, error });
+      else simplifyWithNormals(piece, ratio, error, weight);
+      if (piece.getIndices().getCount() === 0) piece.dispose();
+    }
+    if (mesh.listPrimitives().length === 0) mesh.dispose();
+  }
+};
+/** Triangles with positions and normals as plain numbers, as Blender exports them. */
+const weighable = (piece) => piece.getMode() === Primitive.Mode.TRIANGLES && ['POSITION', 'NORMAL'].every((name) =>
+  piece.getAttribute(name)?.getArray() instanceof Float32Array && !piece.getAttribute(name).getNormalized());
+
+/** simplifyPrimitive() of glTF-Transform 4.5.1, with meshoptimizer's simplifyWithAttributes in place of simplify. */
+function simplifyWithNormals(piece, ratio, error, weight) {
+  if (piece.getIndices().getCount() < piece.getAttribute('POSITION').getCount() / 2) compactPrimitive(piece);
+  const indices = piece.getIndices();
+  const before = Uint32Array.from(indices.getArray());
+  const [after] = MeshoptSimplifier.simplifyWithAttributes(before, piece.getAttribute('POSITION').getArray(), 3,
+    piece.getAttribute('NORMAL').getArray(), 3, [weight, weight, weight], null, Math.floor((ratio * before.length) / 3) * 3, error);
+  piece.setIndices(indices.clone().setArray(after));
+  if (indices.listParents().length === 1) indices.dispose();
+  compactPrimitive(piece);
+  if (piece.getAttribute('POSITION').getCount() <= 65_534) piece.getIndices().setArray(new Uint16Array(piece.getIndices().getArray()));
+}
+
 export async function buildLevel(doc, level, encoder) {
   await MeshoptEncoder.ready; await MeshoptSimplifier.ready;
   // Without keepUniqueNames, materials with the same values become one, and the other names disappear.
   await doc.transform(strip(level), dedup({ keepUniqueNames: true }), groupByPart(level), prune({ keepLeaves: false }),
     join({ keepMeshes: false, keepNamed: false }), weld());
   const ratio = Math.min(1, level.triangles / countTriangles(doc));
-  if (ratio < 1) await doc.transform(simplify({ simplifier: MeshoptSimplifier, ratio, error: level.error }));
+  if (ratio < 1) await doc.transform(level.normals ? simplifyKeepingTheLight(ratio, level)
+    : simplify({ simplifier: MeshoptSimplifier, ratio, error: level.error }));
   return doc.transform(prune(), textureCompress({ encoder, targetFormat: 'webp', resize: [level.texture, level.texture], quality: 80 }),
     meshopt({ encoder: MeshoptEncoder, level: level.outsideOnly ? 'high' : 'medium' })); // 'high' keeps only 8-bit normals, which bends reflections
 }
@@ -1163,17 +1200,17 @@ Milestone 3 built a hall after the video, and its tag `m3` keeps it. This milest
 
 **Tasks**
 
-- [ ] **You:** prepare the Porsche in Blender with Claude's scripts ([section 3.4](#34-from-download-to-website)) and complete its entry in `SOURCES.md`.
-- [ ] Write `check-models.mjs` and `budgets.json`. Then point the Porsche's `AssetFolder` at its own folder.
-- [ ] Write the car loader and `PartIndex`, which finds materials and objects by name. Show `far` first and swap in `hero` as soon as it is ready.
-- [ ] Replace `Body_Paint` at load with the app's own paint material (`MeshPhysicalMaterial` with clearcoat). Write the colour handler now, with the four paints as buttons in the `?perf` panel.
-- [ ] Add the light wall to the car's light picture, which milestone 4 made from the hall and the bay's two spotlights, and rebuild it when the wall colour changes.
-- [ ] Build the light wall. Load the font before drawing the name, or the first wall shows a substitute. Declare the wide version of the font as a family of its own (`@font-face` with `font-stretch: 125%`) and draw with that name, because Safari has [not released](https://developer.mozilla.org/en-US/docs/Web/API/CanvasRenderingContext2D/fontStretch) the canvas setting for wide text.
-- [ ] Let the light walls fade up and down, and light them up in the hall. Nothing fades them down before milestone 6, so add a button for both to the `?perf` panel.
-- [ ] Bake the light that the five light walls throw on the floor, the brick and the boards into a layer of its own, as `hall/v3`, and let each wall colour and fade its part of that layer. The lamps for it, `Wall_Light`, are already in the Blender file. The steel is not baked, so the columns show a wall's colour as a reflection ([the brief, round 3](docs/hall-brief.md#round-3-a-real-frame-and-real-light)).
-- [ ] Near the detailed car, work out the light of its two spotlights and its hanging lamp on the floor in the browser, so that the car casts their shadows there. All other light stays baked.
-- [ ] Let steel, shades and glass mirror the hall from `Probe_Hall` and the street from `Probe_Outside`, each fitted to its box, and let glass mirror more where it is seen at a glancing angle, as real glass does.
-- [ ] Add the accent light on the floor and the Credits page. The contact shadow came with milestone 4, and the footer text from [section 1.5](#15-using-real-cars) is on the page since milestone 2.
+- [x] **You:** prepare the Porsche in Blender with Claude's scripts ([section 3.4](#34-from-download-to-website)) and complete its entry in `SOURCES.md`.
+- [x] Write `check-models.mjs` and `budgets.json`. Then point the Porsche's `AssetFolder` at its own folder.
+- [x] Write the car loader and `PartIndex`, which finds materials and objects by name. Show `far` first and swap in `hero` as soon as it is ready.
+- [x] Replace `Body_Paint` at load with the app's own paint material (`MeshPhysicalMaterial` with clearcoat). Write the colour handler now, with the four paints as buttons in the `?perf` panel.
+- [x] Add the light wall to the car's light picture, which milestone 4 made from the hall and the bay's two spotlights, and rebuild it when the wall colour changes.
+- [x] Build the light wall. Load the font before drawing the name, or the first wall shows a substitute. Declare the wide version of the font as a family of its own (`@font-face` with `font-stretch: 125%`) and draw with that name, because Safari has [not released](https://developer.mozilla.org/en-US/docs/Web/API/CanvasRenderingContext2D/fontStretch) the canvas setting for wide text.
+- [x] Let the light walls fade up and down, and light them up in the hall. Nothing fades them down before milestone 6, so add a button for both to the `?perf` panel.
+- [x] Bake the light that the five light walls throw on the floor, the brick and the boards into a layer of its own, as `hall/v3`, and let each wall colour and fade its part of that layer. The lamps for it, `Wall_Light`, are already in the Blender file. The steel is not baked, so the columns show a wall's colour as a reflection ([the brief, round 3](docs/hall-brief.md#round-3-a-real-frame-and-real-light)).
+- [x] Near the detailed car, work out the light of its two spotlights and its hanging lamp on the floor in the browser, so that the car casts their shadows there. All other light stays baked.
+- [x] Let steel, shades and glass mirror the hall from `Probe_Hall` and the street from `Probe_Outside`, each fitted to its box, and let glass mirror more where it is seen at a glancing angle, as real glass does.
+- [x] Add the accent light on the floor and the Credits page. The contact shadow came with milestone 4, and the footer text from [section 1.5](#15-using-real-cars) is on the page since milestone 2.
 
 **Accepted when**
 
@@ -1310,6 +1347,7 @@ Milestone 3 built a hall after the video, and its tag `m3` keeps it. This milest
 
 - [ ] Build `/?bench`. **You:** run it on all three devices before anything is changed.
 - [ ] Add the Medium level, the starting choice, the step-down rule and the menu.
+- [ ] Before a phone starts on Low by itself, keep the black stone guards behind the Porsche's front wheels black in `lite.glb`, in a new version of its files: lite may move a surface by about 9 mm, more than a guard lies above the paint, so the red shows through in spots.
 - [ ] Compare WebP and KTX2 on the phone: memory, and stutter when a car loads. Keep the better one.
 - [ ] Build the phone layout: the panel becomes a sheet from below, dragging turns the car, and the page does not scroll along. The footer shrinks to one line with a link to the Credits page, because on an upright iPhone 14 it covers a third of the hall. Check upright and sideways.
 - [ ] Survive a lost graphics context, which phones do under memory pressure: restore at a lower level, or explain and offer a reload.
