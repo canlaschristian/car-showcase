@@ -1,12 +1,15 @@
 // What happens to a car between Blender's export and the website (section 3.5 of PLAN.md).
+import { Primitive } from '@gltf-transform/core';
 import {
   clearNodeParent,
   clearNodeTransform,
+  compactPrimitive,
   dedup,
   join,
   meshopt,
   prune,
   simplify,
+  simplifyPrimitive,
   textureCompress,
   weld,
 } from '@gltf-transform/functions';
@@ -16,10 +19,13 @@ import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
  * The three files of a car. "hero" is the car that the visitor stands at, "lite" the same on a phone,
  * "far" all other cars and the mirror image in the floor. "error" is how far the surface may move when
  * triangles are removed, as a share of the car's size. "texture" is the longest side of a picture in pixels.
+ * "normals" lets a turn of the normals count against removing a triangle as well, with meshoptimizer's weight:
+ * at 1, normals that turn by 1 over a distance count as much as a surface that moves by that distance. "far" is
+ * too small on the screen for that.
  */
 export const LEVELS = {
-  hero: { triangles: 150_000, error: 0.0005, texture: 1024 },
-  lite: { triangles: 80_000, error: 0.002, texture: 512 },
+  hero: { triangles: 150_000, error: 0.0005, texture: 1024, normals: 1 },
+  lite: { triangles: 80_000, error: 0.002, texture: 512, normals: 1 },
   far: { triangles: 30_000, error: 0.006, texture: 128, outsideOnly: true },
 };
 
@@ -106,6 +112,70 @@ const groupByPart =
   };
 
 /**
+ * Removes triangles as simplify() does, and weighs the normals too. Where paint folds into a gap, its normals turn
+ * within a few millimetres. By position alone, the simplifier stretched the triangles along such a fold far into
+ * the lid, and the turn of the light with them: dark streaks on the Porsche's front lid. The wheels keep the old
+ * way. With their normals weighed, the Porsche's rims and tyres kept 12,400 more triangles in "lite", over its
+ * budget, although their small shapes showed no streaks.
+ */
+const simplifyKeepingTheLight =
+  (ratio, { error, normals: weight }) =>
+  (doc) => {
+    for (const mesh of doc.getRoot().listMeshes()) {
+      const onWheel = mesh
+        .listParents()
+        .some(
+          (parent) =>
+            parent.propertyType === 'Node' && ownPart(parent)?.getName().startsWith('Wheel_'),
+        );
+      for (const piece of mesh.listPrimitives()) {
+        if (onWheel || !weighable(piece)) {
+          simplifyPrimitive(piece, { simplifier: MeshoptSimplifier, ratio, error });
+        } else {
+          simplifyWithNormals(piece, ratio, error, weight);
+        }
+        if (piece.getIndices().getCount() === 0) piece.dispose();
+      }
+      if (mesh.listPrimitives().length === 0) mesh.dispose();
+    }
+  };
+
+/** Triangles with positions and normals as plain numbers, as Blender exports them. */
+const weighable = (piece) =>
+  piece.getMode() === Primitive.Mode.TRIANGLES &&
+  ['POSITION', 'NORMAL'].every((name) => {
+    const values = piece.getAttribute(name);
+    return values?.getArray() instanceof Float32Array && !values.getNormalized();
+  });
+
+/** simplifyPrimitive() of glTF-Transform 4.5.1, with meshoptimizer's simplifyWithAttributes in place of simplify. */
+function simplifyWithNormals(piece, ratio, error, weight) {
+  // As glTF-Transform does: a piece that uses few of its points first loses the others.
+  if (piece.getIndices().getCount() < piece.getAttribute('POSITION').getCount() / 2) {
+    compactPrimitive(piece);
+  }
+  const indices = piece.getIndices();
+  const before = Uint32Array.from(indices.getArray());
+  const [after] = MeshoptSimplifier.simplifyWithAttributes(
+    before,
+    piece.getAttribute('POSITION').getArray(),
+    3,
+    piece.getAttribute('NORMAL').getArray(),
+    3,
+    [weight, weight, weight],
+    null,
+    Math.floor((ratio * before.length) / 3) * 3,
+    error,
+  );
+  piece.setIndices(indices.clone().setArray(after));
+  if (indices.listParents().length === 1) indices.dispose();
+  compactPrimitive(piece);
+  if (piece.getAttribute('POSITION').getCount() <= 65_534) {
+    piece.getIndices().setArray(new Uint16Array(piece.getIndices().getArray()));
+  }
+}
+
+/**
  * Turns Blender's export into one of the three files of a car.
  *
  * @param doc The export, read with glTF-Transform. It is changed.
@@ -126,7 +196,11 @@ export async function buildLevel(doc, level, encoder) {
   );
   const ratio = Math.min(1, level.triangles / countTriangles(doc));
   if (ratio < 1) {
-    await doc.transform(simplify({ simplifier: MeshoptSimplifier, ratio, error: level.error }));
+    await doc.transform(
+      level.normals
+        ? simplifyKeepingTheLight(ratio, level)
+        : simplify({ simplifier: MeshoptSimplifier, ratio, error: level.error }),
+    );
   }
   return doc.transform(
     prune(),

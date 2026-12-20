@@ -402,6 +402,118 @@ export const madeUpWallsLight = () =>
     .png()
     .toBuffer();
 
+/**
+ * A lid of paint, 1 m square in steps of 1 cm, whose front edge folds straight down into its gap for 2 cm, as the
+ * front lid of a car does. Lid and fold share the points along the edge, whose normals point halfway between up and
+ * forward, as in the Porsche's download. A wheel, a ball, stands beside it. 20,400 triangles of lid and 3,960 of wheel.
+ */
+export function madeUpLid() {
+  const doc = quietDocument();
+  const buffer = doc.createBuffer();
+  const steps = 100;
+  const rows = [
+    // Along the lid, then down the fold. Each row: where it lies (z, y) and the direction of its normals.
+    ...Array.from({ length: steps }, (_, row) => [row / steps, 0, [0, 1, 0]]),
+    [1, 0, [0, Math.SQRT1_2, Math.SQRT1_2]],
+    [1, -0.01, [0, 0, 1]],
+    [1, -0.02, [0, 0, 1]],
+  ];
+  const positions = [];
+  const normals = [];
+  for (const [z, y, normal] of rows) {
+    for (let column = 0; column <= steps; column++) {
+      positions.push(column / steps, y, z);
+      normals.push(...normal);
+    }
+  }
+  const indices = [];
+  for (let row = 0; row < rows.length - 1; row++) {
+    for (let column = 0; column < steps; column++) {
+      const a = row * (steps + 1) + column;
+      const b = a + steps + 1;
+      // Seen from outside, counter-clockwise: up on the lid, forward on the fold.
+      indices.push(a, b, a + 1, b, b + 1, a + 1);
+    }
+  }
+  const accessor = (type, array) =>
+    doc.createAccessor().setType(type).setArray(array).setBuffer(buffer);
+  const lid = doc.createMesh('Lid').addPrimitive(
+    doc
+      .createPrimitive()
+      .setAttribute('POSITION', accessor('VEC3', new Float32Array(positions)))
+      .setAttribute('NORMAL', accessor('VEC3', new Float32Array(normals)))
+      .setIndices(accessor('SCALAR', new Uint32Array(indices)))
+      .setMaterial(doc.createMaterial('Body_Paint')),
+  );
+  const wheel = paint(ball(doc, 'Rim', 0.3, 45, 45), doc.createMaterial('Rim_Metal'));
+  doc
+    .createScene()
+    .addChild(doc.createNode('Lid').setMesh(lid))
+    .addChild(
+      doc
+        .createNode('Wheel_FL')
+        .setTranslation([1.5, 0.3, 0.5])
+        .addChild(doc.createNode('Rim').setMesh(wheel)),
+    );
+  return doc;
+}
+
+/**
+ * The share of a material's area in triangles with a corner whose normal points more than so many degrees away from
+ * the triangle. Light follows the normals, so such a triangle shades darker or brighter than its shape: a streak.
+ */
+export function shareTurnedAway(doc, material, degrees) {
+  let all = 0;
+  let turned = 0;
+  for (const object of doc.getRoot().listNodes()) {
+    const matrix = object.getWorldMatrix();
+    const place = ([x, y, z]) =>
+      [0, 1, 2].map((k) => matrix[k] * x + matrix[4 + k] * y + matrix[8 + k] * z + matrix[12 + k]);
+    const turn = ([x, y, z]) =>
+      [0, 1, 2].map((k) => matrix[k] * x + matrix[4 + k] * y + matrix[8 + k] * z);
+    for (const piece of object.getMesh()?.listPrimitives() ?? []) {
+      if (piece.getMaterial()?.getName() !== material) continue;
+      const position = piece.getAttribute('POSITION');
+      const normal = piece.getAttribute('NORMAL');
+      const indices = piece.getIndices();
+      for (let i = 0; i < indices.getCount(); i += 3) {
+        const corners = [0, 1, 2].map((k) => indices.getScalar(i + k));
+        const [a, b, c] = corners.map((corner) => place(position.getElement(corner, [])));
+        const across = cross(minus(b, a), minus(c, a));
+        const area = Math.hypot(...across) / 2;
+        all += area;
+        const off = corners.map((corner) => angle(across, turn(normal.getElement(corner, []))));
+        if (Math.max(...off) > degrees) turned += area;
+      }
+    }
+  }
+  return turned / all;
+}
+
+const minus = (a, b) => a.map((value, k) => value - b[k]);
+const cross = ([a, b, c], [d, e, f]) => [b * f - c * e, c * d - a * f, a * e - b * d];
+const angle = (u, v) =>
+  (Math.acos(
+    Math.min(
+      1,
+      Math.max(
+        -1,
+        u.reduce((sum, value, k) => sum + value * v[k], 0) / (Math.hypot(...u) * Math.hypot(...v)),
+      ),
+    ),
+  ) *
+    180) /
+  Math.PI;
+
+/** The triangles of a material, wherever it is used. */
+export const trianglesOf = (doc, material) =>
+  doc
+    .getRoot()
+    .listMeshes()
+    .flatMap((mesh) => mesh.listPrimitives())
+    .filter((piece) => piece.getMaterial()?.getName() === material)
+    .reduce((sum, piece) => sum + piece.getIndices().getCount() / 3, 0);
+
 /** The steps report every removed part. A test wants to hear only of problems. */
 function quietDocument() {
   return new Document().setLogger(new Logger(Logger.Verbosity.WARN));

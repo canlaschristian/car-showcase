@@ -26,8 +26,8 @@ The hall in `web/public/models/hall/` is the one model that this project makes i
   6. Cover lettering: paints over PORSCHE on the reflector between the tail lights, BOSCH on the headlights and the tyre maker's lettering on the side walls, in the colour pictures and in the bumps. The covered pictures are new files beside the Blender file
   7. and 8. Check and Export: check the names the engine looks for, and write `export.glb`
 
-  `build-car.mjs` then makes `web/public/models/porsche-911-turbo-1975/v1/` with fewer triangles and smaller pictures: `hero.glb` 2.01 MB and 151,204 triangles, `lite.glb` 1.08 MB and 82,248, `far.glb` 0.33 MB and 31,055
-- **Watch out:** at the real wheelbase the body is 1.895 m wide and 1.262 m high, about 12 cm wider and 5 cm lower than the real car, which is 1.775 m wide and 1.311 to 1.320 m high ([Wikipedia](https://en.wikipedia.org/wiki/Porsche_930), [auto-data.net](https://www.auto-data.net/en/porsche-911-coupe-type-930-3.0-turbo-260hp-6649)). It keeps the author's proportions, because a narrower body would make the round headlights oval
+  `build-car.mjs` then makes `web/public/models/porsche-911-turbo-1975/v1/` with fewer triangles and smaller pictures: `hero.glb` 2.01 MB and 151,355 triangles, `lite.glb` 1.05 MB and 81,563, `far.glb` 0.33 MB and 31,055. For hero and lite it weighs the normals too when it removes triangles, so that the turn of the light stays in the folds of the paint and does not spread over the lids as dark streaks
+- **Watch out:** at the real wheelbase the body is 1.895 m wide and 1.262 m high, about 12 cm wider and 5 cm lower than the real car, which is 1.775 m wide and 1.311 to 1.320 m high ([Wikipedia](https://en.wikipedia.org/wiki/Porsche_930), [auto-data.net](https://www.auto-data.net/en/porsche-911-coupe-type-930-3.0-turbo-260hp-6649)). It keeps the author's proportions, because a narrower body would make the round headlights oval. In `lite.glb` the paint shows through the black guard behind each front wheel in spots: lite may move a surface by about 9 mm, more than the guard lies above the paint. Until milestone 10 only a visitor who chooses Low sees lite
 
 ## BMW M3 E30 (1986)
 
