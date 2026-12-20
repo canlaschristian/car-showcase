@@ -14,6 +14,7 @@ import {
   Scene,
   ShaderLib,
   ShaderMaterial,
+  ShapeGeometry,
   Texture,
   Vector3,
 } from 'three';
@@ -1665,6 +1666,138 @@ describe('ThreeShowroom', () => {
 
       expect(carsAt('Bay_01')).toEqual([]);
       expect(shadowsAt('Bay_01')).toEqual([]);
+    });
+
+    describe('its accent light', () => {
+      beforeEach(() => canvasIs(1280, 720));
+      /** A row of OptionEffects that gives the accent light a colour, as the seed data has it. */
+      const accentColour = (color: string): OptionEffect => ({
+        targetKind: 'light',
+        targetName: 'Accent_Glow',
+        action: 'color',
+        property: null,
+        color,
+        number: null,
+        assetPath: null,
+      });
+      /** The accent lights that lie at a point of the hall, in the last picture. */
+      const accentsAt = (anchor: string) =>
+        thingsAt(anchor).filter(({ name }) => name === 'Accent_Glow') as Mesh<
+          ShapeGeometry,
+          ShaderMaterial
+        >[];
+      const colourOf = ({ material }: Mesh<ShapeGeometry, ShaderMaterial>) =>
+        (material.uniforms['color'].value as Color).getHexString();
+
+      it('lies on the floor around the car, in its bay and not in the car, so that it casts no shadow', async () => {
+        await engine.load([porsche]);
+        clock.tick();
+
+        const accents = accentsAt('Bay_01');
+        expect(accents).toHaveLength(1);
+        // The made-up car reaches from x 2.6 to 4.63 and from z -20.2 to -15.8. The middle of the strip lies 25 cm
+        // around it, and its outer edge 2 cm further.
+        const box = new Box3().setFromObject(accents[0]);
+        expect(round([box.min.x, box.max.x, box.min.z, box.max.z])).toEqual([
+          2.33, 4.9, -20.47, -15.53,
+        ]);
+        expect(painter.view?.shapes).toContain('Accent_Glow');
+        // White, until the car's options give it a colour.
+        expect(accents.map(colourOf)).toEqual(['ffffff']);
+      });
+
+      it("glows in the colour of the car's option from the start", async () => {
+        await engine.load([{ ...porsche, effects: [accentColour('#FFB066')] }]);
+        clock.tick();
+
+        expect(accentsAt('Bay_01').map(colourOf)).toEqual(['ffb066']);
+      });
+
+      it('glides to a colour that the visitor chooses, and then rests', async () => {
+        await engine.load([porsche]);
+        untilItRests();
+        const [accent] = accentsAt('Bay_01');
+
+        engine.applyEffects(porsche.slug, [accentColour('#6FB7FF')]);
+        clock.tick();
+        clock.tick(300);
+        const halfway = colourOf(accent);
+        untilItRests();
+
+        expect(halfway).not.toBe('ffffff');
+        expect(halfway).not.toBe('6fb7ff');
+        expect(colourOf(accent)).toBe('6fb7ff');
+        expect(clock.waiting).toBe(0);
+      });
+
+      it('fits itself to the model that is shown', async () => {
+        const small = madeUpCar();
+        small.scale.setScalar(0.5);
+        let deliver!: (car: Group) => void;
+        fetchCar = (url) =>
+          url === FAR ? Promise.resolve(small) : new Promise((resolve) => (deliver = resolve));
+        const width = () =>
+          new Box3().setFromObject(accentsAt('Bay_01')[0]).getSize(new Vector3()).x;
+
+        const loading = engine.load([porsche]);
+        await settle();
+        clock.tick();
+        const aroundTheLightModel = width();
+        deliver(madeUpCar());
+        await loading;
+        clock.tick();
+
+        expect(accentsAt('Bay_01')).toHaveLength(1);
+        expect(round([aroundTheLightModel, width()])).toEqual([1.555, 2.57]);
+      });
+
+      it('glides to the colour of another car that the page puts into the bay', async () => {
+        await engine.load([{ ...porsche, effects: [accentColour('#FFB066')] }]);
+        untilItRests();
+        const [accent] = accentsAt('Bay_01');
+
+        await engine.load([
+          {
+            ...porsche,
+            slug: 'bmw-m3-1986',
+            assetFolder: 'bmw-m3-1986/v1',
+            wallText: 'M3',
+            effects: [accentColour('#6FB7FF')],
+          },
+        ]);
+        clock.tick();
+        clock.tick(300);
+        const halfway = colourOf(accent);
+        untilItRests();
+
+        expect(accentsAt('Bay_01')).toHaveLength(1);
+        expect(accentsAt('Bay_01')[0]).toBe(accent);
+        expect(halfway).not.toBe('ffb066');
+        expect(colourOf(accent)).toBe('6fb7ff');
+      });
+
+      it('lies in no bay where no car came', async () => {
+        fetchCar = () => Promise.reject(new Error('404'));
+
+        await engine.load([porsche]);
+        clock.tick();
+
+        expect(accentsAt('Bay_01')).toEqual([]);
+      });
+
+      it('is taken out of its bay and freed with the engine', async () => {
+        await engine.load([porsche]);
+        clock.tick();
+        const [accent] = accentsAt('Bay_01');
+        const freed: string[] = [];
+        accent.geometry.addEventListener('dispose', () => freed.push('shape'));
+        accent.material.addEventListener('dispose', () => freed.push('material'));
+
+        engine.dispose();
+
+        expect(accent.parent).toBeNull();
+        expect(freed.sort()).toEqual(['material', 'shape']);
+      });
     });
 
     it('swaps the detailed model when the visitor changes the level, and frees the one it replaces', async () => {

@@ -5,8 +5,9 @@ import { EffectHandler, Targets } from './handlers';
 
 /**
  * Gives a target the colour of an option: a material of the car, such as the paint of the bodywork or of the
- * brake callipers, or the light wall behind it. The hex code means the colour as a screen shows it, and Three.js
- * turns it into the light that it works with. A visitor sees it glide there over 0.6 s.
+ * brake callipers, the light wall behind it, or the accent light around it. The hex code means the colour as a
+ * screen shows it, and Three.js turns it into the light that it works with. A visitor sees it glide there over
+ * 0.6 s.
  */
 export class ColorHandler implements EffectHandler {
   apply(effect: OptionEffect, targets: Targets, motion: Motion): void {
@@ -20,7 +21,10 @@ export class ColorHandler implements EffectHandler {
   }
 }
 
-/** The colours that an effect changes. The accent light on the floor follows later in milestone 5. */
+/**
+ * The colours that an effect changes. Of the glowing materials, only the accent light around the car takes a
+ * colour: the car's own lamps follow with their intensity handler in milestone 7.
+ */
 function colorsOf({ targetKind, targetName }: OptionEffect, targets: Targets): Color[] {
   switch (targetKind) {
     case 'material':
@@ -30,6 +34,8 @@ function colorsOf({ targetKind, targetName }: OptionEffect, targets: Targets): C
       });
     case 'wall':
       return targets.wallColor ? [targets.wallColor] : [];
+    case 'light':
+      return targetName === 'Accent_Glow' && targets.accentColor ? [targets.accentColor] : [];
     default:
       return [];
   }

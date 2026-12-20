@@ -24,6 +24,7 @@ import { FrameMeter } from './render/frame-meter';
 import { Light, Painter, webglPainter } from './render/painter';
 import { createStageKit, StageKit } from './render/stage-kit';
 import { watchSize } from './render/watch-size';
+import { AccentLight } from './stage/accent-light';
 import { ContactShadows } from './stage/contact-shadow';
 import { LampShadows } from './stage/lamp-shadows';
 import { freeModel } from './stage/free-model';
@@ -180,6 +181,8 @@ export class ThreeShowroom implements ShowroomEngine {
   private readonly glides = new Glides();
   /** The light wall behind each car, by the name of its bay, and the name of the car that it shows. */
   private readonly walls = new Map<string, { wall: LightWall; text: string }>();
+  /** The accent light on the floor around each car, by the name of its bay. */
+  private readonly accents = new Map<string, AccentLight>();
   /**
    * Whether the light walls glow. In the hall they all do (section 2.4 of PLAN.md). Until milestone 6 fades them
    * by the visitor's place, only the ?perf panel fades them down.
@@ -292,6 +295,10 @@ export class ThreeShowroom implements ShowroomEngine {
       if (standing) {
         this.dressWall(standing.wall, effects, this.glides);
       }
+      const accent = this.accents.get(car.anchor);
+      if (accent) {
+        this.dressAccent(accent, effects, this.glides);
+      }
     }
     this.keepChanging();
   }
@@ -354,6 +361,12 @@ export class ThreeShowroom implements ShowroomEngine {
       wall.dispose();
     }
     this.walls.clear();
+    // The accent lights too, which lie in the bays of the hall.
+    for (const accent of this.accents.values()) {
+      accent.mesh.removeFromParent();
+      accent.dispose();
+    }
+    this.accents.clear();
     // The shadows too: they all share one shape, which the hall would free once for each of them.
     this.shadows.dispose();
     this.lampShadows.dispose();
@@ -537,16 +550,18 @@ export class ThreeShowroom implements ShowroomEngine {
       }
     }
 
-    this.dress(model, this.chosen.get(car.slug) ?? car.effects, atOnce);
+    const effects = this.chosen.get(car.slug) ?? car.effects;
+    this.dress(model, effects, atOnce);
     model.root.name = model.file;
     model.root.visible = model.detailed || !now.detailed;
     if (now.far && now.detailed) {
       now.far.root.visible = false;
     }
     if (model.root.visible) {
-      // The shadow follows the model that is shown. Measured before the model stands in the bay, it has the
-      // bay's directions.
+      // The shadow and the accent light follow the model that is shown. Measured before the model stands in the
+      // bay, it has the bay's directions.
       this.shadows.lay(bay, model.root);
+      this.accentIn(anchor, bay, effects).fit(model.root);
     }
     // A child of the bay stands where the bay is, turned as the bay is turned.
     bay.add(model.root);
@@ -562,7 +577,27 @@ export class ThreeShowroom implements ShowroomEngine {
     }
     this.lightTheBay(anchor, bay);
     this.parked.set(anchor, now);
-    this.loop.invalidate();
+    // The accent light may glide to the colour of a new car in the bay.
+    this.keepChanging();
+  }
+
+  /**
+   * The accent light around the car in a bay, made when the first car comes, in the colour of the car's option. It
+   * lies in the bay and not in the car, so that it casts no shadow. For a car that takes the bay later, it glides
+   * to the new colour, as the light wall does.
+   */
+  private accentIn(anchor: string, bay: Object3D, effects: readonly OptionEffect[]): AccentLight {
+    const lying = this.accents.get(anchor);
+    if (lying) {
+      // For the detailed model of the same car, its colour is already there or on its way.
+      this.dressAccent(lying, effects, this.glides);
+      return lying;
+    }
+    const accent = new AccentLight();
+    this.dressAccent(accent, effects, atOnce);
+    bay.add(accent.mesh);
+    this.accents.set(anchor, accent);
+    return accent;
   }
 
   /**
@@ -581,6 +616,16 @@ export class ThreeShowroom implements ShowroomEngine {
       } else if (model.detailed && !model.missing.has(name)) {
         model.missing.add(name);
         this.report('missing-target', `${name} in ${model.file}`);
+      }
+    }
+  }
+
+  /** Changes the accent light around a car as the options of the car say. */
+  private dressAccent(accent: AccentLight, effects: readonly OptionEffect[], motion: Motion): void {
+    const targets: Targets = { materials: () => [], accentColor: accent.color };
+    for (const effect of effects) {
+      if (effect.targetKind === 'light') {
+        handlerFor(effect.action)?.apply(effect, targets, motion);
       }
     }
   }

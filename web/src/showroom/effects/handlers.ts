@@ -12,6 +12,8 @@ export interface Targets {
   materials(name: string): readonly Material[];
   /** The colour of the light wall behind the car, which its shader shows. Empty for a model. */
   readonly wallColor?: Color | null;
+  /** The colour of the accent light around the car, which its shader shows. Empty for a model. */
+  readonly accentColor?: Color | null;
 }
 
 /** Carries out one action of an option on one car (section 2.6 of PLAN.md). */

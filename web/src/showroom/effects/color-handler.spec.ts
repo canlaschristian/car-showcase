@@ -99,6 +99,32 @@ describe('ColorHandler', () => {
     expect(wall.getHexString()).toBe('1e78d2');
   });
 
+  it('gives the accent light around the car the colour of the option, and lets it glide there', () => {
+    const accent = new Color('#FFFFFF');
+    const glides = new Glides();
+
+    handler.apply(
+      effect('Accent_Glow', '#FFB066', 'light'),
+      { materials: () => [], accentColor: accent },
+      glides,
+    );
+
+    glides.advance(300);
+    expect(accent.getHexString()).not.toBe('ffffff');
+    glides.advance(300);
+    expect(accent.getHexString()).toBe('ffb066');
+  });
+
+  it('leaves the accent light to the engine, which makes it: a model of the car has none', () => {
+    const car = madeUpCar();
+    const paint = (car.getObjectByName('Body') as Part).material;
+    paint.color.set('#B5121B');
+
+    handler.apply(effect('Accent_Glow', '#6FB7FF', 'light'), new PartIndex(car), atOnce);
+
+    expect(paint.color.getHexString()).toBe('b5121b');
+  });
+
   it('changes only the wall for the wall, and only the material for a material', () => {
     const car = madeUpCar();
     const paint = (car.getObjectByName('Body') as Part).material;
