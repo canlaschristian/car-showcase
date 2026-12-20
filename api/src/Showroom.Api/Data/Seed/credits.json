@@ -6,7 +6,7 @@
     "sourceUrl": "https://sketchfab.com/3d-models/8568d9d14a994b9cae59499f0dbed21e",
     "licenceCode": "CC-BY-4.0",
     "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
-    "changesMade": "None yet. The design of the vehicle belongs to Porsche AG.",
+    "changesMade": "Scaled to the real wheelbase; parts renamed and joined; crest, turbo lettering, stickers and air freshener removed; lettering on lamps, reflector and tyres covered; blank number plates; turning wheels, simple brakes; fewer triangles, smaller pictures. The car's design belongs to Porsche AG.",
     "retrievedOn": "2026-12-18"
   },
   {
@@ -50,12 +50,13 @@
     "retrievedOn": "2026-12-18"
   },
   {
+    "car": "porsche-911-turbo-1975",
     "title": "Car Concept",
     "authorName": "Eric Chadwick, Darmstadt Graphics Group GmbH",
     "sourceUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept",
     "licenceCode": "CC-BY-4.0",
     "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
-    "changesMade": "Stands in for the Porsche until its own model is ready. Parts renamed; the Khronos and 3D Commerce logos, the number plate and the wipers removed; fewer triangles and smaller pictures.",
+    "changesMade": "Stood in for the Porsche until its own model was ready. Parts renamed; the Khronos and 3D Commerce logos, the number plate and the wipers removed; fewer triangles and smaller pictures.",
     "retrievedOn": "2026-12-18"
   }
 ]

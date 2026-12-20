@@ -14,6 +14,7 @@ import {
   madeUpCar,
   madeUpHall,
   madeUpLight,
+  madeUpWallsLight,
   names,
   node,
 } from './testing/made-up-models.mjs';
@@ -153,6 +154,7 @@ describe('a hall with baked light', () => {
     await mkdir(source(), { recursive: true });
     await io.write(source('export.glb'), original);
     await writeFile(source('light.png'), await madeUpLight());
+    await writeFile(source('walls.png'), await madeUpWallsLight());
     made = await build('hall', 'v2', sources('baked'));
     hall = await read('hall', 'v2', 'hall.glb');
   });
@@ -160,19 +162,27 @@ describe('a hall with baked light', () => {
   const lightCoordinates = (doc) =>
     node(doc, 'Hall_Shell').getMesh().listPrimitives()[0].getAttribute('TEXCOORD_1');
 
-  it('gets its picture of light next to it, as the website asks for it, in WebP', async () => {
-    expect(made.map(({ file }) => file)).toEqual(['hall/v2/hall.glb', 'hall/v2/light.webp']);
-    const light = await sharp(
-      await readFile(join(folder, 'models', 'hall', 'v2', 'light.webp')),
-    ).metadata();
-    expect(light).toMatchObject({ format: 'webp', width: 256, height: 256 });
+  it('gets its pictures of light next to it, as the website asks for them, in WebP', async () => {
+    expect(made.map(({ file }) => file)).toEqual([
+      'hall/v2/hall.glb',
+      'hall/v2/light.webp',
+      'hall/v2/walls.webp',
+    ]);
+    const picture = async (name) =>
+      sharp(await readFile(join(folder, 'models', 'hall', 'v2', name))).metadata();
+    expect(await picture('light.webp')).toMatchObject({ format: 'webp', width: 256, height: 256 });
+    // The light walls' three layers, one below the other.
+    expect(await picture('walls.webp')).toMatchObject({ format: 'webp', width: 256, height: 768 });
     expect(made[1].bytes).toBeGreaterThan(0);
+    expect(made[2].bytes).toBeGreaterThan(0);
   });
 
-  it('keeps the name of the picture and the number its light is divided by', () => {
+  it('keeps the names of the pictures and the numbers their light is divided by', () => {
     expect(hall.getRoot().listScenes()[0].getExtras()).toEqual({
       light_map: 'light.webp',
       light_scale: 2.5,
+      walls_map: 'walls.webp',
+      wall_light_scale: 0.4,
     });
   });
 
@@ -208,6 +218,16 @@ describe('a hall with baked light', () => {
 
     await expect(build('hall', 'v3', sources('unbaked'))).rejects.toThrow(
       /unbaked[\\/]hall[\\/]light\.png is missing.*bake\.py/s,
+    );
+  });
+
+  it('names the picture of the light of the light walls when Blender has not baked it', async () => {
+    await mkdir(join(folder, 'half-baked', 'hall'), { recursive: true });
+    await io.write(join(folder, 'half-baked', 'hall', 'export.glb'), original);
+    await writeFile(join(folder, 'half-baked', 'hall', 'light.png'), await madeUpLight());
+
+    await expect(build('hall', 'v3', sources('half-baked'))).rejects.toThrow(
+      /half-baked[\\/]hall[\\/]walls\.png is missing.*bake\.py/s,
     );
   });
 });

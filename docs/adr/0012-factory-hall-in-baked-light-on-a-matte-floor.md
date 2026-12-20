@@ -33,7 +33,7 @@ Three.js works out no light that bounces: a glowing shape lights nothing around 
 - **A floor that mirrors only the cars** (`&floor=cars`). It was built for the design round, and the owner picked the matte floor.
 - **Two real-time spotlights with shadows for each car,** which the design's lead proposed. They would be the first real-time lamps of the project, and the phone would pay for them in every pixel. What they add, the car's shadows on itself, can come with milestone 10.
 - **Light painted by hand,** as in the galleries of round 1. It was even and bright, and it did not look real.
-- **A photo of another place (HDRI) for the light of the cars.** The cars would mirror a place that is not this hall ([ADR 13](../../PLAN.md#42-decisions-to-record)).
+- **A photo of another place (HDRI) for the light of the cars.** The cars would mirror a place that is not this hall ([ADR 13](0013-cars-lit-by-the-hall-not-by-an-hdri.md)).
 
 ## Consequences
 

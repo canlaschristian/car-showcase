@@ -2,6 +2,7 @@ import {
   Box3,
   BufferGeometry,
   CircleGeometry,
+  Color,
   LinearFilter,
   Material,
   MathUtils,
@@ -16,9 +17,13 @@ import {
   Vector3,
 } from 'three';
 import { Exposure, exposureAt, exposureOf } from './exposure';
+import { asGlass } from './glass';
 import { paintedGlow } from './glow';
+import { BayLamp, LampShadows } from './lamp-shadows';
 import { Beam, LightBank, Tint } from './lights';
 import { withOcclusion } from './occlusion';
+import { Probe, Probes } from './probes';
+import { LAYERS, WallInLayer, WallsLight } from './walls-light';
 
 /** A place for one car. */
 export interface Bay {
@@ -43,6 +48,12 @@ const BAKED_PARTS = [
   'Ground_Far',
   'Neighbours',
 ] as const;
+
+/** The parts of the hall's inside, on which the light walls throw their light. */
+const INSIDE_PARTS = ['Floor', 'Hall_Shell', 'Hall_Ceiling'];
+
+/** The parts around the hall that glow by themselves, which its pictures of light show too. */
+const GLOWING_PARTS = ['Sky', 'Trees'];
 
 /** The name of a picture of light: a plain file next to hall.glb, so that the engine fetches nothing else. */
 const PICTURE_NAME = /^[a-z0-9-]+\.webp$/;
@@ -89,6 +100,16 @@ const tintIn = (written: Record<string, unknown>): Tint | null => {
     value.length === 3 &&
     value.every((part) => typeof part === 'number' && Number.isFinite(part) && part >= 0)
     ? [value[0], value[1], value[2]]
+    : null;
+};
+
+/** Three numbers that the file wrote into the custom properties of a part, as a point, or nothing. */
+const pointIn = (written: Record<string, unknown>, key: string): Vector3 | null => {
+  const value = written[key];
+  return Array.isArray(value) &&
+    value.length === 3 &&
+    value.every((part) => typeof part === 'number' && Number.isFinite(part))
+    ? new Vector3(value[0], value[1], value[2])
     : null;
 };
 
@@ -147,16 +168,27 @@ const hasShape = (part: Object3D | undefined): part is Object3D => {
 };
 
 /**
- * The picture of light that the custom properties of a file's scene name, and the number that bake.py divided
- * the light by. Empty when they name none, or not in a way that the engine can use.
+ * A picture of light that the custom properties of a file's scene name, and the number that bake.py divided its
+ * light by. Empty when they name none, or not in a way that the engine can use.
  */
-function bakedLightOf(written: Record<string, unknown>): Hall['baked'] {
-  const picture = written['light_map'];
-  const scale = numberIn(written, 'light_scale');
+function pictureOf(
+  written: Record<string, unknown>,
+  name: string,
+  divided: string,
+): { picture: string; scale: number } | null {
+  const picture = written[name];
+  const scale = numberIn(written, divided);
   return typeof picture === 'string' && PICTURE_NAME.test(picture) && scale !== null && scale > 0
     ? { picture, scale }
     : null;
 }
+
+/** A part of the hall's inside, or one of the meshes of such a part. */
+const isFloor = (part: Object3D) => part.name === 'Floor' || part.parent?.name === 'Floor';
+
+const isInside = (part: Object3D) =>
+  INSIDE_PARTS.includes(part.name) ||
+  (part.parent !== null && INSIDE_PARTS.includes(part.parent.name));
 
 /**
  * The hall as the engine uses it. It is made from what the loader read in hall.glb: plain shapes with names,
@@ -187,6 +219,11 @@ export class Hall {
    * by, so that the picture could hold it. Empty when the file names none.
    */
   readonly baked: { picture: string; scale: number } | null;
+  /**
+   * The picture of the light walls' light that the file names, next to hall.glb, and the number that bake.py
+   * divided that light by. Empty when the file names none.
+   */
+  readonly wallsLight: { picture: string; scale: number } | null;
   /** How far the camera opens up outside and inside, as the file says. Empty when it says nothing. */
   readonly exposure: Exposure | null;
 
@@ -194,6 +231,15 @@ export class Hall {
   private readonly lit: Mesh[] = [];
   /** The picture of light, once it has come. */
   private light: Texture | null = null;
+  /** The light walls' light on the hall's inside, once its picture has come. */
+  private walls: WallsLight | null = null;
+  /** The materials that mirror the picture of the hall. Empty until it first does. */
+  private mirroring: MeshStandardMaterial[] | null = null;
+  /**
+   * The mirror images of the hall and of the street, when the file has the point of the hall's picture. Without
+   * it, every material mirrors one picture of the hall, read by direction alone.
+   */
+  private readonly probes: Probes | null;
 
   /**
    * @param file What the loader made of hall.glb. It becomes part of this hall.
@@ -205,10 +251,15 @@ export class Hall {
   ) {
     this.root = file;
     file.updateWorldMatrix(true, true);
-    this.baked = bakedLightOf(file.userData);
+    this.baked = pictureOf(file.userData, 'light_map', 'light_scale');
     if (!this.baked) {
       // Without it the parts show the materials of the file, lit by the picture of the lamps alone.
       this.missing('light_map');
+    }
+    this.wallsLight = pictureOf(file.userData, 'walls_map', 'wall_light_scale');
+    if (!this.wallsLight) {
+      // Then the light walls glow, and only what mirrors the hall shows their colour.
+      this.missing('walls_map');
     }
     this.exposure = exposureOf(file.userData);
     if (!this.exposure) {
@@ -232,6 +283,14 @@ export class Hall {
     this.lamps = this.bank((lamp) => numberIn(lamp.userData, 'brightness') ?? LAMP_BRIGHTNESS);
     this.glow = paintedGlow(this.lamps);
     this.root.add(this.glow);
+    const [hall, street] = ['Probe_Hall', 'Probe_Outside'].map((name) => this.probeOf(name));
+    this.probes = hall ? new Probes(hall, street) : null;
+    // The hall's see-through materials are its glass, which mirrors more where it is seen at a glancing angle.
+    for (const material of this.ownMaterials()) {
+      if (material.transparent) {
+        asGlass(material);
+      }
+    }
 
     this.camera = {
       doors: this.cameraPoint('Cam_Doors'),
@@ -339,20 +398,97 @@ export class Hall {
   }
 
   /**
-   * Lets every part of the hall that mirrors (steel, shades and glass) mirror one picture of the hall, also when the
-   * cars mirror the picture of their bay.
+   * The lamps whose shadows the car of a bay casts on the floor (section 2.4 of PLAN.md): its two spotlights and
+   * the pendant over it, as hall.glb names them, each as bake.py lit the hall with it. A lamp that the file gives
+   * no watts is left out, and a bay without such lamps has none.
    */
-  reflect(picture: Texture): void {
+  bayLamps(anchor: string): BayLamp[] {
+    const bay = Number(/(\d+)$/.exec(anchor)?.[1]);
+    this.lamps.mesh.updateWorldMatrix(true, false);
+    return this.lampsOfFile.flatMap(({ extras, tint }, lamp) => {
+      const watts = positiveIn(extras, 'watts');
+      const kind = extras['kind'];
+      if (extras['bay'] !== bay || (kind !== 'key' && kind !== 'pendant') || watts === null) {
+        return [];
+      }
+      const { centre, axis, cone } = this.lamps.beamOf(lamp);
+      if (axis.lengthSq() === 0) {
+        return [];
+      }
+      const radius = (positiveIn(extras, 'size_m') ?? 0) / 2;
+      // A lens has a cone, a diffuser none (bank). Blender lights a lens from a ball as wide as the lens, which
+      // stands just before it (hall.py).
+      const lens = cone[1] > 0;
+      const at = centre.applyMatrix4(this.lamps.mesh.matrixWorld);
+      if (lens) {
+        at.addScaledVector(axis, radius);
+      }
+      const power: BayLamp['power'] = [tint[0] * watts, tint[1] * watts, tint[2] * watts];
+      return [{ at, axis, cone: lens ? cone : null, power, radius }];
+    });
+  }
+
+  /**
+   * Lets every part of the hall that mirrors (steel, shades and glass) mirror the picture of the hall, and that of the
+   * street where the file has a point for it: a face takes the picture of the box that its mirrored ray goes into
+   * first. The cars mirror the picture of their bay instead. A new picture replaces the last, for example when a
+   * light wall changes.
+   */
+  reflect(hall: Texture, street: Texture | null): void {
+    if (!this.mirroring) {
+      // The hall's own materials, as they are the first time: cars and light walls that stand on its points later
+      // keep their own light.
+      this.mirroring = this.ownMaterials();
+      for (const material of this.mirroring) {
+        this.probes?.patch(material);
+      }
+    }
+    for (const material of this.mirroring) {
+      if (material.envMap === null) {
+        // A material that mirrored nothing needs another shader. A new picture only needs to be bound.
+        material.needsUpdate = true;
+      }
+      material.envMap = hall;
+    }
+    this.probes?.show(street, this.root.matrixWorld);
+  }
+
+  /**
+   * Where the pictures of light that the steel, shades and glass mirror are to be made, in the world: that of the
+   * hall and that of the street. Null where the file has no such point. Without the hall's, its picture is made in
+   * the middle of the floor.
+   */
+  get probePoints(): { hall: Vector3 | null; street: Vector3 | null } {
+    const inWorld = (probe: Probe | null | undefined) =>
+      probe ? probe.at.clone().applyMatrix4(this.root.matrixWorld) : null;
+    return { hall: inWorld(this.probes?.hall), street: inWorld(this.probes?.street) };
+  }
+
+  /** The sky and the trees, which glow by themselves: the pictures of light show them too. */
+  get skyParts(): readonly Mesh[] {
+    const found: Mesh[] = [];
+    for (const name of GLOWING_PARTS) {
+      this.root.getObjectByName(name)?.traverse((thing) => {
+        if (thing instanceof Mesh) {
+          found.push(thing);
+        }
+      });
+    }
+    return found;
+  }
+
+  private ownMaterials(): MeshStandardMaterial[] {
+    const own = new Set<MeshStandardMaterial>();
     this.root.traverse((part) => {
       if (part instanceof Mesh && part !== this.lamps.mesh && part !== this.glow) {
         for (const material of materialsOf(part)) {
           if (material instanceof MeshStandardMaterial) {
-            material.envMap = picture;
-            material.needsUpdate = true;
+            own.add(material);
           }
         }
       }
     });
+    return [...own];
   }
 
   /** The named point, for example to put a car there. A name that the file does not have is reported. */
@@ -435,8 +571,58 @@ export class Hall {
     }
   }
 
+  /**
+   * Adds the light walls' light to the baked light of the floor, the brick and the boards, once its picture has
+   * come. It needs the picture of light first, and is dark until a wall glows. Each wall's point in the file says
+   * which layer of the picture holds its light.
+   */
+  useWallsLight(picture: Texture): void {
+    if (!this.wallsLight || this.lit.length === 0) {
+      picture.dispose();
+      return;
+    }
+    const walls = this.numbered('Wall_Bay').flatMap((point): WallInLayer[] => {
+      const layer = numberIn(point.userData, 'walls_layer');
+      if (layer === null || !Number.isInteger(layer) || layer < 0 || layer >= LAYERS) {
+        this.missing(`walls_layer of ${point.name}`);
+        return [];
+      }
+      // How far into the hall: its -z, in the hall itself.
+      const along = -this.root.worldToLocal(point.getWorldPosition(new Vector3())).z;
+      return [{ point: point.name, layer, along }];
+    });
+    const light = new WallsLight(walls, this.wallsLight.scale, this.root.matrixWorld);
+    light.use(picture);
+    const inside = new Set(this.lit.filter(isInside).flatMap(materialsOf));
+    for (const material of inside) {
+      light.patch(material);
+    }
+    this.walls = light;
+  }
+
+  /**
+   * Lets the floor take the shadows that a car casts under its bay's lamps (section 2.4 of PLAN.md). Without its
+   * picture of light, the floor holds no light of those lamps to take away.
+   */
+  useLampShadows(shadows: LampShadows): void {
+    for (const material of new Set(this.lit.filter(isFloor).flatMap(materialsOf))) {
+      shadows.patch(material);
+    }
+  }
+
+  /**
+   * Lights the floor, the brick and the boards around a light wall in its colour.
+   *
+   * @param point The wall's point in the file, for example "Wall_Bay_01".
+   * @param radiance How bright the wall glows: its brightness times how far it has faded up.
+   */
+  lightWall(point: string, color: Color, radiance: number): void {
+    this.walls?.glow(point, color, radiance);
+  }
+
   dispose(): void {
     this.lamps.dispose();
+    this.walls?.dispose();
     // Several parts may share a shape, a material or a picture, which is freed once.
     const shapes = new Set<BufferGeometry>();
     const materials = new Set<Material>();
@@ -460,6 +646,27 @@ export class Hall {
     for (const thing of [...shapes, ...materials, ...pictures]) {
       thing.dispose();
     }
+  }
+
+  /**
+   * A point where a picture of light is to be made, with the box that its picture stands for, in the coordinates of
+   * the hall. Reported when the file has no such point, or gives it no box.
+   */
+  private probeOf(name: string): Probe | null {
+    const point = this.root.getObjectByName(name);
+    if (!point) {
+      this.missing(name);
+      return null;
+    }
+    const [low, high] = ['box_min', 'box_max'].map((key) => pointIn(point.userData, key));
+    if (!low || !high || !(low.x < high.x && low.y < high.y && low.z < high.z)) {
+      this.missing(`box of ${name}`);
+      return null;
+    }
+    return {
+      at: this.root.worldToLocal(point.getWorldPosition(new Vector3())),
+      box: new Box3(low, high),
+    };
   }
 
   /** The box around a part, or nothing when the file has no such part. */

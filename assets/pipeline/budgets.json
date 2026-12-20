@@ -1,0 +1,10 @@
+{
+  "about": "The largest files of a car or a rim that the website may load (section 3.6 of PLAN.md). check-models.mjs fails when a file is larger. 1 MB is 1,000,000 bytes. The hall's budget is in assets/blender/hall.json, and hall-file.spec.mjs checks it.",
+  "pictures": 12,
+  "files": {
+    "hero.glb": { "bytes": 4100000, "triangles": 155000, "drawCalls": 45 },
+    "lite.glb": { "bytes": 2400000, "triangles": 85000, "drawCalls": 45 },
+    "far.glb": { "bytes": 600000, "triangles": 32000, "drawCalls": 18 },
+    "rim.glb": { "bytes": 400000, "triangles": 12000, "drawCalls": 2 }
+  }
+}

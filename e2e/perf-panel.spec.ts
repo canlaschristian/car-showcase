@@ -1,13 +1,13 @@
 import { expect, Page, test } from '@playwright/test';
-import { arrival, errorsOf, showroom } from './showroom';
+import { arrival, errorsOf, hallAtRest, showroom } from './showroom';
 
 // CI machines draw without a graphics card. A small picture keeps that quick.
 test.use({ viewport: { width: 640, height: 360 } });
 
 /** The model files in the picture on each level. */
 const models = {
-  high: ['hall/v2/hall.glb', 'stand-in/v1/hero.glb'],
-  low: ['hall/v2/hall.glb', 'stand-in/v1/lite.glb'],
+  high: ['hall/v3/hall.glb', 'porsche-911-turbo-1975/v1/hero.glb'],
+  low: ['hall/v3/hall.glb', 'porsche-911-turbo-1975/v1/lite.glb'],
 };
 
 /** With ?perf the engine draws frame after frame. A few more, and everything new is on the graphics card. */
@@ -18,12 +18,17 @@ async function fewMoreFrames(page: Page): Promise<void> {
     .toBeGreaterThanOrEqual(before + 5);
 }
 
-/** Clicks a level in the panel, and waits until the engine is on it, with the car of that level. */
+/**
+ * Clicks a level in the panel, and waits until the engine is on it, with the car of that level. The click goes
+ * straight to the button. Playwright's own click first checks over several frames that the button stands still and
+ * is not covered, and needs 12 to 14 frames in all: more than the switch itself, which needs 8 to 10. The other
+ * tests click the panel as a visitor does.
+ */
 async function switchTo(page: Page, level: 'high' | 'low'): Promise<void> {
   await page
     .getByRole('group', { name: 'Level' })
     .getByRole('button', { name: level === 'high' ? 'High' : 'Low' })
-    .click();
+    .dispatchEvent('click');
   await expect
     .poll(
       async () => {
@@ -39,10 +44,12 @@ test.describe('the ?perf panel', () => {
   test('switches ten times between High and Low, and the graphics card holds as much as before', async ({
     page,
   }) => {
-    // Without a graphics card a frame takes about 0.2 s, and ?perf draws them without a pause. Each switch
-    // fetches the other car and puts it on the graphics card in between. On GitHub that takes about a minute,
-    // and on a slow machine there nearly twice as long.
-    test.setTimeout(240_000);
+    // Without a graphics card ?perf draws frame after frame, each in 0.15 to 0.2 s on a fast processor and in
+    // several times as long on GitHub's. Each switch fetches the other car and puts it on the graphics card in
+    // between. With Playwright's click this test took 1.1 to 1.8 minutes on GitHub in milestone 4, and 2.1 to more
+    // than 4 in milestone 5, whose frames cost more. Sent straight to the button, the click saves about half of each
+    // switch, and 6 minutes leave room for GitHub's slow machines.
+    test.setTimeout(360_000);
     const errors = errorsOf(page);
     await page.goto('/hall?perf&quality=low');
     await arrival(page);
@@ -64,6 +71,37 @@ test.describe('the ?perf panel', () => {
 
     expect((await showroom(page))?.memory).toEqual(before);
     expect(errors).toEqual([]);
+  });
+
+  test('fits the widest name of 16 characters to 80% of the width of its wall', async ({ page }) => {
+    await page.goto('/hall?perf&quality=low');
+    await arrival(page);
+    await hallAtRest(page, models.low);
+
+    await page
+      .getByRole('group', { name: 'Wall text of the Porsche 911 Turbo' })
+      .getByRole('button', { name: 'WWWWWWWWWWWWWWWW' })
+      .click();
+
+    await expect
+      .poll(async () => (await showroom(page))?.walls.map(({ text }) => text), { timeout: 15_000 })
+      .toEqual(['WWWWWWWWWWWWWWWW']);
+    const [wall] = (await showroom(page))?.walls ?? [];
+    expect(wall.nameShare).toBeGreaterThan(0.75);
+    expect(wall.nameShare).toBeLessThanOrEqual(0.8);
+  });
+
+  test('fades the light walls down and up again', async ({ page }) => {
+    await page.goto('/hall?perf&quality=low');
+    await arrival(page);
+    await hallAtRest(page, models.low);
+    const walls = page.getByRole('group', { name: 'Light walls' });
+    const brightness = async () => (await showroom(page))?.walls.map(({ open }) => open);
+
+    await walls.getByRole('button', { name: 'Fade down' }).click();
+    await expect.poll(brightness, { timeout: 15_000 }).toEqual([0]);
+    await walls.getByRole('button', { name: 'Fade up' }).click();
+    await expect.poll(brightness, { timeout: 15_000 }).toEqual([1]);
   });
 
   test('shows what the frames of the last second cost', async ({ page }) => {

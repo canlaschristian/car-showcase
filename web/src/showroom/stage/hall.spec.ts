@@ -1,19 +1,23 @@
 import {
   BoxGeometry,
   BufferAttribute,
+  Color,
   Group,
   LinearFilter,
+  Matrix4,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
   Object3D,
   Quaternion,
+  ShaderLib,
   SRGBColorSpace,
   Texture,
   Vector3,
 } from 'three';
 import { Hall } from './hall';
-import { madeUpHall, withSpotlights, without } from './made-up-hall.testing';
+import { LampShadows } from './lamp-shadows';
+import { madeUpHall, withBayLamps, withSky, withSpotlights, without } from './made-up-hall.testing';
 
 // "+ 0" turns the -0 that rounding can give into 0.
 const round = (numbers: number[]) => numbers.map((number) => Math.round(number * 1000) / 1000 + 0);
@@ -40,6 +44,29 @@ const materialOf = (hall: Hall, name: string) =>
 /** The material of a part as it is drawn once the picture of light has come. */
 const shownAs = (hall: Hall, name: string) =>
   (hall.root.getObjectByName(name) as Mesh).material as MeshBasicMaterial;
+/** What three.js hands the shader of a part's material, once that material has added its lines to it. */
+const uniformsOf = (hall: Hall, name: string) => {
+  const shader = {
+    uniforms: {} as Record<string, { value: unknown }>,
+    vertexShader: ShaderLib.basic.vertexShader,
+    fragmentShader: ShaderLib.basic.fragmentShader,
+  };
+  shownAs(hall, name).onBeforeCompile(shader as never, {} as never);
+  return shader.uniforms;
+};
+
+/** What three.js hands the shader of a part's own material, one that mirrors, once it has added its lines. */
+const mirrorUniformsOf = (hall: Hall, name: string) => {
+  const shader = {
+    uniforms: {} as Record<string, { value: unknown }>,
+    vertexShader: ShaderLib.physical.vertexShader,
+    fragmentShader: ShaderLib.physical.fragmentShader,
+  };
+  materialOf(hall, name).onBeforeCompile(shader as never, {} as never);
+  return shader.uniforms;
+};
+const pointOf = (uniforms: Record<string, { value: unknown }>, name: string) =>
+  round((uniforms[name].value as Vector3).toArray());
 
 describe('Hall', () => {
   let missing: string[];
@@ -186,6 +213,56 @@ describe('Hall', () => {
 
     it('has no discs for a bay without spotlights', () => {
       expect(build(withSpotlights(madeUpHall())).keyDiscs('Bay_02')).toBeNull();
+    });
+
+    it("names the lamps whose shadows a bay's car casts: its spotlights, each where Blender lit it, and its pendant", () => {
+      const lamps = build(withBayLamps(madeUpHall())).bayLamps('Bay_01');
+
+      expect(
+        lamps.map(({ at, axis, cone, power, radius }) => ({
+          at: round(at.toArray()),
+          axis: round(axis.toArray()),
+          cone: cone && round([...cone]),
+          power: round([...power]),
+          radius,
+        })),
+      ).toEqual([
+        // Blender's spotlight is a ball as wide as the lens, just before it.
+        {
+          at: [3.5, 6.59, -18],
+          axis: [0, -1, 0],
+          cone: [0.94, 0.5],
+          power: [3000, 2700, 2400],
+          radius: 0.06,
+        },
+        {
+          at: [3.5, 6.59, -28],
+          axis: [0, -1, 0],
+          cone: [0.94, 0.5],
+          power: [3000, 2700, 2400],
+          radius: 0.06,
+        },
+        // The pendant's disc shines from where it glows, most of all straight down.
+        {
+          at: [0, 6.63, -18],
+          axis: [0, -1, 0],
+          cone: null,
+          power: [135, 112.5, 78.75],
+          radius: 0.225,
+        },
+      ]);
+    });
+
+    it('names no lamps for a bay that has none, nor lamps that the file gives no watts', () => {
+      const file = withBayLamps(madeUpHall());
+      delete (file.getObjectByName('Light_02') as Mesh).userData['watts'];
+      const hall = build(file);
+
+      expect(hall.bayLamps('Bay_02')).toEqual([]);
+      expect(hall.bayLamps('Bay_01').map(({ at }) => round(at.toArray()))).toEqual([
+        [3.5, 6.59, -18],
+        [0, 6.63, -18],
+      ]);
     });
 
     it('gives each lamp the beam that the file gives it, where the hall is', () => {
@@ -357,6 +434,97 @@ describe('Hall', () => {
     });
   });
 
+  describe("the light walls' light", () => {
+    const lit = () => {
+      const hall = build();
+      hall.useBakedLight(new Texture());
+      hall.useWallsLight(new Texture());
+      return hall;
+    };
+    const tints = (hall: Hall) =>
+      (uniformsOf(hall, 'Floor')['wallTints'].value as Vector3[]).map((tint) =>
+        round(tint.toArray()),
+      );
+
+    it('is known by the picture that its file names, with the number its light was divided by', () => {
+      expect(build().wallsLight).toEqual({ picture: 'walls.webp', scale: 0.4 });
+      expect(missing).toEqual([]);
+    });
+
+    it('is reported missing when the file names no picture', () => {
+      const file = madeUpHall();
+      delete file.userData['walls_map'];
+
+      expect(build(file).wallsLight).toBeNull();
+      expect(missing).toEqual(['walls_map']);
+    });
+
+    it("lets the floor take the shadows of a car under its bay's lamps, and nothing else", () => {
+      const hall = lit();
+
+      hall.useLampShadows(new LampShadows());
+
+      expect(shownAs(hall, 'Floor').customProgramCacheKey()).toBe('walls-light+lamp-shadows');
+      for (const name of ['Hall_Shell_1', 'Hall_Ceiling', 'Ground']) {
+        expect(shownAs(hall, name).customProgramCacheKey(), name).not.toContain('lamp-shadows');
+      }
+    });
+
+    it('lights the floor, the brick and the boards of the inside, and nothing outside', () => {
+      const hall = lit();
+      const patched = (name: string) =>
+        shownAs(hall, name).customProgramCacheKey() === 'walls-light';
+
+      for (const name of ['Floor', 'Hall_Shell_1', 'Hall_Shell_2', 'Hall_Ceiling']) {
+        expect(patched(name), name).toBe(true);
+      }
+      for (const name of ['Hall_Outside', 'Ground', 'Neighbours', 'Ground_Far']) {
+        expect(patched(name), name).toBe(false);
+      }
+    });
+
+    it('lights the surfaces around a wall in its colour, where the file says its light lies', () => {
+      const hall = lit();
+
+      hall.lightWall('Wall_Bay_01', new Color(1, 0, 0), 0.5);
+      hall.lightWall('Wall_Bay_03', new Color(0, 0, 1), 1);
+
+      // Wall 1 is the nearer of the first layer's two walls, and wall 3 has the third layer alone.
+      expect(tints(hall)).toEqual([
+        [0.5, 0, 0],
+        [0, 0, 0],
+        [0, 0, 0],
+        [0, 0, 0],
+        [0, 0, 1],
+        [0, 0, 1],
+      ]);
+      // Halfway between walls 1 and 4, 18 and 48 m into the hall.
+      expect(uniformsOf(hall, 'Floor')['wallSplits'].value).toEqual([33, 43, 38]);
+      expect(uniformsOf(hall, 'Hall_Ceiling')['wallsScale'].value).toBe(0.4);
+    });
+
+    it('reports a light wall whose point names no layer, and lights the others', () => {
+      const file = madeUpHall();
+      delete file.getObjectByName('Wall_Bay_03')?.userData['walls_layer'];
+      const hall = build(file);
+      hall.useBakedLight(new Texture());
+
+      hall.useWallsLight(new Texture());
+      hall.lightWall('Wall_Bay_03', new Color(1, 1, 1), 1);
+      hall.lightWall('Wall_Bay_02', new Color(1, 1, 1), 1);
+
+      expect(missing).toEqual(['walls_layer of Wall_Bay_03']);
+      expect(tints(hall)).toEqual([
+        [0, 0, 0],
+        [0, 0, 0],
+        [1, 1, 1],
+        [0, 0, 0],
+        [0, 0, 0],
+        [0, 0, 0],
+      ]);
+    });
+  });
+
   describe('named points', () => {
     it('finds the bays in the order of their names, each with its side of the hall', () => {
       const file = madeUpHall();
@@ -425,6 +593,114 @@ describe('Hall', () => {
     });
   });
 
+  describe('what the steel, shades and glass mirror', () => {
+    it('the hall from Probe_Hall and the street from Probe_Outside, each fitted to the box that the file gives it', () => {
+      const hall = build();
+      const [inside, outside] = [new Texture(), new Texture()];
+
+      hall.reflect(inside, outside);
+
+      // The steel keeps its occlusion, and the glass mirrors as glass does.
+      for (const [name, program] of [
+        ['Hall_Steelwork', 'occlusion+probes'],
+        ['Hall_Lamps', 'probes'],
+        ['Door_01', 'glass+probes'],
+      ]) {
+        expect(materialOf(hall, name).envMap, name).toBe(inside);
+        expect(materialOf(hall, name).customProgramCacheKey(), name).toBe(program);
+      }
+      const uniforms = mirrorUniformsOf(hall, 'Hall_Lamps');
+      expect(uniforms['probeStreet'].value).toBe(outside);
+      expect(uniforms['probeStreetShown'].value).toBe(true);
+      expect(
+        [
+          'probeHallAt',
+          'probeHallLow',
+          'probeHallHigh',
+          'probeStreetAt',
+          'probeStreetLow',
+          'probeStreetHigh',
+        ].map((name) => pointOf(uniforms, name)),
+      ).toEqual([
+        [0, 2, -34],
+        [-8, 0, -68],
+        [8, 9, 0],
+        [0, 2.5, 6],
+        [-11, 0, 0.6],
+        [11, 12, 17],
+      ]);
+      expect(missing).toEqual([]);
+    });
+
+    it('has the pictures made where those points stand in the world, also when the file turns the hall', () => {
+      const file = madeUpHall();
+      const turned = new Group().add(file);
+      turned.userData = file.userData;
+      turned.rotation.y = Math.PI / 2;
+      const hall = build(turned);
+
+      expect(round(hall.probePoints.hall!.toArray())).toEqual([-34, 2, 0]);
+      expect(round(hall.probePoints.street!.toArray())).toEqual([6, 2.5, 0]);
+      hall.reflect(new Texture(), new Texture());
+      const fromWorld = mirrorUniformsOf(hall, 'Hall_Lamps')['probeFromWorld'].value as Matrix4;
+      expect(round(new Vector3(-34, 2, 0).applyMatrix4(fromWorld).toArray())).toEqual([0, 2, -34]);
+    });
+
+    it('mirrors a new picture of the hall at once, with the program that it has', () => {
+      const hall = build();
+      const street = new Texture();
+      hall.reflect(new Texture(), street);
+      const version = materialOf(hall, 'Hall_Lamps').version;
+      const again = new Texture();
+
+      hall.reflect(again, street);
+
+      expect(materialOf(hall, 'Hall_Lamps').envMap).toBe(again);
+      expect(materialOf(hall, 'Hall_Lamps').version).toBe(version);
+    });
+
+    it('lets glass mirror more where it is seen at a glancing angle, and nothing else', () => {
+      const hall = build();
+
+      expect(materialOf(hall, 'Door_01').customProgramCacheKey()).toBe('glass');
+      expect(materialOf(hall, 'Hall_Lamps').customProgramCacheKey()).not.toMatch(/glass/);
+      expect(materialOf(hall, 'Hall_Steelwork').customProgramCacheKey()).toBe('occlusion');
+    });
+
+    it('shows the sky and the trees, which glow by themselves, in its pictures of light', () => {
+      expect(build(withSky(madeUpHall())).skyParts.map((part) => part.name)).toEqual([
+        'Sky',
+        'Trees',
+      ]);
+      expect(build().skyParts).toEqual([]);
+    });
+
+    it('reports a file without those points, and lets everything mirror one picture of the hall as before', () => {
+      const hall = build(without(madeUpHall(), 'Probe_Hall', 'Probe_Outside'));
+      const inside = new Texture();
+
+      hall.reflect(inside, null);
+
+      expect(missing).toEqual(['Probe_Hall', 'Probe_Outside']);
+      expect(hall.probePoints).toEqual({ hall: null, street: null });
+      expect(materialOf(hall, 'Hall_Lamps').envMap).toBe(inside);
+      expect(materialOf(hall, 'Hall_Lamps').customProgramCacheKey()).not.toMatch(/probes/);
+    });
+
+    it("reports a point without a box, and lets everything mirror the hall when it is the street's", () => {
+      const file = madeUpHall();
+      delete file.getObjectByName('Probe_Outside')!.userData['box_max'];
+      const hall = build(file);
+
+      hall.reflect(new Texture(), new Texture());
+
+      expect(missing).toEqual(['box of Probe_Outside']);
+      expect(hall.probePoints.street).toBeNull();
+      expect(round(hall.probePoints.hall!.toArray())).toEqual([0, 2, -34]);
+      expect(mirrorUniformsOf(hall, 'Hall_Lamps')['probeStreetShown'].value).toBe(false);
+    });
+  });
+
   describe('a file with something missing', () => {
     it('reports a camera point that is missing, and stands where the plan puts it', () => {
       const hall = build(without(madeUpHall(), 'Cam_Hall_End', 'Cam_Doors'));
@@ -468,7 +744,9 @@ describe('Hall', () => {
   it('gives its memory back: every shape, every material and every picture once, its light included', () => {
     const hall = build();
     const light = new Texture();
+    const walls = new Texture();
     hall.useBakedLight(light);
+    hall.useWallsLight(walls);
     const freed: string[] = [];
     const watched = new Set<object>();
     const watch = (
@@ -489,6 +767,7 @@ describe('Hall', () => {
       }
     }
     watch(light, 'picture of light');
+    watch(walls, "picture of the walls' light");
 
     hall.dispose();
 
@@ -512,6 +791,7 @@ describe('Hall', () => {
       'picture Concrete',
       'picture Joints',
       'picture of light',
+      "picture of the walls' light",
       'shape of Door_01',
       'shape of Floor',
       'shape of Ground',

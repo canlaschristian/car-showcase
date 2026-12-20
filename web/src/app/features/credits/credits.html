@@ -1,0 +1,33 @@
+<a class="back" routerLink="/">All cars</a>
+<h1>Credits</h1>
+<p class="lead">
+  The 3D models of the showroom: who made them, where they come from, their licence, and what this
+  project changed.
+</p>
+
+<ul>
+  @for (model of models(); track model.credit.sourceUrl) {
+    @let credit = model.credit;
+    <li>
+      <h2>{{ credit.title }}</h2>
+      <dl>
+        @if (model.car) {
+          <dt>Car</dt>
+          <dd>{{ model.car }}</dd>
+        }
+        <dt>Author</dt>
+        <dd>{{ credit.author }}</dd>
+        <dt>Source</dt>
+        <dd>
+          <a [href]="credit.sourceUrl">{{ model.site }}</a>
+        </dd>
+        <dt>Licence</dt>
+        <dd>
+          <a [href]="credit.licenceUrl">{{ model.licence }}</a>
+        </dd>
+        <dt>Changes</dt>
+        <dd>{{ credit.changesMade }}</dd>
+      </dl>
+    </li>
+  }
+</ul>

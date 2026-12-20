@@ -1,4 +1,11 @@
-import { BayCar, Destination, EngineEvents, Quality, ShowroomEngine } from './contract';
+import {
+  BayCar,
+  Destination,
+  EngineEvents,
+  OptionEffect,
+  Quality,
+  ShowroomEngine,
+} from './contract';
 import { Emitter } from './events';
 
 /**
@@ -8,9 +15,14 @@ import { Emitter } from './events';
 export class ScriptedShowroom implements ShowroomEngine {
   /** Every command in the order of its arrival, in a few words. */
   readonly told: string[] = [];
+  /** The cars of the last call of load, with everything that came with them. */
+  loaded: readonly BayCar[] = [];
+  /** What was chosen for each car last, by its slug. */
+  readonly chosen = new Map<string, readonly OptionEffect[]>();
   private readonly events = new Emitter<EngineEvents>();
 
   load(cars: readonly BayCar[]): Promise<void> {
+    this.loaded = cars;
     this.told.push(`load ${cars.map(({ anchor, slug }) => `${slug} at ${anchor}`).join(', ')}`);
     return Promise.resolve();
   }
@@ -25,7 +37,8 @@ export class ScriptedShowroom implements ShowroomEngine {
     this.told.push('skip the opening');
   }
 
-  applyEffects(slug: string): void {
+  applyEffects(slug: string, effects: readonly OptionEffect[]): void {
+    this.chosen.set(slug, effects);
     this.told.push(`change ${slug}`);
   }
 
@@ -35,6 +48,10 @@ export class ScriptedShowroom implements ShowroomEngine {
 
   setQuality(level: Quality | 'auto'): void {
     this.told.push(`quality ${level}`);
+  }
+
+  setLightWalls(lit: boolean): void {
+    this.told.push(lit ? 'light the walls' : 'fade the walls down');
   }
 
   on<K extends keyof EngineEvents>(

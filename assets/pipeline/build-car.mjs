@@ -1,11 +1,11 @@
 // Makes the files of the website from Blender's export (section 3.5 of PLAN.md):
 //
 //   node assets/pipeline/build-car.mjs stand-in v1    three files of a car: hero.glb, lite.glb, far.glb
-//   node assets/pipeline/build-car.mjs hall v1        the hall: hall.glb, and its picture of light if it has one
+//   node assets/pipeline/build-car.mjs hall v1        the hall: hall.glb, and its pictures of light if it has them
 //
 // It reads assets/source/<name>/export.glb and writes into web/public/models/<name>/<version>/. A hall whose
-// light Blender has baked (bake.py) names its picture of light in its scene, and bake.py has written that
-// picture as light.png next to the export.
+// light Blender has baked (bake.py) names its pictures of light in its scene: that of its lamps, and from
+// milestone 5 that of its light walls. bake.py has written them as light.png and walls.png next to the export.
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS, EXTMeshGPUInstancing } from '@gltf-transform/extensions';
 import { meshopt, textureCompress } from '@gltf-transform/functions';
@@ -54,8 +54,11 @@ export async function build(name, version, where = {}) {
   }
   const files = name === 'hall' ? ['hall'] : Object.keys(LEVELS);
   const target = (file) => new URL(`${name}/${version}/${file}.glb`, models);
-  const light = name === 'hall' ? await lightOf(source, new URL(`${name}/`, sources)) : undefined;
-  const written = [...files.map((file) => `${file}.glb`), ...(light ? [light.name] : [])];
+  const pictures = name === 'hall' ? await picturesOf(source, new URL(`${name}/`, sources)) : [];
+  const written = [
+    ...files.map((file) => `${file}.glb`),
+    ...pictures.map((picture) => picture.name),
+  ];
 
   for (const file of written) {
     if (!replace && existsSync(new URL(`${name}/${version}/${file}`, models))) {
@@ -104,7 +107,7 @@ export async function build(name, version, where = {}) {
         .reduce((sum, node) => sum + (node.getMesh()?.listPrimitives().length ?? 0), 0),
     });
   }
-  if (light) {
+  for (const light of pictures) {
     const picture = new URL(`${name}/${version}/${light.name}`, models);
     // Through memory: on Windows, sharp would keep the files open.
     const webp = await sharp(await readFile(light.from))
@@ -175,21 +178,27 @@ export function instanceFrames(doc) {
   for (const frame of frames) frame.dispose();
 }
 
+/** The pictures of baked light that a hall's scene may name, and the file next to the export that each is made of. */
+const PICTURES = { light_map: 'light.png', walls_map: 'walls.png' };
+
 /**
- * The picture of baked light of a hall, if its scene names one: the name it gets on the website, and light.png
- * next to the export, from which it is made.
+ * The pictures of baked light of a hall that its scene names: the hall's light and the light walls' light. Each
+ * with the name it gets on the website, and the PNG next to the export from which it is made.
  */
-async function lightOf(source, folder) {
-  const name = (await io.read(source)).getRoot().listScenes()[0]?.getExtras()?.light_map;
-  if (!name) return undefined;
-  const from = new URL('light.png', folder);
-  if (!existsSync(from)) {
-    throw new Error(
-      `${fileURLToPath(from)} is missing. The hall names a picture of baked light, which Blender's bake.py ` +
-        'writes there: run it on the hall before export.py.',
-    );
-  }
-  return { name, from };
+async function picturesOf(source, folder) {
+  const named = (await io.read(source)).getRoot().listScenes()[0]?.getExtras() ?? {};
+  return Object.entries(PICTURES)
+    .filter(([key]) => named[key])
+    .map(([key, png]) => {
+      const from = new URL(png, folder);
+      if (!existsSync(from)) {
+        throw new Error(
+          `${fileURLToPath(from)} is missing. The hall names a picture of baked light, which Blender's bake.py ` +
+            'writes there: run it on the hall before export.py.',
+        );
+      }
+      return { name: named[key], from };
+    });
 }
 
 // Only when this file is the program that was started, not when a test imports it.

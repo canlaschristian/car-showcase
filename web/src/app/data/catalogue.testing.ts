@@ -1,5 +1,27 @@
-import { CarDto, OptionGroupDto } from './api/models';
+import { CarDto, OptionEffectDto, OptionGroupDto } from './api/models';
 import { Catalogue } from './catalogue-repository';
+
+/** A paint colours the bodywork and the light wall behind the car, as in the seed data. */
+const colour = (color: string): OptionEffectDto[] => [
+  {
+    targetKind: 'material',
+    targetName: 'Body_Paint',
+    action: 'color',
+    property: null,
+    color,
+    number: null,
+    assetPath: null,
+  },
+  {
+    targetKind: 'wall',
+    targetName: 'Light_Wall',
+    action: 'color',
+    property: null,
+    color,
+    number: null,
+    assetPath: null,
+  },
+];
 
 const paint: OptionGroupDto = {
   code: 'paint',
@@ -12,7 +34,7 @@ const paint: OptionGroupDto = {
       swatchHex: '#B5121B',
       price: 0,
       isDefault: true,
-      effects: [],
+      effects: colour('#B5121B'),
     },
     {
       code: 'paint-lagoon-blue',
@@ -20,7 +42,7 @@ const paint: OptionGroupDto = {
       swatchHex: '#0B4F8A',
       price: 650,
       isDefault: false,
-      effects: [],
+      effects: colour('#0B4F8A'),
     },
   ],
 };

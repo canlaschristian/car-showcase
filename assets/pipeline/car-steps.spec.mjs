@@ -6,10 +6,13 @@ import {
   drawCalls,
   largestMove,
   madeUpCar,
+  madeUpLid,
   materialNames,
   names,
   node,
   piecesIn,
+  shareTurnedAway,
+  trianglesOf,
 } from './testing/made-up-models.mjs';
 
 const wheels = ['Wheel_FL', 'Wheel_FR', 'Wheel_RL', 'Wheel_RR'];
@@ -132,6 +135,34 @@ describe.each(['hero', 'lite'])('the level "%s"', (level) => {
         .listExtensionsRequired()
         .map((extension) => extension.extensionName),
     ).toContain('EXT_meshopt_compression');
+  });
+});
+
+describe.each(['hero', 'lite'])('removing triangles on the level "%s"', (level) => {
+  // A quarter of the made-up lid's triangles, so that the level has to remove most of them.
+  const fewer = { ...LEVELS[level], triangles: 6_000 };
+  let source;
+  let built;
+
+  beforeAll(async () => {
+    source = madeUpLid();
+    built = await buildLevel(madeUpLid(), fewer, sharp);
+  });
+
+  it('keeps the turn of the light in the fold of the paint, instead of spreading it over the lid as streaks', () => {
+    // Along the edge, the triangles of lid and fold have a corner 45° off their face: 2 % of the area. By position
+    // alone, the steps stretched the lid's triangles from the edge far into the lid, and that became 3.5 %.
+    const before = shareTurnedAway(source, 'Body_Paint', 30);
+    expect(before).toBeCloseTo(0.0196, 3);
+
+    expect(shareTurnedAway(built, 'Body_Paint', 30)).toBeLessThan(1.25 * before);
+  });
+
+  it('takes as many triangles from a wheel as by position alone, which leaves room in the budget', async () => {
+    const byPosition = await buildLevel(madeUpLid(), { ...fewer, normals: undefined }, sharp);
+
+    expect(trianglesOf(built, 'Rim_Metal')).toBeLessThan(trianglesOf(source, 'Rim_Metal'));
+    expect(trianglesOf(built, 'Rim_Metal')).toBe(trianglesOf(byPosition, 'Rim_Metal'));
   });
 });
 

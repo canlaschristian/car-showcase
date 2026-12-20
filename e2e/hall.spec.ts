@@ -1,11 +1,11 @@
 import { expect, test } from '@playwright/test';
-import { arrival, errorsOf, showroom } from './showroom';
+import { arrival, errorsOf, hallAtRest, showroom } from './showroom';
 
 // CI machines draw without a graphics card. A small picture on the Low level keeps that quick.
 test.use({ viewport: { width: 640, height: 360 } });
 
 test.describe('the hall', () => {
-  test('is drawn with the stand-in car, and the engine reports that it arrived there', async ({
+  test('is drawn with the Porsche, and the engine reports that it arrived there', async ({
     page,
   }) => {
     const errors = errorsOf(page);
@@ -16,9 +16,12 @@ test.describe('the hall', () => {
     expect(state.place).toEqual({ at: 'hall', position: 0 });
     expect(state.quality).toBe('low');
     expect(state.frames).toBeGreaterThan(0);
-    // Low brings the lighter car. A picture of light that did not come would be a problem.
-    expect(state.models).toEqual(['hall/v2/hall.glb', 'stand-in/v1/lite.glb']);
-    expect(state.problems).toEqual([]);
+    // The light model of the car comes first, and Low brings the lighter detailed one after it. A picture of
+    // light that did not come would be a problem.
+    await expect
+      .poll(async () => (await showroom(page))?.models, { timeout: 30_000 })
+      .toEqual(['hall/v3/hall.glb', 'porsche-911-turbo-1975/v1/lite.glb']);
+    expect((await showroom(page))?.problems).toEqual([]);
     await expect(page.getByRole('progressbar')).toHaveCount(0);
     await expect(page).toHaveTitle('The hall · Longhall');
     expect(errors).toEqual([]);
@@ -29,12 +32,31 @@ test.describe('the hall', () => {
   }) => {
     await page.goto('/hall?quality=low');
     await arrival(page);
+    await hallAtRest(page, ['hall/v3/hall.glb', 'porsche-911-turbo-1975/v1/lite.glb']);
     await page.waitForTimeout(500);
     const before = (await showroom(page))?.frames;
 
     await page.waitForTimeout(1500);
 
     expect((await showroom(page))?.frames).toBe(before);
+  });
+
+  test('lights the wall behind the car in the colour of its paint, with its name', async ({ page }) => {
+    await page.goto('/hall?quality=low');
+    await arrival(page);
+
+    const [wall] = (await hallAtRest(page, ['hall/v3/hall.glb', 'porsche-911-turbo-1975/v1/lite.glb'])).walls;
+
+    // Signal red, the paint that the car comes in, gives its wall this colour. The name is in the wide Mona Sans.
+    expect(wall).toMatchObject({
+      bay: 'Bay_01',
+      text: '911 TURBO',
+      open: 1,
+      color: '#d8232d',
+      typeface: 'Mona Sans Wide',
+    });
+    expect(wall.nameShare).toBeGreaterThan(0.3);
+    expect(wall.nameShare).toBeLessThanOrEqual(0.8);
   });
 
   test('takes the visitor to the first car with an arrow key, and stands still there', async ({
@@ -94,6 +116,27 @@ test.describe('the hall', () => {
     await page.waitForLoadState('networkidle');
 
     expect(await showroom(page)).toBeUndefined();
+  });
+
+  test('keeps the light car when the detailed one does not come, and fetches it again on a click', async ({
+    page,
+  }) => {
+    await page.route('**/models/**/hero.glb', (route) => route.abort());
+    await page.goto('/hall');
+    await arrival(page);
+
+    await expect(page.getByRole('alert')).toContainText('Part of the showroom did not load.');
+    const state = await showroom(page);
+    expect(state?.models).toEqual(['hall/v3/hall.glb', 'porsche-911-turbo-1975/v1/far.glb']);
+    expect(state?.problems).toEqual(['model-failed: porsche-911-turbo-1975/v1/hero.glb']);
+
+    await page.unroute('**/models/**/hero.glb');
+    await page.getByRole('button', { name: 'Try again' }).click();
+
+    await expect
+      .poll(async () => (await showroom(page))?.models, { timeout: 30_000 })
+      .toEqual(['hall/v3/hall.glb', 'porsche-911-turbo-1975/v1/hero.glb']);
+    await expect(page.getByRole('alert')).toHaveCount(0);
   });
 
   test('says when the 3D engine did not come, and fetches it again on a click', async ({

@@ -4,8 +4,9 @@
 //   node assets/pipeline/build-hall.mjs v2 --replace    that version again, as long as it was never online
 //
 // Blender runs hall.py, bake.py and export.py in assets/source/hall/: it builds the hall, bakes its light on the
-// graphics card and checks it, which takes about five minutes, and exports it. What the scripts report is shown,
-// such as the light at each light point. build-car.mjs then makes hall.glb and light.webp in
+// graphics card and checks it, and that of its light walls, which takes about eight minutes, and exports it. What
+// the scripts report is shown, such as the light at each light point. build-car.mjs then makes hall.glb,
+// light.webp and walls.webp in
 // web/public/models/hall/<version>/. A released file never changes (rule 5 of CLAUDE.md): a changed hall gets a
 // new version, and HALL_FILE in web/src/showroom/three-showroom.ts names the one that the page loads.
 //

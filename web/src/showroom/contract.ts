@@ -79,6 +79,11 @@ export interface ShowroomEngine {
   /** The space that the panel takes. */
   setCoveredArea(pixels: { right: number; bottom: number }): void;
   setQuality(level: Quality | 'auto'): void;
+  /**
+   * Fades every light wall up or down, for the ?perf panel. From milestone 6 on the engine also fades them by
+   * itself, as the visitor goes from car to car (section 2.4 of PLAN.md).
+   */
+  setLightWalls(lit: boolean): void;
   /** The answer is a function that stops the listening. */
   on<K extends keyof EngineEvents>(type: K, listener: (event: EngineEvents[K]) => void): () => void;
   dispose(): void;

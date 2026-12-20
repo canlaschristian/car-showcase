@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { CreditDto } from './api/models';
 import { catalogue } from './catalogue.testing';
 import { CatalogueStore } from './catalogue-store';
 
@@ -52,6 +53,31 @@ describe('CatalogueStore', () => {
 
     expect(store.state()).toBe('ready');
     expect(store.cars()).toEqual([porsche, bmw, mazda]);
+  });
+
+  it('holds every credit of the file for the Credits page, and those that every page shows', async () => {
+    const standIn: CreditDto = {
+      carSlug: null,
+      title: 'Car Concept',
+      author: 'Eric Chadwick, Darmstadt Graphics Group GmbH',
+      sourceUrl: 'https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept',
+      licence: 'CC-BY-4.0',
+      licenceUrl: 'https://creativecommons.org/licenses/by/4.0/',
+      changesMade: 'Parts renamed, logos removed.',
+    };
+    const ofPorsche: CreditDto = {
+      ...standIn,
+      carSlug: porsche.card.slug,
+      title: 'FREE 1975 Porsche 911 (930) Turbo',
+      author: 'Lionsharp Studios',
+    };
+    expect(store.credits()).toEqual([]);
+
+    http.expectOne(file).flush({ ...catalogue, credits: [ofPorsche, standIn] });
+    await settled();
+
+    expect(store.credits()).toEqual([ofPorsche, standIn]);
+    expect(store.sharedCredits()).toEqual([standIn]);
   });
 
   it('knows in which bay each car stands', async () => {

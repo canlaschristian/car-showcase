@@ -1,7 +1,7 @@
 # Longhall: a 3D car showroom in the browser
 
 Project plan and step-by-step build plan, written 17 December 2026.
-**Status:** [milestone 1](#milestone-1-a-page-an-api-and-a-database-online), [milestone 2](#milestone-2-the-catalogue), [milestone 3](#milestone-3-the-hall) and [milestone 4](#milestone-4-a-hall-of-your-own) are built and online. Next: [milestone 5](#milestone-5-the-first-real-car-in-its-bay).
+**Status:** [milestone 1](#milestone-1-a-page-an-api-and-a-database-online), [milestone 2](#milestone-2-the-catalogue), [milestone 3](#milestone-3-the-hall), [milestone 4](#milestone-4-a-hall-of-your-own) and [milestone 5](#milestone-5-the-first-real-car-in-its-bay) are built and online. Next: [milestone 6](#milestone-6-camera-and-navigation).
 
 Longhall (a working name: check that it is free before you buy a domain) is a dark hall you travel through in the browser. Five real cars stand in their own bays, each in front of a glowing wall with its name in huge letters. You stop at one, change its paint, wheels and lights, watch the price follow, and share the result with a link. Cars, options and prices come from an ASP.NET Core API with SQL Server.
 
@@ -152,7 +152,7 @@ Tests ran in throwaway pages and a throwaway database on 16 and 17 December 2026
 | Triangles, draw calls | How much there is to draw, and in how many separate orders. Phones suffer from many draw calls |
 | Environment map | A picture of the surroundings wrapped around a car. Shiny paint mirrors it |
 | Clearcoat | The glossy layer on top of car paint, a built-in Three.js setting |
-| Emissive | A material that looks lit by itself. Brightness above 1 makes it glow |
+| Emissive | A material that looks lit by itself. Brightness above 2 makes it glow on the level High, through the bloom |
 | Bloom | The glow around very bright things, added after the picture is drawn |
 | Tone mapping | Turning real brightness into colours a screen can show |
 | Pixel ratio | Pixels drawn per screen unit. Ratio 2 means four times the work of ratio 1 |
@@ -222,20 +222,23 @@ web/                        Angular workspace
   public/catalogue/         catalogue file, made by the script in tools/, not in git
   public/stills/            one picture per car for devices without 3D
   tools/make-catalogue.mjs  saves the API's answers as the catalogue file
+  tools/check-live.mjs      waits until the page and the API of a commit are online
   worker/index.ts           Cloudflare Worker
 api/
   src/Showroom.Api/         Catalogue/ Builds/ Credits/ Pricing/ Data/ Reference/ Security/ Status/
   tests/Showroom.UnitTests/
   tests/Showroom.IntegrationTests/
 assets/
-  blender/                  hall.py, export.py
-  pipeline/                 rename-stand-in.mjs, car-steps.mjs, build-car.mjs, check-models.mjs, budgets.json
+  blender/                  hall.json, hall.py, bake.py, export.py, render_views.py, test_hall.py, prepare_car.py,
+                            test_prepare_car.py, cars/<slug>.json (what prepare_car.py does to each car)
+  pipeline/                 rename-stand-in.mjs, car-steps.mjs, build-car.mjs, build-hall.mjs, check-models.mjs,
+                            budgets.json
   source/                   downloads and .blend files: ignored by git, back them up yourself
   SOURCES.md                where each model came from
 shared/openapi.json         description of the API, written by the build. The web client is made from it
 shared/price-cases.json     price examples used by the API tests and the web tests
 e2e/                        Playwright tests
-docs/                       adr/, performance.md, runbook.md
+docs/                       adr/, hall-brief.md, performance.md, runbook.md
 .github/workflows/          ci.yml, deploy.yml
 ```
 
@@ -290,10 +293,10 @@ Feature components read stores and navigate. Components in `ui/` only have input
 | Light | Blender's Cycles bakes the light of the 78 lamps once, from their real watts and colours (`bake.py`), into `light.webp`. The walls, floor, ceiling, front and street show it through a plain material: no lamp is computed per pixel. Each group of parts has its own scale, `light_scale` |
 | Lamps | The glowing parts of all lamps, `Light_01` and on, are one mesh, each in the colour of its light. A lens is dark outside its beam, with the curve of a Cycles spotlight, and a diffuser glows only to the side it faces |
 | Floor | Matte concrete in its baked light, with the joints in its pictures. It mirrors nothing |
-| Light wall | A plane just in front of the brick behind each car (milestone 5). Its brightness grows with `open`, from 0 to full. Its texture is drawn once on a 2D canvas and holds only shapes: seams, stripes, model name. The colours are values in a small shader, so they fade without sending the texture again (6 ms a frame instead of 30 in the test). The name is measured and scaled to at most 80% of the width. So "INTEGRALE" gets a smaller size than "M3". Its light on the floor, the brick and the columns is baked as a layer of its own, which the wall colours and fades |
-| Light on the car | A picture of the hall in its baked light (an environment map), seen from 1.6 m above the floor of the car's bay. In it, the bay's two spotlights are discs 45 cm wide of the same strength, because a lens 12 cm wide covers too few of its pixels to be counted right. Milestone 5 adds the light wall's colour, and rebuilds the picture a few times while the colour changes on a computer, once on a phone. Steel, shades and glass mirror one picture of the whole hall, from the middle of its floor, dimmed in the channels of the steel |
+| Light wall | A plane just in front of the brick behind each car (milestone 5). Its brightness grows with `open`, from 0 to full. Its texture is drawn once on a 2D canvas and holds only shapes: seams, stripes, model name. The colours are values in a small shader, so they fade without sending the texture again (6 ms a frame instead of 30 in the test). The name is measured and scaled to at most 80% of the width. So "INTEGRALE" gets a smaller size than "M3". Its light on the floor, the brick and the boards is baked as a layer of its own, which the wall colours and fades |
+| Light on the car | A picture of the hall in its baked light (an environment map), seen from 1.6 m above the floor of the car's bay. In it, the bay's two spotlights are discs 45 cm wide of the same strength, because a lens 12 cm wide covers too few of its pixels to be counted right. Milestone 5 adds the light wall's colour, and rebuilds the picture a few times while the colour changes on a computer, once on a phone. Steel, shades and glass mirror two pictures, the hall from `Probe_Hall` and the street from `Probe_Outside`: a face takes the picture of the box that its mirrored ray goes into first, fitted to that box, dimmed in the channels of the steel. Glass mirrors 4% where it is seen straight on and more at a glancing angle, as real glass does |
 | Car | One car at a time is the detailed one: the car you visit or, in the hall, the nearest one in view. It uses `hero`, or `lite` on phones. All others use `far`, which looks clean only from 10 m away. `hero` replaces `far` as soon as it is ready, best while the camera still moves, because then nobody notices |
-| Accent light | A thin glowing outline on the floor around the car, 4 cm wide and half a metre larger than the car. Made in code, material `Accent_Glow`, brightness 2.6 |
+| Accent light | A thin glowing outline on the floor around the car, 4 cm wide and half a metre larger than the car. Made in code, material `Accent_Glow`, brightness 1: as bright as a white wall, which the exposure of 2 inside the hall doubles. At 2.6 the tone mapping turned amber and blue into pale tints of white |
 | Contact shadow | One soft dark texture under each car. From milestone 5, the browser also works out the light of the detailed car's two spotlights and its hanging lamp on the floor, so that the car casts their shadows there. No other real-time shadows |
 | Exposure, bloom and tone mapping | `postprocessing`, all in one pass. The exposure follows the camera: 8 outside and 2 inside, changing in stops from 6 m before the doors to the doorway. Bloom acts only above 2, so only lamps glow |
 
@@ -315,9 +318,9 @@ composer.addPass(last);
 // A part in baked light: Three.js divides a light map by π, as it does with all light from around.
 part.material = new MeshBasicMaterial({ map: photo, lightMap: light, lightMapIntensity: Math.PI * part.userData.light_scale });
 
-const bay = pmrem.fromScene(hallWithItsSpotlightsAsDiscs, 0, 0.1, 100, { size: 256, position: aboveTheBay });
+const bay = pmrem.fromScene(hallWithItsSpotlightsAsDiscs, 0, 0.1, 200, { size: 256, position: aboveTheBay });
 scene.environment = bay.texture;                                          // the cars
-for (const material of steelShadesAndGlass) material.envMap = wholeHall.texture;
+hall.reflect(fromProbeHall.texture, fromProbeOutside.texture);            // steel, shades and glass: each face the box it mirrors
 scene.environmentIntensity = 1;                                           // the light that Blender worked out, no more
 ```
 
@@ -786,13 +789,14 @@ Since milestone 4 ([ADR 12](docs/adr/0012-factory-hall-in-baked-light-on-a-matte
 | `Hall_Steelwork` | The other steel. Its corners and those of the frames carry `_OCCLUSION`: the share of the light around that reaches them |
 | `Hall_Lamps` | The shades and housings of the lamps |
 | `Hall_Windows`, `Door_01` … `Door_04` | The glass of the windows, and the four leaves of the glass gate, each on its hinge |
-| `Light_01` … `Light_44` | The glowing parts of the lamps, numbered from the doors. Custom properties `watts`, `colour`, `brightness`, `kind`, `shape` (lens or diffuser), `size_m` and `axis`; a lens also has `cone_deg` and `blend`, and a car's two spotlights have `bay` |
+| `Light_01` … `Light_44` | The glowing parts of the lamps, numbered from the doors. Custom properties `watts`, `colour`, `brightness`, `kind`, `shape` (lens or diffuser), `size_m` and `axis`; a lens also has `cone_deg` and `blend`, and a car's two spotlights and its hanging lamp have `bay` |
 | `Trees`, `Sky` | Lime trees, whose leaves are cut out of a picture, and the sky at blue hour |
 | `Bay_01` … `Bay_05` | Empties on the floor where the middle of a car stands. The car is parallel to its wall, nose towards the doors |
-| `Wall_Bay_01` … `Wall_Bay_05` | Empties where milestone 5 puts a light wall. Custom properties `width_m`, `height_m` |
+| `Wall_Bay_01` … `Wall_Bay_05` | Empties where milestone 5 puts a light wall. Custom properties `width_m`, `height_m` and `walls_layer`: which of the three layers of the light walls' picture holds its light |
 | `Cam_Outside`, `Cam_Doors`, `Cam_Hall_Start`, `Cam_Hall_End` | Camera points |
-| `Probe_Hall`, `Probe_Outside`, `Sign_Front` | Points for later: pictures of the hall's light with their boxes, and the sign over the gate |
-| The scene | Custom properties `light_map` (the name of the light picture), `light_scale` and `exposure` |
+| `Probe_Hall`, `Probe_Outside` | The points from which steel, shades and glass see the hall and the street (milestone 5). Custom properties `box_min` and `box_max`: the box that each picture is fitted to |
+| `Sign_Front` | A point for later: the sign over the gate |
+| The scene | Custom properties `light_map` (the name of the light picture), `light_scale`, `walls_map` (the name of the light walls' picture), `wall_light_scale` and `exposure` |
 
 `hall.py` builds the hall from the numbers of `hall.json`. The main ones:
 
@@ -838,12 +842,14 @@ node assets/pipeline/check-models.mjs
 
 ```js
 // assets/pipeline/car-steps.mjs
-import { clearNodeParent, clearNodeTransform, dedup, join, meshopt, prune, simplify, textureCompress, weld } from '@gltf-transform/functions';
+import { Primitive } from '@gltf-transform/core';
+import { clearNodeParent, clearNodeTransform, compactPrimitive, dedup, join, meshopt, prune, simplify, simplifyPrimitive, textureCompress, weld } from '@gltf-transform/functions';
 import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 
+// "normals": at 1, normals that turn by 1 over a distance count as much as a surface that moves by that distance.
 export const LEVELS = {
-  hero: { triangles: 150_000, error: 0.0005, texture: 1024 },
-  lite: { triangles: 80_000, error: 0.002, texture: 512 },
+  hero: { triangles: 150_000, error: 0.0005, texture: 1024, normals: 1 },
+  lite: { triangles: 80_000, error: 0.002, texture: 512, normals: 1 },
   far: { triangles: 30_000, error: 0.006, texture: 128, outsideOnly: true },
 };
 const UNUSED = ['KHR_materials_variants', 'KHR_materials_transmission', 'KHR_materials_iridescence'];
@@ -880,19 +886,54 @@ const groupByPart = ({ outsideOnly }) => (doc) => {
   for (const [n, part] of partOf) if (part && part !== n) n.setName('');
 };
 
+/**
+ * Where paint folds into a gap, its normals turn within a few millimetres. By position alone, the simplifier stretched
+ * the triangles along such a fold far into the lid, and the turn of the light with them: dark streaks on the Porsche.
+ * So this weighs the normals too. The wheels keep the old way: weighed, their rims and tyres kept 12,400 more
+ * triangles in "lite", over its budget, although their small shapes showed no streaks.
+ */
+const simplifyKeepingTheLight = (ratio, { error, normals: weight }) => (doc) => {
+  for (const mesh of doc.getRoot().listMeshes()) {
+    const onWheel = mesh.listParents().some((p) => p.propertyType === 'Node' && ownPart(p)?.getName().startsWith('Wheel_'));
+    for (const piece of mesh.listPrimitives()) {
+      if (onWheel || !weighable(piece)) simplifyPrimitive(piece, { simplifier: MeshoptSimplifier, ratio, error });
+      else simplifyWithNormals(piece, ratio, error, weight);
+      if (piece.getIndices().getCount() === 0) piece.dispose();
+    }
+    if (mesh.listPrimitives().length === 0) mesh.dispose();
+  }
+};
+/** Triangles with positions and normals as plain numbers, as Blender exports them. */
+const weighable = (piece) => piece.getMode() === Primitive.Mode.TRIANGLES && ['POSITION', 'NORMAL'].every((name) =>
+  piece.getAttribute(name)?.getArray() instanceof Float32Array && !piece.getAttribute(name).getNormalized());
+
+/** simplifyPrimitive() of glTF-Transform 4.5.1, with meshoptimizer's simplifyWithAttributes in place of simplify. */
+function simplifyWithNormals(piece, ratio, error, weight) {
+  if (piece.getIndices().getCount() < piece.getAttribute('POSITION').getCount() / 2) compactPrimitive(piece);
+  const indices = piece.getIndices();
+  const before = Uint32Array.from(indices.getArray());
+  const [after] = MeshoptSimplifier.simplifyWithAttributes(before, piece.getAttribute('POSITION').getArray(), 3,
+    piece.getAttribute('NORMAL').getArray(), 3, [weight, weight, weight], null, Math.floor((ratio * before.length) / 3) * 3, error);
+  piece.setIndices(indices.clone().setArray(after));
+  if (indices.listParents().length === 1) indices.dispose();
+  compactPrimitive(piece);
+  if (piece.getAttribute('POSITION').getCount() <= 65_534) piece.getIndices().setArray(new Uint16Array(piece.getIndices().getArray()));
+}
+
 export async function buildLevel(doc, level, encoder) {
   await MeshoptEncoder.ready; await MeshoptSimplifier.ready;
   // Without keepUniqueNames, materials with the same values become one, and the other names disappear.
   await doc.transform(strip(level), dedup({ keepUniqueNames: true }), groupByPart(level), prune({ keepLeaves: false }),
     join({ keepMeshes: false, keepNamed: false }), weld());
   const ratio = Math.min(1, level.triangles / countTriangles(doc));
-  if (ratio < 1) await doc.transform(simplify({ simplifier: MeshoptSimplifier, ratio, error: level.error }));
+  if (ratio < 1) await doc.transform(level.normals ? simplifyKeepingTheLight(ratio, level)
+    : simplify({ simplifier: MeshoptSimplifier, ratio, error: level.error }));
   return doc.transform(prune(), textureCompress({ encoder, targetFormat: 'webp', resize: [level.texture, level.texture], quality: 80 }),
     meshopt({ encoder: MeshoptEncoder, level: level.outsideOnly ? 'high' : 'medium' })); // 'high' keeps only 8-bit normals, which bends reflections
 }
 ```
 
-`build-car.mjs` around it reads `assets/source/<slug>/export.glb`, calls `buildLevel` once per level with `sharp` as the encoder, and writes `web/public/models/<slug>/<version>/hero.glb`, `lite.glb` and `far.glb`. It makes the other files too. With `hall v1` it runs only `meshopt()` at level `medium`, because pruning would delete the named points, and writes `hall/v1/hall.glb`. With `rims/mesh v1` or `rims/turbo v1` it calls `buildLevel` once, with `{ triangles: 11_000, error: 0.002, texture: 512 }`, and writes `rim.glb`. `prune()` also drops texture coordinates that no texture uses, so give it `keepAttributes: true` if you ever add liveries. For KTX2 later, the step needs [KTX-Software](https://github.com/KhronosGroup/KTX-Software/releases) 4.4 or newer and a decoder in the app.
+`build-car.mjs` around it reads `assets/source/<slug>/export.glb`, calls `buildLevel` once per level with `sharp` as the encoder, and writes `web/public/models/<slug>/<version>/hero.glb`, `lite.glb` and `far.glb`. It makes the other files too. With `hall <version>` it only compresses, because pruning would delete the named points: the seven steel frames become one shape that the graphics card draws seven times (`EXT_mesh_gpu_instancing`), the photos become WebP of at most 1024 pixels, and `meshopt()` at level `medium` keeps 14 bits for the coordinates in pictures and 16 for colours. It writes `hall/<version>/hall.glb` and, as WebP, the picture of light that `bake.py` left as `light.png` beside the export. `build-hall.mjs` runs `hall.py`, `bake.py`, `export.py` and this step in one go. With `rims/mesh v1` or `rims/turbo v1` it calls `buildLevel` once, with `{ triangles: 11_000, error: 0.002, texture: 512 }`, and writes `rim.glb`. `prune()` also drops texture coordinates that no texture uses, so give it `keepAttributes: true` if you ever add liveries. For KTX2 later, the step needs [KTX-Software](https://github.com/KhronosGroup/KTX-Software/releases) 4.4 or newer and a decoder in the app.
 
 ### 3.6 Performance budget
 
@@ -960,7 +1001,7 @@ The tests for this plan showed why. One version of the script put all four wheel
 
 | Pattern | Where | What it solves here |
 |---|---|---|
-| Facade | `ShowroomEngine` | Angular sees eight methods instead of Three.js |
+| Facade | `ShowroomEngine` | Angular sees nine methods instead of Three.js |
 | State | Camera rig | Each state decides what input does and where it may lead. No pile of `isFlying` flags |
 | Strategy | Effect handlers | Each action is a small class that can be tested alone |
 | Simple factory | `createStageKit(level)` | Returns floor, bloom and car detail as one matching set per quality level. One function is enough here; a Factory Method would need a subclass per level |
@@ -1005,19 +1046,19 @@ WebGPU is left out because the `postprocessing` library works only with `WebGLRe
 
 | # | Milestone | Hours | Really spent | Total | Ends in week at 5 h | at 10 h | at 15 h |
 |---|---|---|---|---|---|---|---|
-| 1 | A page, an API and a database online | 18 | about 8 | 18 | 4 | 2 | 2 |
-| 2 | The catalogue | 19 | about 15 | 37 | 8 | 4 | 3 |
-| 3 | The hall | 27 | about 12 | 64 | 13 | 7 | 5 |
-| 4 | A hall of your own | 16 | 16 | 80 | 16 | 8 | 6 |
-| 5 | The first real car in its bay | 25 | | 105 | 21 | 11 | 7 |
-| 6 | Camera and navigation | 20 | | 125 | 25 | 13 | 9 |
-| 7 | The configurator | 26 | | 151 | 31 | 16 | 11 |
-| 8 | Save and share | 14 | | 165 | 33 | 17 | 11 |
-| 9 | All five cars and the opening | 28 | | 193 | 39 | 20 | 13 |
-| 10 | Speed, phones, accessibility | 22 | | 215 | 43 | 22 | 15 |
-| 11 | Launch | 14 | | 229 | 46 | 23 | 16 |
+| 1 | A page, an API and a database online | 18 | about 8 | 8 | 2 | 1 | 1 |
+| 2 | The catalogue | 19 | about 15 | 23 | 5 | 3 | 2 |
+| 3 | The hall | 27 | about 12 | 35 | 7 | 4 | 3 |
+| 4 | A hall of your own | 16 | 16 | 51 | 11 | 6 | 4 |
+| 5 | The first real car in its bay | 25 | 19 | 70 | 14 | 7 | 5 |
+| 6 | Camera and navigation | 16 | | 86 | 18 | 9 | 6 |
+| 7 | The configurator | 21 | | 107 | 22 | 11 | 8 |
+| 8 | Save and share | 11 | | 118 | 24 | 12 | 8 |
+| 9 | All five cars and the opening | 22 | | 140 | 28 | 14 | 10 |
+| 10 | Speed, phones, accessibility | 18 | | 158 | 32 | 16 | 11 |
+| 11 | Launch | 11 | | 169 | 34 | 17 | 12 |
 
-These are your hours: deciding, reviewing, accounts, Blender, testing on devices. The time Claude Code needs to write the code is small next to them and is not counted. They are estimates, so compare them with the hours you really spent after milestones 2 and 5, and adjust the rest. Milestone 4 took 3 hours from milestone 9: the front and the street are built, and there are no blades to open. Milestone 5 loses its blades too, but gains the light of the light walls on the room and on the floor near the car, so it keeps its 25.
+These are your hours: deciding, reviewing, accounts, Blender, testing on devices. The time Claude Code needs to write the code is small next to them and is not counted. They are estimates, so compare them with the hours you really spent after milestones 2 and 5, and adjust the rest. Milestone 4 took 3 hours from milestone 9: the front and the street are built, and there are no blades to open. Milestone 5 loses its blades too, but gains the light of the light walls on the room and on the floor near the car, so it keeps its 25. After milestone 5, milestones 1 to 5 had taken 70 of the 105 hours planned. Milestones 2, 4 and 5, where you decided, prepared a car in Blender and reviewed pictures as the rest asks of you, took 50 of 60. So milestones 6 to 11 keep 80% of their hours, 99 of 124, and *Total* counts the real hours of the milestones that are done. Milestone 6 times the BMW, which sets the three cars of milestone 9 again.
 
 **You can show the site on a computer from the end of milestone 7:** two real cars, fully configurable, with a working link. Phones follow in milestone 10. Milestone 8 adds the part that shows most .NET skill. If time runs short, cut in this order: the fifth car, the fourth car, accent light. The end wall is part of the hall since milestone 4. Three cars are enough for the MVP.
 
@@ -1159,17 +1200,17 @@ Milestone 3 built a hall after the video, and its tag `m3` keeps it. This milest
 
 **Tasks**
 
-- [ ] **You:** prepare the Porsche in Blender with Claude's scripts ([section 3.4](#34-from-download-to-website)) and complete its entry in `SOURCES.md`.
-- [ ] Write `check-models.mjs` and `budgets.json`. Then point the Porsche's `AssetFolder` at its own folder.
-- [ ] Write the car loader and `PartIndex`, which finds materials and objects by name. Show `far` first and swap in `hero` as soon as it is ready.
-- [ ] Replace `Body_Paint` at load with the app's own paint material (`MeshPhysicalMaterial` with clearcoat). Write the colour handler now, with two test paints as buttons in the `?perf` panel.
-- [ ] Add the light wall to the car's light picture, which milestone 4 made from the hall and the bay's two spotlights, and rebuild it when the wall colour changes.
-- [ ] Build the light wall. Load the font before drawing the name, or the first wall shows a substitute. Declare the wide version of the font as a family of its own (`@font-face` with `font-stretch: 125%`) and draw with that name, because Safari has [not released](https://developer.mozilla.org/en-US/docs/Web/API/CanvasRenderingContext2D/fontStretch) the canvas setting for wide text.
-- [ ] Let the light walls fade up and down, and light them up in the hall. Nothing fades them down before milestone 6, so add a button for both to the `?perf` panel.
-- [ ] Bake the light that the five light walls throw on the floor, the brick and the boards into a layer of its own, as `hall/v3`, and let each wall colour and fade its part of that layer. The lamps for it, `Wall_Light`, are already in the Blender file. The steel is not baked, so the columns show a wall's colour as a reflection ([the brief, round 3](docs/hall-brief.md#round-3-a-real-frame-and-real-light)).
-- [ ] Near the detailed car, work out the light of its two spotlights and its hanging lamp on the floor in the browser, so that the car casts their shadows there. All other light stays baked.
-- [ ] Let steel, shades and glass mirror the hall from `Probe_Hall` and the street from `Probe_Outside`, each fitted to its box, and let glass mirror more where it is seen at a glancing angle, as real glass does.
-- [ ] Add the accent light on the floor and the Credits page. The contact shadow came with milestone 4, and the footer text from [section 1.5](#15-using-real-cars) is on the page since milestone 2.
+- [x] **You:** prepare the Porsche in Blender with Claude's scripts ([section 3.4](#34-from-download-to-website)) and complete its entry in `SOURCES.md`.
+- [x] Write `check-models.mjs` and `budgets.json`. Then point the Porsche's `AssetFolder` at its own folder.
+- [x] Write the car loader and `PartIndex`, which finds materials and objects by name. Show `far` first and swap in `hero` as soon as it is ready.
+- [x] Replace `Body_Paint` at load with the app's own paint material (`MeshPhysicalMaterial` with clearcoat). Write the colour handler now, with the four paints as buttons in the `?perf` panel.
+- [x] Add the light wall to the car's light picture, which milestone 4 made from the hall and the bay's two spotlights, and rebuild it when the wall colour changes.
+- [x] Build the light wall. Load the font before drawing the name, or the first wall shows a substitute. Declare the wide version of the font as a family of its own (`@font-face` with `font-stretch: 125%`) and draw with that name, because Safari has [not released](https://developer.mozilla.org/en-US/docs/Web/API/CanvasRenderingContext2D/fontStretch) the canvas setting for wide text.
+- [x] Let the light walls fade up and down, and light them up in the hall. Nothing fades them down before milestone 6, so add a button for both to the `?perf` panel.
+- [x] Bake the light that the five light walls throw on the floor, the brick and the boards into a layer of its own, as `hall/v3`, and let each wall colour and fade its part of that layer. The lamps for it, `Wall_Light`, are already in the Blender file. The steel is not baked, so the columns show a wall's colour as a reflection ([the brief, round 3](docs/hall-brief.md#round-3-a-real-frame-and-real-light)).
+- [x] Near the detailed car, work out the light of its two spotlights and its hanging lamp on the floor in the browser, so that the car casts their shadows there. All other light stays baked.
+- [x] Let steel, shades and glass mirror the hall from `Probe_Hall` and the street from `Probe_Outside`, each fitted to its box, and let glass mirror more where it is seen at a glancing angle, as real glass does.
+- [x] Add the accent light on the floor and the Credits page. The contact shadow came with milestone 4, and the footer text from [section 1.5](#15-using-real-cars) is on the page since milestone 2.
 
 **Accepted when**
 
@@ -1306,6 +1347,7 @@ Milestone 3 built a hall after the video, and its tag `m3` keeps it. This milest
 
 - [ ] Build `/?bench`. **You:** run it on all three devices before anything is changed.
 - [ ] Add the Medium level, the starting choice, the step-down rule and the menu.
+- [ ] Before a phone starts on Low by itself, keep the black stone guards behind the Porsche's front wheels black in `lite.glb`, in a new version of its files: lite may move a surface by about 9 mm, more than a guard lies above the paint, so the red shows through in spots.
 - [ ] Compare WebP and KTX2 on the phone: memory, and stutter when a car loads. Keep the better one.
 - [ ] Build the phone layout: the panel becomes a sheet from below, dragging turns the car, and the page does not scroll along. The footer shrinks to one line with a link to the Credits page, because on an upright iPhone 14 it covers a third of the hall. Check upright and sideways.
 - [ ] Survive a lost graphics context, which phones do under memory pressure: restore at a lower level, or explain and offer a reload.

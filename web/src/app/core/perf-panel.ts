@@ -1,13 +1,14 @@
 import { Component, computed, inject } from '@angular/core';
 import { Quality } from '../../showroom/contract';
-import { CarViewDto } from '../data/api/models';
+import { CarDto, CarViewDto, OptionDto } from '../data/api/models';
 import { CatalogueStore } from '../data/catalogue-store';
+import { effectsOf } from '../data/chosen-effects';
 import { SceneStore } from '../data/scene-store';
 
 /**
  * The developer panel of "?perf" (section 3.6 of PLAN.md). It shows what the frames cost, switches the level,
- * and jumps to every view of every car and to the point outside. Milestone 6 adds the flight there and fits
- * the car to the screen.
+ * jumps to every view of every car and to the point outside, tries the paints of each car and names on its light
+ * wall, and fades the light walls. Milestone 6 adds the flight there and fits the car to the screen.
  */
 @Component({
   selector: 'app-perf-panel',
@@ -44,7 +45,39 @@ import { SceneStore } from '../data/scene-store';
             <button type="button" (click)="show(car.card.slug, view)">{{ view.label }}</button>
           }
         </div>
+        <div
+          role="group"
+          [attr.aria-label]="'Paint of the ' + car.card.make + ' ' + car.card.model"
+        >
+          @for (paint of paintsOf(car); track paint.code) {
+            <button type="button" (click)="tryPaint(car, paint)">{{ paint.label }}</button>
+          }
+        </div>
+        <div
+          role="group"
+          [attr.aria-label]="'Wall text of the ' + car.card.make + ' ' + car.card.model"
+        >
+          @for (text of [car.card.wallText, widestWallText]; track $index) {
+            <button type="button" (click)="tryWallText(car, text)">{{ text }}</button>
+          }
+        </div>
       }
+      <div role="group" aria-label="Light walls">
+        <button
+          type="button"
+          [attr.aria-pressed]="scene.wallsLit() !== false"
+          (click)="scene.wallsLit.set(true)"
+        >
+          Fade up
+        </button>
+        <button
+          type="button"
+          [attr.aria-pressed]="scene.wallsLit() === false"
+          (click)="scene.wallsLit.set(false)"
+        >
+          Fade down
+        </button>
+      </div>
       <div role="group" aria-label="Places">
         <button type="button" (click)="backToHall()">Hall</button>
         <button type="button" (click)="outside()">Outside</button>
@@ -52,8 +85,9 @@ import { SceneStore } from '../data/scene-store';
     </section>
   `,
   styles: `
+    /* The frame of the page puts it after the footer, so that the browser draws it over all of the page. */
     :host {
-      position: absolute;
+      position: fixed;
       top: 1rem;
       right: 1rem;
       max-width: calc(100% - 2rem);
@@ -121,6 +155,24 @@ export class PerfPanel {
   protected readonly cars = computed(() =>
     this.catalogue.cars().filter((car) => car.views.length > 0),
   );
+
+  /** The widest name that a light wall must hold, as milestone 5 of PLAN.md asks: 16 of the widest letter. */
+  protected readonly widestWallText = 'W'.repeat(16);
+
+  /** The paints of a car, which change the colour of the car and of its light wall. */
+  protected paintsOf(car: CarDto): readonly OptionDto[] {
+    return car.optionGroups.find(({ code }) => code === 'paint')?.options ?? [];
+  }
+
+  /** Shows the car in a paint, with the default options of its other groups. */
+  protected tryPaint(car: CarDto, paint: OptionDto): void {
+    this.scene.tried.set({ slug: car.card.slug, effects: effectsOf(car, { paint: paint.code }) });
+  }
+
+  /** Shows a name on the light wall of a car, to see that it fits. */
+  protected tryWallText(car: CarDto, text: string): void {
+    this.scene.triedWallText.set({ slug: car.card.slug, text });
+  }
 
   protected show(slug: string, view: CarViewDto): void {
     this.scene.destination.set({ at: 'car', slug, view });

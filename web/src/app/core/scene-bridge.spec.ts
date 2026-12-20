@@ -6,6 +6,12 @@ import { catalogue } from '../data/catalogue.testing';
 import { Catalogue, CatalogueRepository } from '../data/catalogue-repository';
 import { SceneStore } from '../data/scene-store';
 import { SceneBridge } from './scene-bridge';
+import { OptionEffect } from '../../showroom/contract';
+import { effectsOf } from '../data/chosen-effects';
+
+/** The colours that effects give, in a few words. */
+const colours = (effects: readonly OptionEffect[]) =>
+  effects.map(({ targetName, color }) => `${targetName} ${color}`).join(', ');
 
 const threeCars =
   'load porsche-911-turbo-1975 at Bay_01, bmw-m3-1986 at Bay_02, mazda-rx7-1992 at Bay_03';
@@ -76,6 +82,66 @@ describe('SceneBridge', () => {
       TestBed.tick();
 
       expect(told('load')).toEqual([threeCars]);
+    });
+
+    it('hands over each car with the effects of its default options, which it shows until somebody chooses', () => {
+      start();
+
+      bridge.attach(engine);
+      TestBed.tick();
+
+      expect(engine.loaded.map(({ slug, effects }) => `${slug}: ${colours(effects)}`)).toEqual([
+        'porsche-911-turbo-1975: Body_Paint #B5121B, Light_Wall #B5121B',
+        'bmw-m3-1986: Body_Paint #B5121B, Light_Wall #B5121B',
+        'mazda-rx7-1992: Body_Paint #B5121B, Light_Wall #B5121B',
+      ]);
+    });
+
+    it('lets the engine try the options that the ?perf panel chose for a car', () => {
+      start();
+      bridge.attach(engine);
+      TestBed.tick();
+      const blue = effectsOf(catalogue.cars[1], { paint: 'paint-lagoon-blue' });
+
+      scene.tried.set({ slug: 'bmw-m3-1986', effects: blue });
+      TestBed.tick();
+
+      expect(told('change')).toEqual(['change bmw-m3-1986']);
+      expect(engine.chosen.get('bmw-m3-1986')).toEqual(blue);
+    });
+
+    it('hands over the name that the ?perf panel tries on the light wall of a car', () => {
+      start();
+      bridge.attach(engine);
+      TestBed.tick();
+
+      scene.triedWallText.set({ slug: 'bmw-m3-1986', text: 'WWWWWWWWWWWWWWWW' });
+      TestBed.tick();
+
+      expect(told('load')).toHaveLength(2);
+      expect(engine.loaded.map(({ wallText }) => wallText)).toEqual([
+        '911 TURBO',
+        'WWWWWWWWWWWWWWWW',
+        'RX-7',
+      ]);
+    });
+
+    it('leaves the light walls to the engine until the ?perf panel fades them', () => {
+      start();
+      bridge.attach(engine);
+      TestBed.tick();
+      const untouched = engine.told.filter((command) => command.includes('walls'));
+
+      scene.wallsLit.set(false);
+      TestBed.tick();
+      scene.wallsLit.set(true);
+      TestBed.tick();
+
+      expect(untouched).toEqual([]);
+      expect(engine.told.filter((command) => command.includes('walls'))).toEqual([
+        'fade the walls down',
+        'light the walls',
+      ]);
     });
 
     it('waits with that until the catalogue has come', async () => {

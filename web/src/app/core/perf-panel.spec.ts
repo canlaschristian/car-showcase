@@ -4,6 +4,7 @@ import { EngineEvents } from '../../showroom/contract';
 import { CarViewDto } from '../data/api/models';
 import { catalogue } from '../data/catalogue.testing';
 import { Catalogue, CatalogueRepository } from '../data/catalogue-repository';
+import { effectsOf } from '../data/chosen-effects';
 import { SceneStore } from '../data/scene-store';
 import { PerfPanel } from './perf-panel';
 
@@ -147,7 +148,14 @@ describe('PerfPanel', () => {
   });
 
   it('offers the views of every car that has them', () => {
-    expect(groups()).toEqual(['Level', 'Porsche 911 Turbo', 'Places']);
+    expect(groups()).toEqual([
+      'Level',
+      'Porsche 911 Turbo',
+      'Paint of the Porsche 911 Turbo',
+      'Wall text of the Porsche 911 Turbo',
+      'Light walls',
+      'Places',
+    ]);
     expect(buttons('Porsche 911 Turbo').map(words)).toEqual([
       'Three-quarter',
       'Front',
@@ -165,6 +173,55 @@ describe('PerfPanel', () => {
       slug: 'porsche-911-turbo-1975',
       view: views[1],
     });
+  });
+
+  it('offers the paints of those cars, to try them on the car', () => {
+    expect(buttons('Paint of the Porsche 911 Turbo').map(words)).toEqual([
+      'Signal red',
+      'Lagoon blue',
+    ]);
+  });
+
+  it('tries a paint on the car, together with the default options of its other groups', async () => {
+    await click(buttons('Paint of the Porsche 911 Turbo').find(named('Lagoon blue')));
+
+    const [porsche] = withViews.cars;
+    expect(scene.tried()).toEqual({
+      slug: 'porsche-911-turbo-1975',
+      effects: effectsOf(porsche, { paint: 'paint-lagoon-blue' }),
+    });
+  });
+
+  it('offers the name of the car for its light wall, and the widest name that a wall must hold', () => {
+    expect(buttons('Wall text of the Porsche 911 Turbo').map(words)).toEqual([
+      '911 TURBO',
+      'WWWWWWWWWWWWWWWW',
+    ]);
+  });
+
+  it('tries a name on the light wall, and the name of the car again', async () => {
+    const wall = 'Wall text of the Porsche 911 Turbo';
+
+    await click(buttons(wall).find(named('WWWWWWWWWWWWWWWW')));
+    const widest = scene.triedWallText();
+    await click(buttons(wall).find(named('911 TURBO')));
+
+    expect([widest, scene.triedWallText()]).toEqual([
+      { slug: 'porsche-911-turbo-1975', text: 'WWWWWWWWWWWWWWWW' },
+      { slug: 'porsche-911-turbo-1975', text: '911 TURBO' },
+    ]);
+  });
+
+  it('fades the light walls down and up, and marks what they do', async () => {
+    const lit = pressed('Light walls');
+
+    await click(buttons('Light walls').find(named('Fade down')));
+    const down = [scene.wallsLit(), pressed('Light walls')];
+    await click(buttons('Light walls').find(named('Fade up')));
+
+    expect(lit).toEqual(['Fade up']);
+    expect(down).toEqual([false, ['Fade down']]);
+    expect([scene.wallsLit(), pressed('Light walls')]).toEqual([true, ['Fade up']]);
   });
 
   it('goes back to the hall, where the visitor left it', async () => {

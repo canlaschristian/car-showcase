@@ -12,6 +12,18 @@ export interface ShowroomState {
   memory: { geometries: number; textures: number };
   /** The model files in the picture, sorted, for example "stand-in/v1/hero.glb". */
   models: string[];
+  /**
+   * The light wall behind each car: its bay, its name, the share of the width that the name takes, the typeface
+   * that drew it ("substitute" when it did not come), how brightly it glows from 0 to 1, and its colour.
+   */
+  walls: {
+    bay: string;
+    text: string;
+    nameShare: number;
+    typeface: string;
+    open: number;
+    color: string;
+  }[];
   problems: string[];
 }
 

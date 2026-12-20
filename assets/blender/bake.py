@@ -22,8 +22,16 @@ file again, now with the coordinates that say where each surface lies in the pic
 scaled by its own brightest light, so that the dark street keeps as many shades as the bright hall: the picture
 holds the light divided by the part's light_scale, as a screen stores colours (sRGB). export.py writes the
 light_scale of each part, and the scene's light_map, into the hall's file.
+
+Then it bakes the light of the five light walls (milestone 5), each white at radiance 1, without the sky and the
+other lamps, and checks it in the same way. Their light is soft, so it gets a smaller picture: walls.png, grey, of
+three layers one below the other, each as big as the picture of light would be at 1,024 pixels. Two walls share a
+layer only when they stand at least 30 m apart, and the engine tells them apart by where a surface lies. It colours
+and fades each wall's light, and adds it to the light of the hall's inside. The picture holds the square root of the
+light divided by the scene's wall_light_scale, which keeps more shades in the dark.
 """
 
+import itertools
 import json
 import math
 import os
@@ -85,6 +93,12 @@ FACING = {"up": (0, 0, 1), "down": (0, 0, -1), "+x": (1, 0, 0), "-x": (-1, 0, 0)
 CLEAR = ("Sky", "Trees")
 GLASS = "Hall_Glass"
 # False colours, from dark to bright: below 30 lux, up to 100, 300, 1,000 and 3,000, and above.
+# The light walls' layer: a quarter of the pixels and half the rays of the main picture, for light that is soft.
+# GAP leaves 8 pixels between two pieces at 1,024, more than the square root of 2 times (edge + 1).
+WALLS = {"pixels": 1024, "samples": 512, "edge": 3, "apart_m": 30.0}
+WALL_LAYERS = (("Wall_Light_01", "Wall_Light_04"), ("Wall_Light_02", "Wall_Light_05"), ("Wall_Light_03",))
+WALLS_PICTURE = "walls.webp"  # the name of the picture on the website. build-car.mjs makes it from walls.png.
+PIECE_M = 0.25  # the largest piece of a flat lamp in the sums of physics: a light wall is close to the floor
 BANDS = (30, 100, 300, 1000, 3000)
 BAND_COLOURS = ((40, 40, 90), (40, 90, 200), (40, 170, 90), (230, 210, 60), (240, 140, 40), (220, 50, 40))
 
@@ -415,9 +429,11 @@ def lamps_of(scene):
         if light.type == "AREA":
             pieces = []
             width, height = (light.size, light.size) if light.shape in ("SQUARE", "DISK") else (light.size, light.size_y)
-            for i in range(8):
-                for j in range(8):
-                    u, v = (i + 0.5) / 8 - 0.5, (j + 0.5) / 8 - 0.5
+            # At least 8 × 8, and none larger than PIECE_M, so that the sums stay right close to a big lamp.
+            across, up = (max(8, math.ceil(side / PIECE_M)) for side in (width, height))
+            for i in range(across):
+                for j in range(up):
+                    u, v = (i + 0.5) / across - 0.5, (j + 0.5) / up - 0.5
                     if light.shape in ("DISK", "ELLIPSE") and u * u + v * v > 0.25:
                         continue
                     pieces.append(matrix @ Vector((u * width, v * height, 0.0)))
@@ -621,10 +637,9 @@ def calibrate(card):
 # --- the checks after the bake --------------------------------------------------------------------------------------
 
 
-def light_points(scene, design):
+def light_points(scene, points):
     """Places a small square on the surface at each light point of the design, 1 mm before it, each with its own
     cell of a small picture. The squares are taken away again before the Blender file is saved."""
-    points = design["light_points"]["points"]
     cells = PROBE["pixels"] // PROBE["cell"]
     if len(points) > cells * cells:
         raise RuntimeError(f"The design has {len(points)} light points, and the probe picture holds {cells * cells}.")
@@ -675,17 +690,18 @@ def read_cells(found, count):
     return values
 
 
-def check_points(scene, design, lamps):
+def check_points(scene, points, lamps, sky=True):
     """Bakes the light at the light points, once straight from the lamps with the sky dark, once in all, and checks
-    both: the first against the law of the inverse square, the second against the design's targets."""
-    probes, places = light_points(scene, design)
+    both: the first against the law of the inverse square, the second against the design's targets. Without the
+    sky, the light of the lamps alone is checked both times."""
+    probes, places = light_points(scene, points)
     started = time.time()
     try:
         world_strength(scene, 0.0)
         image, found = bake([probes], "Probe direct", PROBE["pixels"], PROBE["samples"], passes={"DIRECT"}, edge=1)
         bpy.data.images.remove(image)
         direct = read_cells(found, len(places))
-        world_strength(scene, 1.0)
+        world_strength(scene, 1.0 if sky else 0.0)
         image, found = bake([probes], "Probe total", PROBE["pixels"], PROBE["samples"], passes={"DIRECT", "INDIRECT"}, edge=1)
         bpy.data.images.remove(image)
         total = read_cells(found, len(places))
@@ -852,13 +868,71 @@ def crosses_box(start, end, low, high):
     return True
 
 
+# --- the light walls' layer -----------------------------------------------------------------------------------------
+
+
+def bake_walls(scene, parts, design, folder):
+    """Bakes the light of the light walls, one layer at a time, with only the walls of that layer lit and the sky
+    dark, and checks each layer as the hall's light is checked: its energy, and its light points straight from the
+    walls and in all. Writes walls.png and gives back the scale of its light and the problems found."""
+    size, edge = WALLS["pixels"], WALLS["edge"]
+    lamps = [thing for thing in scene.objects if thing.type == "LIGHT"]
+    walls = {thing.name: thing for thing in lamps if thing.name.startswith("Wall_Light_")}
+    listed = sorted(name for layer in WALL_LAYERS for name in layer)
+    if sorted(walls) != listed:
+        raise RuntimeError(f"bake.py bakes the light walls {listed}, and the hall has {sorted(walls)}.")
+    for layer in WALL_LAYERS:
+        for one, other in itertools.combinations(layer, 2):
+            apart = (walls[one].matrix_world.translation - walls[other].matrix_world.translation).length
+            if apart < WALLS["apart_m"]:
+                raise RuntimeError(f"{one} and {other} share a layer, but stand only {apart:.1f} m apart.")
+    image, facing = bake(parts, "Bake_Walls_Normals", size, 1, kind="NORMAL", edge=edge)
+    bpy.data.images.remove(image)
+    normals = np.where(facing.sum(axis=2, keepdims=True) > 0, facing * 2.0 - 1.0, 0.0).astype(np.float32)
+    covers = {part.name: cover(part, size) for part in parts}
+    points = design["wall_points"]["points"]
+    hidden = {thing.name: thing.hide_render for thing in lamps}
+    layers, problems = [], []
+    try:
+        for names in WALL_LAYERS:
+            for thing in lamps:
+                thing.hide_render = thing.name not in names
+            world_strength(scene, 0.0)
+            started = time.time()
+            image, raw = bake(parts, "Bake_Walls", size, WALLS["samples"], passes={"DIRECT", "INDIRECT"}, edge=edge)
+            bpy.data.images.remove(image)
+            light = denoise(raw, normals, folder)
+            print(f"Baked the light of {' and '.join(names)} in {time.time() - started:.0f} s.")
+            lit = lamps_of(scene)
+            problems += [f"{' and '.join(names)}: {problem}" for problem in check_energy(parts, light, covers, lit)]
+            mine = [point for point in points if f"Wall_Light_{point['wall']:02d}" in names]
+            problems += check_points(scene, mine, lit, sky=False)
+            layers.append(luminances(light))
+    finally:
+        world_strength(scene, 1.0)
+        for thing in lamps:
+            thing.hide_render = hidden[thing.name]
+    inside = np.zeros((size, size), dtype=bool)
+    for part in parts:
+        if GROUPS[group_of(part.name)][1] == "inside":
+            rows, columns, _ = covers[part.name]
+            inside[rows, columns] = True
+    scale = float(np.percentile(np.stack(layers)[:, inside], KEEP))
+    # The top row first, as a PNG has it: the first layer at the top, then the second, then the third.
+    stacked = np.concatenate([np.sqrt(np.clip(layer[::-1] / scale, 0.0, 1.0)) for layer in layers], axis=0)
+    write_png(os.path.join(folder, "walls.png"), np.round(stacked * 255), bits=8)
+    print(f"walls.png: {len(layers)} layers, the light divided by {scale:.4f}.")
+    return scale, problems
+
+
 # --- writing --------------------------------------------------------------------------------------------------------
 
 
 def write_png(path, pixels, bits=16):
     """Saves a picture with the top row first, as a PNG: values from 0 to 1 with 16 bits for each colour, or whole
-    numbers from 0 to 255 with 8."""
-    height, width, _ = pixels.shape
+    numbers from 0 to 255 with 8. A picture of (height, width) is grey, one of (height, width, 3) has colours."""
+    height, width = pixels.shape[:2]
+    kind = 0 if pixels.ndim == 2 else 2
     if bits == 16:
         data = np.round(np.clip(pixels, 0.0, 1.0) * 65535).astype(">u2")
     else:
@@ -868,7 +942,7 @@ def write_png(path, pixels, bits=16):
     def chunk(kind, body):
         return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body) & 0xFFFFFFFF)
 
-    header = struct.pack(">IIBBBBB", width, height, bits, 2, 0, 0, 0)
+    header = struct.pack(">IIBBBBB", width, height, bits, kind, 0, 0, 0)
     with open(path, "wb") as file:
         file.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(raw, 6)) + chunk(b"IEND", b""))
 
@@ -946,13 +1020,21 @@ def main():
     problems = check_bloom(parts, light, colour, covers, scales, scale_of, lamps, design)
     problems += check_energy(parts, light, covers, lamps)
     false_colours(parts, light, covers, folder)
-    problems += check_points(scene, design, lamps)
+    problems += check_points(scene, design["light_points"]["points"], lamps)
     problems += check_views(scene, design)
+    walls_scale, wrong = bake_walls(scene, parts, design, folder)
+    problems += wrong
     if problems:
         raise RuntimeError("The light breaks the design:\n  " + "\n  ".join(problems))
 
     scene["light_map"] = PICTURE
     scene["light_scale"] = scales["inside"]
+    scene["walls_map"] = WALLS_PICTURE
+    scene["wall_light_scale"] = walls_scale
+    # Each light wall's point tells the engine which layer of walls.png holds the wall's light.
+    for layer, names in enumerate(WALL_LAYERS):
+        for name in names:
+            bpy.data.objects[name.replace("Wall_Light_", "Wall_Bay_")]["walls_layer"] = layer
     for part in parts:
         part["light_scale"] = scales[group_of(part.name)]
     bpy.ops.wm.save_mainfile()

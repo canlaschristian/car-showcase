@@ -34,6 +34,10 @@ export class NullShowroom implements ShowroomEngine {
     // There is no picture to shift.
   }
 
+  setLightWalls(): void {
+    // There is no wall to light.
+  }
+
   setQuality(level: Quality | 'auto'): void {
     this.events.emit(
       'quality',

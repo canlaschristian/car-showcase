@@ -1,8 +1,10 @@
 import { MeshStandardMaterial } from 'three';
+import { insert, patchShader } from './shader-patch';
 
 /** The steps of Three.js' shaders after which the share is passed on, and after which it dims the light. */
 const PASSED_ON = '#include <begin_vertex>';
 const DIMMED = '#include <aomap_fragment>';
+const NEEDS = "The steel's occlusion";
 
 /**
  * Dims the light that comes from around, from the picture of the hall, by the share of it that reaches the corner,
@@ -28,24 +30,17 @@ const DIM = /* glsl */ `
  */
 export function withOcclusion(material: MeshStandardMaterial): MeshStandardMaterial {
   const shaded = material.clone();
-  shaded.onBeforeCompile = (shader) => {
-    for (const [step, text] of [
-      [PASSED_ON, shader.vertexShader],
-      [DIMMED, shader.fragmentShader],
-    ]) {
-      if (!text.includes(step)) {
-        throw new Error(
-          `The shader of Three.js has no ${step} any more, after which the steel's occlusion goes.`,
-        );
-      }
-    }
-    shader.vertexShader =
-      'attribute float _occlusion;\nvarying float vOcclusion;\n' +
-      shader.vertexShader.replace(PASSED_ON, `${PASSED_ON}\n\tvOcclusion = _occlusion;`);
-    shader.fragmentShader =
-      'varying float vOcclusion;\n' + shader.fragmentShader.replace(DIMMED, `${DIMMED}\n${DIM}`);
-  };
-  // Not the program of the material that it copies, which has no shares.
-  shaded.customProgramCacheKey = () => 'occlusion';
+  // A program of its own, not that of the material that it copies, which has no shares.
+  patchShader(shaded, {
+    name: 'occlusion',
+    change: (shader) => {
+      shader.vertexShader =
+        'attribute float _occlusion;\nvarying float vOcclusion;\n' +
+        insert(shader.vertexShader, PASSED_ON, '\n\tvOcclusion = _occlusion;', 'after', NEEDS);
+      shader.fragmentShader =
+        'varying float vOcclusion;\n' +
+        insert(shader.fragmentShader, DIMMED, `\n${DIM}`, 'after', NEEDS);
+    },
+  });
   return shaded;
 }

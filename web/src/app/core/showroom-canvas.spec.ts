@@ -138,6 +138,13 @@ describe('ShowroomCanvas', () => {
       expect(panel()).not.toBeNull();
     });
 
+    it('lies over the whole page, so that no text or link of the page covers its buttons', async () => {
+      await open('/hall?perf');
+
+      // Of the parts that lie over each other, the browser draws the later one on top.
+      expect(page().querySelector('footer ~ app-perf-panel')).not.toBeNull();
+    });
+
     it('is not there without ?perf', async () => {
       await open('/hall');
 
@@ -202,6 +209,20 @@ describe('ShowroomCanvas', () => {
       await click('Try again');
       expect(alerts()).toEqual([]);
       expect(bar()).not.toBeNull();
+      expect(told('load')).toHaveLength(2);
+    });
+
+    it('says that part of the showroom did not load while the hall is on the screen, and leaves it in view', async () => {
+      await open('/hall');
+      await say('arrived', { at: 'hall', position: 0 });
+
+      await say('problem', { kind: 'model-failed', detail: 'stand-in/v1/hero.glb' });
+      expect(alerts()).toEqual(['Part of the showroom did not load. Try again']);
+      expect(page().querySelector('[role=alert]')?.classList).toContain('notice');
+      expect(bar()).toBeNull();
+
+      await click('Try again');
+      expect(alerts()).toEqual([]);
       expect(told('load')).toHaveLength(2);
     });
 

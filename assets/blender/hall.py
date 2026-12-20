@@ -1660,15 +1660,18 @@ def keys(hall, design, materials, shades, lamps):
 
 
 def pendants(hall, design, materials, shades, lamps):
-    """Enamel pendants over the walk, each on a rod from the middle purlin, with an opal disc in its mouth."""
+    """Enamel pendants over the walk, each on a rod from the middle purlin, with an opal disc in its mouth. A pendant
+    level with a bay is that bay's hanging lamp, and says so as its spotlights do: the car casts its shadow."""
     spec = design["lamps"]["pendant"]
     purlin = design["frame"]["truss"]["top_m"]
     mouth, radius = spec["mouth_m"], spec["radius_m"]
+    bay_at = {y: number for number, (_, y, _) in enumerate(bays(), start=1)}
     for y in spec["at_m"]:
         shade(shades, materials["enamel"], (0.0, y, mouth), 0.25, 0.06, 0.30)
         shades.tube(materials["housing"], (0.0, y, mouth + 0.30), (0.0, y, purlin), 0.006, 4, caps=(False, False))
         glow = disc(materials["lamp"], (0.0, y, mouth + 0.029), radius, (0, 0, -1), 16)
-        lamps.diffuser(glow, spec["kelvin"], spec["watts"], "pendant", polygon_area(16, radius), 2 * radius, (0, 0, -1))
+        bay = {"bay": bay_at[y]} if y in bay_at else {}
+        lamps.diffuser(glow, spec["kelvin"], spec["watts"], "pendant", polygon_area(16, radius), 2 * radius, (0, 0, -1), **bay)
         lamp(hall, f"Pendant_{y:02.0f}", "AREA", (0.0, y, mouth + 0.03), spec["kelvin"], spec["watts"], area=(2 * radius,))
 
 

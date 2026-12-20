@@ -1,15 +1,19 @@
 import {
+  BackSide,
   BoxGeometry,
   BufferGeometry,
+  DoubleSide,
   Float32BufferAttribute,
   Group,
   Material,
   MathUtils,
   Mesh,
+  MeshBasicMaterial,
   MeshStandardMaterial,
   MeshStandardMaterialParameters,
   Object3D,
   PlaneGeometry,
+  SphereGeometry,
   Texture,
 } from 'three';
 
@@ -18,8 +22,9 @@ const numbered = (name: string, number: number) => `${name}_${String(number).pad
 /**
  * A hall with the names and the places of the real one (section 3.3 of PLAN.md and docs/hall-brief.md), built from
  * boxes, as the loader hands it over after reading hall.glb: a group with meshes and with named points. Its scene
- * names its picture of light, the number its light is divided by (bake.py), and how far the camera opens up
- * outside and inside (hall.json). bake.py scaled the light of each group of parts by its own number, which the
+ * names its picture of light, the number its light is divided by (bake.py), the same of the light walls' light,
+ * and how far the camera opens up outside and inside (hall.json). Each light wall's point says which layer of that
+ * picture holds its light. bake.py scaled the light of each group of parts by its own number, which the
  * part carries: the hall's walls and floor, the roof, the front and the street, and the far ground. Its walls,
  * ceiling, front, ground, the workshops across the street and the far ground
  * and floor have the coordinates of that picture, "uv1", and photos of their own: bricks and the joints of the
@@ -32,6 +37,8 @@ export function madeUpHall(): Group {
   hall.userData = {
     light_map: 'light.webp',
     light_scale: 2.5,
+    walls_map: 'walls.webp',
+    wall_light_scale: 0.4,
     exposure: { inside: 2, outside: 8, from_y_m: -6, to_y_m: 0 },
   };
   const look = (
@@ -168,26 +175,58 @@ export function madeUpHall(): Group {
     const side = bay % 2 ? 1 : -1;
     const z = -18 - 10 * (bay - 1);
     point(numbered('Bay', bay), [side * 3.5, 0, z]);
-    point(numbered('Wall_Bay', bay), [side * 7.65, 0, z], { width_m: 8.8, height_m: 4.7 });
+    // Turned as hall.glb turns it, so that a plane on it faces the middle of the hall.
+    point(numbered('Wall_Bay', bay), [side * 7.65, 0, z], {
+      width_m: 8.8,
+      height_m: 4.7,
+      // As bake.py lays them: walls 1 and 4 share a layer, and 2 and 5, and 3 has one alone.
+      walls_layer: [0, 1, 2, 0, 1][bay - 1],
+    }).rotation.y = (-side * Math.PI) / 2;
   }
   // 24 m before the doors and looking up 6°, so that the whole front is in the picture.
   point('Cam_Outside', [0, 1.7, 24]).rotation.x = MathUtils.degToRad(6);
   point('Cam_Doors', [0, 1.9, 0]);
   point('Cam_Hall_Start', [0, 1.9, -6]);
   point('Cam_Hall_End', [0, 1.9, -46]);
+  // As hall.py writes them: where the pictures of the hall and of the street are made, each in its box.
+  point('Probe_Hall', [0, 2, -34], { box_min: [-8, 0, -68], box_max: [8, 9, 0] });
+  point('Probe_Outside', [0, 2.5, 6], { box_min: [-11, 0, 0.6], box_max: [11, 12, 17] });
+  return hall;
+}
+
+/**
+ * The hall under its sky, with a tree on the street, as hall.py makes them: shapes that glow by themselves, and
+ * leaves that are cut out of a picture.
+ */
+export function withSky(hall: Group): Group {
+  const sky = new Mesh(
+    new SphereGeometry(130, 8, 4),
+    new MeshBasicMaterial({ name: 'Hall_Sky', color: '#1B2A4A', side: BackSide }),
+  );
+  sky.name = 'Sky';
+  sky.position.set(0, 0, -11);
+  const trees = new Mesh(
+    new PlaneGeometry(4, 8),
+    new MeshBasicMaterial({ name: 'Hall_Trees', alphaTest: 0.5, side: DoubleSide }),
+  );
+  trees.name = 'Trees';
+  trees.position.set(14, 4, -2);
+  hall.add(sky, trees);
   return hall;
 }
 
 /** Takes one named thing out of a made-up hall, as if the file had been exported without it. */
 /**
- * The hall with its first two lamps as the two spotlights of the first bay, as hall.py writes them: lenses that
- * shine down in a cone of 40°, in a light a little warmer than white.
+ * The hall with its first two lamps as the two spotlights of the first bay, as hall.py writes them: lenses 12 cm
+ * wide of 3000 W that shine down in a cone of 40°, in a light a little warmer than white.
  */
 export function withSpotlights(hall: Group): Group {
   for (const name of ['Light_01', 'Light_02']) {
     Object.assign((hall.getObjectByName(name) as Mesh).userData, {
       kind: 'key',
       bay: 1,
+      watts: 3000,
+      size_m: 0.12,
       axis: [0, -1, 0],
       shape: 'lens',
       cone_deg: 40,
@@ -195,6 +234,25 @@ export function withSpotlights(hall: Group): Group {
       colour: [1, 0.9, 0.8],
     });
   }
+  return hall;
+}
+
+/**
+ * The hall with the two spotlights of the first bay and its third lamp as the pendant over that bay, as hall.py
+ * writes it: an opal disc 45 cm wide of 112.5 W that faces down, in a warm light.
+ */
+export function withBayLamps(hall: Group): Group {
+  const pendant = withSpotlights(hall).getObjectByName('Light_03') as Mesh;
+  pendant.position.set(0, 6.63, -18);
+  Object.assign(pendant.userData, {
+    kind: 'pendant',
+    bay: 1,
+    watts: 112.5,
+    size_m: 0.45,
+    axis: [0, -1, 0],
+    shape: 'diffuser',
+    colour: [1.2, 1, 0.7],
+  });
   return hall;
 }
 

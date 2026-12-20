@@ -6,6 +6,7 @@ import {
 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { withOcclusion } from './occlusion';
+import { patchShader } from './shader-patch';
 
 /** The shaders that Three.js would compile for the material, after the material has changed them. */
 function compiled(
@@ -60,6 +61,21 @@ describe('the light around steel, in its narrow channels', () => {
       'reflectedLight.indirectSpecular *= computeSpecularOcclusion( occlusionNV, vOcclusion, material.roughness );',
     );
     expect(added).not.toMatch(/reflectedLight\.direct/);
+  });
+
+  it('keeps its occlusion when another part of the engine changes the shader too, as the mirror images do', () => {
+    const shaded = withOcclusion(new MeshStandardMaterial());
+
+    patchShader(shaded, {
+      name: 'mirrors',
+      change: (shader) => (shader.fragmentShader += '\n// mirrors'),
+    });
+
+    const { vertexShader, fragmentShader } = compiled(shaded);
+    expect(vertexShader).toContain('vOcclusion = _occlusion;');
+    expect(fragmentShader).toContain('reflectedLight.indirectDiffuse *= vOcclusion;');
+    expect(fragmentShader.endsWith('// mirrors')).toBe(true);
+    expect(shaded.customProgramCacheKey()).toBe('occlusion+mirrors');
   });
 
   it('has a program of its own, apart from the material that it copies', () => {
