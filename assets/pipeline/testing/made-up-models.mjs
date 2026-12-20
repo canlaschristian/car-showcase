@@ -2,6 +2,9 @@ import { Document, Logger } from '@gltf-transform/core';
 import { KHRMaterialsTransmission } from '@gltf-transform/extensions';
 import sharp from 'sharp';
 
+// The check of the finished models measures them, and the tests measure the same way.
+export { boxesByMaterial, drawCalls, largestMove, materialNames } from '../check-models.mjs';
+
 /**
  * A ball as triangles, squashed along its axes if asked. Tests use balls because a model needs many triangles
  * before the pipeline has anything to remove.
@@ -384,12 +387,6 @@ function quietDocument() {
   return new Document().setLogger(new Logger(Logger.Verbosity.WARN));
 }
 
-const meshNodes = (doc) =>
-  doc
-    .getRoot()
-    .listNodes()
-    .filter((node) => node.getMesh());
-
 export const names = (doc) =>
   doc
     .getRoot()
@@ -404,16 +401,6 @@ export const node = (doc, name) =>
     .listNodes()
     .find((n) => n.getName() === name);
 
-export const materialNames = (doc) => {
-  const used = meshNodes(doc).flatMap((n) =>
-    n
-      .getMesh()
-      .listPrimitives()
-      .map((p) => p.getMaterial()?.getName()),
-  );
-  return [...new Set(used)].sort();
-};
-
 /** The materials of all pieces of mesh in an object and in the objects inside it. One piece is one draw call. */
 export function piecesIn(object) {
   const here =
@@ -422,53 +409,4 @@ export function piecesIn(object) {
       ?.listPrimitives()
       .map((piece) => piece.getMaterial()?.getName()) ?? [];
   return [...here, ...object.listChildren().flatMap(piecesIn)].sort();
-}
-
-/** One draw call for every piece of a mesh that has a material of its own. */
-export const drawCalls = (doc) =>
-  meshNodes(doc).reduce((sum, n) => sum + n.getMesh().listPrimitives().length, 0);
-
-/** For each material the box around everything it is used on, in metres. This is where a moved wheel shows. */
-export function boxesByMaterial(doc) {
-  const boxes = new Map();
-  const point = [0, 0, 0];
-  for (const meshNode of meshNodes(doc)) {
-    const m = meshNode.getWorldMatrix();
-    for (const primitive of meshNode.getMesh().listPrimitives()) {
-      const name = primitive.getMaterial()?.getName();
-      const box = boxes.get(name) ?? {
-        min: [Infinity, Infinity, Infinity],
-        max: [-Infinity, -Infinity, -Infinity],
-      };
-      boxes.set(name, box);
-      const positions = primitive.getAttribute('POSITION');
-      for (let i = 0; i < positions.getCount(); i++) {
-        const [x, y, z] = positions.getElement(i, point);
-        const world = [
-          m[0] * x + m[4] * y + m[8] * z + m[12],
-          m[1] * x + m[5] * y + m[9] * z + m[13],
-          m[2] * x + m[6] * y + m[10] * z + m[14],
-        ];
-        world.forEach((value, axis) => {
-          box.min[axis] = Math.min(box.min[axis], value);
-          box.max[axis] = Math.max(box.max[axis], value);
-        });
-      }
-    }
-  }
-  return boxes;
-}
-
-/** The largest distance in metres by which a side of a material's box has moved. */
-export function largestMove(before, after) {
-  let largest = 0;
-  for (const [name, box] of after) {
-    const old = before.get(name);
-    for (const side of ['min', 'max']) {
-      box[side].forEach(
-        (value, axis) => (largest = Math.max(largest, Math.abs(value - old[side][axis]))),
-      );
-    }
-  }
-  return largest;
 }

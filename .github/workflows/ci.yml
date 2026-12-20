@@ -40,7 +40,8 @@ jobs:
       - run: npm test
       - run: npm run build
 
-  # The scripts that turn Blender's export into the files of the website, tested on a made-up car.
+  # The scripts that turn Blender's export into the files of the website, tested on a made-up car, and the check
+  # of the finished models in git (section 3.7 of PLAN.md).
   pipeline:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -59,6 +60,8 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm test
+      # Blender's exports are not in git, so here the check compares no car with its export.
+      - run: node check-models.mjs
 
   api:
     runs-on: ubuntu-24.04
