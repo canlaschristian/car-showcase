@@ -117,11 +117,11 @@ Built as `hall/v2` and checked on 2026-12-20, with [ADR 12](adr/0012-factory-hal
 1. **Done.** Each car's light picture is taken 1.6 m above its bay and holds the bay's two spotlights as discs 45 cm wide, so the paint shows them.
 2. **Not done: moved to milestone 5.** The layer of the light walls' light is not in `hall/v2`. Nothing could show it or check it before the light walls exist, so it would only have added to the download. Milestone 5 bakes it together with the light walls, as `hall/v3`. Its five lamps are already in the Blender file.
 3. **Done.** Low keeps its painted glow. Like the lamps on High, it now glows only where a lamp's light goes, so a spotlight seen from behind stays dark.
-4. **Done for two of the four views.**
+4. **Done for all four views,** two of them in milestone 6.
    - Before the build, Blender's units agreed within 0.2%.
    - After it, all 30 light points passed. The light that falls on the inside surfaces is 1.24 times what the lamps send out, as bouncing light adds to it.
    - The browser's pictures of the doorway and the street match Blender's renders. Every area that counts is within the limit of 10%: most within 3.4%, the forecourt within 7.1%. The steel, which mirrors the picture of the hall instead of showing a light map, is within 7%.
-   - The two views along the walk follow in milestone 6, when the camera can stand at those points.
+   - In milestone 6 the camera walks to the two points along the hall, before the first and the last bay, where it turns 16° towards the bay; `render_views.py` turns Blender's camera the same way. On 2026-12-21 every area that counts was within the limit again: at the first point from −6.9% (the roof) to +4.2%, at the last within 1.5%. The steel column in the corner of the last point is 73% brighter, and does not count.
 
 **The floor near the detailed car,** where round 3 changed decision 3, also moves to milestone 5, where the first real car stands in its bay.
 
