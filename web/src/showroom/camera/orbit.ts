@@ -56,6 +56,18 @@ export function orbitShot(place: CarPlace, orbit: Orbit): Shot {
   return { at, target, lensDeg: orbit.lensDeg };
 }
 
+/** The view on the way from one to another: 0 is the first, 1 the other. */
+export function blendOrbits(from: Orbit, to: Orbit, share: number): Orbit {
+  const blend = (key: keyof Orbit) => MathUtils.lerp(from[key], to[key], share);
+  return {
+    azimuthDeg: blend('azimuthDeg'),
+    elevationDeg: blend('elevationDeg'),
+    distanceM: blend('distanceM'),
+    targetHeightM: blend('targetHeightM'),
+    lensDeg: blend('lensDeg'),
+  };
+}
+
 /** A view turned by hand, as far as the limits allow. */
 export function turned(orbit: Orbit, azimuthDeg: number, elevationDeg: number): Orbit {
   return {

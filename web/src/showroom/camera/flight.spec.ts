@@ -167,6 +167,24 @@ describe('a move that a new destination interrupts', () => {
     }
   });
 
+  it('turns back without whipping round: hardly faster than the old move or a new one', () => {
+    const fastest = (shots: Shot[]) =>
+      Math.max(...shots.slice(1).map((shot, k) => step(shot, shots[k])));
+    const ratios = [150, 300, 500].map((afterMs) => {
+      const { shots, before } = interrupted(afterMs, (from) =>
+        alongTheHall(from, atFirst, HALL.middle),
+      );
+      const fresh = frames(fly(alongTheHall(shots[before - 1], atFirst, HALL.middle)), 60);
+      // As fast as the old move was when it turned, or as the new one starts, whichever is faster.
+      const speed = Math.max(step(shots[before - 1], shots[before - 2]), fastest(fresh));
+      return fastest(shots.slice(before - 1)) / speed;
+    });
+
+    // Turning back, the camera slows down, turns and catches up with the new move, which starts at full speed
+    // from where it turned. That costs a little speed, but no whip: a blend that starts slowly needs 75% more.
+    expect(Math.max(...ratios)).toBeLessThan(1.3);
+  });
+
   it('ends where the new destination is', () => {
     const { shots } = interrupted(300, (from) => alongTheHall(from, atFirst, HALL.middle));
 

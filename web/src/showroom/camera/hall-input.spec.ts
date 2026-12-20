@@ -6,6 +6,10 @@ describe('listenToVisitor', () => {
   let stop: () => void;
   /** Whether the walk takes a step. It does not, for example, while the hall lies hidden behind another page. */
   let takes: boolean;
+  /** Whether a drag turns the car, as in the configurator. */
+  let turning: boolean;
+  /** The clicks that the visitor heard. */
+  let clicks: string[];
 
   /** One finger of several on a touch screen. Each has its own number; the first of a touch is the primary one. */
   const finger = (type: string, id: number, x: number, y: number, isPrimary = false, button = 0) =>
@@ -44,12 +48,18 @@ describe('listenToVisitor', () => {
     document.body.append(canvas);
     heard = [];
     takes = true;
+    turning = false;
+    clicks = [];
     stop = listenToVisitor(canvas, {
       push: (by) => heard.push(`push ${round(by)}`),
       step: (direction) => {
         heard.push(`step ${direction}`);
         return takes;
       },
+      turning: () => turning,
+      turn: (right, down) => heard.push(`turn ${round(right)} ${round(down)}`),
+      zoom: (by) => heard.push(`zoom ${round(by)}`),
+      click: (x, y) => clicks.push(`click ${x} ${y}`),
     });
   });
 
@@ -184,6 +194,68 @@ describe('listenToVisitor', () => {
 
     it('tells the browser not to scroll or zoom the page with a finger on the canvas', () => {
       expect(canvas.style.touchAction).toBe('none');
+    });
+  });
+
+  describe('in the configurator', () => {
+    beforeEach(() => (turning = true));
+
+    it('turns the car with a drag, as a share of the canvas', () => {
+      pointer('pointerdown', 200, 150);
+      pointer('pointermove', 300, 150);
+      pointer('pointermove', 300, 225);
+
+      expect(heard).toEqual(['turn 0.25 0', 'turn 0 0.25']);
+    });
+
+    it('zooms in when the wheel turns away from the visitor, and out when it turns back', () => {
+      canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, cancelable: true }));
+      canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: 200, cancelable: true }));
+
+      expect(heard).toEqual(['zoom 1', 'zoom -2']);
+    });
+
+    it('zooms in when two fingers spread, and out when they pinch', () => {
+      finger('pointerdown', 1, 150, 200, true);
+      finger('pointerdown', 2, 250, 200);
+      finger('pointermove', 2, 350, 200);
+      finger('pointermove', 1, 200, 200);
+
+      // From 100 to 200 px apart is twice as far: four notches in. Then from 200 to 150 px.
+      expect(heard).toEqual(['zoom 4', 'zoom -1.66']);
+    });
+  });
+
+  describe('clicks', () => {
+    it('reports a press that is let go where it began, where it was on the canvas', () => {
+      canvas.getBoundingClientRect = () => new DOMRect(20, 10, 400, 300);
+
+      pointer('pointerdown', 220, 160);
+      pointer('pointermove', 223, 162);
+      pointer('pointerup', 223, 162);
+
+      expect(clicks).toEqual(['click 203 152']);
+    });
+
+    it('takes a drag for no click', () => {
+      pointer('pointerdown', 200, 150);
+      pointer('pointermove', 200, 160);
+      pointer('pointerup', 200, 150);
+
+      expect(clicks).toEqual([]);
+    });
+
+    it('takes two fingers, another button or a press that the browser took away for no click', () => {
+      finger('pointerdown', 1, 100, 200, true);
+      finger('pointerdown', 2, 300, 200);
+      finger('pointerup', 2, 300, 200);
+      finger('pointerup', 1, 100, 200);
+      pointer('pointerdown', 200, 150, 2);
+      pointer('pointerup', 200, 150, 2);
+      pointer('pointerdown', 200, 150);
+      pointer('pointercancel', 200, 150);
+
+      expect(clicks).toEqual([]);
     });
   });
 

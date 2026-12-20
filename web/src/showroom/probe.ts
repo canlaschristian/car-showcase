@@ -1,3 +1,4 @@
+import { RigState } from './camera/rig';
 import { Destination, Quality } from './contract';
 
 /** What the engine tells the browser tests about itself (section 2.10 of PLAN.md). */
@@ -6,6 +7,12 @@ export interface ShowroomState {
   place: Destination | null;
   arrived: boolean;
   hallPosition: number;
+  /** The state of the camera rig (section 2.4 of PLAN.md). */
+  rig: RigState;
+  /** Where the camera stands, in metres. Empty until the hall is there. */
+  eye: number[] | null;
+  /** The lens in degrees of the free part of the picture. */
+  lens: number;
   quality: Quality;
   /** Frames drawn since the start. In a hall that stands still the number stays. */
   frames: number;

@@ -5,12 +5,16 @@ const LINE_PX = NOTCH_PX / 3;
 const NOTCHES_TO_THE_NEXT_CAR = 4;
 /** How many cars a drag across the whole canvas passes. */
 const CARS_ACROSS_THE_CANVAS = 2;
+/** Two fingers that spread to twice their distance zoom as far as this many notches of the wheel. */
+const NOTCHES_PER_SPREAD = 4;
+/** A press that moves less than this before it is let go is a click, in CSS pixels. */
+const CLICK_PX = 6;
 
 const KEYS: Record<string, 1 | -1> = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 };
 
-/** Who is moved. In the engine that is the walk through the hall. */
-export interface Walker {
-  /** Go this far at once. 1 is the way from one car to the next, and positive leads into the hall. */
+/** Who is moved: in the hall the walk, in the configurator the camera around the car. */
+export interface Visitor {
+  /** Go this far at once along the hall. 1 is the way from one car to the next, and positive leads into the hall. */
   push(by: number): void;
   /**
    * Glide to the next car, or to the one before.
@@ -18,19 +22,32 @@ export interface Walker {
    * @returns Whether the walk took the step. A key that it did not take stays with the page, which may scroll.
    */
   step(direction: 1 | -1): boolean;
+  /** Whether a drag turns the car and the wheel zooms, as in the configurator, instead of moving along the hall. */
+  turning(): boolean;
+  /** A drag while turning, as a share of the canvas: positive to the right and down. */
+  turn(right: number, down: number): void;
+  /** Zoom while turning, in notches of the wheel: positive zooms in. */
+  zoom(by: number): void;
+  /** A press that was let go where it began, in CSS pixels from the top left corner of the canvas. */
+  click(x: number, y: number): void;
 }
 
 /**
- * Turns what the visitor does into moves along the hall: the wheel, a drag with the mouse or a finger, and
- * the arrow keys. Scrolling down and pushing the picture up or to the left lead into the hall, as on a page.
+ * Turns what the visitor does into moves: the wheel, a drag with the mouse or a finger, two fingers, a click and
+ * the arrow keys. In the hall, scrolling down and pushing the picture up or to the left lead into the hall, as on a
+ * page. In the configurator a drag turns the car, and the wheel or two fingers zoom.
  *
  * @returns A function that stops the listening.
  */
-export function listenToVisitor(canvas: HTMLCanvasElement, walker: Walker): () => void {
-  /** The pointers pressed on the canvas: a mouse, a pen, or each finger on a touch screen. */
-  const pressed = new Set<number>();
+export function listenToVisitor(canvas: HTMLCanvasElement, visitor: Visitor): () => void {
+  /** The pointers pressed on the canvas, where each was last seen: a mouse, a pen, or each finger on a touch screen. */
+  const pressed = new Map<number, { x: number; y: number }>();
   /** The pointer that drags, and where it was last seen. Empty while nothing drags. */
   let held: { id: number; x: number; y: number } | null = null;
+  /** Where the press began that may become a click. Empty once it moved or another finger came. */
+  let press: { id: number; x: number; y: number } | null = null;
+  /** How far apart two fingers were last seen. Empty unless exactly two are pressed. */
+  let spread: number | null = null;
 
   const wheel = (event: WheelEvent) => {
     // Ctrl and the wheel zoom the page. A pinch on a touchpad comes the same way, and zooms too.
@@ -41,7 +58,13 @@ export function listenToVisitor(canvas: HTMLCanvasElement, walker: Walker): () =
     event.preventDefault();
     const perUnit =
       event.deltaMode === 1 ? LINE_PX : event.deltaMode === 2 ? canvas.clientHeight : 1;
-    walker.push((event.deltaY * perUnit) / NOTCH_PX / NOTCHES_TO_THE_NEXT_CAR);
+    const notches = (event.deltaY * perUnit) / NOTCH_PX;
+    if (visitor.turning()) {
+      // As in a map: the wheel turned away from the visitor zooms in.
+      visitor.zoom(-notches);
+    } else {
+      visitor.push(notches / NOTCHES_TO_THE_NEXT_CAR);
+    }
   };
   const down = (event: PointerEvent) => {
     if (event.button !== 0) {
@@ -51,25 +74,52 @@ export function listenToVisitor(canvas: HTMLCanvasElement, walker: Walker): () =
     if (event.isPrimary) {
       pressed.clear();
     }
-    pressed.add(event.pointerId);
+    pressed.set(event.pointerId, { x: event.clientX, y: event.clientY });
     // Two fingers make a gesture such as a pinch, and no drag. The walk then waits for a new touch.
     held = pressed.size === 1 ? { id: event.pointerId, x: event.clientX, y: event.clientY } : null;
+    press = pressed.size === 1 ? { ...held!, id: event.pointerId } : null;
+    spread = pressed.size === 2 ? distance([...pressed.values()]) : null;
     // The drag goes on when the pointer leaves the canvas.
     canvas.setPointerCapture(event.pointerId);
   };
   const move = (event: PointerEvent) => {
+    if (pressed.has(event.pointerId)) {
+      pressed.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    }
+    if (press && Math.hypot(event.clientX - press.x, event.clientY - press.y) >= CLICK_PX) {
+      press = null;
+    }
+    if (spread !== null && pressed.size === 2 && pressed.has(event.pointerId)) {
+      const now = distance([...pressed.values()]);
+      if (visitor.turning() && spread > 0 && now > 0) {
+        visitor.zoom(Math.log2(now / spread) * NOTCHES_PER_SPREAD);
+      }
+      spread = now;
+      return;
+    }
     if (!held || event.pointerId !== held.id) {
       return;
     }
-    const left = (held.x - event.clientX) / canvas.clientWidth;
-    const up = (held.y - event.clientY) / canvas.clientHeight;
+    const right = (event.clientX - held.x) / canvas.clientWidth;
+    const lower = (event.clientY - held.y) / canvas.clientHeight;
     held = { id: held.id, x: event.clientX, y: event.clientY };
-    walker.push((left + up) * CARS_ACROSS_THE_CANVAS);
+    if (visitor.turning()) {
+      visitor.turn(right, lower);
+    } else {
+      visitor.push(-(right + lower) * CARS_ACROSS_THE_CANVAS);
+    }
   };
   const release = (event: PointerEvent) => {
+    const clicked = press?.id === event.pointerId && event.type === 'pointerup';
     pressed.delete(event.pointerId);
     if (held && event.pointerId === held.id) {
       held = null;
+    }
+    spread = null;
+    if (clicked) {
+      press = null;
+      const corner = canvas.getBoundingClientRect();
+      visitor.click(event.clientX - corner.left, event.clientY - corner.top);
     }
   };
   const key = (event: KeyboardEvent) => {
@@ -79,7 +129,7 @@ export function listenToVisitor(canvas: HTMLCanvasElement, walker: Walker): () =
       return;
     }
     // Only a step that the walk takes is kept from the page. Behind another page, the arrows scroll it.
-    if (walker.step(direction)) {
+    if (visitor.step(direction)) {
       event.preventDefault();
     }
   };
@@ -103,6 +153,11 @@ export function listenToVisitor(canvas: HTMLCanvasElement, walker: Walker): () =
     canvas.removeEventListener('pointercancel', release);
     window.removeEventListener('keydown', key);
   };
+}
+
+/** The distance between two points on the screen. */
+function distance([one, other]: { x: number; y: number }[]): number {
+  return Math.hypot(one.x - other.x, one.y - other.y);
 }
 
 /** In a text field or a list the arrow keys move the cursor or the choice. */

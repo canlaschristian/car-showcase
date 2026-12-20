@@ -74,6 +74,8 @@ class CountingPainter implements Painter {
   costs: PictureCost = { drawCalls: 0, triangles: 0, graphicsMs: null };
   /** The scene of the last picture. */
   scene: Scene | null = null;
+  /** The camera of the last picture. */
+  camera: Camera | null = null;
   /** What the last picture showed. */
   view: {
     from: number[];
@@ -103,6 +105,7 @@ class CountingPainter implements Painter {
   paint(scene: Scene, camera: Camera): void {
     this.painted++;
     this.scene = scene;
+    this.camera = camera;
     const shapes: string[] = [];
     scene.traverseVisible((thing) => {
       if (thing instanceof Mesh) shapes.push(thing.name);
@@ -709,6 +712,9 @@ describe('ThreeShowroom', () => {
         place: { at: 'hall', position: 2 },
         arrived: true,
         hallPosition: 2,
+        rig: 'hall',
+        eye: [0, 1.9, -16],
+        lens: 38,
         quality: 'high',
         frames: 1,
         memory: { geometries: 4, textures: 2 },
@@ -2018,21 +2024,21 @@ describe('ThreeShowroom', () => {
       clock.tick();
       const right = painter.view?.from;
       engine.goTo({ at: 'car', slug: bmw.slug, view: front });
-      clock.tick();
+      untilItRests();
 
       // The noses point to the doors, at +Z. Bay_02 lies on the left at (-3.5, 0, -28).
       expect(right).toEqual([3.5, 1, -11]);
       expect(painter.view?.from).toEqual([-3.5, 1, -21]);
     });
 
-    it('takes the place and the lens of the hall again on the way back', async () => {
+    it('flies back to the place and the lens of the hall', async () => {
       canvasIs(1280, 720);
       await engine.load([porsche]);
       engine.goTo({ at: 'car', slug: porsche.slug, view: side });
       clock.tick();
 
       engine.goTo({ at: 'hall', position: 1 });
-      clock.tick();
+      untilItRests();
 
       expect(painter.view?.from).toEqual([0, 1.9, -6]);
       expect(painter.view?.lens).toBe(38);
@@ -2046,6 +2052,481 @@ describe('ThreeShowroom', () => {
       clock.tick();
 
       expect(painter.view?.from).toEqual([-3.5, 1, -18]);
+    });
+  });
+
+  describe('moving between places', () => {
+    const porsche: BayCar = {
+      anchor: 'Bay_01',
+      slug: 'porsche-911-turbo-1975',
+      assetFolder: 'stand-in/v1',
+      wallText: '911 TURBO',
+      effects: [],
+    };
+    const bmw: BayCar = { ...porsche, anchor: 'Bay_02', slug: 'bmw-m3-1986', wallText: 'M3' };
+    const view = (code: string, numbers: number[]): CarView => {
+      const [azimuthDeg, elevationDeg, distanceM, targetHeightM, fovDeg] = numbers;
+      return { code, azimuthDeg, elevationDeg, distanceM, targetHeightM, fovDeg };
+    };
+    // The five views of the seed (section 2.4 of PLAN.md).
+    const threeQuarter = view('three-quarter', [34, 5, 7.4, 1, 42]);
+    const front = view('front', [70, 5, 6.4, 0.85, 42]);
+    const side = view('side', [0, 4, 7, 1.1, 42]);
+    const rear = view('rear', [-60, 7, 6.8, 1, 42]);
+    const top = view('top', [0, 80, 4.6, 0.4, 55]);
+    /** The made-up car as it stands in Bay_01, at (3.5, 0, -18): its body, its mirror and its tyre. */
+    const CAR_IN_BAY_01 = new Box3(new Vector3(2.6, 0, -20.2), new Vector3(4.63, 1.2, -15.8));
+    const atPorsche = (shown = side): Destination => ({
+      at: 'car',
+      slug: porsche.slug,
+      view: shown,
+    });
+    const atBmw = (shown = side): Destination => ({ at: 'car', slug: bmw.slug, view: shown });
+    const configuring = (shown = side): Destination => ({
+      at: 'configure',
+      slug: porsche.slug,
+      view: shown,
+    });
+    /** Where the side view of the BMW stands: the BMW is on the left, and the camera on the side of the middle. */
+    const BMW_SIDE = round([
+      -3.5 + 7 * Math.cos(MathUtils.degToRad(4)),
+      1.1 + 7 * Math.sin(MathUtils.degToRad(4)),
+      -28,
+    ]);
+
+    /**
+     * Runs the frames of a move until nothing moves any more, and keeps what each picture showed: where the camera
+     * stood, exactly, and how bright the picture was.
+     */
+    const frames = (ms = 16) => {
+      const shown: {
+        at: Vector3;
+        from: number[];
+        lens: number;
+        exposure: number;
+        arrived: boolean;
+        lights: number;
+        ms: number;
+      }[] = [];
+      // The first frame after a rest only starts the clock.
+      clock.tick(ms);
+      for (let frame = 1; frame < 2000 && clock.waiting > 0; frame++) {
+        clock.tick(ms);
+        shown.push({
+          at: painter.camera!.position.clone(),
+          from: painter.view!.from,
+          lens: painter.view!.lens,
+          exposure: painter.exposure!,
+          arrived: window.__showroom!.arrived,
+          lights: painter.lights.length,
+          ms: frame * ms,
+        });
+      }
+      return shown;
+    };
+    /** Where the points lie in the last picture: from -1 to 1 across, from the left, and up, from the bottom. */
+    const seen = (...points: Vector3[]) => {
+      const camera = painter.camera!;
+      camera.updateMatrixWorld();
+      return points.map((point) => point.clone().project(camera));
+    };
+    const cornersOf = (box: Box3) =>
+      [0, 1, 2, 3, 4, 5, 6, 7].map(
+        (k) =>
+          new Vector3(
+            k & 1 ? box.max.x : box.min.x,
+            k & 2 ? box.max.y : box.min.y,
+            k & 4 ? box.max.z : box.min.z,
+          ),
+      );
+    const open = () =>
+      Object.fromEntries((window.__showroom?.walls ?? []).map(({ bay, open }) => [bay, open]));
+
+    beforeEach(async () => {
+      canvasIs(1280, 720);
+      // A canvas of 1280 by 720 on the page, that can hold a pointer.
+      Object.defineProperty(canvas, 'clientWidth', { value: 1280 });
+      Object.defineProperty(canvas, 'clientHeight', { value: 720 });
+      canvas.setPointerCapture = () => undefined;
+      await engine.load([porsche, bmw]);
+    });
+
+    it('shows the first place at once, without a flight', () => {
+      listen('arrived', place);
+
+      engine.goTo(atPorsche());
+      clock.tick();
+
+      expect(heard).toEqual(['arrived car']);
+      expect(painter.view?.from).toEqual(
+        round([
+          3.5 - 7 * Math.cos(MathUtils.degToRad(4)),
+          1.1 + 7 * Math.sin(MathUtils.degToRad(4)),
+          -18,
+        ]),
+      );
+    });
+
+    it('flies around the car from view to view in 0.8 s, at the distance of the views', () => {
+      engine.goTo(atPorsche(side));
+      untilItRests();
+      listen('departed', place);
+
+      engine.goTo(atPorsche({ ...side, code: 'rear', azimuthDeg: -90 }));
+      const shown = frames();
+
+      expect(heard).toEqual(['departed car']);
+      expect(shown.find(({ arrived }) => arrived)?.ms).toBe(800);
+      // Around the point that it looks at, (3.5, 1.1, -18), and never closer to the car.
+      const distances = shown.map(({ at }) => at.distanceTo(new Vector3(3.5, 1.1, -18)));
+      expect(Math.min(...distances)).toBeCloseTo(7, 3);
+      expect(Math.max(...distances)).toBeCloseTo(7, 3);
+      // Behind the car, whose nose points to the doors.
+      expect(shown.at(-1)?.from).toEqual(
+        round([
+          3.5,
+          1.1 + 7 * Math.sin(MathUtils.degToRad(4)),
+          -18 - 7 * Math.cos(MathUtils.degToRad(4)),
+        ]),
+      );
+    });
+
+    it('flies along the hall from car to car in 1 to 1.2 s, and the needle of the dial follows', () => {
+      engine.goTo(atPorsche());
+      untilItRests();
+      const needle: number[] = [];
+      engine.on('hallPosition', (position) => needle.push(position));
+
+      engine.goTo(atBmw());
+      const shown = frames();
+
+      const arrival = shown.find(({ arrived }) => arrived)!.ms;
+      expect(arrival).toBeGreaterThanOrEqual(1000);
+      expect(arrival).toBeLessThanOrEqual(1200);
+      expect(shown.at(-1)?.from).toEqual(BMW_SIDE);
+      expect(needle.at(-1)).toBe(2);
+      expect(needle.every((position, k) => k === 0 || position > needle[k - 1])).toBe(true);
+    });
+
+    for (const [hz, ms] of [
+      [60, 16],
+      [179, 1000 / 179],
+    ]) {
+      it(`starts fast, lands softly and draws no frame twice, at ${hz} Hz`, () => {
+        engine.goTo(atPorsche());
+        untilItRests();
+
+        engine.goTo(atBmw());
+        // The frames of the move, up to the one that arrives.
+        const shown = frames(ms).filter((_, k, all) => k === 0 || !all[k - 1].arrived);
+
+        const steps = shown.slice(1).map(({ at }, k) => at.distanceTo(shown[k].at));
+        expect(Math.min(...steps)).toBeGreaterThan(0);
+        expect(steps[0]).toBeGreaterThan(20 * steps.at(-1)!);
+      });
+    }
+
+    it('goes on from where it is when the page asks for another place on the way', () => {
+      engine.goTo(atPorsche());
+      untilItRests();
+      engine.goTo(atBmw());
+      clock.tick();
+      const path: Vector3[] = [];
+      const run = (count: number) => {
+        for (let frame = 0; frame < count && clock.waiting > 0; frame++) {
+          clock.tick(16);
+          path.push(painter.camera!.position.clone());
+        }
+      };
+      run(20);
+
+      // Back to where the visitor came from, in the middle of the way to the BMW.
+      engine.goTo({ at: 'hall', position: 1 });
+      run(200);
+
+      const steps = path.slice(1).map((at, k) => at.distanceTo(path[k]));
+      // At first the camera goes on as it went, and does not speed up.
+      expect(steps[19]).toBeLessThanOrEqual(steps[18]);
+      // No step stands out from the steps before and after it, as a jump would.
+      for (let k = 1; k < steps.length - 1; k++) {
+        expect(steps[k]).toBeLessThanOrEqual(1.5 * Math.max(steps[k - 1], steps[k + 1]));
+      }
+      expect(painter.view?.from).toEqual([0, 1.9, -6]);
+    });
+
+    it('cuts with a short fade when the page asks for a cut, and flies nowhere', () => {
+      engine.goTo(atPorsche());
+      untilItRests();
+      listen('arrived', place);
+
+      engine.goTo(atBmw(), 'cut');
+      const shown = frames();
+
+      // In the hall the camera opens up 2 stops.
+      expect(new Set(shown.map(({ from }) => from.join(' '))).size).toBe(2);
+      const cut = shown.findIndex(({ from }) => from.join(' ') === BMW_SIDE.join(' '));
+      expect(shown[cut - 1].exposure).toBeLessThan(0.1 * 2);
+      expect(shown[cut].exposure).toBeLessThan(0.15 * 2);
+      expect(shown.find(({ arrived }) => arrived)?.ms).toBe(304);
+      expect(shown.at(-1)?.exposure).toBe(2);
+      expect(heard).toEqual(['arrived car']);
+    });
+
+    it('fades between the street and the hall until the opening comes', () => {
+      engine.goTo({ at: 'entrance' });
+      untilItRests();
+
+      engine.goTo({ at: 'hall', position: 0 });
+      const shown = frames();
+
+      expect(new Set(shown.map(({ from }) => from.join(' '))).size).toBe(2);
+      expect(shown.at(-1)?.from).toEqual([0, 1.9, 0]);
+    });
+
+    it('widens the lens until the whole car fits an upright phone, in all five views', () => {
+      canvasIs(390, 664);
+      engine.goTo(atPorsche(threeQuarter));
+      untilItRests();
+
+      const lenses: number[] = [];
+      for (const shown of [threeQuarter, front, side, rear, top]) {
+        engine.goTo(atPorsche(shown), 'cut');
+        untilItRests();
+        lenses.push(painter.view!.lens);
+        for (const corner of seen(...cornersOf(CAR_IN_BAY_01))) {
+          expect(Math.abs(corner.x)).toBeLessThan(1);
+          expect(Math.abs(corner.y)).toBeLessThan(1);
+        }
+      }
+      // From the side the car is longest: there the lens widens most.
+      expect(lenses[2]).toBeGreaterThan(60);
+    });
+
+    it('fits the car into what the panel leaves free, and keeps it in the middle of it', () => {
+      canvasIs(390, 664);
+      engine.goTo(atPorsche(side));
+      engine.setCoveredArea({ right: 0, bottom: 220 });
+      untilItRests();
+
+      // The panel takes the lowest 220 px: the free part reaches from the top down to 1 - 2 * 444 / 664.
+      for (const corner of seen(...cornersOf(CAR_IN_BAY_01))) {
+        expect(Math.abs(corner.x)).toBeLessThan(1);
+        expect(corner.y).toBeLessThan(1);
+        expect(corner.y).toBeGreaterThan(1 - (2 * 444) / 664);
+      }
+      const [aim] = seen(new Vector3(3.5, 1.1, -18));
+      expect(aim.y).toBeCloseTo(1 - 444 / 664, 3);
+    });
+
+    it('lets the picture glide after the panel, and never jump', () => {
+      engine.goTo(atPorsche(side));
+      untilItRests();
+
+      engine.setCoveredArea({ right: 400, bottom: 0 });
+      const across = frames().map(() => seen(new Vector3(3.5, 1.1, -18))[0].x);
+
+      // The free part reaches from the left edge to 1 - 2 * 400 / 1280, and its middle lies at -0.3125.
+      const steps = across.slice(1).map((x, k) => Math.abs(x - across[k]));
+      expect(Math.max(...steps)).toBeLessThan(0.1);
+      expect(across.at(-1)).toBeCloseTo(-0.3125, 3);
+    });
+
+    it('lights every wall in the hall, only the car’s own at a car, and the next one as the camera arrives', () => {
+      engine.goTo({ at: 'hall', position: 1 });
+      untilItRests();
+      const inTheHall = open();
+      engine.goTo(atPorsche());
+      untilItRests();
+      const atTheFirst = open();
+
+      engine.goTo(atBmw());
+      clock.tick();
+      for (let frame = 0; frame < 30; frame++) {
+        clock.tick(16);
+      }
+      const onTheWay = open();
+      const shown = frames();
+
+      expect([inTheHall, atTheFirst]).toEqual([
+        { Bay_01: 1, Bay_02: 1 },
+        { Bay_01: 1, Bay_02: 0 },
+      ]);
+      expect(onTheWay['Bay_02']).toBe(0);
+      expect(onTheWay['Bay_01']).toBeLessThan(1);
+      // As the camera arrives, the wall has begun to open: it opens in 1.1 s, and began 0.3 s before.
+      const arrival = shown.findIndex(({ arrived }) => arrived);
+      expect(arrival).toBeGreaterThan(0);
+      expect(open()).toEqual({ Bay_01: 0, Bay_02: 1 });
+
+      engine.goTo({ at: 'hall', position: 2 });
+      untilItRests();
+      expect(open()).toEqual({ Bay_01: 1, Bay_02: 1 });
+    });
+
+    it('opens the wall of the car a little before the camera arrives', () => {
+      engine.goTo(atPorsche());
+      untilItRests();
+      let openAtArrival: number | undefined;
+      engine.on('arrived', () => (openAtArrival = open()['Bay_02']));
+
+      engine.goTo(atBmw());
+      untilItRests();
+
+      // It opened 0.3 s before, and a wall opens in 1.1 s, slowly at first: about a fifth of the way.
+      expect(openAtArrival).toBeGreaterThan(0.1);
+      expect(openAtArrival).toBeLessThan(0.3);
+    });
+
+    it('makes no picture of light while the camera flies, and makes one once it stands', () => {
+      engine.goTo({ at: 'hall', position: 1 });
+      untilItRests();
+      const before = painter.lights.length;
+
+      // On the way, the wall of the BMW fades down: on High that would make a picture every 250 ms.
+      engine.goTo(atPorsche());
+      const shown = frames();
+
+      const arrival = shown.findIndex(({ arrived }) => arrived);
+      expect(shown.slice(0, arrival).every(({ lights }) => lights === before)).toBe(true);
+      expect(shown.at(-1)!.lights).toBeGreaterThan(before);
+    });
+
+    it('shows the tests the state of the camera rig', () => {
+      engine.goTo({ at: 'hall', position: 1 });
+      untilItRests();
+      const states = [window.__showroom?.rig];
+
+      engine.goTo(atPorsche());
+      clock.tick();
+      states.push(window.__showroom?.rig);
+      untilItRests();
+      states.push(window.__showroom?.rig);
+      engine.goTo(configuring(front));
+      untilItRests();
+      states.push(window.__showroom?.rig);
+
+      expect(states).toEqual(['hall', 'travelling', 'at-car', 'configuring']);
+    });
+
+    describe('in the configurator', () => {
+      const drag = (from: [number, number], to: [number, number]) => {
+        const at = (type: string, [x, y]: [number, number]) =>
+          canvas.dispatchEvent(
+            new PointerEvent(type, { pointerId: 1, isPrimary: true, clientX: x, clientY: y }),
+          );
+        at('pointerdown', from);
+        at('pointermove', to);
+        at('pointerup', to);
+      };
+      const wheel = (deltaY: number) =>
+        canvas.dispatchEvent(new WheelEvent('wheel', { deltaY, cancelable: true }));
+      const sin = (deg: number) => Math.sin(MathUtils.degToRad(deg));
+      const cos = (deg: number) => Math.cos(MathUtils.degToRad(deg));
+
+      beforeEach(() => {
+        engine.goTo(configuring(side));
+        untilItRests();
+      });
+
+      it('turns the camera around the car with a drag, so that the car turns with the finger', () => {
+        // Half the canvas to the right: the nose, on the right, turns away, and the camera goes towards the tail.
+        drag([640, 360], [1280, 360]);
+        clock.tick();
+
+        expect(painter.view?.from).toEqual(round([3.5, 1.1 + 7 * sin(4), -18 - 7 * cos(4)]));
+      });
+
+      it('turns no further than 100° to either side, and keeps between 3° and 80° up', () => {
+        drag([0, 0], [1280, 0]);
+        drag([0, 0], [1280, 0]);
+        clock.tick();
+        const around = painter.view?.from;
+        drag([0, 0], [0, 720]);
+        clock.tick();
+        const above = painter.view?.from;
+
+        // 100° from the side towards the tail is 10° past the tail, on the side of the wall.
+        expect(around).toEqual(
+          round([3.5 + 7 * cos(4) * sin(10), 1.1 + 7 * sin(4), -18 - 7 * cos(4) * cos(10)]),
+        );
+        // At 80° up, and no higher than 5 m.
+        expect(above?.[1]).toBe(5);
+      });
+
+      it('zooms in with the wheel, from the lens of the view down to 20°', () => {
+        const lenses = [painter.view?.lens];
+        wheel(-500);
+        clock.tick();
+        lenses.push(painter.view?.lens);
+        wheel(-1000);
+        clock.tick();
+        lenses.push(painter.view?.lens);
+
+        expect(lenses).toEqual([42, 31, 20]);
+      });
+
+      it('goes back to the view as it was when the page asks for it again', () => {
+        drag([640, 360], [900, 500]);
+        wheel(-300);
+        clock.tick();
+
+        engine.goTo(configuring(side));
+        untilItRests();
+
+        expect(painter.view?.from).toEqual(round([3.5 - 7 * cos(4), 1.1 + 7 * sin(4), -18]));
+        expect(painter.view?.lens).toBe(42);
+      });
+
+      it('neither turns nor zooms at a car outside the configurator', () => {
+        engine.goTo(atPorsche(side));
+        untilItRests();
+        const before = painter.view;
+
+        drag([640, 360], [1280, 360]);
+        wheel(-500);
+        clock.tick();
+
+        expect(painter.view).toEqual(before);
+      });
+    });
+
+    describe('clicks', () => {
+      const click = (point: Vector3) => {
+        const [onScreen] = seen(point);
+        const x = ((onScreen.x + 1) / 2) * 1280;
+        const y = ((1 - onScreen.y) / 2) * 720;
+        for (const type of ['pointerdown', 'pointerup']) {
+          canvas.dispatchEvent(
+            new PointerEvent(type, { pointerId: 1, isPrimary: true, clientX: x, clientY: y }),
+          );
+        }
+      };
+
+      beforeEach(() =>
+        listen('clicked', (thing) => (thing.thing === 'car' ? thing.slug : thing.thing)),
+      );
+
+      it('reports a click on a car in the hall', () => {
+        engine.goTo({ at: 'hall', position: 1 });
+        untilItRests();
+
+        click(new Vector3(3.5, 0.6, -18));
+        click(new Vector3(-3.5, 0.6, -28));
+        click(new Vector3(0, 0, -12));
+
+        expect(heard).toEqual(['clicked porsche-911-turbo-1975', 'clicked bmw-m3-1986']);
+      });
+
+      it('reports a click on another car while the camera stands at one, and none in the configurator', () => {
+        engine.goTo(atPorsche(threeQuarter));
+        untilItRests();
+        click(new Vector3(-3.5, 0.6, -28));
+        engine.goTo(configuring(threeQuarter));
+        untilItRests();
+        click(new Vector3(-3.5, 0.6, -28));
+
+        expect(heard).toEqual(['clicked bmw-m3-1986']);
+      });
     });
   });
 

@@ -1,6 +1,6 @@
 import { MathUtils, Vector3 } from 'three';
 import { CarPlace } from './car-view';
-import { Orbit, orbitShot } from './orbit';
+import { blendOrbits, Orbit, orbitShot } from './orbit';
 import { blendShots, Shot } from './shot';
 
 /** From one view of a car to another: "view about 0.8 s" (section 2.3 of PLAN.md). */
@@ -32,6 +32,8 @@ export interface Course {
   readonly shot: Shot;
   /** How much of its way the camera has come, from 0 to 1. */
   readonly progress: number;
+  /** How long until it arrives, in milliseconds. */
+  readonly leftMs: number;
   readonly done: boolean;
 }
 
@@ -43,18 +45,9 @@ export const startsFastLandsSoftly = (share: number) => 1 - (1 - share) ** 3;
  * PLAN.md). A straight line would cut through the bodywork.
  */
 export function aroundTheCar(place: CarPlace, from: Orbit, to: Orbit): Path {
-  const blend = (key: keyof Orbit, progress: number) =>
-    MathUtils.lerp(from[key], to[key], progress);
   return {
     durationMs: VIEW_TO_VIEW_MS,
-    shotAt: (progress) =>
-      orbitShot(place, {
-        azimuthDeg: blend('azimuthDeg', progress),
-        elevationDeg: blend('elevationDeg', progress),
-        distanceM: blend('distanceM', progress),
-        targetHeightM: blend('targetHeightM', progress),
-        lensDeg: blend('lensDeg', progress),
-      }),
+    shotAt: (progress) => orbitShot(place, blendOrbits(from, to, progress)),
   };
 }
 
@@ -131,6 +124,10 @@ class Flight implements Course {
     return this.path.shotAt(this.progress);
   }
 
+  get leftMs(): number {
+    return this.path.durationMs - this.elapsedMs;
+  }
+
   get done(): boolean {
     return this.elapsedMs >= this.path.durationMs;
   }
@@ -155,13 +152,19 @@ class Takeover implements Course {
   }
 
   get shot(): Shot {
-    // Smooth at both ends: at first the picture follows the old move as it was, speed included.
-    const share = MathUtils.smoothstep(this.elapsedMs, 0, TAKEOVER_MS);
+    // The new move begins where the old one is, so a share that starts fast keeps the speed of the old move at
+    // first. One that starts slowly would add speed later, while the two moves are far apart: the camera would
+    // slow down and then whip round when the visitor turns back.
+    const share = startsFastLandsSoftly(Math.min(1, this.elapsedMs / TAKEOVER_MS));
     return this.old ? blendShots(this.old.shot, this.next.shot, share) : this.next.shot;
   }
 
   get progress(): number {
     return this.next.progress;
+  }
+
+  get leftMs(): number {
+    return this.next.leftMs;
   }
 
   get done(): boolean {
