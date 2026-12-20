@@ -13,8 +13,8 @@
   align-items: center;
   justify-content: space-between;
   padding: 0.75rem 1rem;
+  /* Square, as the card of the car is, so that its first picture costs no shader of its own. */
   border: 1px solid rgb(from var(--lines) r g b / 60%);
-  border-radius: 0.375rem;
   background: rgb(from var(--panel) r g b / 88%);
   pointer-events: auto;
 }

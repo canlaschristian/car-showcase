@@ -1,0 +1,249 @@
+/**
+ * Measures the moves of the camera in Edge on the graphics card, as a visitor makes them (sections 2.3 and 3.6 of
+ * PLAN.md): from the doorway to the first car, from car to car, from view to view, and back to the hall. For each
+ * move it gives how long the picture changed, how much of the way the camera went in the first and in the last
+ * fifth of that time, and how often the screen showed a picture twice: for each of its refreshes the engine must
+ * draw a new picture, and in time.
+ *
+ *   node e2e/measure-moves.mjs [site] [high|low]
+ *
+ * Without a site it measures http://localhost:4200, and without a level both levels. Measure a production build:
+ * Angular's development mode adds work to every frame. Each level gets a fresh browser, as a first visit has: the
+ * first time that a browser draws something new it compiles a shader for it, which can hold a frame for 70 ms. The
+ * window fills the screen that it opens on, and the script
+ * finds that screen's speed from the frames of a picture that stands still. Leave the mouse and the keys alone for
+ * the minute that it runs. Until the BMW is published the page gets it in the second bay in place of the catalogue
+ * file, with the model of the Porsche, as `withSecondCar` in e2e/showroom.ts does.
+ */
+import { chromium } from "@playwright/test";
+
+const site = process.argv[2] ?? "http://localhost:4200";
+const levels = process.argv[3] ? [process.argv[3]] : ["high", "low"];
+
+const VIEWS = "app-configurator [role=group] button";
+
+/** The moves in the order that a visitor makes them: an element to click, found by selector and text, or a key. */
+const MOVES = [
+  { name: "doorway to the Porsche", click: ["app-hall-dial a", "Porsche 911 Turbo"] },
+  { name: "Porsche to the BMW", click: ["app-car-page a[rel=next]"] },
+  { name: "BMW to the Porsche", click: ["app-car-page a[rel=prev]"] },
+  { name: "car page to configurator", click: ["app-car-page a.configure"] },
+  { name: "three-quarter to front", click: [VIEWS, "Front"] },
+  { name: "front to side", click: [VIEWS, "Side"] },
+  { name: "side to rear", click: [VIEWS, "Rear"] },
+  { name: "rear to top", click: [VIEWS, "Top"] },
+  { name: "top to three-quarter", click: [VIEWS, "Three-quarter"] },
+  { name: "Porsche to the BMW, configuring", click: ["app-configurator a[rel=next]"] },
+  { name: "configurator to car page", click: ["app-configurator a.back"] },
+  { name: "BMW to the doorway", click: ["app-car-page a.back"] },
+  { name: "a step along the hall", key: "ArrowUp" },
+];
+
+/** The BMW in the second bay, with the figures of its seed file and the model of the Porsche. */
+async function withSecondCar(page) {
+  await page.route("**/catalogue/catalogue.json", async (route) => {
+    const response = await route.fetch();
+    const catalogue = await response.json();
+    if (!catalogue.showroom.bays.some((bay) => bay.sequence === 2)) {
+      const [porsche] = catalogue.cars;
+      const figures = { power: 200, "zero-to-100": 6.7, "top-speed": 235, weight: 1165 };
+      const card = {
+        ...porsche.card,
+        slug: "bmw-m3-1986",
+        make: "BMW",
+        model: "M3",
+        variant: "E30",
+        year: 1986,
+        wallText: "M3",
+        headline: porsche.card.headline.map((figure) => ({ ...figure, number: figures[figure.key] })),
+      };
+      catalogue.cars.push({ ...porsche, card });
+      catalogue.showroom.bays.push({ anchor: "Bay_02", sequence: 2, car: card });
+    }
+    await route.fulfill({ response, json: catalogue });
+  });
+}
+
+/** Notes every frame of the screen: its time, the engine's count of drawn pictures, the eye and the arrival. */
+function record() {
+  const frames = [];
+  window.__measured = { frames, marks: [] };
+  const note = (t) => {
+    const state = window.__showroom;
+    if (state) {
+      frames.push({ t, drawn: state.frames, eye: state.eye, arrived: state.arrived, models: state.models.join(" ") });
+    }
+    requestAnimationFrame(note);
+  };
+  requestAnimationFrame(note);
+}
+
+/** Waits until the engine stands at its place and has drawn nothing for a while. */
+async function rest(page, quietMs = 1000) {
+  let last = "";
+  let since = Date.now();
+  const started = Date.now();
+  while (Date.now() - started < 60_000) {
+    const state = await page.evaluate(() => {
+      const s = window.__showroom;
+      return s ? JSON.stringify([s.arrived, s.frames, s.models]) : "";
+    });
+    if (state !== last) {
+      last = state;
+      since = Date.now();
+    } else if (state.startsWith("[true") && Date.now() - since >= quietMs) {
+      return;
+    }
+    await page.waitForTimeout(100);
+  }
+  throw new Error(`The engine did not come to rest: ${last}`);
+}
+
+const middle = (values) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
+const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+
+/** What one move did, from the frames between its start and the start of the next. */
+function analyse(frames, from, to, refresh) {
+  const before = frames.filter((frame) => frame.t < from).at(-1);
+  const run = frames.filter((frame) => frame.t >= from && frame.t < to);
+  const first = run.findIndex((frame) => distance(frame.eye, before.eye) > 0);
+  if (first < 0) {
+    return null;
+  }
+  const left = run.findIndex((frame) => !frame.arrived);
+  const arrival = left < 0 ? -1 : run.findIndex((frame, k) => k > left && frame.arrived);
+  // Without a departure the camera only glided, for example after the panel: then the last frame that moved ends it.
+  const last =
+    arrival >= 0
+      ? arrival
+      : run.findLastIndex((frame, k) => k > 0 && distance(frame.eye, run[k - 1].eye) > 0);
+  const shown = [first > 0 ? run[first - 1] : before, ...run.slice(first, last + 1)];
+  const start = shown[0].t;
+  const ms = shown.at(-1).t - start;
+  let twice = 0;
+  let notDrawn = 0;
+  let longest = 0;
+  const gaps = [];
+  const way = [0];
+  for (let k = 1; k < shown.length; k++) {
+    const gap = shown[k].t - shown[k - 1].t;
+    longest = Math.max(longest, gap);
+    const missed = Math.max(0, Math.round(gap / refresh) - 1);
+    twice += missed;
+    if (missed > 0) {
+      const models = shown[k].models === shown[k - 1].models ? "" : `, models now ${shown[k].models}`;
+      gaps.push(`${gap.toFixed(1)} ms at ${(shown[k - 1].t - start).toFixed(0)} ms${models}`);
+    }
+    if (shown[k].drawn === shown[k - 1].drawn) {
+      notDrawn++;
+    }
+    way.push(way[k - 1] + distance(shown[k].eye, shown[k - 1].eye));
+  }
+  const total = way.at(-1);
+  /** The share of the way that the camera had gone at a share of the time. */
+  const wayAt = (share) => {
+    const t = start + share * ms;
+    const k = shown.findIndex((frame) => frame.t >= t);
+    if (k <= 0) {
+      return k === 0 ? 0 : 1;
+    }
+    const part = (t - shown[k - 1].t) / (shown[k].t - shown[k - 1].t);
+    return (way[k - 1] + part * (way[k] - way[k - 1])) / total;
+  };
+  return {
+    waitMs: run[first].t - from,
+    ms,
+    frames: shown.length - 1,
+    longest,
+    twice,
+    notDrawn,
+    metres: total,
+    firstFifth: wayAt(0.2),
+    lastFifth: 1 - wayAt(0.8),
+    arrived: arrival >= 0,
+    gaps,
+  };
+}
+
+for (const level of levels) {
+  // A browser of its own for each level: one that has drawn something before has already compiled its shaders.
+  const browser = await chromium.launch({ channel: "msedge", headless: false });
+  const context = await browser.newContext({ viewport: null });
+  const page = await context.newPage();
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await withSecondCar(page);
+  // The whole screen, as F11 gives it.
+  const cdp = await context.newCDPSession(page);
+  const { windowId } = await cdp.send("Browser.getWindowForTarget");
+  await cdp.send("Browser.setWindowBounds", { windowId, bounds: { windowState: "fullscreen" } });
+  await page.goto(`${site}/hall?quality=${level}`);
+  await page.waitForFunction(() => window.__showroom?.arrived === true, null, { timeout: 60_000 });
+  await rest(page, 2000);
+  await page.evaluate(record);
+  // A second of a picture that stands still gives the speed of the screen.
+  await page.waitForTimeout(1000);
+
+  for (const move of MOVES) {
+    if (move.key) {
+      await page.evaluate((name) => window.__measured.marks.push({ name, t: performance.now() }), move.name);
+      await page.keyboard.press(move.key);
+    } else {
+      const found = await page.evaluate(
+        ([name, selector, text]) => {
+          const element = [...document.querySelectorAll(selector)].find(
+            (each) => text === undefined || each.textContent.trim() === text,
+          );
+          if (!element) {
+            return false;
+          }
+          window.__measured.marks.push({ name, t: performance.now() });
+          element.click();
+          return true;
+        },
+        [move.name, ...move.click],
+      );
+      if (!found) {
+        throw new Error(`Nothing to click for "${move.name}": ${move.click.join(", ")}`);
+      }
+    }
+    // The rolling counter and the light walls go on for 1.1 s after the camera has arrived.
+    await page.waitForTimeout(300);
+    await rest(page);
+  }
+
+  const { frames, marks } = await page.evaluate(() => window.__measured);
+  const still = frames.filter((frame) => frame.t < marks[0].t);
+  const refresh = middle(still.slice(1).map((frame, k) => frame.t - still[k].t));
+  const screen = await page.evaluate(
+    () => `${innerWidth} × ${innerHeight} at ${devicePixelRatio}, level ${window.__showroom.quality}`,
+  );
+  console.log(`\n${site} on ${level}: ${screen}, screen ${(1000 / refresh).toFixed(1)} Hz (${refresh.toFixed(2)} ms)`);
+  console.log(
+    "  move                              wait   time  frames  longest  twice  not drawn  way    first fifth  last fifth",
+  );
+  let allTwice = 0;
+  marks.forEach((mark, k) => {
+    const result = analyse(frames, mark.t, marks[k + 1]?.t ?? Infinity, refresh);
+    if (!result) {
+      console.log(`  ${mark.name.padEnd(32)}  did not move`);
+      return;
+    }
+    allTwice += result.twice + result.notDrawn;
+    console.log(
+      `  ${mark.name.padEnd(32)} ${result.waitMs.toFixed(0).padStart(4)} ms ${result.ms.toFixed(0).padStart(4)} ms` +
+        ` ${String(result.frames).padStart(6)} ${result.longest.toFixed(1).padStart(6)} ms ${String(result.twice).padStart(5)}` +
+        ` ${String(result.notDrawn).padStart(10)}  ${result.metres.toFixed(1).padStart(4)} m` +
+        ` ${(100 * result.firstFifth).toFixed(0).padStart(8)}% ${(100 * result.lastFifth).toFixed(1).padStart(10)}%` +
+        (result.arrived ? "" : "  (glided)"),
+    );
+    for (const gap of result.gaps) {
+      console.log(`      a frame of ${gap}`);
+    }
+  });
+  console.log(`  pictures shown twice during the moves: ${allTwice}`);
+  if (errors.length > 0) {
+    console.log(`  errors on the page: ${errors.join("; ")}`);
+  }
+  await browser.close();
+}
