@@ -562,6 +562,39 @@ describe('the hall', () => {
     }
   });
 
+  it('names the lamps of each bay, whose shadows its car casts: its two spotlights and the pendant over it', () => {
+    const ofBay = (number) =>
+      lamps()
+        .map((lamp) => ({ lamp, extras: node(hall, lamp).getExtras() }))
+        .filter(({ extras }) => extras.bay === number);
+
+    bays.forEach(({ x, z }, index) => {
+      const found = ofBay(index + 1);
+      const kinds = found.map(({ extras }) => extras.kind).sort();
+      expect(kinds, `bay ${index + 1}`).toEqual(['key', 'key', 'pendant']);
+      for (const { lamp, extras } of found) {
+        const at = node(hall, lamp).getTranslation();
+        if (extras.kind === 'pendant') {
+          // Over the walk, level with the car.
+          expectAt([at[0], at[2]], [0, z], lamp);
+        } else {
+          // A spotlight aims at the car, 0.7 m above its bay.
+          const towards = minus([x, 0.7, z], at);
+          const cosine =
+            towards.reduce((sum, value, k) => sum + value * extras.axis[k], 0) / length(towards);
+          expect(cosine, lamp).toBeGreaterThan(Math.cos(Math.PI / 180));
+        }
+      }
+    });
+    // The pendant over the doorway has no bay.
+    expect(
+      lamps().filter((lamp) => {
+        const { kind, bay } = node(hall, lamp).getExtras();
+        return kind === 'pendant' && bay === undefined;
+      }),
+    ).toEqual(['Light_15']);
+  });
+
   it('marks five bays on the floor, right and left in turn, where a car stands with its nose to the doors', () => {
     numbered('Bay', 5).forEach((bay, index) => {
       expectAt(node(hall, bay).getTranslation(), [bays[index].x, 0, bays[index].z], bay);

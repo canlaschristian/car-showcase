@@ -9,6 +9,7 @@ import {
   Vector3,
   Vector4,
 } from 'three';
+import { insert, patchShader } from './shader-patch';
 
 /**
  * The light that the light walls throw on the floor, the brick and the boards (milestone 5 of PLAN.md). bake.py
@@ -73,16 +74,8 @@ const FRAGMENT_MAIN = /* glsl */ `
 #endif
 `;
 
-/** The shader with lines put next to a line of three.js. It fails when three.js no longer has that line. */
-function insert(source: string, line: string, lines: string, where: 'before' | 'after'): string {
-  const at = source.indexOf(line);
-  if (at < 0) {
-    throw new Error(`The light walls' light needs the line "${line}" in three.js's shader.`);
-  }
-  return where === 'after'
-    ? source.slice(0, at + line.length) + lines + source.slice(at + line.length)
-    : source.slice(0, at) + lines + source.slice(at);
-}
+/** What the walls' light is called when a line of Three.js is missing. */
+const NEEDS = "The light walls' light";
 
 export class WallsLight {
   /** Shared by every material that it patched, so that one change reaches them all. */
@@ -139,30 +132,40 @@ export class WallsLight {
 
   /** Lets a material of the hall's inside add the walls' light to its baked light. */
   patch(material: Material): void {
-    material.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, this.uniforms);
-      shader.vertexShader = insert(shader.vertexShader, '#include <common>', VERTEX_PARTS, 'after');
-      shader.vertexShader = insert(
-        shader.vertexShader,
-        '#include <project_vertex>',
-        VERTEX_MAIN,
-        'after',
-      );
-      shader.fragmentShader = insert(
-        shader.fragmentShader,
-        '#include <lightmap_pars_fragment>',
-        FRAGMENT_PARTS,
-        'after',
-      );
-      shader.fragmentShader = insert(
-        shader.fragmentShader,
-        '#include <aomap_fragment>',
-        FRAGMENT_MAIN,
-        'before',
-      );
-    };
-    material.customProgramCacheKey = () => PROGRAM;
-    material.needsUpdate = true;
+    patchShader(material, {
+      name: PROGRAM,
+      change: (shader) => {
+        Object.assign(shader.uniforms, this.uniforms);
+        shader.vertexShader = insert(
+          shader.vertexShader,
+          '#include <common>',
+          VERTEX_PARTS,
+          'after',
+          NEEDS,
+        );
+        shader.vertexShader = insert(
+          shader.vertexShader,
+          '#include <project_vertex>',
+          VERTEX_MAIN,
+          'after',
+          NEEDS,
+        );
+        shader.fragmentShader = insert(
+          shader.fragmentShader,
+          '#include <lightmap_pars_fragment>',
+          FRAGMENT_PARTS,
+          'after',
+          NEEDS,
+        );
+        shader.fragmentShader = insert(
+          shader.fragmentShader,
+          '#include <aomap_fragment>',
+          FRAGMENT_MAIN,
+          'before',
+          NEEDS,
+        );
+      },
+    });
   }
 
   /**

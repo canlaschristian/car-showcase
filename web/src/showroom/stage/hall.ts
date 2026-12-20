@@ -18,6 +18,7 @@ import {
 } from 'three';
 import { Exposure, exposureAt, exposureOf } from './exposure';
 import { paintedGlow } from './glow';
+import { BayLamp, LampShadows } from './lamp-shadows';
 import { Beam, LightBank, Tint } from './lights';
 import { withOcclusion } from './occlusion';
 import { LAYERS, WallInLayer, WallsLight } from './walls-light';
@@ -168,6 +169,8 @@ function pictureOf(
 }
 
 /** A part of the hall's inside, or one of the meshes of such a part. */
+const isFloor = (part: Object3D) => part.name === 'Floor' || part.parent?.name === 'Floor';
+
 const isInside = (part: Object3D) =>
   INSIDE_PARTS.includes(part.name) ||
   (part.parent !== null && INSIDE_PARTS.includes(part.parent.name));
@@ -367,6 +370,37 @@ export class Hall {
   }
 
   /**
+   * The lamps whose shadows the car of a bay casts on the floor (section 2.4 of PLAN.md): its two spotlights and
+   * the pendant over it, as hall.glb names them, each as bake.py lit the hall with it. A lamp that the file gives
+   * no watts is left out, and a bay without such lamps has none.
+   */
+  bayLamps(anchor: string): BayLamp[] {
+    const bay = Number(/(\d+)$/.exec(anchor)?.[1]);
+    this.lamps.mesh.updateWorldMatrix(true, false);
+    return this.lampsOfFile.flatMap(({ extras, tint }, lamp) => {
+      const watts = positiveIn(extras, 'watts');
+      const kind = extras['kind'];
+      if (extras['bay'] !== bay || (kind !== 'key' && kind !== 'pendant') || watts === null) {
+        return [];
+      }
+      const { centre, axis, cone } = this.lamps.beamOf(lamp);
+      if (axis.lengthSq() === 0) {
+        return [];
+      }
+      const radius = (positiveIn(extras, 'size_m') ?? 0) / 2;
+      // A lens has a cone, a diffuser none (bank). Blender lights a lens from a ball as wide as the lens, which
+      // stands just before it (hall.py).
+      const lens = cone[1] > 0;
+      const at = centre.applyMatrix4(this.lamps.mesh.matrixWorld);
+      if (lens) {
+        at.addScaledVector(axis, radius);
+      }
+      const power: BayLamp['power'] = [tint[0] * watts, tint[1] * watts, tint[2] * watts];
+      return [{ at, axis, cone: lens ? cone : null, power, radius }];
+    });
+  }
+
+  /**
    * Lets every part of the hall that mirrors (steel, shades and glass) mirror one picture of the hall, also when the
    * cars mirror the picture of their bay. A new picture replaces the last, for example when a light wall changes.
    */
@@ -504,6 +538,16 @@ export class Hall {
       light.patch(material);
     }
     this.walls = light;
+  }
+
+  /**
+   * Lets the floor take the shadows that a car casts under its bay's lamps (section 2.4 of PLAN.md). Without its
+   * picture of light, the floor holds no light of those lamps to take away.
+   */
+  useLampShadows(shadows: LampShadows): void {
+    for (const material of new Set(this.lit.filter(isFloor).flatMap(materialsOf))) {
+      shadows.patch(material);
+    }
   }
 
   /**

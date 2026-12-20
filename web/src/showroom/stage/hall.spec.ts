@@ -15,7 +15,8 @@ import {
   Vector3,
 } from 'three';
 import { Hall } from './hall';
-import { madeUpHall, withSpotlights, without } from './made-up-hall.testing';
+import { LampShadows } from './lamp-shadows';
+import { madeUpHall, withBayLamps, withSpotlights, without } from './made-up-hall.testing';
 
 // "+ 0" turns the -0 that rounding can give into 0.
 const round = (numbers: number[]) => numbers.map((number) => Math.round(number * 1000) / 1000 + 0);
@@ -198,6 +199,56 @@ describe('Hall', () => {
 
     it('has no discs for a bay without spotlights', () => {
       expect(build(withSpotlights(madeUpHall())).keyDiscs('Bay_02')).toBeNull();
+    });
+
+    it("names the lamps whose shadows a bay's car casts: its spotlights, each where Blender lit it, and its pendant", () => {
+      const lamps = build(withBayLamps(madeUpHall())).bayLamps('Bay_01');
+
+      expect(
+        lamps.map(({ at, axis, cone, power, radius }) => ({
+          at: round(at.toArray()),
+          axis: round(axis.toArray()),
+          cone: cone && round([...cone]),
+          power: round([...power]),
+          radius,
+        })),
+      ).toEqual([
+        // Blender's spotlight is a ball as wide as the lens, just before it.
+        {
+          at: [3.5, 6.59, -18],
+          axis: [0, -1, 0],
+          cone: [0.94, 0.5],
+          power: [3000, 2700, 2400],
+          radius: 0.06,
+        },
+        {
+          at: [3.5, 6.59, -28],
+          axis: [0, -1, 0],
+          cone: [0.94, 0.5],
+          power: [3000, 2700, 2400],
+          radius: 0.06,
+        },
+        // The pendant's disc shines from where it glows, most of all straight down.
+        {
+          at: [0, 6.63, -18],
+          axis: [0, -1, 0],
+          cone: null,
+          power: [135, 112.5, 78.75],
+          radius: 0.225,
+        },
+      ]);
+    });
+
+    it('names no lamps for a bay that has none, nor lamps that the file gives no watts', () => {
+      const file = withBayLamps(madeUpHall());
+      delete (file.getObjectByName('Light_02') as Mesh).userData['watts'];
+      const hall = build(file);
+
+      expect(hall.bayLamps('Bay_02')).toEqual([]);
+      expect(hall.bayLamps('Bay_01').map(({ at }) => round(at.toArray()))).toEqual([
+        [3.5, 6.59, -18],
+        [0, 6.63, -18],
+      ]);
     });
 
     it('gives each lamp the beam that the file gives it, where the hall is', () => {
@@ -392,6 +443,17 @@ describe('Hall', () => {
 
       expect(build(file).wallsLight).toBeNull();
       expect(missing).toEqual(['walls_map']);
+    });
+
+    it("lets the floor take the shadows of a car under its bay's lamps, and nothing else", () => {
+      const hall = lit();
+
+      hall.useLampShadows(new LampShadows());
+
+      expect(shownAs(hall, 'Floor').customProgramCacheKey()).toBe('walls-light+lamp-shadows');
+      for (const name of ['Hall_Shell_1', 'Hall_Ceiling', 'Ground']) {
+        expect(shownAs(hall, name).customProgramCacheKey(), name).not.toContain('lamp-shadows');
+      }
     });
 
     it('lights the floor, the brick and the boards of the inside, and nothing outside', () => {

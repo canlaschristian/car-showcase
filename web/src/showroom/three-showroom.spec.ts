@@ -23,7 +23,7 @@ import { DrawingSize } from './render/drawing-size';
 import { HandClock } from './render/hand-clock.testing';
 import { Light, Painter, PictureCost } from './render/painter';
 import { ALL_OF_A_CAR, madeUpCar, watchFreed } from './stage/made-up-car.testing';
-import { madeUpHall, withSpotlights, without } from './stage/made-up-hall.testing';
+import { madeUpHall, withBayLamps, withSpotlights, without } from './stage/made-up-hall.testing';
 import { DrawWall, WallPattern } from './stage/wall-pattern';
 import { ShowroomParts, ThreeShowroom } from './three-showroom';
 
@@ -46,6 +46,14 @@ class CountingPainter implements Painter {
     freed: boolean;
     freedShapes: string[];
     lampColours: number[];
+  }[] = [];
+  /** Every picture painted once, such as the shadows of a car: how large, how many shapes, and whether it was freed. */
+  readonly pictures: {
+    width: number;
+    height: number;
+    shapes: number;
+    texture: Texture;
+    freed: boolean;
   }[] = [];
   painted = 0;
   disposed = 0;
@@ -126,6 +134,16 @@ class CountingPainter implements Painter {
       }
     }
     this.lights.push(made);
+    return { texture: made.texture, dispose: () => (made.freed = true) };
+  }
+
+  paintPicture(scene: Scene, _camera: Camera, width: number, height: number): Light {
+    let shapes = 0;
+    scene.traverse((thing) => {
+      if (thing instanceof Mesh) shapes++;
+    });
+    const made = { width, height, shapes, texture: new Texture(), freed: false };
+    this.pictures.push(made);
     return { texture: made.texture, dispose: () => (made.freed = true) };
   }
 
@@ -966,6 +984,72 @@ describe('ThreeShowroom', () => {
         engine.dispose();
 
         expect(painter.lights.map((picture) => picture.freed)).toEqual([true, true]);
+      });
+    });
+
+    describe("in the shadows of its bay's lamps", () => {
+      beforeEach(() => {
+        fetchHall = () => Promise.resolve(withBayLamps(madeUpHall()));
+        canvasIs(1280, 720);
+      });
+      /** What three.js hands the shader of the floor, as it is drawn now. */
+      const floorUniforms = () => {
+        const shader = {
+          uniforms: {} as Record<string, { value: unknown }>,
+          vertexShader: ShaderLib.basic.vertexShader,
+          fragmentShader: ShaderLib.basic.fragmentShader,
+        };
+        const floor = painter.scene?.getObjectByName('Floor') as Mesh<
+          PlaneGeometry,
+          MeshBasicMaterial
+        >;
+        floor.material.onBeforeCompile(shader as never, {} as never);
+        return { key: floor.material.customProgramCacheKey(), uniforms: shader.uniforms };
+      };
+
+      it('lets the car that is shown cast its shadows on the floor, once it stands in its bay', async () => {
+        await engine.load([porsche]);
+        clock.tick();
+
+        // First the light model, then the detailed one in its place: each casts them, and the floor shows the last.
+        expect(painter.pictures.map(({ shapes, freed }) => ({ shapes, freed }))).toEqual([
+          { shapes: 1, freed: true },
+          { shapes: 1, freed: false },
+        ]);
+        const { key, uniforms } = floorUniforms();
+        expect(key).toBe('walls-light+lamp-shadows');
+        expect(uniforms['lampShadows'].value).toBe(painter.pictures[1].texture);
+        // The bay's two spotlights and its pendant.
+        const powers = uniforms['shadowLampPower'].value as Vector3[];
+        expect(powers.map((power) => power.x)).toEqual([3000, 3000, 135]);
+      });
+
+      it('casts them again for the model of a new level', async () => {
+        await engine.load([porsche]);
+        engine.setQuality('low');
+        await settle();
+        clock.tick();
+
+        expect(painter.pictures.map(({ freed }) => freed)).toEqual([true, true, false]);
+        expect(floorUniforms().uniforms['lampShadows'].value).toBe(painter.pictures[2].texture);
+      });
+
+      it('casts none in a bay without such lamps', async () => {
+        fetchHall = () => Promise.resolve(madeUpHall());
+
+        await engine.load([porsche]);
+        clock.tick();
+
+        expect(painter.pictures).toEqual([]);
+      });
+
+      it('gives back the picture of the shadows with everything else', async () => {
+        await engine.load([porsche]);
+        clock.tick();
+
+        engine.dispose();
+
+        expect(painter.pictures.map(({ freed }) => freed)).toEqual([true, true]);
       });
     });
 

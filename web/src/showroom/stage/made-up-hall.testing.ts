@@ -189,14 +189,16 @@ export function madeUpHall(): Group {
 
 /** Takes one named thing out of a made-up hall, as if the file had been exported without it. */
 /**
- * The hall with its first two lamps as the two spotlights of the first bay, as hall.py writes them: lenses that
- * shine down in a cone of 40°, in a light a little warmer than white.
+ * The hall with its first two lamps as the two spotlights of the first bay, as hall.py writes them: lenses 12 cm
+ * wide of 3000 W that shine down in a cone of 40°, in a light a little warmer than white.
  */
 export function withSpotlights(hall: Group): Group {
   for (const name of ['Light_01', 'Light_02']) {
     Object.assign((hall.getObjectByName(name) as Mesh).userData, {
       kind: 'key',
       bay: 1,
+      watts: 3000,
+      size_m: 0.12,
       axis: [0, -1, 0],
       shape: 'lens',
       cone_deg: 40,
@@ -204,6 +206,25 @@ export function withSpotlights(hall: Group): Group {
       colour: [1, 0.9, 0.8],
     });
   }
+  return hall;
+}
+
+/**
+ * The hall with the two spotlights of the first bay and its third lamp as the pendant over that bay, as hall.py
+ * writes it: an opal disc 45 cm wide of 112.5 W that faces down, in a warm light.
+ */
+export function withBayLamps(hall: Group): Group {
+  const pendant = withSpotlights(hall).getObjectByName('Light_03') as Mesh;
+  pendant.position.set(0, 6.63, -18);
+  Object.assign(pendant.userData, {
+    kind: 'pendant',
+    bay: 1,
+    watts: 112.5,
+    size_m: 0.45,
+    axis: [0, -1, 0],
+    shape: 'diffuser',
+    colour: [1.2, 1, 0.7],
+  });
   return hall;
 }
 

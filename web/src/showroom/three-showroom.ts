@@ -25,6 +25,7 @@ import { Light, Painter, webglPainter } from './render/painter';
 import { createStageKit, StageKit } from './render/stage-kit';
 import { watchSize } from './render/watch-size';
 import { ContactShadows } from './stage/contact-shadow';
+import { LampShadows } from './stage/lamp-shadows';
 import { freeModel } from './stage/free-model';
 import { Hall } from './stage/hall';
 import { LightWall, wallSpec } from './stage/light-wall';
@@ -185,6 +186,8 @@ export class ThreeShowroom implements ShowroomEngine {
   private sinceRelit = 0;
   /** The soft dark patch under each car. */
   private readonly shadows = new ContactShadows();
+  /** The shadows of the car that came last, under its bay's spotlights and pendant. */
+  private readonly lampShadows = new LampShadows();
   /** The last work for each bay. The next waits for it, so that no file is fetched twice. */
   private readonly parking = new Map<string, Promise<void>>();
   /** How much of each file has come, for the loading screen. */
@@ -348,6 +351,7 @@ export class ThreeShowroom implements ShowroomEngine {
     this.walls.clear();
     // The shadows too: they all share one shape, which the hall would free once for each of them.
     this.shadows.dispose();
+    this.lampShadows.dispose();
     this.stage?.hallLight.light.dispose();
     this.stage?.bayLight?.light.dispose();
     this.stage?.hall.dispose();
@@ -392,6 +396,7 @@ export class ThreeShowroom implements ShowroomEngine {
       // Without the picture of light it frees this one again.
       hall.useWallsLight(wallsLight);
     }
+    hall.useLampShadows(this.lampShadows);
     const path = new HallPath(
       hall.camera,
       hall.bays.map((bay) => bay.side),
@@ -534,6 +539,16 @@ export class ThreeShowroom implements ShowroomEngine {
     }
     // A child of the bay stands where the bay is, turned as the bay is turned.
     bay.add(model.root);
+    if (model.root.visible && this.stage) {
+      // The shadows under the bay's lamps follow the model that is shown, as it stands in its bay.
+      this.lampShadows.cast(
+        model.root,
+        bay,
+        this.stage.hall.bayLamps(anchor),
+        ({ scene, camera, width, height }) =>
+          this.painter.paintPicture(scene, camera, width, height),
+      );
+    }
     this.lightTheBay(anchor, bay);
     this.parked.set(anchor, now);
     this.loop.invalidate();

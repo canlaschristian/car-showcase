@@ -9,13 +9,16 @@ import {
 } from 'postprocessing';
 import {
   Camera,
+  Color,
   HalfFloatType,
+  LinearFilter,
   NoToneMapping,
   PMREMGenerator,
   Scene,
   Texture,
   Vector3,
   WebGLRenderer,
+  WebGLRenderTarget,
 } from 'three';
 import type { StatsProfiler } from 'stats-gl';
 import { DrawingSize } from './drawing-size';
@@ -45,6 +48,12 @@ export interface Painter {
    * @param from The point from which they are seen.
    */
   makeLight(lamps: Scene, from: Vector3): Light;
+  /**
+   * Draws a scene once into a picture of its own, which stays until it is disposed: for example, where a car hides
+   * its bay's lamps from the floor. The picture starts black and see-through, with nothing in its depth yet, and
+   * keeps plain numbers: no colour space and no tone mapping.
+   */
+  paintPicture(scene: Scene, camera: Camera, width: number, height: number): Picture;
   /** How many shapes and pictures the graphics card holds at this moment. */
   memory(): { geometries: number; textures: number };
   /** From now on the time of the graphics card is measured too. It costs a little, so only the ?perf panel asks. */
@@ -63,11 +72,14 @@ export interface PictureCost {
   graphicsMs: number | null;
 }
 
-/** A picture of lamps, ready to light surfaces. It holds memory on the graphics card until it is disposed. */
-export interface Light {
+/** A picture on the graphics card. It holds memory there until it is disposed. */
+export interface Picture {
   texture: Texture;
   dispose(): void;
 }
+
+/** A picture of lamps, ready to light surfaces. */
+export type Light = Picture;
 
 /**
  * The glow of the hall's design (docs/hall-brief.md). The lamps glow as brightly as their light is, hundreds of
@@ -164,6 +176,33 @@ export function webglPainter(canvas: HTMLCanvasElement): Painter {
       // No extra blur, everything from 10 cm to 100 m, and 256 pixels along each side of the picture.
       const made = lightMaker.fromScene(lamps, 0, 0.1, 100, { size: 256, position: from });
       return { texture: made.texture, dispose: () => made.dispose() };
+    },
+    paintPicture(scene, camera, width, height) {
+      const target = new WebGLRenderTarget(width, height, {
+        depthBuffer: true,
+        stencilBuffer: false,
+        generateMipmaps: false,
+        minFilter: LinearFilter,
+        magFilter: LinearFilter,
+      });
+      const before = {
+        target: renderer.getRenderTarget(),
+        colour: renderer.getClearColor(new Color()),
+        alpha: renderer.getClearAlpha(),
+        autoClear: renderer.autoClear,
+      };
+      renderer.setRenderTarget(target);
+      renderer.setClearColor(0x000000, 0);
+      renderer.clear(true, true, false);
+      renderer.autoClear = false;
+      try {
+        renderer.render(scene, camera);
+      } finally {
+        renderer.autoClear = before.autoClear;
+        renderer.setClearColor(before.colour, before.alpha);
+        renderer.setRenderTarget(before.target);
+      }
+      return { texture: target.texture, dispose: () => target.dispose() };
     },
     memory: () => ({ ...renderer.info.memory }),
     startTiming() {
