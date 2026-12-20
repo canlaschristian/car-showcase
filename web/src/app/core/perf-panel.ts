@@ -1,13 +1,14 @@
 import { Component, computed, inject } from '@angular/core';
 import { Quality } from '../../showroom/contract';
-import { CarViewDto } from '../data/api/models';
+import { CarDto, CarViewDto, OptionDto } from '../data/api/models';
 import { CatalogueStore } from '../data/catalogue-store';
+import { effectsOf } from '../data/chosen-effects';
 import { SceneStore } from '../data/scene-store';
 
 /**
  * The developer panel of "?perf" (section 3.6 of PLAN.md). It shows what the frames cost, switches the level,
- * and jumps to every view of every car and to the point outside. Milestone 6 adds the flight there and fits
- * the car to the screen.
+ * jumps to every view of every car and to the point outside, and tries the paints of each car on it. Milestone 6
+ * adds the flight there and fits the car to the screen.
  */
 @Component({
   selector: 'app-perf-panel',
@@ -42,6 +43,14 @@ import { SceneStore } from '../data/scene-store';
         <div role="group" [attr.aria-label]="car.card.make + ' ' + car.card.model">
           @for (view of car.views; track view.code) {
             <button type="button" (click)="show(car.card.slug, view)">{{ view.label }}</button>
+          }
+        </div>
+        <div
+          role="group"
+          [attr.aria-label]="'Paint of the ' + car.card.make + ' ' + car.card.model"
+        >
+          @for (paint of paintsOf(car); track paint.code) {
+            <button type="button" (click)="tryPaint(car, paint)">{{ paint.label }}</button>
           }
         </div>
       }
@@ -121,6 +130,16 @@ export class PerfPanel {
   protected readonly cars = computed(() =>
     this.catalogue.cars().filter((car) => car.views.length > 0),
   );
+
+  /** The paints of a car, which change the colour of the car and of its light wall. */
+  protected paintsOf(car: CarDto): readonly OptionDto[] {
+    return car.optionGroups.find(({ code }) => code === 'paint')?.options ?? [];
+  }
+
+  /** Shows the car in a paint, with the default options of its other groups. */
+  protected tryPaint(car: CarDto, paint: OptionDto): void {
+    this.scene.tried.set({ slug: car.card.slug, effects: effectsOf(car, { paint: paint.code }) });
+  }
 
   protected show(slug: string, view: CarViewDto): void {
     this.scene.destination.set({ at: 'car', slug, view });

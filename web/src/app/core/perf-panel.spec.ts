@@ -4,6 +4,7 @@ import { EngineEvents } from '../../showroom/contract';
 import { CarViewDto } from '../data/api/models';
 import { catalogue } from '../data/catalogue.testing';
 import { Catalogue, CatalogueRepository } from '../data/catalogue-repository';
+import { effectsOf } from '../data/chosen-effects';
 import { SceneStore } from '../data/scene-store';
 import { PerfPanel } from './perf-panel';
 
@@ -147,7 +148,12 @@ describe('PerfPanel', () => {
   });
 
   it('offers the views of every car that has them', () => {
-    expect(groups()).toEqual(['Level', 'Porsche 911 Turbo', 'Places']);
+    expect(groups()).toEqual([
+      'Level',
+      'Porsche 911 Turbo',
+      'Paint of the Porsche 911 Turbo',
+      'Places',
+    ]);
     expect(buttons('Porsche 911 Turbo').map(words)).toEqual([
       'Three-quarter',
       'Front',
@@ -164,6 +170,23 @@ describe('PerfPanel', () => {
       at: 'car',
       slug: 'porsche-911-turbo-1975',
       view: views[1],
+    });
+  });
+
+  it('offers the paints of those cars, to try them on the car', () => {
+    expect(buttons('Paint of the Porsche 911 Turbo').map(words)).toEqual([
+      'Signal red',
+      'Lagoon blue',
+    ]);
+  });
+
+  it('tries a paint on the car, together with the default options of its other groups', async () => {
+    await click(buttons('Paint of the Porsche 911 Turbo').find(named('Lagoon blue')));
+
+    const [porsche] = withViews.cars;
+    expect(scene.tried()).toEqual({
+      slug: 'porsche-911-turbo-1975',
+      effects: effectsOf(porsche, { paint: 'paint-lagoon-blue' }),
     });
   });
 

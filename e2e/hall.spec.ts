@@ -16,9 +16,12 @@ test.describe('the hall', () => {
     expect(state.place).toEqual({ at: 'hall', position: 0 });
     expect(state.quality).toBe('low');
     expect(state.frames).toBeGreaterThan(0);
-    // Low brings the lighter car. A picture of light that did not come would be a problem.
-    expect(state.models).toEqual(['hall/v2/hall.glb', 'stand-in/v1/lite.glb']);
-    expect(state.problems).toEqual([]);
+    // The light model of the car comes first, and Low brings the lighter detailed one after it. A picture of
+    // light that did not come would be a problem.
+    await expect
+      .poll(async () => (await showroom(page))?.models, { timeout: 30_000 })
+      .toEqual(['hall/v2/hall.glb', 'stand-in/v1/lite.glb']);
+    expect((await showroom(page))?.problems).toEqual([]);
     await expect(page.getByRole('progressbar')).toHaveCount(0);
     await expect(page).toHaveTitle('The hall · Longhall');
     expect(errors).toEqual([]);
@@ -94,6 +97,27 @@ test.describe('the hall', () => {
     await page.waitForLoadState('networkidle');
 
     expect(await showroom(page)).toBeUndefined();
+  });
+
+  test('keeps the light car when the detailed one does not come, and fetches it again on a click', async ({
+    page,
+  }) => {
+    await page.route('**/models/**/hero.glb', (route) => route.abort());
+    await page.goto('/hall');
+    await arrival(page);
+
+    await expect(page.getByRole('alert')).toContainText('Part of the showroom did not load.');
+    const state = await showroom(page);
+    expect(state?.models).toEqual(['hall/v2/hall.glb', 'stand-in/v1/far.glb']);
+    expect(state?.problems).toEqual(['model-failed: stand-in/v1/hero.glb']);
+
+    await page.unroute('**/models/**/hero.glb');
+    await page.getByRole('button', { name: 'Try again' }).click();
+
+    await expect
+      .poll(async () => (await showroom(page))?.models, { timeout: 30_000 })
+      .toEqual(['hall/v2/hall.glb', 'stand-in/v1/hero.glb']);
+    await expect(page.getByRole('alert')).toHaveCount(0);
   });
 
   test('says when the 3D engine did not come, and fetches it again on a click', async ({

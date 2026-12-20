@@ -1,11 +1,12 @@
 import { computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { BayCar, ShowroomEngine } from '../../showroom/contract';
 import { CatalogueStore } from '../data/catalogue-store';
+import { effectsOf } from '../data/chosen-effects';
 import { SceneStore } from '../data/scene-store';
 
 /**
  * The only class that talks to the 3D engine. It turns state into commands, and the engine's events into state.
- * Options of a car follow with the BuildStore in milestone 5.
+ * What the visitor chooses for a car follows with the BuildStore in milestone 7.
  */
 @Injectable({ providedIn: 'root' })
 export class SceneBridge {
@@ -16,13 +17,17 @@ export class SceneBridge {
   /** Empty until the catalogue has come. */
   private readonly cars = computed<readonly BayCar[] | null>(() =>
     this.catalogue.state() === 'ready'
-      ? this.catalogue.bays().map(({ anchor, car }) => ({
-          anchor,
-          slug: car.slug,
-          assetFolder: car.assetFolder,
-          wallText: car.wallText,
-          effects: [],
-        }))
+      ? this.catalogue.bays().map(({ anchor, car }) => {
+          const options = this.catalogue.find(car.slug);
+          return {
+            anchor,
+            slug: car.slug,
+            assetFolder: car.assetFolder,
+            wallText: car.wallText,
+            // Until somebody chooses, a car shows its default options.
+            effects: options ? effectsOf(options) : [],
+          };
+        })
       : null,
   );
 
@@ -41,6 +46,13 @@ export class SceneBridge {
       this.scene.attempts();
       if (engine && cars) {
         untracked(() => void engine.load(cars));
+      }
+    });
+    effect(() => {
+      const engine = this.engine();
+      const tried = this.scene.tried();
+      if (engine && tried) {
+        untracked(() => engine.applyEffects(tried.slug, tried.effects));
       }
     });
     effect(() => {

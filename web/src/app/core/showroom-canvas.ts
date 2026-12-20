@@ -46,6 +46,12 @@ const levels: readonly string[] = ['high', 'medium', 'low'] satisfies Quality[];
           <button type="button" (click)="scene.tryAgain()">Try again</button>
         </p>
       }
+      @case ('part-failed') {
+        <p role="alert" class="notice">
+          Part of the showroom did not load.
+          <button type="button" (click)="scene.tryAgain()">Try again</button>
+        </p>
+      }
       @case ('loading') {
         <app-loading-screen [progress]="scene.progress()" />
       }
@@ -80,6 +86,23 @@ const levels: readonly string[] = ['high', 'medium', 'low'] satisfies Quality[];
       padding: 0 1.5rem;
       line-height: 1.5;
       text-align: center;
+    }
+
+    /* Above the picture, where neither the panel of a page nor the footer lies. */
+    .notice {
+      position: absolute;
+      top: 1rem;
+      max-width: none;
+      padding: 0.5rem 0.5rem 0.5rem 1rem;
+      border: 1px solid var(--lines);
+      border-radius: 0.25rem;
+      background: rgb(from var(--panel) r g b / 85%);
+      font-size: 0.875rem;
+    }
+
+    .notice button {
+      display: inline-block;
+      margin: 0 0 0 0.75rem;
     }
 
     button {
@@ -120,7 +143,9 @@ export class ShowroomCanvas {
       return 'cannot-draw';
     }
     if (this.scene.failed()) {
-      return 'failed';
+      // With the hall on the screen, a car or one of its models is missing, or the hall's light: the picture
+      // stays in view.
+      return this.scene.ready() ? 'part-failed' : 'failed';
     }
     // Without the catalogue nothing loads. The frame of the page says that, with a button of its own.
     return this.scene.ready() || this.catalogue.state() === 'failed' ? 'nothing' : 'loading';

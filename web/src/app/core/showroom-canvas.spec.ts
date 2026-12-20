@@ -205,6 +205,20 @@ describe('ShowroomCanvas', () => {
       expect(told('load')).toHaveLength(2);
     });
 
+    it('says that part of the showroom did not load while the hall is on the screen, and leaves it in view', async () => {
+      await open('/hall');
+      await say('arrived', { at: 'hall', position: 0 });
+
+      await say('problem', { kind: 'model-failed', detail: 'stand-in/v1/hero.glb' });
+      expect(alerts()).toEqual(['Part of the showroom did not load. Try again']);
+      expect(page().querySelector('[role=alert]')?.classList).toContain('notice');
+      expect(bar()).toBeNull();
+
+      await click('Try again');
+      expect(alerts()).toEqual([]);
+      expect(told('load')).toHaveLength(2);
+    });
+
     it('asks for the engine itself again when that did not come', async () => {
       let offline = true;
       await open('/hall', () =>

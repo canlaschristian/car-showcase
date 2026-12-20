@@ -1,10 +1,12 @@
 import {
   Box3,
+  BoxGeometry,
   Camera,
   Group,
   MathUtils,
   Mesh,
   MeshBasicMaterial,
+  MeshPhysicalMaterial,
   MeshStandardMaterial,
   PlaneGeometry,
   Quaternion,
@@ -13,7 +15,7 @@ import {
   Vector3,
 } from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { BayCar, CarView, Destination, EngineEvents, Quality } from './contract';
+import { BayCar, CarView, Destination, EngineEvents, OptionEffect, Quality } from './contract';
 import { DrawingSize } from './render/drawing-size';
 import { HandClock } from './render/hand-clock.testing';
 import { Light, Painter, PictureCost } from './render/painter';
@@ -788,16 +790,27 @@ describe('ThreeShowroom', () => {
     };
     const HALL_FILE = '/models/hall/v2/hall.glb';
     const LIGHT = '/models/hall/v2/light.webp';
+    const FAR = '/models/stand-in/v1/far.glb';
     const HERO = '/models/stand-in/v1/hero.glb';
+    const LITE = '/models/stand-in/v1/lite.glb';
     /** What stands at a point of the hall, in the last picture. */
     const thingsAt = (anchor: string) => painter.scene?.getObjectByName(anchor)?.children ?? [];
-    /** The models that stand at a point of the hall, in the last picture. */
+    /** The models that stand at a point of the hall, in the last picture, shown or not. */
     const carsAt = (anchor: string) => thingsAt(anchor).filter(({ name }) => name.endsWith('.glb'));
-    /** Their files. */
+    /** The files of the models that are shown there. */
     const modelsAt = (anchor: string) =>
       carsAt(anchor)
+        .filter((model) => model.visible)
         .map((model) => model.name)
         .sort();
+    /** The paint of the bodywork of the model of a file, in the last picture. */
+    const paintOf = (file: string) =>
+      (
+        painter.scene?.getObjectByName(file)?.getObjectByName('Body') as Mesh<
+          BoxGeometry,
+          MeshPhysicalMaterial
+        >
+      ).material;
     /** The shadows that lie at a point of the hall, in the last picture. */
     const shadowsAt = (anchor: string) =>
       thingsAt(anchor).filter(({ name }) => name === 'Contact_Shadow') as Mesh<
@@ -806,6 +819,9 @@ describe('ThreeShowroom', () => {
       >[];
     /** Lets everything that waits for a file that has come go on. */
     const settle = () => new Promise((resolve) => setTimeout(resolve));
+    /** A file that does not come, as when the network blocks it. */
+    const blocked = (file: string) => (url: string) =>
+      url === file ? Promise.reject(new Error('blocked')) : Promise.resolve(madeUpCar());
 
     describe('in the light of its bay', () => {
       beforeEach(() => {
@@ -854,7 +870,7 @@ describe('ThreeShowroom', () => {
         }
       });
 
-      it('makes the picture of a bay once, also when its car comes again for another level', async () => {
+      it('makes the picture of a bay once, for all models of its car and every level', async () => {
         await engine.load([porsche]);
         engine.setQuality('low');
         await settle();
@@ -876,19 +892,263 @@ describe('ThreeShowroom', () => {
       });
     });
 
-    it('fetches the detailed car together with the hall', async () => {
-      await engine.load([porsche]);
+    describe('its two models', () => {
+      beforeEach(() => canvasIs(1280, 720));
 
-      expect(asked).toEqual([HALL_FILE, HERO, LIGHT]);
+      it('fetches the light model together with the hall, and the detailed one after it', async () => {
+        await engine.load([porsche]);
+
+        expect(asked).toEqual([HALL_FILE, FAR, LIGHT, HERO]);
+      });
+
+      it('shows the light model as soon as it is there, and lets the visitor arrive then', async () => {
+        let deliver!: (car: Group) => void;
+        fetchCar = (url) =>
+          url === HERO
+            ? new Promise((resolve) => (deliver = resolve))
+            : Promise.resolve(madeUpCar());
+        listen('arrived', place);
+        engine.goTo({ at: 'hall', position: 0 });
+
+        const loading = engine.load([porsche]);
+        await settle();
+        clock.tick();
+
+        expect(heard).toEqual(['arrived hall 0']);
+        expect(modelsAt('Bay_01')).toEqual(['stand-in/v1/far.glb']);
+        expect(window.__showroom?.models).toEqual(['hall/v2/hall.glb', 'stand-in/v1/far.glb']);
+        deliver(madeUpCar());
+        await loading;
+      });
+
+      it('shows the detailed model in its place once it has come, and keeps the light one hidden for later', async () => {
+        await engine.load([porsche]);
+        clock.tick();
+
+        expect(modelsAt('Bay_01')).toEqual(['stand-in/v1/hero.glb']);
+        expect(carsAt('Bay_01').map(({ name }) => name)).toEqual([
+          'stand-in/v1/far.glb',
+          'stand-in/v1/hero.glb',
+        ]);
+        expect(window.__showroom?.models).toEqual(['hall/v2/hall.glb', 'stand-in/v1/hero.glb']);
+      });
+
+      it('keeps the light model when the detailed one does not come, and says which file did not', async () => {
+        fetchCar = blocked(HERO);
+        listen('problem', ({ kind, detail }) => `${kind} ${detail}`);
+
+        await engine.load([porsche]);
+        clock.tick();
+
+        expect(modelsAt('Bay_01')).toEqual(['stand-in/v1/far.glb']);
+        expect(heard).toEqual(['problem model-failed stand-in/v1/hero.glb']);
+      });
+
+      it('fetches only the detailed model when it is asked again after that', async () => {
+        fetchCar = blocked(HERO);
+        await engine.load([porsche]);
+
+        fetchCar = () => Promise.resolve(madeUpCar());
+        await engine.load([porsche]);
+        clock.tick();
+
+        expect(asked).toEqual([HALL_FILE, FAR, LIGHT, HERO, HERO]);
+        expect(modelsAt('Bay_01')).toEqual(['stand-in/v1/hero.glb']);
+      });
+
+      it('shows the detailed model also when the light one did not come', async () => {
+        fetchCar = blocked(FAR);
+
+        await engine.load([porsche]);
+        clock.tick();
+
+        expect(modelsAt('Bay_01')).toEqual(['stand-in/v1/hero.glb']);
+      });
+
+      it('fetches the light model too when it is asked again after it did not come, and keeps it hidden', async () => {
+        fetchCar = blocked(FAR);
+        await engine.load([porsche]);
+
+        fetchCar = () => Promise.resolve(madeUpCar());
+        await engine.load([porsche]);
+        clock.tick();
+
+        expect(asked).toEqual([HALL_FILE, FAR, LIGHT, HERO, FAR]);
+        expect(modelsAt('Bay_01')).toEqual(['stand-in/v1/hero.glb']);
+        expect(carsAt('Bay_01')).toHaveLength(2);
+      });
+
+      it('lays the shadow under the model that is shown', async () => {
+        const small = madeUpCar();
+        small.scale.setScalar(0.5);
+        let deliver!: (car: Group) => void;
+        fetchCar = (url) =>
+          url === FAR ? Promise.resolve(small) : new Promise((resolve) => (deliver = resolve));
+        const width = () =>
+          new Box3().setFromObject(shadowsAt('Bay_01')[0]).getSize(new Vector3()).x;
+
+        const loading = engine.load([porsche]);
+        await settle();
+        clock.tick();
+        const underTheLightModel = width();
+        deliver(madeUpCar());
+        await loading;
+        clock.tick();
+
+        expect(shadowsAt('Bay_01')).toHaveLength(1);
+        expect(round([underTheLightModel, width()])).toEqual([2.115, 3.13]);
+      });
     });
 
-    it('fetches the lighter car on Low', async () => {
+    describe('its options', () => {
+      beforeEach(() => canvasIs(1280, 720));
+      /** A row of OptionEffects that gives a material a colour, as the seed data has it. */
+      const colour = (
+        color: string,
+        targetName = 'Body_Paint',
+        targetKind: OptionEffect['targetKind'] = 'material',
+      ): OptionEffect => ({
+        targetKind,
+        targetName,
+        action: 'color',
+        property: null,
+        color,
+        number: null,
+        assetPath: null,
+      });
+      const red = colour('#B5121B');
+      const white = colour('#F2F1EC');
+
+      it('dresses the bodywork of both models in the paint of the app, which has a clear coat', async () => {
+        await engine.load([porsche]);
+        clock.tick();
+
+        for (const file of ['stand-in/v1/far.glb', 'stand-in/v1/hero.glb']) {
+          expect(paintOf(file), file).toBeInstanceOf(MeshPhysicalMaterial);
+          expect(paintOf(file).clearcoat, file).toBe(1);
+        }
+      });
+
+      it('shows each model at once in the colours of the options that came with its car', async () => {
+        await engine.load([{ ...porsche, effects: [white] }]);
+        clock.tick();
+
+        expect(paintOf('stand-in/v1/far.glb').color.getHexString()).toBe('f2f1ec');
+        expect(paintOf('stand-in/v1/hero.glb').color.getHexString()).toBe('f2f1ec');
+      });
+
+      it('lets the paint glide to a colour that the visitor chooses, and draws until it is there', async () => {
+        await engine.load([{ ...porsche, effects: [red] }]);
+        clock.tick();
+        const paint = paintOf('stand-in/v1/hero.glb');
+
+        engine.applyEffects(porsche.slug, [white]);
+        clock.tick();
+        clock.tick(300);
+        const halfway = paint.color.getHexString();
+        untilItRests();
+
+        expect(halfway).not.toBe('b5121b');
+        expect(halfway).not.toBe('f2f1ec');
+        expect(paint.color.getHexString()).toBe('f2f1ec');
+        expect(clock.waiting).toBe(0);
+      });
+
+      it('remembers what was chosen for a car, and shows its detailed model so when it comes', async () => {
+        let deliver!: (car: Group) => void;
+        fetchCar = (url) =>
+          url === HERO
+            ? new Promise((resolve) => (deliver = resolve))
+            : Promise.resolve(madeUpCar());
+        const loading = engine.load([{ ...porsche, effects: [red] }]);
+        await settle();
+
+        engine.applyEffects(porsche.slug, [white]);
+        untilItRests();
+        deliver(madeUpCar());
+        await loading;
+        clock.tick();
+
+        expect(paintOf('stand-in/v1/hero.glb').color.getHexString()).toBe('f2f1ec');
+      });
+
+      it('keeps what was chosen when the cars are loaded again, and when the level changes', async () => {
+        await engine.load([{ ...porsche, effects: [red] }]);
+        engine.applyEffects(porsche.slug, [white]);
+        untilItRests();
+
+        await engine.load([{ ...porsche, effects: [red] }]);
+        engine.setQuality('low');
+        await settle();
+        clock.tick();
+
+        expect(paintOf('stand-in/v1/far.glb').color.getHexString()).toBe('f2f1ec');
+        expect(paintOf('stand-in/v1/lite.glb').color.getHexString()).toBe('f2f1ec');
+      });
+
+      it('remembers a choice for a car that is not in the hall yet', async () => {
+        engine.applyEffects(porsche.slug, [white]);
+
+        await engine.load([{ ...porsche, effects: [red] }]);
+        clock.tick();
+
+        expect(paintOf('stand-in/v1/hero.glb').color.getHexString()).toBe('f2f1ec');
+      });
+
+      it('reports a part that an option of the car names and its detailed model lacks, once', async () => {
+        listen('problem', ({ kind, detail }) => `${kind} ${detail}`);
+        const callipers = colour('#C8102E', 'Caliper_Paint');
+
+        await engine.load([{ ...porsche, effects: [callipers] }]);
+        engine.applyEffects(porsche.slug, [callipers]);
+
+        expect(heard).toEqual(['problem missing-target Caliper_Paint in stand-in/v1/hero.glb']);
+      });
+
+      it('looks in the file for nothing that it makes itself: the light wall, the accent light, the wheel slots', async () => {
+        listen('problem', ({ kind, detail }) => `${kind} ${detail}`);
+        const rims: OptionEffect = {
+          ...colour('#000000', 'Wheel_Slots', 'slot'),
+          action: 'model-swap',
+          color: null,
+          assetPath: 'self',
+        };
+
+        await engine.load([
+          {
+            ...porsche,
+            effects: [
+              colour('#B5121B', 'Light_Wall', 'wall'),
+              colour('#FFFFFF', 'Accent_Glow', 'light'),
+              rims,
+            ],
+          },
+        ]);
+
+        expect(heard).toEqual([]);
+      });
+
+      it('gives back the paint that it made for each model', async () => {
+        await engine.load([porsche]);
+        clock.tick();
+        const freed: string[] = [];
+        for (const file of ['stand-in/v1/far.glb', 'stand-in/v1/hero.glb']) {
+          paintOf(file).addEventListener('dispose', () => freed.push(file));
+        }
+
+        engine.dispose();
+
+        expect(freed.sort()).toEqual(['stand-in/v1/far.glb', 'stand-in/v1/hero.glb']);
+      });
+    });
+
+    it('fetches the lighter detailed model on Low', async () => {
       engine.dispose();
       start({ quality: 'low' });
 
       await engine.load([porsche]);
 
-      expect(asked).toEqual([HALL_FILE, '/models/stand-in/v1/lite.glb', LIGHT]);
+      expect(asked).toEqual([HALL_FILE, FAR, LIGHT, LITE]);
     });
 
     it('puts it where the middle of the bay is, turned as the hall is turned', async () => {
@@ -942,33 +1202,11 @@ describe('ThreeShowroom', () => {
       await engine.load([porsche]);
       clock.tick();
 
-      expect(modelsAt('Bay_01')).toEqual([]);
+      expect(carsAt('Bay_01')).toEqual([]);
       expect(shadowsAt('Bay_01')).toEqual([]);
     });
 
-    it('tells the tests which model files are in the picture', async () => {
-      await engine.load([porsche]);
-
-      expect(window.__showroom?.models).toEqual(['hall/v2/hall.glb', 'stand-in/v1/hero.glb']);
-    });
-
-    it('lets the visitor arrive only when the cars are there too', async () => {
-      let deliver!: (car: Group) => void;
-      fetchCar = (url) =>
-        url === HERO ? new Promise((resolve) => (deliver = resolve)) : Promise.resolve(madeUpCar());
-      listen('arrived', place);
-      engine.goTo({ at: 'hall', position: 0 });
-
-      const loading = engine.load([porsche]);
-      await settle();
-      expect(heard).toEqual([]);
-
-      deliver(madeUpCar());
-      await loading;
-      expect(heard).toEqual(['arrived hall 0']);
-    });
-
-    it('swaps the car when the visitor changes the level, and frees the one it replaces', async () => {
+    it('swaps the detailed model when the visitor changes the level, and frees the one it replaces', async () => {
       const hero = madeUpCar();
       const freed = watchFreed(hero);
       fetchCar = (url) => Promise.resolve(url === HERO ? hero : madeUpCar());
@@ -979,12 +1217,12 @@ describe('ThreeShowroom', () => {
       await settle();
       clock.tick();
 
-      expect(asked.at(-1)).toBe('/models/stand-in/v1/lite.glb');
+      expect(asked.at(-1)).toBe(LITE);
       expect(modelsAt('Bay_01')).toEqual(['stand-in/v1/lite.glb']);
       expect(freed.sort()).toEqual(ALL_OF_A_CAR);
     });
 
-    it('frees a car that comes after the visitor has changed the level back', async () => {
+    it('frees a detailed model that comes after the visitor has changed the level back', async () => {
       canvasIs(1280, 720);
       await engine.load([porsche]);
       const lite = madeUpCar();
@@ -1004,9 +1242,9 @@ describe('ThreeShowroom', () => {
     });
 
     it('reports a bay that the hall does not have, frees what it fetched for it, and still arrives', async () => {
-      const hero = madeUpCar();
-      const freed = watchFreed(hero);
-      fetchCar = (url) => Promise.resolve(url === HERO ? hero : madeUpCar());
+      const far = madeUpCar();
+      const freed = watchFreed(far);
+      fetchCar = (url) => Promise.resolve(url === FAR ? far : madeUpCar());
       listen('problem', ({ kind, detail }) => `${kind} ${detail}`);
       listen('arrived', place);
       engine.goTo({ at: 'hall', position: 0 });
@@ -1014,11 +1252,12 @@ describe('ThreeShowroom', () => {
       await engine.load([{ ...porsche, anchor: 'Bay_09' }]);
 
       expect(heard).toEqual(['problem missing-target Bay_09', 'arrived hall 0']);
+      expect(asked).not.toContain(HERO);
       expect(window.__showroom?.models).toEqual(['hall/v2/hall.glb']);
       expect(freed.sort()).toEqual(ALL_OF_A_CAR);
     });
 
-    it('says which file of a car did not come, and arrives with what came', async () => {
+    it('says which files of a car did not come, and arrives without it', async () => {
       fetchCar = () => Promise.reject(new Error('404'));
       listen('problem', ({ kind, detail }) => `${kind} ${detail}`);
       listen('arrived', place);
@@ -1026,7 +1265,11 @@ describe('ThreeShowroom', () => {
 
       await engine.load([porsche]);
 
-      expect(heard).toEqual(['problem model-failed stand-in/v1/hero.glb', 'arrived hall 0']);
+      expect(heard.sort()).toEqual([
+        'arrived hall 0',
+        'problem model-failed stand-in/v1/far.glb',
+        'problem model-failed stand-in/v1/hero.glb',
+      ]);
       expect(window.__showroom?.models).toEqual(['hall/v2/hall.glb']);
     });
 
@@ -1037,14 +1280,14 @@ describe('ThreeShowroom', () => {
       fetchCar = () => Promise.resolve(madeUpCar());
       await engine.load([porsche]);
 
-      expect(asked).toEqual([HALL_FILE, HERO, LIGHT, HERO]);
+      expect(asked).toEqual([HALL_FILE, FAR, LIGHT, HERO, FAR, HERO]);
       expect(window.__showroom?.models).toEqual(['hall/v2/hall.glb', 'stand-in/v1/hero.glb']);
     });
 
     it('fetches each file once when the second call comes before the files', async () => {
       await Promise.all([engine.load([porsche]), engine.load([porsche])]);
 
-      expect(asked).toEqual([HALL_FILE, HERO, LIGHT]);
+      expect(asked).toEqual([HALL_FILE, FAR, LIGHT, HERO]);
     });
 
     it('adds up all files for the loading screen, and names the total only when every file knows its size', async () => {
@@ -1069,8 +1312,14 @@ describe('ThreeShowroom', () => {
 
       await engine.load([porsche]);
 
-      // A total that grows file by file would make the bar run back: 33 %, then 48 %, then 43 %.
-      expect(heard).toEqual(['progress 100 of 0', 'progress 1100 of 0', 'progress 1150 of 2700']);
+      // A total that grows file by file would make the bar run back: 33 %, then 48 %, then 43 %. The detailed
+      // car comes after the visitor has arrived, when the loading screen is gone.
+      expect(heard).toEqual([
+        'progress 100 of 0',
+        'progress 1100 of 0',
+        'progress 1150 of 2700',
+        'progress 2150 of 4700',
+      ]);
     });
 
     it('names no total while one of the files does not know its size', async () => {
@@ -1086,18 +1335,19 @@ describe('ThreeShowroom', () => {
 
       await engine.load([porsche]);
 
-      expect(heard).toEqual(['progress 100 of 0', 'progress 1100 of 0']);
+      expect(heard).toEqual(['progress 100 of 0', 'progress 1100 of 0', 'progress 2100 of 0']);
     });
 
-    it('gives back the memory of its cars', async () => {
+    it('gives back the memory of both models of its car', async () => {
+      const far = madeUpCar();
       const hero = madeUpCar();
-      const freed = watchFreed(hero);
-      fetchCar = () => Promise.resolve(hero);
+      const freed = [watchFreed(far), watchFreed(hero)];
+      fetchCar = (url) => Promise.resolve(url === FAR ? far : hero);
       await engine.load([porsche]);
 
       engine.dispose();
 
-      expect(freed.sort()).toEqual(ALL_OF_A_CAR);
+      expect(freed.map((models) => models.sort())).toEqual([ALL_OF_A_CAR, ALL_OF_A_CAR]);
     });
 
     it('gives back the memory of the shadows, once', async () => {
