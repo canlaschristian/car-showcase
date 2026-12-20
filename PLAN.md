@@ -1215,7 +1215,7 @@ Milestone 3 built a hall after the video, and its tag `m3` keeps it. This milest
 **Accepted when**
 
 - The car passes `check-models.mjs` and looks right from all five views (jump to them from the `?perf` panel).
-- Any wall text of up to 16 characters fits its wall, in Chrome, Firefox and Safari (**You:** on your iPhone 14).
+- Any wall text of up to 16 characters fits its wall, in Chrome, Firefox and Safari (**You:** on your iPhone 14). Sixteen W's, the widest name, take 79.3% of the wall's width in Edge and 79.9% in Firefox, as the engine measures them. In Safari on the iPhone 14 they take 80.3% in a picture of the side view, where a picture from Chromium, measured the same way, gives 79.2%: they keep the font's wide shape and leave a tenth of the wall red on each side.
 - Switching from red to white clearly changes the light on the car. White paint looks white from all five views and does not glow.
 - The light wall's colour shows on the floor, the brick and the boards around it, and fades with the wall. Near the car, the floor shows the shadows that its two spotlights cast.
 - The Credits page shows author, source, licence and changes.
