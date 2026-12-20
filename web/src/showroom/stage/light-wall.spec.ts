@@ -56,6 +56,20 @@ describe('LightWall', () => {
     expect(wall.mesh.material.uniforms['brightness'].value).toBe(0.7);
   });
 
+  it('gives the hall the radiance of its glow: its brightness times how far it has faded up', () => {
+    const wall = new LightWall(wallSpec(pointOnTheRight({ brightness: 0.7 })), pattern());
+    const dark = wall.radiance;
+
+    wall.fade('up');
+    wall.advance(550);
+    const halfway = wall.radiance;
+    wall.advance(550);
+
+    expect(dark).toBe(0);
+    expect(halfway).toBeCloseTo(0.35, 5);
+    expect(wall.radiance).toBe(0.7);
+  });
+
   it('is dark until it fades up', () => {
     const wall = new LightWall(wallSpec(pointOnTheRight()), pattern());
 

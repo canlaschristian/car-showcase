@@ -18,8 +18,9 @@ const numbered = (name: string, number: number) => `${name}_${String(number).pad
 /**
  * A hall with the names and the places of the real one (section 3.3 of PLAN.md and docs/hall-brief.md), built from
  * boxes, as the loader hands it over after reading hall.glb: a group with meshes and with named points. Its scene
- * names its picture of light, the number its light is divided by (bake.py), and how far the camera opens up
- * outside and inside (hall.json). bake.py scaled the light of each group of parts by its own number, which the
+ * names its picture of light, the number its light is divided by (bake.py), the same of the light walls' light,
+ * and how far the camera opens up outside and inside (hall.json). Each light wall's point says which layer of that
+ * picture holds its light. bake.py scaled the light of each group of parts by its own number, which the
  * part carries: the hall's walls and floor, the roof, the front and the street, and the far ground. Its walls,
  * ceiling, front, ground, the workshops across the street and the far ground
  * and floor have the coordinates of that picture, "uv1", and photos of their own: bricks and the joints of the
@@ -32,6 +33,8 @@ export function madeUpHall(): Group {
   hall.userData = {
     light_map: 'light.webp',
     light_scale: 2.5,
+    walls_map: 'walls.webp',
+    wall_light_scale: 0.4,
     exposure: { inside: 2, outside: 8, from_y_m: -6, to_y_m: 0 },
   };
   const look = (
@@ -172,6 +175,8 @@ export function madeUpHall(): Group {
     point(numbered('Wall_Bay', bay), [side * 7.65, 0, z], {
       width_m: 8.8,
       height_m: 4.7,
+      // As bake.py lays them: walls 1 and 4 share a layer, and 2 and 5, and 3 has one alone.
+      walls_layer: [0, 1, 2, 0, 1][bay - 1],
     }).rotation.y = (-side * Math.PI) / 2;
   }
   // 24 m before the doors and looking up 6°, so that the whole front is in the picture.

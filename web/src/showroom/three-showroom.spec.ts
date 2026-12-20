@@ -2,6 +2,7 @@ import {
   Box3,
   BoxGeometry,
   Camera,
+  Color,
   Group,
   MathUtils,
   Mesh,
@@ -11,6 +12,7 @@ import {
   PlaneGeometry,
   Quaternion,
   Scene,
+  ShaderLib,
   ShaderMaterial,
   Texture,
   Vector3,
@@ -160,7 +162,10 @@ describe('ThreeShowroom', () => {
   /** How the file of a car comes. */
   let fetchCar: (url: string, progress: (loaded: number, total: number) => void) => Promise<Group>;
   /** How a picture comes: the picture of light of a hall whose light Blender baked. */
-  let fetchPicture: (progress: (loaded: number, total: number) => void) => Promise<Texture>;
+  let fetchPicture: (
+    progress: (loaded: number, total: number) => void,
+    url: string,
+  ) => Promise<Texture>;
   /** How the picture of a light wall is drawn. A browser waits for the typeface; here it comes at once. */
   let drawWall: DrawWall;
   /** Every name that a light wall was drawn with, and the size of its wall. */
@@ -185,7 +190,7 @@ describe('ThreeShowroom', () => {
       },
       loadPicture: (url, progress) => {
         asked.push(url);
-        return fetchPicture(progress);
+        return fetchPicture(progress, url);
       },
       drawWall: (text, size) => {
         drawn.push(`${text} on ${size.widthM} × ${size.heightM} m`);
@@ -366,28 +371,41 @@ describe('ThreeShowroom', () => {
     it('fetches the picture of light that its file names, from the folder of the file', async () => {
       await inTheFactory();
 
-      expect(asked).toEqual(['/models/hall/v2/hall.glb', '/models/hall/v2/light.webp']);
+      expect(asked).toEqual([
+        '/models/hall/v3/hall.glb',
+        '/models/hall/v3/light.webp',
+        '/models/hall/v3/walls.webp',
+      ]);
       expect(window.__showroom?.problems).toEqual([]);
     });
 
-    it('counts the picture on the loading screen from the start, so that the total never grows', async () => {
+    it('counts its pictures on the loading screen from the start, so that the total never grows', async () => {
       engine.dispose();
       fetchHall = (progress) => {
         progress(300, 300);
         return Promise.resolve(madeUpHall());
       };
-      fetchPicture = (progress) => {
-        progress(100, 200);
-        progress(200, 200);
-        return Promise.resolve(light);
+      fetchPicture = (progress, url) => {
+        if (url.endsWith('light.webp')) {
+          progress(100, 200);
+          progress(200, 200);
+        } else {
+          progress(50, 50);
+        }
+        return Promise.resolve(new Texture());
       };
       start();
       listen('progress', ({ loaded, total }) => `${loaded} of ${total}`);
 
       await engine.load([]);
 
-      // Its size is unknown until it comes after the hall: until then, so is the total.
-      expect(heard).toEqual(['progress 300 of 0', 'progress 400 of 500', 'progress 500 of 500']);
+      // Their sizes are unknown until they come after the hall: until then, so is the total.
+      expect(heard).toEqual([
+        'progress 300 of 0',
+        'progress 400 of 0',
+        'progress 500 of 0',
+        'progress 550 of 550',
+      ]);
     });
 
     it('shows each part with baked light in the light of that picture', async () => {
@@ -448,13 +466,34 @@ describe('ThreeShowroom', () => {
     });
 
     it('reports a picture of light that does not come, and is then lit by its lamps alone', async () => {
-      fetchPicture = () => Promise.reject(new Error('Not Found'));
+      const wallsLight = new Texture();
+      let freed = false;
+      wallsLight.addEventListener('dispose', () => (freed = true));
+      fetchPicture = (_progress, url) =>
+        url.endsWith('light.webp')
+          ? Promise.reject(new Error('Not Found'))
+          : Promise.resolve(wallsLight);
 
       await inTheFactory();
 
-      expect(window.__showroom?.problems).toEqual(['model-failed: hall/v2/light.webp']);
+      expect(window.__showroom?.problems).toEqual(['model-failed: hall/v3/light.webp']);
       expect(materialOf('Hall_Shell_1')).toBeInstanceOf(MeshStandardMaterial);
       expect(painter.lights.map((picture) => picture.lamps)).toEqual([['Lamps']]);
+      // The light walls' light adds to the light of that picture, so without it it is not needed.
+      expect(freed).toBe(true);
+    });
+
+    it("reports a picture of the light walls' light that does not come, and shows the hall in its light", async () => {
+      fetchPicture = (_progress, url) =>
+        url.endsWith('walls.webp')
+          ? Promise.reject(new Error('Not Found'))
+          : Promise.resolve(light);
+
+      await inTheFactory();
+
+      expect(window.__showroom?.problems).toEqual(['model-failed: hall/v3/walls.webp']);
+      expect(materialOf('Floor').lightMap).toBe(light);
+      expect(materialOf('Floor').customProgramCacheKey()).not.toBe('walls-light');
     });
 
     it('lies on its own floor in that light, which mirrors nothing: the scene is drawn once', async () => {
@@ -482,25 +521,36 @@ describe('ThreeShowroom', () => {
       expect(painter.lights[0].lamps).not.toContain('Lamps_Glow');
     });
 
-    it('gives back its picture of light, and the picture of itself that lights the rest', async () => {
+    it('gives back its pictures of light, and the picture of itself that lights the rest', async () => {
+      const wallsLight = new Texture();
+      fetchPicture = (_progress, url) =>
+        Promise.resolve(url.endsWith('light.webp') ? light : wallsLight);
       await inTheFactory();
       const freed: string[] = [];
       light.addEventListener('dispose', () => freed.push('light'));
+      wallsLight.addEventListener('dispose', () => freed.push("light walls' light"));
 
       engine.dispose();
 
-      expect(freed).toEqual(['light']);
+      expect(freed.sort()).toEqual(['light', "light walls' light"]);
       expect(painter.lights.map((picture) => picture.freed)).toEqual([true]);
     });
 
-    it('gives back a picture of light that arrives after the visitor has left the page', async () => {
-      let deliver!: (picture: Texture) => void;
+    it('gives back pictures of light that arrive after the visitor has left the page', async () => {
+      const waiting: ((picture: Texture) => void)[] = [];
       const fetched = new Promise<void>((called) => {
-        fetchPicture = () => {
-          called();
-          return new Promise((resolve) => (deliver = resolve));
-        };
+        fetchPicture = () =>
+          new Promise((resolve) => {
+            waiting.push(resolve);
+            if (waiting.length === 2) called();
+          });
       });
+      const deliver = (picture: Texture) => {
+        const wallsLight = new Texture();
+        wallsLight.addEventListener('dispose', () => freed.push("light walls' light"));
+        waiting[0](picture);
+        waiting[1](wallsLight);
+      };
       engine.dispose();
       const hall = madeUpHall();
       const freed: string[] = [];
@@ -519,7 +569,7 @@ describe('ThreeShowroom', () => {
       deliver(light);
       await loading;
 
-      expect(freed.sort()).toEqual(['light', 'walls']);
+      expect(freed.sort()).toEqual(['light', "light walls' light", 'walls']);
       expect(painter.lights).toEqual([]);
       expect(heard).toEqual([]);
     });
@@ -602,7 +652,7 @@ describe('ThreeShowroom', () => {
         quality: 'high',
         frames: 1,
         memory: { geometries: 4, textures: 2 },
-        models: ['hall/v2/hall.glb'],
+        models: ['hall/v3/hall.glb'],
         walls: [],
         problems: [],
       });
@@ -624,13 +674,21 @@ describe('ThreeShowroom', () => {
       await engine.load([]);
       await engine.load([]);
 
-      expect(asked).toEqual(['/models/hall/v2/hall.glb', '/models/hall/v2/light.webp']);
+      expect(asked).toEqual([
+        '/models/hall/v3/hall.glb',
+        '/models/hall/v3/light.webp',
+        '/models/hall/v3/walls.webp',
+      ]);
     });
 
     it('is fetched once when the second call comes before the file', async () => {
       await Promise.all([engine.load([]), engine.load([])]);
 
-      expect(asked).toEqual(['/models/hall/v2/hall.glb', '/models/hall/v2/light.webp']);
+      expect(asked).toEqual([
+        '/models/hall/v3/hall.glb',
+        '/models/hall/v3/light.webp',
+        '/models/hall/v3/walls.webp',
+      ]);
     });
 
     it('lets the visitor arrive only when it is there', async () => {
@@ -648,25 +706,28 @@ describe('ThreeShowroom', () => {
       expect(heard).toEqual(['arrived hall 0']);
     });
 
-    it('says how much of its file and of its picture of light has come, for the loading screen', async () => {
+    it('says how much of its file and of its pictures of light has come, for the loading screen', async () => {
       fetchHall = (progress) => {
         progress(5_000, 20_000);
         progress(20_000, 20_000);
         return Promise.resolve(madeUpHall());
       };
-      fetchPicture = (progress) => {
-        progress(1_000, 1_000);
+      fetchPicture = (progress, url) => {
+        progress(
+          ...((url.endsWith('light.webp') ? [1_000, 1_000] : [500, 500]) as [number, number]),
+        );
         return Promise.resolve(new Texture());
       };
       listen('progress', ({ loaded, total }) => `${loaded} of ${total}`);
 
       await engine.load([]);
 
-      // The file names its picture, whose size is unknown until then, and with it the total.
+      // The file names its pictures, whose sizes are unknown until then, and with them the total.
       expect(heard).toEqual([
         'progress 5000 of 0',
         'progress 20000 of 0',
-        'progress 21000 of 21000',
+        'progress 21000 of 0',
+        'progress 21500 of 21500',
       ]);
     });
 
@@ -772,7 +833,7 @@ describe('ThreeShowroom', () => {
 
       await engine.load([]);
 
-      expect(heard).toEqual(['problem model-failed hall/v2/hall.glb']);
+      expect(heard).toEqual(['problem model-failed hall/v3/hall.glb']);
       expect(window.__showroom?.arrived).toBe(false);
     });
 
@@ -786,9 +847,10 @@ describe('ThreeShowroom', () => {
       await engine.load([]);
 
       expect(asked).toEqual([
-        '/models/hall/v2/hall.glb',
-        '/models/hall/v2/hall.glb',
-        '/models/hall/v2/light.webp',
+        '/models/hall/v3/hall.glb',
+        '/models/hall/v3/hall.glb',
+        '/models/hall/v3/light.webp',
+        '/models/hall/v3/walls.webp',
       ]);
       expect(heard).toEqual(['arrived hall 0']);
     });
@@ -802,8 +864,9 @@ describe('ThreeShowroom', () => {
       wallText: '911 TURBO',
       effects: [],
     };
-    const HALL_FILE = '/models/hall/v2/hall.glb';
-    const LIGHT = '/models/hall/v2/light.webp';
+    const HALL_FILE = '/models/hall/v3/hall.glb';
+    const LIGHT = '/models/hall/v3/light.webp';
+    const WALLS = '/models/hall/v3/walls.webp';
     const FAR = '/models/stand-in/v1/far.glb';
     const HERO = '/models/stand-in/v1/hero.glb';
     const LITE = '/models/stand-in/v1/lite.glb';
@@ -912,7 +975,7 @@ describe('ThreeShowroom', () => {
       it('fetches the light model together with the hall, and the detailed one after it', async () => {
         await engine.load([porsche]);
 
-        expect(asked).toEqual([HALL_FILE, FAR, LIGHT, HERO]);
+        expect(asked).toEqual([HALL_FILE, FAR, LIGHT, WALLS, HERO]);
       });
 
       it('shows the light model as soon as it is there, and lets the visitor arrive then', async () => {
@@ -930,7 +993,7 @@ describe('ThreeShowroom', () => {
 
         expect(heard).toEqual(['arrived hall 0']);
         expect(modelsAt('Bay_01')).toEqual(['stand-in/v1/far.glb']);
-        expect(window.__showroom?.models).toEqual(['hall/v2/hall.glb', 'stand-in/v1/far.glb']);
+        expect(window.__showroom?.models).toEqual(['hall/v3/hall.glb', 'stand-in/v1/far.glb']);
         deliver(madeUpCar());
         await loading;
       });
@@ -944,7 +1007,7 @@ describe('ThreeShowroom', () => {
           'stand-in/v1/far.glb',
           'stand-in/v1/hero.glb',
         ]);
-        expect(window.__showroom?.models).toEqual(['hall/v2/hall.glb', 'stand-in/v1/hero.glb']);
+        expect(window.__showroom?.models).toEqual(['hall/v3/hall.glb', 'stand-in/v1/hero.glb']);
       });
 
       it('keeps the light model when the detailed one does not come, and says which file did not', async () => {
@@ -966,7 +1029,7 @@ describe('ThreeShowroom', () => {
         await engine.load([porsche]);
         clock.tick();
 
-        expect(asked).toEqual([HALL_FILE, FAR, LIGHT, HERO, HERO]);
+        expect(asked).toEqual([HALL_FILE, FAR, LIGHT, WALLS, HERO, HERO]);
         expect(modelsAt('Bay_01')).toEqual(['stand-in/v1/hero.glb']);
       });
 
@@ -987,7 +1050,7 @@ describe('ThreeShowroom', () => {
         await engine.load([porsche]);
         clock.tick();
 
-        expect(asked).toEqual([HALL_FILE, FAR, LIGHT, HERO, FAR]);
+        expect(asked).toEqual([HALL_FILE, FAR, LIGHT, WALLS, HERO, FAR]);
         expect(modelsAt('Bay_01')).toEqual(['stand-in/v1/hero.glb']);
         expect(carsAt('Bay_01')).toHaveLength(2);
       });
@@ -1285,6 +1348,57 @@ describe('ThreeShowroom', () => {
         expect([down, walls()[0].open]).toEqual([0, 1]);
       });
 
+      /**
+       * The colour of the light that the floor's shader gets from the first wall: the wall's colour times its
+       * brightness of 0.5 and its fade.
+       */
+      const onTheFloor = () => {
+        const floor = painter.scene?.getObjectByName('Floor') as Mesh<
+          BoxGeometry,
+          MeshBasicMaterial
+        >;
+        const shader = {
+          uniforms: {} as Record<string, { value: unknown }>,
+          vertexShader: ShaderLib.basic.vertexShader,
+          fragmentShader: ShaderLib.basic.fragmentShader,
+        };
+        floor.material.onBeforeCompile(shader as never, {} as never);
+        const [tint] = shader.uniforms['wallTints'].value as Vector3[];
+        return tint.toArray().map((value) => Math.round(value * 1000) / 1000);
+      };
+      /** A colour of the seed as the shader gets it: without the brightening of a screen, times the wall's 0.5. */
+      const halfOf = (hex: string) =>
+        new Color(hex).toArray().map((value) => Math.round(value * 500) / 1000);
+
+      it('lights the floor, the brick and the boards around it in its colour as it fades up', async () => {
+        await engine.load([red]);
+        clock.tick();
+        const dark = onTheFloor();
+        // Halfway through its fade, a wall glows half as bright, and so does its light.
+        for (let frame = 0; frame < 34; frame++) clock.tick(16);
+        const [halfway] = onTheFloor();
+
+        untilItRests();
+
+        expect(dark).toEqual([0, 0, 0]);
+        expect(halfway).toBeCloseTo(halfOf('#D8232D')[0] / 2, 1);
+        expect(onTheFloor()).toEqual(halfOf('#D8232D'));
+      });
+
+      it('changes the light around it with the paint, and fades it with the wall', async () => {
+        await engine.load([red]);
+        untilItRests();
+
+        engine.applyEffects(porsche.slug, [wallColour('#F0B400')]);
+        untilItRests();
+        const amber = onTheFloor();
+        engine.setLightWalls(false);
+        untilItRests();
+
+        expect(amber).toEqual(halfOf('#F0B400'));
+        expect(onTheFloor()).toEqual([0, 0, 0]);
+      });
+
       it('stays dark when it comes after the walls were faded down', async () => {
         engine.setLightWalls(false);
         await engine.load([porsche]);
@@ -1365,7 +1479,7 @@ describe('ThreeShowroom', () => {
 
       await engine.load([porsche]);
 
-      expect(asked).toEqual([HALL_FILE, FAR, LIGHT, LITE]);
+      expect(asked).toEqual([HALL_FILE, FAR, LIGHT, WALLS, LITE]);
     });
 
     it('puts it where the middle of the bay is, turned as the hall is turned', async () => {
@@ -1470,7 +1584,7 @@ describe('ThreeShowroom', () => {
 
       expect(heard).toEqual(['problem missing-target Bay_09', 'arrived hall 0']);
       expect(asked).not.toContain(HERO);
-      expect(window.__showroom?.models).toEqual(['hall/v2/hall.glb']);
+      expect(window.__showroom?.models).toEqual(['hall/v3/hall.glb']);
       expect(freed.sort()).toEqual(ALL_OF_A_CAR);
     });
 
@@ -1487,7 +1601,7 @@ describe('ThreeShowroom', () => {
         'problem model-failed stand-in/v1/far.glb',
         'problem model-failed stand-in/v1/hero.glb',
       ]);
-      expect(window.__showroom?.models).toEqual(['hall/v2/hall.glb']);
+      expect(window.__showroom?.models).toEqual(['hall/v3/hall.glb']);
     });
 
     it('fetches only what is missing when it is asked again', async () => {
@@ -1497,14 +1611,14 @@ describe('ThreeShowroom', () => {
       fetchCar = () => Promise.resolve(madeUpCar());
       await engine.load([porsche]);
 
-      expect(asked).toEqual([HALL_FILE, FAR, LIGHT, HERO, FAR, HERO]);
-      expect(window.__showroom?.models).toEqual(['hall/v2/hall.glb', 'stand-in/v1/hero.glb']);
+      expect(asked).toEqual([HALL_FILE, FAR, LIGHT, WALLS, HERO, FAR, HERO]);
+      expect(window.__showroom?.models).toEqual(['hall/v3/hall.glb', 'stand-in/v1/hero.glb']);
     });
 
     it('fetches each file once when the second call comes before the files', async () => {
       await Promise.all([engine.load([porsche]), engine.load([porsche])]);
 
-      expect(asked).toEqual([HALL_FILE, FAR, LIGHT, HERO]);
+      expect(asked).toEqual([HALL_FILE, FAR, LIGHT, WALLS, HERO]);
     });
 
     it('adds up all files for the loading screen, and names the total only when every file knows its size', async () => {
@@ -1534,8 +1648,10 @@ describe('ThreeShowroom', () => {
       expect(heard).toEqual([
         'progress 100 of 0',
         'progress 1100 of 0',
-        'progress 1150 of 2700',
-        'progress 2150 of 4700',
+        // The pictures of the lamps' light and of the light walls' light, 400 bytes each.
+        'progress 1150 of 0',
+        'progress 1200 of 3100',
+        'progress 2200 of 5100',
       ]);
     });
 

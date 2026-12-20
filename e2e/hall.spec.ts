@@ -20,7 +20,7 @@ test.describe('the hall', () => {
     // light that did not come would be a problem.
     await expect
       .poll(async () => (await showroom(page))?.models, { timeout: 30_000 })
-      .toEqual(['hall/v2/hall.glb', 'stand-in/v1/lite.glb']);
+      .toEqual(['hall/v3/hall.glb', 'stand-in/v1/lite.glb']);
     expect((await showroom(page))?.problems).toEqual([]);
     await expect(page.getByRole('progressbar')).toHaveCount(0);
     await expect(page).toHaveTitle('The hall · Longhall');
@@ -32,7 +32,7 @@ test.describe('the hall', () => {
   }) => {
     await page.goto('/hall?quality=low');
     await arrival(page);
-    await hallAtRest(page, ['hall/v2/hall.glb', 'stand-in/v1/lite.glb']);
+    await hallAtRest(page, ['hall/v3/hall.glb', 'stand-in/v1/lite.glb']);
     await page.waitForTimeout(500);
     const before = (await showroom(page))?.frames;
 
@@ -45,7 +45,7 @@ test.describe('the hall', () => {
     await page.goto('/hall?quality=low');
     await arrival(page);
 
-    const [wall] = (await hallAtRest(page, ['hall/v2/hall.glb', 'stand-in/v1/lite.glb'])).walls;
+    const [wall] = (await hallAtRest(page, ['hall/v3/hall.glb', 'stand-in/v1/lite.glb'])).walls;
 
     // Signal red, the paint that the car comes in, gives its wall this colour.
     expect(wall).toMatchObject({ bay: 'Bay_01', text: '911 TURBO', open: 1, color: '#d8232d' });
@@ -121,7 +121,7 @@ test.describe('the hall', () => {
 
     await expect(page.getByRole('alert')).toContainText('Part of the showroom did not load.');
     const state = await showroom(page);
-    expect(state?.models).toEqual(['hall/v2/hall.glb', 'stand-in/v1/far.glb']);
+    expect(state?.models).toEqual(['hall/v3/hall.glb', 'stand-in/v1/far.glb']);
     expect(state?.problems).toEqual(['model-failed: stand-in/v1/hero.glb']);
 
     await page.unroute('**/models/**/hero.glb');
@@ -129,7 +129,7 @@ test.describe('the hall', () => {
 
     await expect
       .poll(async () => (await showroom(page))?.models, { timeout: 30_000 })
-      .toEqual(['hall/v2/hall.glb', 'stand-in/v1/hero.glb']);
+      .toEqual(['hall/v3/hall.glb', 'stand-in/v1/hero.glb']);
     await expect(page.getByRole('alert')).toHaveCount(0);
   });
 

@@ -327,11 +327,16 @@ export function madeUpHall() {
 /**
  * A hall whose light Blender has baked (bake.py): its shell has a photo of bricks, too large for the website, and
  * a second set of coordinates, "Light", that says where each point lies in the picture of the light. The scene
- * names that picture and the number its light is divided by.
+ * names that picture and the number its light is divided by, and the same of the picture of the light walls' light.
  */
 export async function madeUpBakedHall() {
   const doc = madeUpHall();
-  doc.getRoot().listScenes()[0].setExtras({ light_map: 'light.webp', light_scale: 2.5 });
+  doc.getRoot().listScenes()[0].setExtras({
+    light_map: 'light.webp',
+    light_scale: 2.5,
+    walls_map: 'walls.webp',
+    wall_light_scale: 0.4,
+  });
   const shell = doc
     .getRoot()
     .listNodes()
@@ -379,6 +384,21 @@ export const madeUpLight = () =>
       noise: { type: 'gaussian', mean: 150, sigma: 10 },
     },
   })
+    .png()
+    .toBuffer();
+
+/** The light of the light walls, as bake.py writes it next to the export: walls.png, grey, of three layers. */
+export const madeUpWallsLight = () =>
+  sharp({
+    create: {
+      width: 256,
+      height: 768,
+      channels: 3,
+      background: { r: 40, g: 40, b: 40 },
+      noise: { type: 'gaussian', mean: 60, sigma: 10 },
+    },
+  })
+    .toColourspace('b-w')
     .png()
     .toBuffer();
 

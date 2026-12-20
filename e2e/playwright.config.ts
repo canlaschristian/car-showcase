@@ -25,6 +25,9 @@ const secret = 'only-for-these-tests';
  */
 export default defineConfig({
   forbidOnly: !!process.env['CI'],
+  // On CI's processor the hall needs 15 to 25 s to arrive, which leaves too little of Playwright's 30 s for
+  // a test that does more there, such as fading the light walls down and up again.
+  timeout: 60_000,
   reporter: process.env['CI'] ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {
     ...devices['Desktop Chrome'],

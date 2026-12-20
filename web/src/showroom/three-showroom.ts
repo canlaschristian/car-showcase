@@ -37,7 +37,7 @@ const NIGHT = '#07080A';
 
 /** Where the models are on the server. A file in there never changes, so browsers keep it for a year. */
 const MODELS = '/models/';
-const HALL_FILE = 'hall/v2/hall.glb';
+const HALL_FILE = 'hall/v3/hall.glb';
 /**
  * Stands for the hall's picture of light on the loading screen, until the file of the hall names it. A slash
  * cannot begin the name of a file.
@@ -356,27 +356,41 @@ export class ThreeShowroom implements ShowroomEngine {
   }
 
   private async fetchHall(): Promise<void> {
-    // The picture of light comes after the file and counts from now on, so that the total does not grow.
+    // The pictures of light come after the file and count from now on, so that the total does not grow.
     this.downloads.set(LIGHT_TO_COME, { loaded: 0, total: 0 });
     const file = await this.fetchModel(HALL_FILE);
-    this.downloads.delete(LIGHT_TO_COME);
     if (!file) {
+      this.downloads.delete(LIGHT_TO_COME);
       return;
     }
     const hall = new Hall(file.root, (name) => this.report('missing-target', name));
-    // The light of a hall that Blender baked comes in a picture next to its file.
-    const light =
-      hall.baked && !this.disposed
-        ? await this.fetchPicture(folderOf(HALL_FILE) + hall.baked.picture)
-        : null;
+    // The light of a hall that Blender baked comes in pictures next to its file: that of its lamps, and that of
+    // its light walls. Both count before either reports, and they come together.
+    const pictures = [hall.baked, hall.wallsLight].map((named) =>
+      named ? folderOf(HALL_FILE) + named.picture : null,
+    );
+    for (const picture of pictures) {
+      if (picture) {
+        this.downloads.set(picture, { loaded: 0, total: 0 });
+      }
+    }
+    this.downloads.delete(LIGHT_TO_COME);
+    const [light, wallsLight] = await Promise.all(
+      pictures.map((picture) => (picture && !this.disposed ? this.fetchPicture(picture) : null)),
+    );
     if (this.disposed) {
       // The visitor left the page while a file was on its way.
       light?.dispose();
+      wallsLight?.dispose();
       hall.dispose();
       return;
     }
     if (light) {
       hall.useBakedLight(light);
+    }
+    if (wallsLight) {
+      // Without the picture of light it frees this one again.
+      hall.useWallsLight(wallsLight);
     }
     const path = new HallPath(
       hall.camera,
@@ -573,8 +587,10 @@ export class ThreeShowroom implements ShowroomEngine {
    */
   private change(elapsedMs: number): void {
     this.glides.advance(elapsedMs);
-    for (const { wall } of this.walls.values()) {
+    for (const [bay, { wall }] of this.walls) {
       wall.advance(elapsedMs);
+      // Its light on the floor, the brick and the boards follows its colour and its fade.
+      this.stage?.hall.lightWall(wallPointOf(bay), wall.color, wall.radiance);
     }
     this.sinceRelit += elapsedMs;
     const still = !this.glides.moving && !this.wallsMoving();

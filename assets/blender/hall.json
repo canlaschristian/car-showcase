@@ -98,6 +98,18 @@
       {"name": "O8", "what": "road, middle", "at_m": [0, -21.5, -0.12], "facing": "up", "lux": 8}
     ]
   },
+  "wall_points": {
+    "about": "Where bake.py checks the light of the light walls (section 3.3 of the design), each wall white at radiance 1 and baked without the sky and the other lamps: as the light points, on the surface at or near at_m, facing as named. wall is the light wall in whose layer the point lies. Straight from a wall, physics gives 815 lux 1 m before it, 591 at 2 m, 280 under the car and 100 on the walk.",
+    "points": [
+      {"name": "L1", "what": "floor 1 m before light wall 3", "wall": 3, "at_m": [6.65, 38, 0], "facing": "up", "lux": 815},
+      {"name": "L2", "what": "floor 2 m before light wall 3", "wall": 3, "at_m": [5.65, 38, 0], "facing": "up", "lux": 590},
+      {"name": "L3", "what": "floor under the middle of car 3", "wall": 3, "at_m": [3.5, 38, 0], "facing": "up", "lux": 280},
+      {"name": "L4", "what": "walk beside car 3", "wall": 3, "at_m": [0, 38, 0], "facing": "up", "lux": 90},
+      {"name": "L5", "what": "brick across from light wall 3", "wall": 3, "at_m": [-8, 38, 2], "facing": "+x", "lux": 108},
+      {"name": "L6", "what": "floor 1 m before light wall 1", "wall": 1, "at_m": [6.65, 18, 0], "facing": "up", "lux": 815},
+      {"name": "L7", "what": "floor 1 m before light wall 5", "wall": 5, "at_m": [6.65, 58, 0], "facing": "up", "lux": 815}
+    ]
+  },
   "lamps": {
     "housing": { "colour": "#383E42", "roughness": 0.45 },
     "enamel": { "colour": "#EDEBE6", "roughness": 0.45 },

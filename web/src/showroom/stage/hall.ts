@@ -2,6 +2,7 @@ import {
   Box3,
   BufferGeometry,
   CircleGeometry,
+  Color,
   LinearFilter,
   Material,
   MathUtils,
@@ -19,6 +20,7 @@ import { Exposure, exposureAt, exposureOf } from './exposure';
 import { paintedGlow } from './glow';
 import { Beam, LightBank, Tint } from './lights';
 import { withOcclusion } from './occlusion';
+import { LAYERS, WallInLayer, WallsLight } from './walls-light';
 
 /** A place for one car. */
 export interface Bay {
@@ -43,6 +45,9 @@ const BAKED_PARTS = [
   'Ground_Far',
   'Neighbours',
 ] as const;
+
+/** The parts of the hall's inside, on which the light walls throw their light. */
+const INSIDE_PARTS = ['Floor', 'Hall_Shell', 'Hall_Ceiling'];
 
 /** The name of a picture of light: a plain file next to hall.glb, so that the engine fetches nothing else. */
 const PICTURE_NAME = /^[a-z0-9-]+\.webp$/;
@@ -147,16 +152,25 @@ const hasShape = (part: Object3D | undefined): part is Object3D => {
 };
 
 /**
- * The picture of light that the custom properties of a file's scene name, and the number that bake.py divided
- * the light by. Empty when they name none, or not in a way that the engine can use.
+ * A picture of light that the custom properties of a file's scene name, and the number that bake.py divided its
+ * light by. Empty when they name none, or not in a way that the engine can use.
  */
-function bakedLightOf(written: Record<string, unknown>): Hall['baked'] {
-  const picture = written['light_map'];
-  const scale = numberIn(written, 'light_scale');
+function pictureOf(
+  written: Record<string, unknown>,
+  name: string,
+  divided: string,
+): { picture: string; scale: number } | null {
+  const picture = written[name];
+  const scale = numberIn(written, divided);
   return typeof picture === 'string' && PICTURE_NAME.test(picture) && scale !== null && scale > 0
     ? { picture, scale }
     : null;
 }
+
+/** A part of the hall's inside, or one of the meshes of such a part. */
+const isInside = (part: Object3D) =>
+  INSIDE_PARTS.includes(part.name) ||
+  (part.parent !== null && INSIDE_PARTS.includes(part.parent.name));
 
 /**
  * The hall as the engine uses it. It is made from what the loader read in hall.glb: plain shapes with names,
@@ -187,6 +201,11 @@ export class Hall {
    * by, so that the picture could hold it. Empty when the file names none.
    */
   readonly baked: { picture: string; scale: number } | null;
+  /**
+   * The picture of the light walls' light that the file names, next to hall.glb, and the number that bake.py
+   * divided that light by. Empty when the file names none.
+   */
+  readonly wallsLight: { picture: string; scale: number } | null;
   /** How far the camera opens up outside and inside, as the file says. Empty when it says nothing. */
   readonly exposure: Exposure | null;
 
@@ -194,6 +213,8 @@ export class Hall {
   private readonly lit: Mesh[] = [];
   /** The picture of light, once it has come. */
   private light: Texture | null = null;
+  /** The light walls' light on the hall's inside, once its picture has come. */
+  private walls: WallsLight | null = null;
   /** The materials that mirror the picture of the hall. Empty until it first does. */
   private mirroring: MeshStandardMaterial[] | null = null;
 
@@ -207,10 +228,15 @@ export class Hall {
   ) {
     this.root = file;
     file.updateWorldMatrix(true, true);
-    this.baked = bakedLightOf(file.userData);
+    this.baked = pictureOf(file.userData, 'light_map', 'light_scale');
     if (!this.baked) {
       // Without it the parts show the materials of the file, lit by the picture of the lamps alone.
       this.missing('light_map');
+    }
+    this.wallsLight = pictureOf(file.userData, 'walls_map', 'wall_light_scale');
+    if (!this.wallsLight) {
+      // Then the light walls glow, and only what mirrors the hall shows their colour.
+      this.missing('walls_map');
     }
     this.exposure = exposureOf(file.userData);
     if (!this.exposure) {
@@ -451,8 +477,48 @@ export class Hall {
     }
   }
 
+  /**
+   * Adds the light walls' light to the baked light of the floor, the brick and the boards, once its picture has
+   * come. It needs the picture of light first, and is dark until a wall glows. Each wall's point in the file says
+   * which layer of the picture holds its light.
+   */
+  useWallsLight(picture: Texture): void {
+    if (!this.wallsLight || this.lit.length === 0) {
+      picture.dispose();
+      return;
+    }
+    const walls = this.numbered('Wall_Bay').flatMap((point): WallInLayer[] => {
+      const layer = numberIn(point.userData, 'walls_layer');
+      if (layer === null || !Number.isInteger(layer) || layer < 0 || layer >= LAYERS) {
+        this.missing(`walls_layer of ${point.name}`);
+        return [];
+      }
+      // How far into the hall: its -z, in the hall itself.
+      const along = -this.root.worldToLocal(point.getWorldPosition(new Vector3())).z;
+      return [{ point: point.name, layer, along }];
+    });
+    const light = new WallsLight(walls, this.wallsLight.scale, this.root.matrixWorld);
+    light.use(picture);
+    const inside = new Set(this.lit.filter(isInside).flatMap(materialsOf));
+    for (const material of inside) {
+      light.patch(material);
+    }
+    this.walls = light;
+  }
+
+  /**
+   * Lights the floor, the brick and the boards around a light wall in its colour.
+   *
+   * @param point The wall's point in the file, for example "Wall_Bay_01".
+   * @param radiance How bright the wall glows: its brightness times how far it has faded up.
+   */
+  lightWall(point: string, color: Color, radiance: number): void {
+    this.walls?.glow(point, color, radiance);
+  }
+
   dispose(): void {
     this.lamps.dispose();
+    this.walls?.dispose();
     // Several parts may share a shape, a material or a picture, which is freed once.
     const shapes = new Set<BufferGeometry>();
     const materials = new Set<Material>();

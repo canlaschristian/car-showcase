@@ -1,6 +1,7 @@
 import {
   BoxGeometry,
   BufferAttribute,
+  Color,
   Group,
   LinearFilter,
   Mesh,
@@ -8,6 +9,7 @@ import {
   MeshStandardMaterial,
   Object3D,
   Quaternion,
+  ShaderLib,
   SRGBColorSpace,
   Texture,
   Vector3,
@@ -40,6 +42,16 @@ const materialOf = (hall: Hall, name: string) =>
 /** The material of a part as it is drawn once the picture of light has come. */
 const shownAs = (hall: Hall, name: string) =>
   (hall.root.getObjectByName(name) as Mesh).material as MeshBasicMaterial;
+/** What three.js hands the shader of a part's material, once that material has added its lines to it. */
+const uniformsOf = (hall: Hall, name: string) => {
+  const shader = {
+    uniforms: {} as Record<string, { value: unknown }>,
+    vertexShader: ShaderLib.basic.vertexShader,
+    fragmentShader: ShaderLib.basic.fragmentShader,
+  };
+  shownAs(hall, name).onBeforeCompile(shader as never, {} as never);
+  return shader.uniforms;
+};
 
 describe('Hall', () => {
   let missing: string[];
@@ -357,6 +369,86 @@ describe('Hall', () => {
     });
   });
 
+  describe("the light walls' light", () => {
+    const lit = () => {
+      const hall = build();
+      hall.useBakedLight(new Texture());
+      hall.useWallsLight(new Texture());
+      return hall;
+    };
+    const tints = (hall: Hall) =>
+      (uniformsOf(hall, 'Floor')['wallTints'].value as Vector3[]).map((tint) =>
+        round(tint.toArray()),
+      );
+
+    it('is known by the picture that its file names, with the number its light was divided by', () => {
+      expect(build().wallsLight).toEqual({ picture: 'walls.webp', scale: 0.4 });
+      expect(missing).toEqual([]);
+    });
+
+    it('is reported missing when the file names no picture', () => {
+      const file = madeUpHall();
+      delete file.userData['walls_map'];
+
+      expect(build(file).wallsLight).toBeNull();
+      expect(missing).toEqual(['walls_map']);
+    });
+
+    it('lights the floor, the brick and the boards of the inside, and nothing outside', () => {
+      const hall = lit();
+      const patched = (name: string) =>
+        shownAs(hall, name).customProgramCacheKey() === 'walls-light';
+
+      for (const name of ['Floor', 'Hall_Shell_1', 'Hall_Shell_2', 'Hall_Ceiling']) {
+        expect(patched(name), name).toBe(true);
+      }
+      for (const name of ['Hall_Outside', 'Ground', 'Neighbours', 'Ground_Far']) {
+        expect(patched(name), name).toBe(false);
+      }
+    });
+
+    it('lights the surfaces around a wall in its colour, where the file says its light lies', () => {
+      const hall = lit();
+
+      hall.lightWall('Wall_Bay_01', new Color(1, 0, 0), 0.5);
+      hall.lightWall('Wall_Bay_03', new Color(0, 0, 1), 1);
+
+      // Wall 1 is the nearer of the first layer's two walls, and wall 3 has the third layer alone.
+      expect(tints(hall)).toEqual([
+        [0.5, 0, 0],
+        [0, 0, 0],
+        [0, 0, 0],
+        [0, 0, 0],
+        [0, 0, 1],
+        [0, 0, 1],
+      ]);
+      // Halfway between walls 1 and 4, 18 and 48 m into the hall.
+      expect(uniformsOf(hall, 'Floor')['wallSplits'].value).toEqual([33, 43, 38]);
+      expect(uniformsOf(hall, 'Hall_Ceiling')['wallsScale'].value).toBe(0.4);
+    });
+
+    it('reports a light wall whose point names no layer, and lights the others', () => {
+      const file = madeUpHall();
+      delete file.getObjectByName('Wall_Bay_03')?.userData['walls_layer'];
+      const hall = build(file);
+      hall.useBakedLight(new Texture());
+
+      hall.useWallsLight(new Texture());
+      hall.lightWall('Wall_Bay_03', new Color(1, 1, 1), 1);
+      hall.lightWall('Wall_Bay_02', new Color(1, 1, 1), 1);
+
+      expect(missing).toEqual(['walls_layer of Wall_Bay_03']);
+      expect(tints(hall)).toEqual([
+        [0, 0, 0],
+        [0, 0, 0],
+        [1, 1, 1],
+        [0, 0, 0],
+        [0, 0, 0],
+        [0, 0, 0],
+      ]);
+    });
+  });
+
   describe('named points', () => {
     it('finds the bays in the order of their names, each with its side of the hall', () => {
       const file = madeUpHall();
@@ -468,7 +560,9 @@ describe('Hall', () => {
   it('gives its memory back: every shape, every material and every picture once, its light included', () => {
     const hall = build();
     const light = new Texture();
+    const walls = new Texture();
     hall.useBakedLight(light);
+    hall.useWallsLight(walls);
     const freed: string[] = [];
     const watched = new Set<object>();
     const watch = (
@@ -489,6 +583,7 @@ describe('Hall', () => {
       }
     }
     watch(light, 'picture of light');
+    watch(walls, "picture of the walls' light");
 
     hall.dispose();
 
@@ -512,6 +607,7 @@ describe('Hall', () => {
       'picture Concrete',
       'picture Joints',
       'picture of light',
+      "picture of the walls' light",
       'shape of Door_01',
       'shape of Floor',
       'shape of Ground',

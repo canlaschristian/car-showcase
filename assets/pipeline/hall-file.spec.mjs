@@ -14,7 +14,7 @@ import { countTriangles } from './car-steps.mjs';
 import { drawCalls, names, node } from './testing/made-up-models.mjs';
 import { bays, direction, expectAt, numbered } from './testing/measures.mjs';
 
-const folder = new URL('../../web/public/models/hall/v2/', import.meta.url);
+const folder = new URL('../../web/public/models/hall/v3/', import.meta.url);
 const file = fileURLToPath(new URL('hall.glb', folder));
 const design = JSON.parse(readFileSync(new URL('../blender/hall.json', import.meta.url), 'utf8'));
 const io = new NodeIO()
@@ -115,9 +115,12 @@ const meanColour = async (texture) => {
 };
 
 /** How many pixels bake.py repeats the edge of each piece of the picture of light outward. */
-const EDGE = Number(
-  /^EDGE = (\d+)/m.exec(readFileSync(new URL('../blender/bake.py', import.meta.url), 'utf8'))[1],
-);
+const BAKE = readFileSync(new URL('../blender/bake.py', import.meta.url), 'utf8');
+const EDGE = Number(/^EDGE = (\d+)/m.exec(BAKE)[1]);
+/** How many pixels bake.py repeats around each piece of the light walls' smaller picture. */
+const WALLS_EDGE = Number(/^WALLS = \{.*"edge": (\d+)/m.exec(BAKE)[1]);
+/** Lux for each unit of light B that bake.py bakes: 683 lumen in a watt of white light, and E = π B. */
+const LUX = 683 * Math.PI;
 
 /** The triangles of a part in its picture of light, in pixels of a picture `size` pixels wide. */
 const lightTriangles = (part, size) =>
@@ -133,6 +136,39 @@ const lightTriangles = (part, size) =>
         [0, 1, 2].map((j) => corner(3 * k + j)),
       );
     });
+
+/**
+ * Where a point of the floor, at x and z in metres, lies in the pictures of light: its second coordinates there,
+ * from the triangle of the part that covers it.
+ */
+const lightCoordinatesAt = (part, [x, z]) => {
+  const matrix = part.getWorldMatrix();
+  for (const primitive of part.getMesh().listPrimitives()) {
+    const position = primitive.getAttribute('POSITION');
+    const coordinates = primitive.getAttribute('TEXCOORD_1');
+    const indices = primitive.getIndices();
+    for (let first = 0; first < indices.getCount(); first += 3) {
+      const corners = [0, 1, 2].map((k) => indices.getScalar(first + k));
+      const flat = corners.map((corner) => {
+        const [a, b, c] = position.getElement(corner, []);
+        return [0, 2].map(
+          (k) => matrix[k] * a + matrix[4 + k] * b + matrix[8 + k] * c + matrix[12 + k],
+        );
+      });
+      const [[x1, z1], [x2, z2], [x3, z3]] = flat;
+      const area = (z2 - z3) * (x1 - x3) + (x3 - x2) * (z1 - z3);
+      if (Math.abs(area) < 1e-12) continue;
+      const one = ((z2 - z3) * (x - x3) + (x3 - x2) * (z - z3)) / area;
+      const two = ((z3 - z1) * (x - x3) + (x1 - x3) * (z - z3)) / area;
+      const weights = [one, two, 1 - one - two];
+      if (weights.every((weight) => weight >= -1e-6)) {
+        const uv = corners.map((corner) => coordinates.getElement(corner, []));
+        return [0, 1].map((k) => weights.reduce((sum, weight, j) => sum + weight * uv[j][k], 0));
+      }
+    }
+  }
+  throw new Error(`${part.getName()} has no triangle at x ${x}, z ${z}.`);
+};
 
 /** Which side of the line from a to b the point p lies on: left above zero, right below. */
 const sideOf = (a, b, p) => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
@@ -336,6 +372,48 @@ describe('the hall', () => {
     expect([format, width, height]).toEqual(['webp', 2048, 2048]);
   });
 
+  it("names the picture of the light walls' light: three layers of 1024 by 1024 pixels, one below the other", async () => {
+    const { walls_map: picture, wall_light_scale: scale } = baked();
+    const { format, width, height } = await sharp(
+      readFileSync(new URL(picture, folder)),
+    ).metadata();
+
+    expect(picture).toBe('walls.webp');
+    expect(scale).toBeGreaterThan(0);
+    expect([format, width, height]).toEqual(['webp', 1024, 3072]);
+  });
+
+  it('holds the light of each light wall in its layer: bright on the floor before the wall, faint in the others', async () => {
+    const { data, info } = await sharp(readFileSync(new URL(baked().walls_map, folder)))
+      .extractChannel(0)
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    const floor = node(hall, 'Floor');
+    /** The lux that a layer holds at a point of the floor: the picture stores the square root of the light. */
+    const luxAt = ([u, v], layer) => {
+      const column = Math.min(info.width - 1, Math.floor(u * info.width));
+      const row = Math.floor((layer + v) * info.width);
+      const stored = data[row * info.width + column] / 255;
+      return stored * stored * baked().wall_light_scale * LUX;
+    };
+
+    const rows = numbered('Wall_Bay', 5).map((wall, index) => {
+      const { walls_layer: layer } = node(hall, wall).getExtras();
+      // 1 m before the wall, which stands 7.65 m from the middle: physics gives 815 lux there.
+      const at = lightCoordinatesAt(floor, [Math.sign(bays[index].x) * 6.65, bays[index].z]);
+      return { wall, layer, lux: [0, 1, 2].map((each) => Math.round(luxAt(at, each))) };
+    });
+    for (const { wall, layer, lux } of rows) {
+      expect(lux[layer], wall).toBeGreaterThan(700);
+      expect(lux[layer], wall).toBeLessThan(1000);
+      // The other layers hold only the light of walls at least 17 m away and what bounces around the hall:
+      // up to 32 lux in hall/v3, as against 834 to 879 from the wall itself.
+      for (const other of [0, 1, 2].filter((each) => each !== layer)) {
+        expect(lux[other], `${wall} in layer ${other}`).toBeLessThan(lux[layer] / 20);
+      }
+    }
+  });
+
   it('scales the light of each group of baked parts by its own brightest light', () => {
     // The street at blue hour is far darker than the hall. With one scale for both, its light would keep only a
     // few of the picture's shades.
@@ -382,7 +460,7 @@ describe('the hall', () => {
     }
   });
 
-  it('keeps the pieces of different parts farther apart in that picture than bake.py repeats their edges', async () => {
+  it('keeps the pieces of different parts farther apart in its pictures than bake.py repeats their edges', async () => {
     // Blender bakes one part after the other. Around each piece of a part it repeats the piece's edge, over
     // whatever lies there, also over the light of a part baked before. That drew dark lines across the floor.
     // The repeated edge grows by a pixel to the side, down and along the diagonal at once, so it reaches farthest
@@ -409,6 +487,11 @@ describe('the hall', () => {
       }
     });
     expect(closest.distance, closest.parts.join(' and ')).toBeGreaterThan(Math.SQRT2 * (EDGE + 1));
+    // The light walls' picture lays the same pieces on fewer pixels, and repeats fewer around them.
+    const walls = await sharp(readFileSync(new URL(baked().walls_map, folder))).metadata();
+    expect((closest.distance * walls.width) / width, "in the walls' picture").toBeGreaterThan(
+      Math.SQRT2 * (WALLS_EDGE + 1),
+    );
   });
 
   it('shows the joints of its floor, on the third coordinates of the floor', () => {
@@ -486,13 +569,31 @@ describe('the hall', () => {
     });
   });
 
-  it('marks the light wall of every bay: its place, its size, and that it looks at its car', () => {
+  it('marks the light wall of every bay: its place, its size, that it looks at its car, and the layer of its light', () => {
     numbered('Wall_Bay', 5).forEach((wall, index) => {
       const side = Math.sign(bays[index].x);
 
       expectAt(node(hall, wall).getTranslation(), [side * 7.65, 0, bays[index].z], wall);
       expectAt(direction(node(hall, wall), [0, 0, 1]), [-side, 0, 0], `front of ${wall}`);
-      expect(node(hall, wall).getExtras(), wall).toEqual({ width_m: 8.8, height_m: 4.7 });
+      // Walls 1 and 4 share a layer of the picture of their light, and 2 and 5; 3 has one alone.
+      expect(node(hall, wall).getExtras(), wall).toEqual({
+        width_m: 8.8,
+        height_m: 4.7,
+        walls_layer: [0, 1, 2, 0, 1][index],
+      });
+    });
+  });
+
+  it('lets two light walls share a layer of their light only when they stand at least 30 m apart', () => {
+    const walls = numbered('Wall_Bay', 5).map((wall) => ({
+      layer: node(hall, wall).getExtras().walls_layer,
+      z: node(hall, wall).getTranslation()[2],
+    }));
+
+    walls.forEach((one, index) => {
+      for (const other of walls.slice(index + 1).filter(({ layer }) => layer === one.layer)) {
+        expect(Math.abs(one.z - other.z)).toBeGreaterThanOrEqual(30);
+      }
     });
   });
 
@@ -692,7 +793,9 @@ describe('the hall', () => {
   });
 
   it('stays inside its budget: 20,000 triangles as drawn, 30 draw calls, each part its share, and its bytes', () => {
-    const light = fileURLToPath(new URL(baked().light_map, folder));
+    const pictures = [baked().light_map, baked().walls_map].map((name) =>
+      fileURLToPath(new URL(name, folder)),
+    );
     const { budget } = design;
     const stored = (found) =>
       found
@@ -715,6 +818,7 @@ describe('the hall', () => {
       .reduce((sum, found) => sum + stored(found), 0);
     expect(rest, 'the other parts').toBeLessThanOrEqual(budget.rest);
     expect(budget.bytes).toBeLessThanOrEqual(1_500_000);
-    expect(statSync(file).size + statSync(light).size).toBeLessThanOrEqual(budget.bytes);
+    const bytes = [file, ...pictures].reduce((sum, found) => sum + statSync(found).size, 0);
+    expect(bytes).toBeLessThanOrEqual(budget.bytes);
   });
 });

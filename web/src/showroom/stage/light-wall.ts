@@ -3,8 +3,9 @@ import { WallPattern } from './wall-pattern';
 
 /**
  * What hall.py writes on the point of a light wall, Wall_Bay_01 and the others: its size in metres, and how
- * brightly it glows when it is open, as the hall counts the brightness of its lamps. That is the brightness of
- * the Wall_Light lamp that bakes the wall's light into the hall, so the wall glows as brightly as its light.
+ * brightly it glows when it is open, as the hall counts the brightness of its lamps: the radiance of a white
+ * wall, in W/(m²·sr). bake.py bakes each wall's light on the hall at radiance 1, and the engine multiplies that
+ * by this and by the wall's colour, so the wall lights the hall as brightly as it glows.
  */
 export interface WallSpec {
   widthM: number;
@@ -14,8 +15,8 @@ export interface WallSpec {
 
 /**
  * The light wall of the plan (section 3.3 of PLAN.md), for a point that does not say it. At 0.5 and the hall's
- * exposure of 2, a wall shows its colour on the screen as the seed data names it. hall/v3 gives its Wall_Light
- * 65 W over 8.8 × 4.7 m for that: 65 / (π · 41.4) = 0.5.
+ * exposure of 2, a wall shows its colour on the screen as the seed data names it. A Wall_Light lamp of 65 W over
+ * 8.8 × 4.7 m would glow as brightly: 65 / (π · 41.4) = 0.5.
  */
 const PLANNED: WallSpec = { widthM: 8.8, heightM: 4.7, brightness: 0.5 };
 
@@ -82,12 +83,14 @@ export class LightWall {
   /** The colour of the paint's light wall. The shader reads it, so an effect only changes this colour. */
   readonly color = new Color(1, 1, 1);
   private pattern: WallPattern;
+  private readonly brightness: number;
   /** How far the fade has come, from 0 to 1, before easing. */
   private shown = 0;
   private target = 0;
 
   constructor(spec: WallSpec, pattern: WallPattern) {
     this.pattern = pattern;
+    this.brightness = spec.brightness;
     // Its foot lies on the point, and a plane faces its own +Z: there the hall's file turns the point to the hall.
     const shape = new PlaneGeometry(spec.widthM, spec.heightM).translate(0, spec.heightM / 2, 0);
     const material = new ShaderMaterial({
@@ -112,6 +115,14 @@ export class LightWall {
 
   get moving(): boolean {
     return this.shown !== this.target;
+  }
+
+  /**
+   * How bright it glows now, as the radiance of the white wall whose light bake.py baked: its brightness times how
+   * far it has faded up. Its light on the hall follows this.
+   */
+  get radiance(): number {
+    return this.brightness * this.open;
   }
 
   /** How its name came out: the share of the width that it takes, and the typeface that drew it. */
