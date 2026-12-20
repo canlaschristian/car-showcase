@@ -2284,6 +2284,31 @@ describe('ThreeShowroom', () => {
       expect(shown.at(-1)?.from).toEqual([0, 1.9, 0]);
     });
 
+    it('sees at least 45° across in the hall and outside, so that the doorway of an upright phone shows the car', () => {
+      canvasIs(1280, 720);
+      engine.goTo({ at: 'hall', position: 0 });
+      untilItRests();
+      const desktop = painter.view!.lens;
+
+      canvasIs(390, 664);
+      untilItRests();
+      const phone = painter.view!.lens;
+      const corners = seen(...cornersOf(CAR_IN_BAY_01));
+      engine.goTo({ at: 'entrance' });
+      untilItRests();
+
+      // 45° across a canvas of 390 by 664 px is 2 · atan(tan(22.5°) · 664 / 390) high.
+      const high =
+        2 * MathUtils.radToDeg(Math.atan((Math.tan(MathUtils.degToRad(22.5)) * 664) / 390));
+      expect(desktop).toBe(38);
+      expect(phone).toBeCloseTo(high, 1);
+      expect(painter.view!.lens).toBeCloseTo(high, 1);
+      for (const corner of corners) {
+        expect(Math.abs(corner.x)).toBeLessThan(1);
+        expect(Math.abs(corner.y)).toBeLessThan(1);
+      }
+    });
+
     it('widens the lens until the whole car fits an upright phone, in all five views', () => {
       canvasIs(390, 664);
       engine.goTo(atPorsche(threeQuarter));

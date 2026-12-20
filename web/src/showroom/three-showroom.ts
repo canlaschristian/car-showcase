@@ -72,6 +72,11 @@ const LIGHT_STRENGTH = 1;
 
 /** The lens in the hall, in degrees (section 3.3 of PLAN.md). Every view of a car brings its own. */
 const HALL_LENS = 38;
+/**
+ * In the hall and outside the camera sees at least this far across, in degrees. On a wide screen 38° high is more,
+ * but on an upright phone it would be 23°, and the doorway would show only the front of the first car.
+ */
+const LEAST_ACROSS_DEG = 45;
 
 /** A cut fades the picture down, and up again, in this long each, in ms: "a short fade" (section 2.5 of PLAN.md). */
 const FADE_MS = 150;
@@ -157,7 +162,7 @@ function carViewOf(place: Destination | null) {
 }
 
 /** The shot of a camera that stands at a point, turned so: it looks at a point LOOK_AHEAD_M ahead. */
-function looking(at: Vector3, quaternion: Quaternion, lensDeg = HALL_LENS): Shot {
+function looking(at: Vector3, quaternion: Quaternion, lensDeg: number): Shot {
   const ahead = new Vector3(0, 0, -LOOK_AHEAD_M).applyQuaternion(quaternion);
   return { at: at.clone(), target: at.clone().add(ahead), lensDeg };
 }
@@ -1148,7 +1153,7 @@ export class ThreeShowroom implements ShowroomEngine {
   /** The shot of a place: outside, at a hall position, or at a view of a car with a lens that fits the car. */
   private shotOf(place: Destination | null, stage: Stage): Shot {
     if (place?.at === 'entrance') {
-      return looking(stage.hall.outside.at, stage.hall.outside.quaternion);
+      return looking(stage.hall.outside.at, stage.hall.outside.quaternion, this.hallLens());
     }
     if (place?.at === 'car' || place?.at === 'configure') {
       const bay = this.bayOf(place.slug, stage);
@@ -1162,7 +1167,14 @@ export class ThreeShowroom implements ShowroomEngine {
 
   private hallShot(position: number, { path }: Stage): Shot {
     const pose = path.poseAt(position);
-    return looking(pose.at, pose.quaternion);
+    return looking(pose.at, pose.quaternion, this.hallLens());
+  }
+
+  /** The lens of the hall and the street: 38° high, and wider where that would see less than 45° across. */
+  private hallLens(): number {
+    const { width, height } = this.screen({ right: 0, bottom: 0 });
+    const across = Math.tan(MathUtils.degToRad(LEAST_ACROSS_DEG) / 2);
+    return Math.max(HALL_LENS, 2 * MathUtils.radToDeg(Math.atan((across * height) / width)));
   }
 
   /** Where a place is on the dial: outside 0, a car at the position of its bay. */
@@ -1196,10 +1208,16 @@ export class ThreeShowroom implements ShowroomEngine {
 
   /** Shows again where the camera stands at a car, after the canvas or the panel changed: with a lens that fits. */
   private reshow(): void {
+    if (this.course || (this.veil && !this.veil.cut)) {
+      return;
+    }
     const bay = this.atCar && this.stage ? this.bayOf(this.atCar.slug, this.stage) : null;
-    if (bay && !this.course && (!this.veil || this.veil.cut)) {
+    if (bay) {
       this.show(orbitShot(bay.place, this.carOrbit(bay)));
       this.loop.invalidate();
+    } else if (!this.atCar && this.shot) {
+      // In the hall and outside the lens follows the shape of the canvas.
+      this.show({ ...this.shot, lensDeg: this.hallLens() });
     }
   }
 
@@ -1437,7 +1455,7 @@ export class ThreeShowroom implements ShowroomEngine {
       // At a car the lens fits the new size.
       this.reshow();
     }
-    applyLens(this.camera, this.shot?.lensDeg ?? HALL_LENS, this.screen(this.covered.shown));
+    applyLens(this.camera, this.shot?.lensDeg ?? this.hallLens(), this.screen(this.covered.shown));
     const exposure = this.stage?.hall.exposureFor(this.camera.position) ?? 1;
     this.painter.setExposure(exposure * this.brightness());
     this.painter.paint(this.scene, this.camera);
@@ -1467,7 +1485,7 @@ export class ThreeShowroom implements ShowroomEngine {
       eye: this.shot
         ? this.shot.at.toArray().map((value) => Math.round(value * 1000) / 1000)
         : null,
-      lens: Math.round((this.shot?.lensDeg ?? HALL_LENS) * 10) / 10,
+      lens: Math.round((this.shot?.lensDeg ?? this.hallLens()) * 10) / 10,
       quality: this.level,
       frames: this.frames,
       memory: this.painter.memory(),
