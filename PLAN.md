@@ -229,8 +229,8 @@ api/
   tests/Showroom.UnitTests/
   tests/Showroom.IntegrationTests/
 assets/
-  blender/                  hall.json, hall.py, bake.py, export.py, render_views.py, test_hall.py,
-                            prepare_car.py, cars/<slug>.json (what prepare_car.py does to each car)
+  blender/                  hall.json, hall.py, bake.py, export.py, render_views.py, test_hall.py, prepare_car.py,
+                            test_prepare_car.py, cars/<slug>.json (what prepare_car.py does to each car)
   pipeline/                 rename-stand-in.mjs, car-steps.mjs, build-car.mjs, build-hall.mjs, check-models.mjs,
                             budgets.json
   source/                   downloads and .blend files: ignored by git, back them up yourself

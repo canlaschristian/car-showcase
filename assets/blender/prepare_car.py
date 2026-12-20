@@ -727,16 +727,25 @@ def dilate(mask, steps):
 
 
 def cover_rows(pixels, area, threshold):
-    """Lettering that is darker than its ground: each dark pixel takes the middle value of the light ones in its row."""
+    """Lettering that is darker than its ground. In each row, a stretch of dark pixels takes the line from the light
+    pixels just before it to those just after it. So it follows a ground that grows darker towards the ends, as the
+    reflector between the Porsche's tail lights does, where the middle value of the whole row left lighter letters."""
     x0, y0, x1, y1 = area
     patch = pixels[y0:y1, x0:x1]
     red = patch[..., 0]
     dark = dilate(red < threshold * np.percentile(red, 85), 3)
     for row in range(patch.shape[0]):
-        light = ~dark[row]
-        if light.sum() < 8:
+        light = np.flatnonzero(~dark[row])
+        if light.size < 8:
             raise StageError(f"Row {y0 + row} of {area} is nearly all lettering: make the area taller.")
-        patch[row, dark[row], :3] = np.median(patch[row, light, :3], axis=0)
+        edges = np.diff(np.concatenate(([0], dark[row].astype(np.int8), [0])))
+        for start, end in zip(np.flatnonzero(edges == 1), np.flatnonzero(edges == -1)):
+            before, after = light[light < start][-8:], light[light >= end][:8]
+            left = np.median(patch[row, before, :3], axis=0) if before.size else None
+            right = np.median(patch[row, after, :3], axis=0) if after.size else None
+            left, right = (right if left is None else left), (left if right is None else right)
+            share = ((np.arange(start, end) - start + 0.5) / (end - start))[:, None]
+            patch[row, start:end, :3] = left * (1 - share) + right * share
     return int(dark.sum())
 
 
