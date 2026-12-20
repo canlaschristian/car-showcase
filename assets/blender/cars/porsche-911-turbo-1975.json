@@ -59,7 +59,7 @@
   "lamps": {
     "material": "Lamp_Lens",
     "glow": [
-      { "name": "Headlight", "material": "Headlight_Glow", "parts": ["Circle.005"], "where": { "circle": [410, 1400, 390] } },
+      { "name": "Headlight", "material": "Headlight_Glow", "parts": ["Circle.005"], "where": { "circles": [[410, 1400, 390]] } },
       { "name": "Taillight", "material": "Taillight_Glow", "parts": ["Circle.008"], "where": { "red": 6, "not_in": [[0, 1800, 2048, 2048]], "above_m": 0.43 } }
     ]
   },

@@ -16,12 +16,14 @@ file. Without a window, the same stages run like this, and --save keeps the resu
 The stages:
 
 1. tidy: takes every part out of the import's hierarchy, applies its position, rotation and scale, joins the pieces
-   of each part into one object and deletes what the recipe lists: parts nobody sees, badges and stickers. A part
-   with far more triangles than anyone can see gets fewer.
+   of each part into one object and deletes what the recipe lists: parts nobody sees, badges and stickers. Faces in
+   a box of the recipe take another material, such as the black ground under a badge, which closes a hole in the
+   paint. A part with far more triangles than anyone can see gets fewer.
 2. size: scales the car to its real wheelbase. The nose points to -Y, the tyres stand on Z = 0, and the origin lies
    midway between the axles.
 3. wheels: straightens steered wheels, makes the empties Wheel_FL ... with rim and tyre as children, and adds a
-   simple brake disc and caliper beside each wheel.
+   simple brake disc and caliper beside each wheel. Brakes that came with the car keep their shape and take the
+   plain colours of those.
 4. materials: gives the materials this project's names (section 3.3). Paint, glass and chrome get plain values;
    tyres, rims, lamps and trims keep their pictures.
 5. lamps: the faces of the lamps that glow get Headlight_Glow or Taillight_Glow and become the objects
@@ -195,6 +197,33 @@ def m(value):
     return f"{value:.3f} m"
 
 
+def boxed_faces(objects, item):
+    """The faces of the item's material whose middle lies in its box, a corner with the least x, y and z and one with
+    the most, where the import put them: {object: faces}. Objects without such faces are left out."""
+    lo, hi = Vector(item["box"][0]), Vector(item["box"][1])
+    found = {}
+    for ob in objects:
+        world, faces = ob.matrix_world, []
+        for polygon in ob.data.polygons:
+            if material_of(ob, polygon) == item["material"]:
+                middle = world @ polygon.center
+                if all(lo[k] <= middle[k] <= hi[k] for k in range(3)):
+                    faces.append(polygon)
+        if faces:
+            found[ob] = faces
+    return found
+
+
+def wheel_parts(recipe):
+    """Every part that the recipe names for a wheel: its tyre, its rim, what joins the rim, its disc and caliper."""
+    names = set()
+    for key in WHEELS:
+        wheel = recipe["wheels"][key]
+        names |= {wheel["part"], *wheel.get("with", [])}
+        names |= {wheel[k] for k in ("rim", "disc", "caliper") if k in wheel}
+    return names
+
+
 # --- 1. tidy ----------------------------------------------------------------------------------------------------------
 
 
@@ -224,6 +253,11 @@ def stage_tidy(recipe):
     for item in [*recipe["delete"]["parts"], *recipe.get("thin", [])]:
         if item["part"] not in part_of.values():
             raise StageError(f'The recipe names the part "{item["part"]}", but the import has no such part.')
+    for item in recipe.get("repaint", []):
+        if item["to"] not in bpy.data.materials:
+            raise StageError(f'The recipe paints faces in "{item["to"]}", but the import has no such material.')
+        if not boxed_faces(meshes, item):
+            raise StageError(f'No face of {item["material"]} lies in the box for {item["why"]}: check the recipe.')
     # Where the empty above each part stood. A steered wheel was turned about that point, so the stage "wheels"
     # turns it back about the same point.
     pivots = {ob.name: list((ob.parent or ob).matrix_world.translation) for ob in meshes}
@@ -263,6 +297,21 @@ def stage_tidy(recipe):
             else:
                 delete_faces(ob, faces)
         lines.append(f"Deleted the faces in {material}, {why}: {count:,} triangles.")
+    # Faces of one material inside a box of the import that take another, such as the black ground that a badge sat
+    # on: it closes a hole in the paint, so it stays and takes the paint.
+    for item in recipe.get("repaint", []):
+        to = bpy.data.materials[item["to"]]
+        count = 0
+        for ob, faces in boxed_faces([bpy.data.objects[name] for name in part_of], item).items():
+            if ob.data.materials.find(to.name) < 0:
+                ob.data.materials.append(to)
+            slot = ob.data.materials.find(to.name)
+            for polygon in faces:
+                polygon.material_index = slot
+            count += sum(len(polygon.vertices) - 2 for polygon in faces)
+        if not count:
+            raise StageError(f'No face of {item["material"]} lies in the box for {item["why"]}: check the recipe.')
+        lines.append(f"Painted {count:,} triangles of {item['material']} in {to.name}: {item['why']}.")
 
     # Apply what remains, then join the pieces of each part into one object named after the part.
     left = [bpy.data.objects[name] for name in part_of]
@@ -325,13 +374,14 @@ def stage_size(recipe):
 
     reference = recipe["size"]
     left_out = reference["not_in_size"]
-    wheels = {recipe["wheels"][key]["part"] for key in WHEELS}
+    wheels = wheel_parts(recipe)
     lo, hi = box([ob for ob in objects if ob.name not in left_out and ob.name not in wheels])
+    without = "the wheels" + (f" and {', '.join(left_out)}" if left_out else "")
     lines = [
         f"Scaled by {scale:.4f} to a wheelbase of {m(reference['wheelbase_m'])}. The tyres stand on Z = 0, and the "
         "origin lies midway between the axles.",
         f"Length {m(hi.y - lo.y)}: the maker says {m(reference['length_m'])}. Width {m(hi.x - lo.x)}, "
-        f"height {m(hi.z)}, without the wheels and {', '.join(left_out)}.",
+        f"height {m(hi.z)}, without {without}.",
     ]
     off = abs((hi.y - lo.y) - reference["length_m"]) / reference["length_m"]
     if off > 0.02:
@@ -410,6 +460,14 @@ def plain_material(name, values):
     return material
 
 
+def wear(ob, material):
+    """Gives every face of an object one material, and the object no other."""
+    ob.data.materials.clear()
+    ob.data.materials.append(material)
+    for polygon in ob.data.polygons:
+        polygon.material_index = 0
+
+
 def add_object(name, mesh, location, material):
     ob = bpy.data.objects.new(name, mesh)
     bpy.context.scene.collection.objects.link(ob)
@@ -428,7 +486,16 @@ def stage_wheels(recipe):
     for key in WHEELS:
         wheel = spec[key]
         part = named(wheel["part"])
-        rim = take_faces(part, [p.index for p in part.data.polygons if material_of(part, p) == rim_material], f"Rim_{key}")
+        # A car whose rim is a part of its own names it, and one whose wheels come with brakes names those.
+        own = {k: named(wheel[k]) for k in ("disc", "caliper") if k in wheel}
+        if "rim" in wheel:
+            rim = named(wheel["rim"])
+            if not any(material_of(rim, p) == rim_material for p in rim.data.polygons):
+                raise StageError(f'{wheel["rim"]} has no faces in {rim_material}, so it is not the rim {key}.')
+            rename(rim, f"Rim_{key}")
+        else:
+            faces = [p.index for p in part.data.polygons if material_of(part, p) == rim_material]
+            rim = take_faces(part, faces, f"Rim_{key}")
         if rim is None:
             raise StageError(f'{wheel["part"]} has no faces in {rim_material}, so it is not the wheel {key}.')
         tyre = part
@@ -449,7 +516,9 @@ def stage_wheels(recipe):
             raise StageError(f"The wheel {key} leans: its axle points {abs(math.degrees(math.asin(axle.z))):.1f}° up.")
         steer = math.atan2(axle.y, axle.x)
         if abs(steer) > math.radians(0.2):
-            move([rim, tyre], Matrix.Translation(pivot) @ Matrix.Rotation(-steer, 4, "Z") @ Matrix.Translation(-pivot))
+            # Brakes that came with the wheel were steered with it.
+            turn = Matrix.Translation(pivot) @ Matrix.Rotation(-steer, 4, "Z") @ Matrix.Translation(-pivot)
+            move([rim, tyre, *own.values()], turn)
         lo, hi = box([tyre])
         hub = (lo + hi) / 2
         diameter, width = hi.z - lo.z, hi.x - lo.x
@@ -467,6 +536,21 @@ def stage_wheels(recipe):
             ob.parent = empty
             ob.matrix_parent_inverse = Matrix()
             ob.location = (0, 0, 0)
+
+        straightened = f"{key}: straightened by {math.degrees(steer):.1f}°. Hub at x {hub.x:+.3f}, y {hub.y:+.3f}, z {hub.z:.3f}. "
+        if own:
+            # Brakes that came with the car keep their shape and take the plain colours of the app's brakes.
+            if set(own) != {"disc", "caliper"}:
+                raise StageError(f"The recipe names only the {', '.join(own)} of the wheel {key}: name disc and caliper.")
+            wear(own["disc"], disc_paint)
+            wear(own["caliper"], caliper_paint)
+            rename(own["disc"], f"Disc_{key}")
+            rename(own["caliper"], f"Caliper_{key}")
+            lines.append(
+                straightened + f"Tyre {diameter * 1000:.0f} × {width * 1000:.0f} mm. Its own disc and caliper are "
+                f"Disc_{key} and Caliper_{key} now, in {disc_paint.name} and {caliper_paint.name}."
+            )
+            continue
 
         # The brakes: a disc inside the rim, behind its spokes, and a caliper over the disc's edge towards the rear.
         radial = np.hypot(local[:, 1], local[:, 2])
@@ -496,8 +580,7 @@ def stage_wheels(recipe):
             caliper_paint,
         )
         lines.append(
-            f"{key}: straightened by {math.degrees(steer):.1f}°. Hub at x {hub.x:+.3f}, y {hub.y:+.3f}, z {hub.z:.3f}. "
-            f"Tyre {diameter * 1000:.0f} × {width * 1000:.0f} mm. {disc.name} {2 * disc_radius * 1000:.0f} mm, "
+            straightened + f"Tyre {diameter * 1000:.0f} × {width * 1000:.0f} mm. {disc.name} {2 * disc_radius * 1000:.0f} mm, "
             f"{(barrel.min() - lip) * 1000:.0f} mm inside the rim, and {caliper.name} added."
         )
     for ob in bpy.context.scene.objects:
@@ -635,21 +718,23 @@ def glow_material(lens, name):
     return material
 
 
-def faces_where(ob, pixels, rule):
-    """The faces whose middle, in the picture of the lamps, lies where the rule says, and above the height it
-    gives: a fog lamp or a reflector lower down does not light up with the tail lights."""
+def faces_where(ob, pixels, rule, lens):
+    """The faces of the lamps' material whose middle, in its picture, lies where the rule says, and above the height
+    it gives: a fog lamp or a reflector lower down does not light up with the tail lights. A part may hold other
+    materials too, as a body that holds its lamps does."""
     height, width = pixels.shape[:2]
     uv = ob.data.uv_layers.active.data
     found = []
     for polygon in ob.data.polygons:
+        if material_of(ob, polygon) != lens:
+            continue
         u = sum(uv[i].uv.x for i in polygon.loop_indices) / polygon.loop_total
         v = sum(uv[i].uv.y for i in polygon.loop_indices) / polygon.loop_total
         x, y = (u % 1) * width, (1 - v % 1) * height
         r, g, b, _ = pixels[min(int(y), height - 1), min(int(x), width - 1)]
         inside = True
-        if "circle" in rule:
-            cx, cy, radius = rule["circle"]
-            inside = math.hypot(x - cx, y - cy) <= radius
+        if "circles" in rule:
+            inside = any(math.hypot(x - cx, y - cy) <= radius for cx, cy, radius in rule["circles"])
         if "red" in rule:
             inside = r > rule["red"] * max(g, b, 1e-4)
         for x0, y0, x1, y1 in rule.get("not_in", []):
@@ -671,7 +756,7 @@ def stage_lamps(recipe):
         sides = {"L": [], "R": []}
         for name in glow["parts"]:
             part = named(name)
-            faces = set(faces_where(part, pixels, glow["where"]))
+            faces = set(faces_where(part, pixels, glow["where"], lens.name))
             if not faces:
                 raise StageError(f"No face of {name} lies where the recipe looks for {glow['name']}.")
             part.data.materials.append(material)
@@ -786,6 +871,28 @@ def cover_ring(pixels, ring, fill, feather):
     return int(inside.sum())
 
 
+def cover_disc(pixels, disc, fill, feather, band):
+    """A badge in a circle, such as the maker's roundel on a wheel's centre cap: middle x and y, and radius. "outside"
+    gives the circle the middle colour of a band just outside it; "flat" makes a normal map flat. The last pixels
+    inside the edge blend into what lies outside, over the distance `feather`."""
+    cx, cy, radius = disc
+    height, width = pixels.shape[:2]
+    reach = radius + band + 1
+    x0, x1 = max(int(cx - reach), 0), min(int(cx + reach) + 1, width)
+    y0, y1 = max(int(cy - reach), 0), min(int(cy + reach) + 1, height)
+    patch = pixels[y0:y1, x0:x1]
+    ys, xs = np.mgrid[y0:y1, x0:x1]
+    distance = np.hypot(xs + 0.5 - cx, ys + 0.5 - cy)
+    inside = distance <= radius
+    if fill == "flat":
+        target = np.array([0.5, 0.5, 1.0], dtype=np.float32)
+    else:
+        target = np.median(patch[(distance > radius) & (distance <= radius + band), :3], axis=0)
+    weight = np.clip((radius - distance) / feather, 0, 1)[..., None]
+    patch[..., :3] = np.where(inside[..., None], patch[..., :3] * (1 - weight) + target * weight, patch[..., :3])
+    return int(inside.sum())
+
+
 def find_picture(stem):
     for image in bpy.data.images:
         names = {image.name, os.path.splitext(image.name)[0], os.path.splitext(os.path.basename(image.filepath))[0]}
@@ -812,6 +919,8 @@ def stage_cover(recipe):
                 count = cover_rows(pixels, item["rows"], item.get("dark", 0.55))
             elif "columns" in item:
                 count = cover_columns(pixels, item["columns"], item.get("band", 14))
+            elif "disc" in item:
+                count = cover_disc(pixels, item["disc"], item["fill"], item.get("feather", 4), item.get("band", 30))
             else:
                 count = cover_ring(pixels, item["ring"], item["fill"], item.get("feather", 10))
             lines.append(f"{stem}: covered {item['what']} ({count:,} pixels).")
