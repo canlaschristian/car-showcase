@@ -38,7 +38,7 @@ const CHOICES = [
   ["accent", "Amber"],
   ["accent", "White"],
   ["wall", "Stripes"],
-  ["wall", "Match"],
+  ["wall", "Match the paint"],
 ];
 
 /** Notes every frame of the screen: its time, the engine's count of drawn pictures, the paint and the models. */

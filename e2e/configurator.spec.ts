@@ -39,6 +39,18 @@ async function looks(page: Page, car = slug): Promise<{ paint?: string; wall?: s
   };
 }
 
+/**
+ * Waits until a car's paint and light wall have these colours. On CI's processor the page can be busy for seconds
+ * after the camera arrives, while it gets the car's shaders ready without a graphics card.
+ */
+async function looksLike(page: Page, expected: { paint: string; wall: string }, car = slug): Promise<void> {
+  await expect.poll(() => looks(page, car), { timeout: 30_000 }).toEqual(expected);
+}
+
+/** The page's words about its prices. A timer of the page can fire late on CI's processor, so a test waits longer. */
+const news = (page: Page) => page.getByRole('status');
+const late = { timeout: 20_000 };
+
 /** Presses Tab until the target has the focus, as someone without a mouse does. */
 async function tabTo(page: Page, target: Locator): Promise<void> {
   for (let presses = 0; presses < 60; presses++) {
@@ -56,14 +68,14 @@ test('a click on a paint turns the car and its light wall to the colour, and the
   const errors = errorsOf(page);
   await page.goto(`${porsche}?quality=low&v=side`);
   await standsAt(page, side);
-  await expect.poll(() => looks(page)).toEqual({ paint: '#b5121b', wall: '#d8232d' });
+  await looksLike(page, { paint: '#b5121b', wall: '#d8232d' });
 
   await option(page, 'Lagoon blue').click();
 
   await expect(radio(page, 'Lagoon blue')).toBeChecked();
   await expect(page).toHaveURL(`${porsche}?quality=low&v=side&o=${withOptions('paint-lagoon-blue')}`);
   await expect(total(page)).toHaveText('Total $148,650');
-  await expect.poll(() => looks(page)).toEqual({ paint: '#0b4f8a', wall: '#1e78d2' });
+  await looksLike(page, { paint: '#0b4f8a', wall: '#1e78d2' });
   expect(errors).toEqual([]);
 });
 
@@ -92,9 +104,11 @@ test('a copied address opens the same car, options and view in a private window'
   await expect(copy.getByRole('switch', { name: 'Headlights' })).toHaveAttribute('aria-checked', 'false');
   await expect(copy.getByRole('button', { name: 'Rear' })).toHaveAttribute('aria-pressed', 'true');
   await expect(total(copy)).toHaveText('Total $152,550');
-  await expect.poll(() => looks(copy)).toEqual({ paint: '#0b4f8a', wall: '#1e78d2' });
+  await looksLike(copy, { paint: '#0b4f8a', wall: '#1e78d2' });
   // The rims of the option stand on all four wheels.
-  await expect.poll(async () => (await showroom(copy))?.models).toContain('rims/mesh/v1/rim.glb');
+  await expect
+    .poll(async () => (await showroom(copy))?.models, { timeout: 30_000 })
+    .toContain('rims/mesh/v1/rim.glb');
   await privately.close();
 });
 
@@ -115,7 +129,7 @@ test("an address with an unknown option opens with that group's standard option,
   await expect(total(page)).toHaveText('Total $150,100');
   await expect(page).toHaveURL(`${porsche}?quality=low&v=side&o=${withOptions('finish-matte')}`);
   await standsAt(page, side);
-  await expect.poll(() => looks(page)).toEqual({ paint: '#b5121b', wall: '#d8232d' });
+  await looksLike(page, { paint: '#b5121b', wall: '#d8232d' });
 });
 
 test('going to the next car and back keeps the choices of both', async ({ page }) => {
@@ -139,7 +153,7 @@ test('going to the next car and back keeps the choices of both', async ({ page }
     `/cars/${bmw}/configure?v=side&o=${withOptions('paint-paper-white')}`,
   );
   await expect
-    .poll(async () => [await looks(page), await looks(page, bmw)])
+    .poll(async () => [await looks(page), await looks(page, bmw)], { timeout: 30_000 })
     .toEqual([
       { paint: '#0b4f8a', wall: '#1e78d2' },
       { paint: '#e9ebee', wall: '#f0b400' },
@@ -191,7 +205,7 @@ test('everything in the configurator works by keyboard, and a screen reader hear
 test('the configurator breaks none of the rules of accessibility that axe checks', async ({ page }) => {
   await page.goto(`${porsche}?quality=low&v=side`);
   await standsAt(page, side);
-  await expect(page.getByRole('status')).toContainText('These are the prices of today.');
+  await expect(news(page)).toContainText('These are the prices of today.', late);
 
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
@@ -228,14 +242,14 @@ test('a paint that the data adds shows in the panel and paints the car, without 
     await route.fulfill({ response, json: car });
   });
   await page.goto(`${porsche}?quality=low&v=side`);
-  await expect(page.getByRole('status')).toContainText('These are the prices of today.');
+  await expect(news(page)).toContainText('These are the prices of today.', late);
 
   await option(page, 'Racing green').click();
 
   await expect(page).toHaveURL(`${porsche}?quality=low&v=side&o=${withOptions('paint-racing-green')}`);
   await expect(total(page)).toHaveText('Total $148,700');
   await standsAt(page, side);
-  await expect.poll(() => looks(page)).toEqual({ paint: '#1f4d3a', wall: '#2e8b57' });
+  await looksLike(page, { paint: '#1f4d3a', wall: '#2e8b57' });
 });
 
 /** An option of the API's answer, as far as the test of a new paint needs it. */
@@ -252,7 +266,7 @@ test.describe('the prices of today', () => {
     await page.route('**/api/**', (route) => route.abort());
     await page.goto(`${porsche}?quality=low&v=side`);
 
-    await expect(page.getByRole('status')).toContainText('The API cannot be reached.');
+    await expect(news(page)).toContainText('The API cannot be reached.', late);
     await expect(total(page)).toHaveText('Total $148,000');
     await option(page, 'Lagoon blue').click();
     await expect(total(page)).toHaveText('Total $148,650');
@@ -264,7 +278,7 @@ test.describe('the prices of today', () => {
     );
     await page.goto(`${porsche}?quality=low&v=side`);
 
-    await expect(page.getByRole('status')).toContainText('The API cannot be reached.');
+    await expect(news(page)).toContainText('The API cannot be reached.', late);
     await expect(total(page)).toHaveText('Total $148,000');
   });
 
@@ -286,14 +300,12 @@ test.describe('the prices of today', () => {
     );
 
     await page.goto(`${porsche}?quality=low&v=side`);
-    await expect(page.getByRole('status')).toContainText('Asking');
+    await expect(news(page)).toContainText('Asking');
     // After 2 s without an answer.
-    await expect(page.getByRole('status')).toContainText('API and database are waking up');
+    await expect(news(page)).toContainText('API and database are waking up', late);
     answerFirstCall?.();
-    await expect(page.getByRole('status')).toContainText('its database is still waking up');
+    await expect(news(page)).toContainText('its database is still waking up', late);
     // The second call comes after the 10 s that the answer asked for, and reaches the API.
-    await expect(page.getByRole('status')).toContainText('These are the prices of today.', {
-      timeout: 20_000,
-    });
+    await expect(news(page)).toContainText('These are the prices of today.', { timeout: 30_000 });
   });
 });
