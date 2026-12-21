@@ -30,6 +30,8 @@ export interface Visitor {
   zoom(by: number): void;
   /** A press that was let go where it began, in CSS pixels from the top left corner of the canvas. */
   click(x: number, y: number): void;
+  /** The visitor holds the canvas, with a button or a finger, or has let go of it. */
+  hold(holding: boolean): void;
 }
 
 /**
@@ -48,6 +50,14 @@ export function listenToVisitor(canvas: HTMLCanvasElement, visitor: Visitor): ()
   let press: { id: number; x: number; y: number } | null = null;
   /** How far apart two fingers were last seen. Empty unless exactly two are pressed. */
   let spread: number | null = null;
+  /** Whether a pointer is pressed, as the visitor was last told. */
+  let holding = false;
+  const hold = () => {
+    if (holding !== pressed.size > 0) {
+      holding = pressed.size > 0;
+      visitor.hold(holding);
+    }
+  };
 
   const wheel = (event: WheelEvent) => {
     // Ctrl and the wheel zoom the page. A pinch on a touchpad comes the same way, and zooms too.
@@ -81,6 +91,7 @@ export function listenToVisitor(canvas: HTMLCanvasElement, visitor: Visitor): ()
     spread = pressed.size === 2 ? distance([...pressed.values()]) : null;
     // The drag goes on when the pointer leaves the canvas.
     canvas.setPointerCapture(event.pointerId);
+    hold();
   };
   const move = (event: PointerEvent) => {
     if (pressed.has(event.pointerId)) {
@@ -112,6 +123,7 @@ export function listenToVisitor(canvas: HTMLCanvasElement, visitor: Visitor): ()
   const release = (event: PointerEvent) => {
     const clicked = press?.id === event.pointerId && event.type === 'pointerup';
     pressed.delete(event.pointerId);
+    hold();
     if (held && event.pointerId === held.id) {
       held = null;
     }

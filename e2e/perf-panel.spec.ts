@@ -1,5 +1,5 @@
 import { expect, Page, test } from '@playwright/test';
-import { arrival, errorsOf, hallAtRest, showroom } from './showroom';
+import { arrival, errorsOf, hallAtRest, showroom, standard } from './showroom';
 
 // CI machines draw without a graphics card. A small picture keeps that quick.
 test.use({ viewport: { width: 640, height: 360 } });
@@ -22,7 +22,8 @@ async function fewMoreFrames(page: Page): Promise<void> {
  * Clicks a level in the panel, and waits until the engine is on it, with the car of that level. The click goes
  * straight to the button. Playwright's own click first checks over several frames that the button stands still and
  * is not covered, and needs 12 to 14 frames in all: more than the switch itself, which needs 8 to 10. The other
- * tests click the panel as a visitor does.
+ * tests click the panel as a visitor does. A minute leaves room for a machine of GitHub's that draws twice as
+ * slowly as the others.
  */
 async function switchTo(page: Page, level: 'high' | 'low'): Promise<void> {
   await page
@@ -35,7 +36,7 @@ async function switchTo(page: Page, level: 'high' | 'low'): Promise<void> {
         const state = await showroom(page);
         return [state?.quality, state?.models];
       },
-      { timeout: 30_000 },
+      { timeout: 60_000 },
     )
     .toEqual([level, models[level]]);
 }
@@ -48,8 +49,9 @@ test.describe('the ?perf panel', () => {
     // several times as long on GitHub's. Each switch fetches the other car and puts it on the graphics card in
     // between. With Playwright's click this test took 1.1 to 1.8 minutes on GitHub in milestone 4, and 2.1 to more
     // than 4 in milestone 5, whose frames cost more. Sent straight to the button, the click saves about half of each
-    // switch, and 6 minutes leave room for GitHub's slow machines.
-    test.setTimeout(360_000);
+    // switch. In milestone 7 the test took 3.2 and 3.7 minutes, and ran out of 6 on a machine that took 1.5 to 2.2
+    // times as long for every test that draws. 10 minutes leave room for such a machine.
+    test.setTimeout(600_000);
     const errors = errorsOf(page);
     await page.goto('/hall?perf&quality=low');
     await arrival(page);
@@ -125,7 +127,7 @@ test.describe('the ?perf panel', () => {
       .getByRole('group', { name: 'Porsche 911 Turbo' })
       .getByRole('button', { name: 'Front' })
       .click();
-    await expect(page).toHaveURL('/cars/porsche-911-turbo-1975/configure?v=front');
+    await expect(page).toHaveURL(`/cars/porsche-911-turbo-1975/configure?v=front&o=${standard}`);
     await expect
       .poll(
         async () => {

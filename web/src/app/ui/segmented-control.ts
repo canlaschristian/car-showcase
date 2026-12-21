@@ -1,0 +1,101 @@
+import { Component, input, output } from '@angular/core';
+import { ControlOption } from './control-option';
+import { PricePipe } from './price-pipe';
+
+/**
+ * A row of a few options to choose one from, such as the finishes (section 1.1 of PLAN.md), each with its name and
+ * the price of one that costs extra. They are radio buttons, so the arrow keys move between them.
+ */
+@Component({
+  selector: 'app-segmented-control',
+  imports: [PricePipe],
+  template: `
+    <fieldset>
+      <legend>{{ label() }}</legend>
+      <div class="segments">
+        @for (option of options(); track option.code) {
+          <label>
+            <input
+              type="radio"
+              class="for-screen-readers"
+              [name]="name()"
+              [checked]="option.code === chosen()"
+              (change)="choose.emit(option.code)"
+            />
+            <span>{{ option.label }}</span>
+            @if (option.price > 0) {
+              <!-- The space keeps name and price apart for a screen reader. -->
+              <span class="price"> + {{ option.price | price }}</span>
+            }
+          </label>
+        }
+      </div>
+    </fieldset>
+  `,
+  styles: `
+    fieldset {
+      min-width: 0;
+      margin: 0;
+      padding: 0;
+      border: 0;
+    }
+
+    legend {
+      margin: 0 0 0.5rem;
+      padding: 0;
+      color: var(--muted);
+      font-size: 0.8125rem;
+    }
+
+    .segments {
+      display: grid;
+      grid-auto-columns: 1fr;
+      grid-auto-flow: column;
+      border: 1px solid var(--lines);
+      border-radius: 0.25rem;
+    }
+
+    label {
+      position: relative;
+      display: grid;
+      align-content: center;
+      justify-items: center;
+      gap: 0.125rem;
+      min-height: 2.5rem;
+      padding: 0.375rem 0.25rem;
+      font-size: 0.8125rem;
+      line-height: 1.2;
+      text-align: center;
+      cursor: pointer;
+    }
+
+    label + label {
+      border-left: 1px solid var(--lines);
+    }
+
+    label:has(:checked) {
+      background: rgb(from var(--accent) r g b / 14%);
+      box-shadow: inset 0 -2px 0 var(--accent);
+    }
+
+    label:has(:focus-visible) {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+    }
+
+    .price {
+      color: var(--muted);
+      font-size: 0.6875rem;
+    }
+  `,
+})
+export class SegmentedControl {
+  /** The name of the radio buttons: one for each group on the page. */
+  readonly name = input.required<string>();
+  readonly label = input.required<string>();
+  readonly options = input.required<readonly ControlOption[]>();
+  /** The code of the chosen option. */
+  readonly chosen = input<string>();
+  /** The code of the option that the visitor chose. */
+  readonly choose = output<string>();
+}

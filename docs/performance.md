@@ -140,6 +140,18 @@ Since milestone 5 the hall also loads one file of the typeface, for the names on
 | 2026-12-21 | `e18b7eb` | iPhone 14, Brave, Low Power Mode off, battery 99% | Upright, 60 Hz | Low | Doorway | 17.0 / 20.0 ms | | 69 | 178,986 |
 | 2026-12-21 | `e18b7eb` | iPhone 14, Brave, Low Power Mode off, battery 99% | Upright, 60 Hz | Low | Front of the BMW | 17.0 / 18.0 ms | | 38 | 95,233 |
 | 2026-12-21 | `e18b7eb` | iPhone 14, Brave, Low Power Mode off, battery 99% | Upright, 60 Hz | Low | Outside | 17.0 / 18.0 ms | | 74 | 179,176 |
+| 2026-12-22 | `e7222f0` | Desktop, AMD Radeon RX 9060 XT, Edge | 1920 × 1080, 179 Hz | High | Doorway | 5.6 / 5.7 ms | 1.0 ms | 84 | 284,737 |
+| 2026-12-22 | `e7222f0` | Desktop, AMD Radeon RX 9060 XT, Edge | 1920 × 1080, 179 Hz | High | Front | 5.6 / 5.7 ms | 1.0 to 1.6 ms | 77 | 284,279 |
+| 2026-12-22 | `e7222f0` | Desktop, AMD Radeon RX 9060 XT, Edge | 1920 × 1080, 179 Hz | High | Top | 5.6 / 5.7 ms | 0.9 to 2.4 ms | 57 | 167,823 |
+| 2026-12-22 | `e7222f0` | Desktop, AMD Radeon RX 9060 XT, Edge | 1920 × 1080, 179 Hz | Low | Doorway | 5.6 / 5.7 ms | 0.3 to 0.4 ms | 69 | 178,986 |
+| 2026-12-22 | `e7222f0` | Desktop, AMD Radeon RX 9060 XT, Edge | 1920 × 1080, 179 Hz | Low | Front | 5.6 / 5.7 ms | 0.3 ms | 62 | 178,528 |
+| 2026-12-22 | `e7222f0` | Desktop, AMD Radeon RX 9060 XT, Edge | 1920 × 1080, 179 Hz | Low | Top | 5.6 / 5.7 ms | 0.3 ms | 42 | 97,161 |
+| 2026-12-22 | `dce6c1e` | Desktop, AMD Radeon RX 9060 XT, Edge | 1920 × 1080, 179 Hz | High | Doorway | 5.6 / 5.7 ms | 1.0 to 1.5 ms | 84 | 284,737 |
+| 2026-12-22 | `dce6c1e` | Desktop, AMD Radeon RX 9060 XT, Edge | 1920 × 1080, 179 Hz | High | Front | 5.6 / 5.7 ms | 0.9 to 1.0 ms | 69 | 262,605 |
+| 2026-12-22 | `dce6c1e` | Desktop, AMD Radeon RX 9060 XT, Edge | 1920 × 1080, 179 Hz | High | Top | 5.6 / 5.7 ms | 0.9 to 2.8 ms | 57 | 167,823 |
+| 2026-12-22 | `dce6c1e` | Desktop, AMD Radeon RX 9060 XT, Edge | 1920 × 1080, 179 Hz | Low | Doorway | 5.6 / 5.7 ms | 0.4 ms | 69 | 178,986 |
+| 2026-12-22 | `dce6c1e` | Desktop, AMD Radeon RX 9060 XT, Edge | 1920 × 1080, 179 Hz | Low | Front | 5.6 / 5.7 to 5.8 ms | 0.3 to 2.1 ms | 54 | 161,880 |
+| 2026-12-22 | `dce6c1e` | Desktop, AMD Radeon RX 9060 XT, Edge | 1920 × 1080, 179 Hz | Low | Top | 5.6 / 5.7 ms | 0.3 to 2.6 ms | 42 | 97,161 |
 
 The 180 Hz lines were read through the browser extension, once a second for five seconds at each place. Their frame times stayed the same in all five seconds, and their graphics time is the middle of the five readings.
 
@@ -166,6 +178,8 @@ On 21 December 2026 the names began to fit the stops in the hall as well, the do
 The iPhone lines of `e18b7eb` were read on the live site after the first merge of milestone 6, from the panel on the phone's own screen, upright, with Low Power Mode off, in two sets 20 minutes apart. In the first, at 19:27 to 19:29, the battery showed 100% after charging from 18% that afternoon, and the iPhone drew 30 frames a second at every place and on both levels. Ten minutes later [TestUFO](https://www.testufo.com) ran at 60 frames a second in the same browser. In the second set, at 19:49 and 19:50, after the phone had rested off the charger, with the battery at 99%, the same code drew 60 at every place and on both levels, and its slowest frame took 18 to 20 ms. So the phone held the first set at 30, not the code: most likely it was still warm from charging, and a warm phone slows its chip. The hall needs most of a frame of 16.7 ms on this phone, and a screen of 60 Hz shows a new picture after 16.7 or 33.3 ms, with nothing in between, so a little less speed costs half the frames. Measure the phone when it has been off the charger for a while. Whether milestone 3's 30 frames with Low Power Mode off had the same cause, these lines cannot tell.
 
 Edge on this computer, at the size of an upright iPhone 14, draws the same draw calls and triangles at all six places, and shows how little a frame asks of the engine: 0.4 to 0.6 ms of work on the main thread and 0.1 to 1.2 ms on the graphics card. Apart from the panel's timer of the graphics card, which the phone lacks, no frame sends a picture or a buffer to the graphics card or asks it for anything. With "reduce motion" on, which may still have been on from the check before the first set, the engine draws the same frames in the same time. Next to milestone 5, the doorway and the street draw 22 to 25 more draw calls and 82,000 to 132,000 more triangles, which are the BMW and its bay, and the iPhone still draws 60. The front view on Low is the BMW's in both sets, and on High in the second set as well. The Porsche's front view draws fewer draw calls and triangles than the doorway, which drew 60.
+
+**Milestone 7.** The lines of `e7222f0` and `dce6c1e` compare `main` at the end of milestone 6 with the configurator of milestone 7: the panel of options, the handlers of their effects, the lamps that glow in their own colour and the three looks of the light wall. Both were production builds served on this computer, read three times each and in turn, each level in a fresh Edge, with no other program using the graphics card: its 3D engine was 0.2 to 0.3% busy before. *Front* and *Top* are views in the configurator, where the panel now takes the right of the picture and the car is framed beside it. So the front view shows less of the hall: 8 draw calls and 17,000 to 22,000 triangles fewer. Every frame took 5.6 to 5.8 ms at 179 Hz, so no picture was shown twice. The graphics card's times are the range of the three readings, because they jumped from one browser start to the next for both commits. A closer look at the doorway on High, ten readings a second apart in two fresh browsers for each commit, gave 1.0 ms all twenty times for `dce6c1e` and 1.2 to 1.9 ms for `e7222f0`: the other way round from the runs before. So the configurator costs no work on the graphics card that these readings can show. While nothing changes it costs none at all, because the engine draws a frame only when something moves or glides.
 
 ## Moves
 
@@ -244,3 +258,14 @@ When a light wall changes its colour, every picture of light is made again, beca
 | 2026-12-21 | `41c013d` | 1920 × 1080, 179 Hz | Low | 3 | 5.8 ms in 5 runs, 11.1 ms in 1 | 0 in 5 runs of 2 glides, 1 in each glide of the sixth |
 
 A change makes its three pictures in one frame. On High, three times in a glide, no such frame missed its turn. On Low, once at the end of the glide, it missed its turn in one run of six, by one refresh of the screen: within the budget of 16.7 ms of section 3.6. With five cars in milestone 9, a change makes six pictures at once; measure it again then.
+
+## Choices
+
+Milestone 7 wants the car to start changing within 100 ms of a click in the configurator, and allows a second for a rim that the browser has not seen yet. `node e2e/measure-choices.mjs <site> [high|low]` measures that in Edge on the graphics card, full screen, each level in a fresh browser. At the Porsche's three-quarter view it makes eighteen choices as a visitor makes them, each after the engine has come to rest: two paints, two finishes, the mesh rims and the car's own twice, the brake calipers, both lamps off and on, the accent light and the light wall. For each click it notes the first frame in which the engine drew a new picture, for a paint the first in which the paint had another colour, and for rims the first in which they stood on the wheels. A frame of the page reads what the engine's last frame left, so a time may be one refresh of the screen too long, never too short.
+
+| Date | Commit | Screen | Level | First new picture, every choice | Paint in another colour | Rims the first time, on the wheels |
+|---|---|---|---|---|---|---|
+| 2026-12-22 | `dce6c1e` | 1920 × 1080, 179 Hz | High | 6 to 11 ms | 18 and 24 ms | 12 ms |
+| 2026-12-22 | `dce6c1e` | 1920 × 1080, 179 Hz | Low | 6 to 12 ms | 18 and 28 ms | 16 ms |
+
+Every choice reached the screen within the first two refreshes after the click, rims seen before as well. A colour glides to its new value in 0.6 s, slowly at first, so the paint reaches the next of the screen's 256 steps of a colour three to five refreshes after the click. The first rims came from a server on this computer, as one file of 0.13 MB, so their time says little about a visitor's line: they are measured on the live site after the merge.

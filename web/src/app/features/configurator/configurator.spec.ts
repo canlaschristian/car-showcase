@@ -3,11 +3,13 @@ import { TestBed } from '@angular/core/testing';
 import { Title } from '@angular/platform-browser';
 import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { routes } from '../../app.routes';
 import { PREFERS_REDUCED_MOTION } from '../../core/reduced-motion';
+import { BuildStore } from '../../data/build-store';
 import { catalogue } from '../../data/catalogue.testing';
-import { CatalogueRepository } from '../../data/catalogue-repository';
+import { CatalogueRepository, LatestCar } from '../../data/catalogue-repository';
+import { PAGE_COMMIT } from '../../data/page-commit';
 import { SceneStore } from '../../data/scene-store';
 import { viewOf } from '../../data/views';
 
@@ -15,13 +17,21 @@ describe('Configurator', () => {
   let harness: RouterTestingHarness;
   let scene: SceneStore;
   let router: Router;
+  /** The open questions to the API, by car. A test answers them. */
+  let questions: Record<string, Subject<LatestCar>>;
   const [, bmw] = catalogue.cars;
 
   beforeEach(async () => {
+    questions = {};
+    const repository: Pick<CatalogueRepository, 'load' | 'latest'> = {
+      load: () => of(catalogue),
+      latest: (slug) => (questions[slug] = new Subject()),
+    };
     TestBed.configureTestingModule({
       providers: [
         provideRouter(routes, withComponentInputBinding()),
-        { provide: CatalogueRepository, useValue: { load: () => of(catalogue) } },
+        { provide: CatalogueRepository, useValue: repository },
+        { provide: PAGE_COMMIT, useValue: '3ff66f4' },
         { provide: PREFERS_REDUCED_MOTION, useValue: signal(false) },
       ],
     });
@@ -39,10 +49,20 @@ describe('Configurator', () => {
     node?.textContent?.replace(/\s+/g, ' ').trim();
   const views = () => [...page().querySelectorAll<HTMLButtonElement>('[aria-label=Views] button')];
   const view = (label: string) => views().find((button) => words(button) === label);
-  const click = async (element: HTMLElement | undefined) => {
+  const click = async (element: HTMLElement | undefined | null) => {
     element?.click();
     await harness.fixture.whenStable();
   };
+  const answer = async (slug: string, latest: LatestCar) => {
+    questions[slug].next(latest);
+    await harness.fixture.whenStable();
+  };
+  const text = (selector: string) => words(page().querySelector(selector));
+  /** The option that the car shows in the group of its paint. */
+  const paint = () =>
+    TestBed.inject(BuildStore)
+      .choices()
+      .find(({ group }) => group.code === 'paint')?.option.code;
   const press = async (key: string) => {
     document.body.dispatchEvent(
       new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
@@ -72,6 +92,8 @@ describe('Configurator', () => {
       view: viewOf(bmw, 'three-quarter'),
     });
     expect(scene.destination()).toEqual(none);
+    // The address names the view that the camera shows.
+    expect(router.url).toBe('/cars/bmw-m3-1986/configure?v=three-quarter&o=paint-signal-red');
   });
 
   it('shows only the buttons of the views until milestone 7, and marks the view that it shows', async () => {
@@ -86,23 +108,23 @@ describe('Configurator', () => {
   });
 
   it('changes the view in the address, without a new step in the history', async () => {
-    await go('/cars/bmw-m3-1986/configure?v=side');
+    await go('/cars/bmw-m3-1986/configure?v=side&o=paint-signal-red');
     const navigate = vi.spyOn(router, 'navigate');
 
     await click(view('Front'));
 
-    expect(router.url).toBe('/cars/bmw-m3-1986/configure?v=front');
+    expect(router.url).toBe('/cars/bmw-m3-1986/configure?v=front&o=paint-signal-red');
     expect(navigate.mock.calls[0][1]).toEqual(expect.objectContaining({ replaceUrl: true }));
   });
 
   it('takes the camera back to the view when its button is pressed again', async () => {
-    await go('/cars/bmw-m3-1986/configure?v=side');
+    await go('/cars/bmw-m3-1986/configure?v=side&o=paint-signal-red');
     const before = scene.viewPresses();
 
     await click(view('Side'));
 
     expect(scene.viewPresses()).toBe(before + 1);
-    expect(router.url).toBe('/cars/bmw-m3-1986/configure?v=side');
+    expect(router.url).toBe('/cars/bmw-m3-1986/configure?v=side&o=paint-signal-red');
   });
 
   it('chooses the views with the keys 1 to 5', async () => {
@@ -115,9 +137,9 @@ describe('Configurator', () => {
     }
 
     expect(visited).toEqual([
-      '/cars/bmw-m3-1986/configure?v=front',
-      '/cars/bmw-m3-1986/configure?v=top',
-      '/cars/bmw-m3-1986/configure?v=three-quarter',
+      '/cars/bmw-m3-1986/configure?v=front&o=paint-signal-red',
+      '/cars/bmw-m3-1986/configure?v=top&o=paint-signal-red',
+      '/cars/bmw-m3-1986/configure?v=three-quarter&o=paint-signal-red',
     ]);
   });
 
@@ -125,13 +147,19 @@ describe('Configurator', () => {
     await go('/cars/bmw-m3-1986/configure?v=rear');
 
     expect(page().querySelector('a[rel=next]')?.getAttribute('href')).toBe(
-      '/cars/mazda-rx7-1992/configure?v=rear',
+      '/cars/mazda-rx7-1992/configure?v=rear&o=paint-signal-red',
     );
     await press('ArrowLeft');
 
-    expect(router.url).toBe('/cars/porsche-911-turbo-1975/configure?v=rear');
-    expect(page().querySelector('a[rel=prev]')).toBeNull();
-    expect(words(page().querySelector('[aria-disabled=true]'))).toBe('Previous car');
+    expect(router.url).toBe('/cars/porsche-911-turbo-1975/configure?v=rear&o=paint-signal-red');
+    // At the end of the hall the link stays in its place, so that it keeps the focus, but leads nowhere.
+    const previous = page().querySelector('a[rel=prev]');
+    expect(previous?.hasAttribute('href')).toBe(false);
+    expect(previous?.getAttribute('aria-disabled')).toBe('true');
+    expect(previous?.getAttribute('tabindex')).toBe('0');
+    expect(
+      [...page().querySelectorAll('.neighbours [aria-disabled=true]')].map((each) => words(each)),
+    ).toEqual(['Previous car']);
   });
 
   it('goes back to the car with Escape, and with its link', async () => {
@@ -144,6 +172,161 @@ describe('Configurator', () => {
 
     expect(back?.getAttribute('href')).toBe('/cars/bmw-m3-1986');
     expect(router.url).toBe('/cars/bmw-m3-1986');
+  });
+
+  describe('its choices', () => {
+    it('writes every choice into the address, without a new step in the history', async () => {
+      const navigate = vi.spyOn(router, 'navigate');
+
+      await go('/cars/bmw-m3-1986/configure?v=side');
+
+      expect(router.url).toBe('/cars/bmw-m3-1986/configure?v=side&o=paint-signal-red');
+      expect(navigate.mock.calls.at(-1)?.[1]).toEqual(
+        expect.objectContaining({ replaceUrl: true }),
+      );
+    });
+
+    it('shows the choices that the address names', async () => {
+      await go('/cars/bmw-m3-1986/configure?v=side&o=paint-lagoon-blue');
+
+      expect(paint()).toBe('paint-lagoon-blue');
+      expect(router.url).toBe('/cars/bmw-m3-1986/configure?v=side&o=paint-lagoon-blue');
+    });
+
+    it('shows the default of a group whose option the car does not have, and says so', async () => {
+      await go('/cars/bmw-m3-1986/configure?v=side&o=paint-gold');
+
+      expect(paint()).toBe('paint-signal-red');
+      expect(router.url).toBe('/cars/bmw-m3-1986/configure?v=side&o=paint-signal-red');
+      expect(text('.notice')).toBe(
+        'This link asks for paint-gold, which the M3 does not have. Paint shows Signal red, its standard option.',
+      );
+    });
+
+    it('still says what it shows instead once the API has answered with the car of today', async () => {
+      await go('/cars/bmw-m3-1986/configure?v=side&o=paint-gold');
+
+      // The API's car is another object than the file's, as a copy is.
+      await answer('bmw-m3-1986', {
+        state: 'here',
+        car: structuredClone(bmw),
+        apiCommit: '3ff66f4',
+      });
+
+      expect(text('.notice')).toBe(
+        'This link asks for paint-gold, which the M3 does not have. Paint shows Signal red, its standard option.',
+      );
+    });
+
+    it('says so also for a code that belongs to no group of the car', async () => {
+      await go('/cars/bmw-m3-1986/configure?o=paint-lagoon-blue.sunroof-open');
+
+      expect(paint()).toBe('paint-lagoon-blue');
+      expect(text('.notice')).toBe('This link asks for sunroof-open, which the M3 does not have.');
+    });
+
+    it('keeps the choices of a car when the visitor goes to the next car and back', async () => {
+      await go('/cars/bmw-m3-1986/configure?v=side&o=paint-lagoon-blue');
+
+      await click(page().querySelector<HTMLElement>('a[rel=next]'));
+      expect(router.url).toBe('/cars/mazda-rx7-1992/configure?v=side&o=paint-signal-red');
+      expect(page().querySelector('a[rel=prev]')?.getAttribute('href')).toBe(
+        '/cars/bmw-m3-1986/configure?v=side&o=paint-lagoon-blue',
+      );
+
+      await click(page().querySelector<HTMLElement>('a[rel=prev]'));
+      expect(paint()).toBe('paint-lagoon-blue');
+    });
+
+    it('leaves the choices to the visit when the visitor goes back to the car', async () => {
+      await go('/cars/bmw-m3-1986/configure?o=paint-lagoon-blue');
+
+      await press('Escape');
+
+      expect(TestBed.inject(BuildStore).slug()).toBeNull();
+      expect(TestBed.inject(BuildStore).linkFor('bmw-m3-1986')).toBe('paint-lagoon-blue');
+    });
+  });
+
+  describe('the API', () => {
+    it('asks the API for the car, and works from the file until it answers', async () => {
+      await go('/cars/bmw-m3-1986/configure');
+
+      expect(questions['bmw-m3-1986'].observed).toBe(true);
+      expect(text('.news')).toBe('Asking for the prices of today.');
+      expect(TestBed.inject(BuildStore).price()).toBe(92_000);
+    });
+
+    it('takes over the prices of the API', async () => {
+      await go('/cars/bmw-m3-1986/configure');
+      const dearer = { ...bmw, card: { ...bmw.card, basePrice: 93_000 } };
+
+      await answer('bmw-m3-1986', { state: 'here', car: dearer, apiCommit: '3ff66f4' });
+
+      expect(TestBed.inject(BuildStore).price()).toBe(93_000);
+      expect(text('.news')).toBe('These are the prices of today.');
+    });
+
+    it('says while the API wakes up that the prices are those of the last update', async () => {
+      await go('/cars/bmw-m3-1986/configure');
+
+      await answer('bmw-m3-1986', { state: 'waking' });
+
+      expect(text('.news')).toBe(
+        'API and database are waking up, which can take a minute. Until then you see the prices of the last update.',
+      );
+    });
+
+    it('names the version of the API only when it is not the one of the page', async () => {
+      await go('/cars/bmw-m3-1986/configure');
+
+      await answer('bmw-m3-1986', { state: 'here', car: bmw, apiCommit: '3ff66f4' });
+      expect(text('.news')).not.toContain('3ff66f4');
+
+      await answer('bmw-m3-1986', { state: 'here', car: bmw, apiCommit: 'd5b1c86' });
+      expect(text('.news')).toContain('d5b1c86');
+    });
+
+    it('asks for the next car when the visitor goes there, and drops the old question', async () => {
+      await go('/cars/bmw-m3-1986/configure');
+
+      await click(page().querySelector<HTMLElement>('a[rel=next]'));
+
+      expect(questions['bmw-m3-1986'].observed).toBe(false);
+      expect(questions['mazda-rx7-1992'].observed).toBe(true);
+    });
+
+    it('asks only once for a car, also when the answer changes its price', async () => {
+      await go('/cars/bmw-m3-1986/configure');
+      const first = questions['bmw-m3-1986'];
+
+      await answer('bmw-m3-1986', { state: 'here', car: { ...bmw }, apiCommit: '3ff66f4' });
+
+      expect(questions['bmw-m3-1986']).toBe(first);
+    });
+
+    it('stops asking when the visitor goes back to the car', async () => {
+      await go('/cars/bmw-m3-1986/configure');
+
+      await go('/cars/bmw-m3-1986');
+
+      expect(questions['bmw-m3-1986'].observed).toBe(false);
+    });
+
+    it('does not wake the API for a car that does not exist', async () => {
+      await go('/cars/lada-niva-1977/configure');
+
+      expect(questions).toEqual({});
+    });
+
+    it('says so when the car has left the showroom since this page was made', async () => {
+      await go('/cars/bmw-m3-1986/configure');
+
+      await answer('bmw-m3-1986', { state: 'gone' });
+
+      expect(words(page().querySelector('h1'))).toBe('This car is not in the showroom.');
+      expect(scene.destination()).toBeNull();
+    });
   });
 
   it('says so for a car that is not in the showroom, also behind an old share link', async () => {

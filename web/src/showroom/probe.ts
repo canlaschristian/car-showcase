@@ -13,12 +13,26 @@ export interface ShowroomState {
   eye: number[] | null;
   /** The lens in degrees of the free part of the picture. */
   lens: number;
+  /**
+   * The part of the canvas that the camera keeps free of the car, in pixels from its right and from its bottom edge:
+   * what the panels of the page cover, at most 60% of each side.
+   */
+  covered: { right: number; bottom: number };
   quality: Quality;
   /** Frames drawn since the start. In a hall that stands still the number stays. */
   frames: number;
   memory: { geometries: number; textures: number };
-  /** The model files in the picture, sorted, for example "porsche-911-turbo-1975/v1/hero.glb". */
+  /**
+   * The model files in the picture, sorted, for example "porsche-911-turbo-1975/v1/hero.glb", with the rims of
+   * other cars that a car wears, such as "rims/mesh/v1/rim.glb".
+   */
   models: string[];
+  /**
+   * The colours that the options of each car give its materials, in the model that its bay shows: by the car's slug,
+   * then by the name of the material, such as "Body_Paint", as a screen shows them. A colour that glides changes from
+   * frame to frame (section 2.10 of PLAN.md).
+   */
+  colors: Record<string, Record<string, string>>;
   /**
    * The light wall behind each car: its bay, its name, the share of the width that the name takes, the typeface
    * that drew it ("substitute" when it did not come), how brightly it glows from 0 to 1, and its colour. Then where

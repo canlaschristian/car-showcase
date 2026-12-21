@@ -3,7 +3,7 @@ import { Router } from '@angular/router';
 import { Quality } from '../../showroom/contract';
 import { CarDto, CarViewDto, OptionDto } from '../data/api/models';
 import { CatalogueStore } from '../data/catalogue-store';
-import { effectsOf } from '../data/chosen-effects';
+import { effectsOf } from '../data/choices';
 import { SceneStore } from '../data/scene-store';
 
 /**

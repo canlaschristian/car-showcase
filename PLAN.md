@@ -643,7 +643,7 @@ m.Entity<OptionEffect>().HasIndex(x => new { x.OptionId, x.TargetKind, x.TargetN
 | | `rims-mesh` | 1,800 | `Wheel_Slots` model-swap `rims/mesh/v1/rim.glb` (the BMW's wheel; the BMW itself offers `rims-turbo`, the Porsche's) |
 | `caliper` (swatch) | `caliper-black`, default; `caliper-red` | 0; 350 | `Caliper_Paint` colour `#1A1B1E`; `#C8102E` |
 | `headlights` (toggle) | `headlights-on`, default; `headlights-off` | 0 | `Headlight_Glow` intensity 6; 0 |
-| `taillights` (toggle) | `taillights-on`, default; `taillights-off` | 0 | `Taillight_Glow` intensity 4; 0 |
+| `taillights` (toggle) | `taillights-on`, default; `taillights-off` | 0 | `Taillight_Glow` intensity 1; 0 |
 | `accent` (swatch) | `accent-white`, default; `accent-amber`; `accent-blue` | 0; 120; 120 | `Accent_Glow` colour `#FFFFFF`; `#FFB066`; `#6FB7FF` |
 | `wall` (segmented) | `wall-match`, default; `wall-white`; `wall-stripes` | 0 | `Light_Wall` number `mode` 0; 1; 2 |
 

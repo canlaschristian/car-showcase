@@ -1,7 +1,8 @@
 import { Box3, Object3D, Texture, Vector3 } from 'three';
+import { atOnce, Glides } from '../effects/glides';
 import { LightWall, wallSpec } from './light-wall';
 import { AS_DRAWN } from './name-place';
-import { WallPattern } from './wall-pattern';
+import { STRIPE_SHARE, WallPattern } from './wall-pattern';
 
 /** The picture of a wall, as the canvas would draw it. */
 const pattern = (nameShare = 0.5): WallPattern => ({
@@ -124,6 +125,80 @@ describe('LightWall', () => {
     expect(uniforms['color'].value).toBe(wall.color);
     expect(uniforms['open'].value).toBe(1);
     expect(texture.version).toBe(version);
+  });
+
+  describe('its looks', () => {
+    /** How much of each look the shader shows: the paint's colour, white, stripes. */
+    const looksOf = (wall: LightWall) =>
+      (wall.mesh.material.uniforms['looks'].value as Vector3).toArray();
+
+    it('shows the colour of the paint at first, and says so', () => {
+      const wall = new LightWall(wallSpec(pointOnTheRight()), pattern());
+
+      expect(looksOf(wall)).toEqual([1, 0, 0]);
+      expect(wall.mode).toBe(0);
+    });
+
+    it('takes the look of its number: 1 white, 2 stripes, 0 the paint again', () => {
+      const wall = new LightWall(wallSpec(pointOnTheRight()), pattern());
+
+      wall.look(1, atOnce);
+      const white = looksOf(wall);
+      wall.look(2, atOnce);
+      const stripes = looksOf(wall);
+      wall.look(0, atOnce);
+
+      expect([white, stripes, looksOf(wall)]).toEqual([
+        [0, 1, 0],
+        [0, 0, 1],
+        [1, 0, 0],
+      ]);
+      expect(wall.mode).toBe(0);
+    });
+
+    it('lets one look glide into the other, so that the wall never shows more or less than one', () => {
+      const wall = new LightWall(wallSpec(pointOnTheRight()), pattern());
+      const glides = new Glides();
+
+      wall.look(2, glides);
+      glides.advance(300);
+      const halfway = looksOf(wall);
+      wall.look(1, glides);
+      glides.advance(200);
+      const turned = looksOf(wall);
+      glides.advance(600);
+
+      expect(halfway).toEqual([0.5, 0, 0.5]);
+      expect(turned.reduce((sum, share) => sum + share, 0)).toBeCloseTo(1, 10);
+      expect(looksOf(wall)).toEqual([0, 1, 0]);
+      expect(wall.mode).toBe(1);
+    });
+
+    it('shows the colour of the paint for a number that names no look', () => {
+      const wall = new LightWall(wallSpec(pointOnTheRight()), pattern());
+      wall.look(2, atOnce);
+
+      wall.look(7, atOnce);
+
+      expect(looksOf(wall)).toEqual([1, 0, 0]);
+    });
+
+    it("throws the light of its look on the hall: the paint's colour, white, or the colour less its dark bands", () => {
+      const wall = new LightWall(wallSpec(pointOnTheRight()), pattern());
+      wall.color.set('#D8232D');
+      const light = () => wall.light.toArray().map((value) => Math.round(value * 1000) / 1000);
+
+      const paint = light();
+      wall.look(1, atOnce);
+      const white = light();
+      wall.look(2, atOnce);
+      const stripes = light();
+
+      expect(paint).toEqual(wall.color.toArray().map((value) => Math.round(value * 1000) / 1000));
+      expect(white).toEqual([0.888, 0.888, 0.888]);
+      // A third of the wall lies in bands at 30%, so the wall throws about three quarters of its light.
+      expect(stripes[0]).toBeCloseTo(wall.color.r * (1 - STRIPE_SHARE * 0.7), 3);
+    });
   });
 
   it('takes a new picture, for a new name, and frees the old one', () => {

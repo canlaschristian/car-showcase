@@ -1,5 +1,9 @@
 import { expect, Page } from '@playwright/test';
 
+/** The standard options of both published cars, as the configurator writes them into the address. */
+export const standard =
+  'paint-signal-red.finish-gloss.rims-original.caliper-black.headlights-on.taillights-on.accent-white.wall-match';
+
 /** What the 3D engine tells about itself as window.__showroom (section 2.10 of PLAN.md). */
 export interface ShowroomState {
   place: { at: string; position?: number; slug?: string; view?: { code: string } } | null;
@@ -10,6 +14,11 @@ export interface ShowroomState {
   eye: number[] | null;
   /** The height of the picture in degrees. */
   lens: number;
+  /**
+   * The part of the canvas that the camera keeps free of the car, in pixels from its right and from its bottom edge:
+   * what the panels of the page cover, at most 60% of each side.
+   */
+  covered: { right: number; bottom: number };
   hallPosition: number;
   quality: string;
   /** Frames drawn since the start. */
@@ -17,6 +26,11 @@ export interface ShowroomState {
   memory: { geometries: number; textures: number };
   /** The model files in the picture, sorted. */
   models: string[];
+  /**
+   * The colours that the options of each car give its materials, in the model that its bay shows: by the car's slug,
+   * then by the name of the material, such as "Body_Paint". A colour that glides changes from frame to frame.
+   */
+  colors: Record<string, Record<string, string>>;
   /**
    * The light wall behind each car: how its name came out, how brightly it glows from 0 to 1, its colour, where its
    * name stands (its size, 1 as it was drawn, and how far it moved along the wall) and how much of the name the
@@ -43,6 +57,19 @@ export const showroom = (page: Page): Promise<ShowroomState | undefined> =>
 export async function arrival(page: Page): Promise<ShowroomState> {
   await expect.poll(async () => (await showroom(page))?.arrived, { timeout: 30_000 }).toBe(true);
   return (await showroom(page)) as ShowroomState;
+}
+
+/** Waits until the camera stands at a place like this one. */
+export async function standsAt(page: Page, place: object): Promise<void> {
+  await expect
+    .poll(
+      async () => {
+        const state = await showroom(page);
+        return { place: state?.place, arrived: state?.arrived };
+      },
+      { timeout: 30_000 },
+    )
+    .toMatchObject({ place, arrived: true });
 }
 
 /**

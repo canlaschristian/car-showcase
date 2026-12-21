@@ -10,6 +10,8 @@ describe('listenToVisitor', () => {
   let turning: boolean;
   /** The clicks that the visitor heard. */
   let clicks: string[];
+  /** Whether the visitor held the canvas, each time that changed. */
+  let holds: boolean[];
 
   /** One finger of several on a touch screen. Each has its own number; the first of a touch is the primary one. */
   const finger = (type: string, id: number, x: number, y: number, isPrimary = false, button = 0) =>
@@ -50,6 +52,7 @@ describe('listenToVisitor', () => {
     takes = true;
     turning = false;
     clicks = [];
+    holds = [];
     stop = listenToVisitor(canvas, {
       push: (by) => heard.push(`push ${round(by)}`),
       step: (direction) => {
@@ -60,6 +63,27 @@ describe('listenToVisitor', () => {
       turn: (right, down) => heard.push(`turn ${round(right)} ${round(down)}`),
       zoom: (by) => heard.push(`zoom ${round(by)}`),
       click: (x, y) => clicks.push(`click ${x} ${y}`),
+      hold: (holding) => holds.push(holding),
+    });
+  });
+
+  describe('a press', () => {
+    it('says when the visitor holds the canvas and when they let go, also of two fingers', () => {
+      pointer('pointerdown', 200, 150);
+      pointer('pointermove', 260, 150);
+      pointer('pointerup', 260, 150);
+      finger('pointerdown', 1, 100, 100, true);
+      finger('pointerdown', 2, 200, 100);
+      finger('pointerup', 1, 100, 100);
+      finger('pointercancel', 2, 200, 100);
+
+      expect(holds).toEqual([true, false, true, false]);
+    });
+
+    it('does not count the right button', () => {
+      pointer('pointerdown', 200, 150, 2);
+
+      expect(holds).toEqual([]);
     });
   });
 

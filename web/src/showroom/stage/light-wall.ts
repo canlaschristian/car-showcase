@@ -1,6 +1,7 @@
-import { Color, Mesh, Object3D, PlaneGeometry, ShaderMaterial } from 'three';
+import { Color, Mesh, Object3D, PlaneGeometry, ShaderMaterial, Vector3 } from 'three';
+import type { Motion } from '../effects/glides';
 import { AS_DRAWN, NamedWall, NamePlace } from './name-place';
-import { NAME_MIDDLE, WallPattern } from './wall-pattern';
+import { NAME_MIDDLE, STRIPE_SHARE, WallPattern } from './wall-pattern';
 
 /**
  * What hall.py writes on the point of a light wall, Wall_Bay_01 and the others: its size in metres, and how
@@ -47,6 +48,50 @@ const NAME_NEAR = 0.001;
 const samePlace = (one: NamePlace, other: NamePlace) =>
   one.scale === other.scale && one.offsetM === other.offsetM;
 
+/**
+ * The looks of the option "Light wall" (section 2.6 of PLAN.md), by the number of its effect: 0 the colour of the
+ * paint, 1 white, 2 stripes. Each is a share of what the shader shows, and the shares always add up to one.
+ */
+const LOOKS: readonly Vector3[] = [
+  new Vector3(1, 0, 0),
+  new Vector3(0, 1, 0),
+  new Vector3(0, 0, 1),
+];
+const PAINT = 0;
+/** The white wall: as white as the wall of Night black, a little below full white. */
+const WHITE = new Color('#F2F2F2');
+/** How much of the colour the dark bands of the striped wall keep. */
+const BAND = 0.3;
+/** How much of its colour the striped wall throws on the hall: a third of it lies in the bands. */
+const STRIPED_LIGHT = 1 - STRIPE_SHARE * (1 - BAND);
+
+/**
+ * One change of look: its share glides from 0 to 1, and the looks follow from what the wall showed to the new one,
+ * so that their shares add up to one all the way. A newer change stops this one where it is and goes on from there.
+ */
+class LookChange {
+  /** False once a newer change has taken over: then this one writes nothing more. */
+  active = true;
+  private now = 0;
+
+  constructor(
+    private readonly looks: Vector3,
+    private readonly from: Vector3,
+    readonly to: number,
+  ) {}
+
+  get share(): number {
+    return this.now;
+  }
+
+  set share(share: number) {
+    this.now = share;
+    if (this.active) {
+      this.looks.lerpVectors(this.from, LOOKS[this.to], share);
+    }
+  }
+}
+
 const VERTEX = /* glsl */ `
   varying vec2 vUv;
 
@@ -57,12 +102,13 @@ const VERTEX = /* glsl */ `
 `;
 
 /**
- * The colours of the wall. Its picture holds the name in red, the stripes in green and the seams in blue. The
- * two other looks of the wall option, white and stripes, follow with its number handler in milestone 7.
+ * The colours of the wall. Its picture holds the name in red, the stripes in green and the seams in blue. Its three
+ * looks are mixed by their shares, so that one glides into the other.
  */
 const FRAGMENT = /* glsl */ `
   uniform sampler2D pattern;
   uniform vec3 color;
+  uniform vec3 looks;
   uniform float open;
   uniform float brightness;
   uniform float nameScale;
@@ -71,17 +117,23 @@ const FRAGMENT = /* glsl */ `
 
   // The middle of the name, where the canvas drew it.
   const vec2 DRAWN_AT = vec2(0.5, ${(1 - NAME_MIDDLE).toFixed(3)});
+  const vec3 WHITE = vec3(${WHITE.r.toFixed(4)});
 
   void main() {
     vec3 shapes = texture2D(pattern, vUv).rgb;
     // The name shrinks around its middle and moves along the wall here, so its picture is drawn only once.
     float name = texture2D(pattern, DRAWN_AT + (vUv - DRAWN_AT - vec2(nameShift, 0.0)) / nameScale).r;
-    // The panels glow in the colour of the paint, and the seams between them less.
-    vec3 glow = color * mix(1.0, 0.45, shapes.b);
-    // White letters on a dark colour, letters of a deep shade of the colour on a light one, such as yellow.
-    float light = dot(color, vec3(0.2126, 0.7152, 0.0722));
-    vec3 ink = mix(vec3(1.0), color * 0.15, smoothstep(0.35, 0.45, light));
-    glow = mix(glow, ink, name);
+    // The panels glow, and the seams between them less.
+    float seams = mix(1.0, 0.45, shapes.b);
+    // A light colour, such as yellow, gets letters of a deep shade of itself.
+    float light = smoothstep(0.35, 0.45, dot(color, vec3(0.2126, 0.7152, 0.0722)));
+    // On the colour of the paint, plain or striped, the letters are white, or of the deep shade.
+    vec3 inkOnColor = mix(vec3(1.0), color * 0.15, light);
+    vec3 plain = mix(color * seams, inkOnColor, name);
+    vec3 striped = mix(color * mix(1.0, ${BAND.toFixed(2)}, shapes.g) * seams, inkOnColor, name);
+    // On white, the letters take the colour of the paint, or its deep shade.
+    vec3 white = mix(WHITE * seams, mix(color, color * 0.15, light), name);
+    vec3 glow = plain * looks.x + white * looks.y + striped * looks.z;
     // A wall that is off is a dark panel, not a hole in the hall. The last pass of the picture turns this light
     // into the colours of the screen, so the shader ends here (appendix B of PLAN.md).
     gl_FragColor = vec4(vec3(0.008) + glow * (open * brightness), 1.0);
@@ -98,6 +150,12 @@ export class LightWall {
   readonly mesh: Mesh<PlaneGeometry, ShaderMaterial>;
   /** The colour of the paint's light wall. The shader reads it, so an effect only changes this colour. */
   readonly color = new Color(1, 1, 1);
+  /** The shares of its three looks that the shader shows. */
+  private readonly looks = LOOKS[PAINT].clone();
+  private change?: LookChange;
+  private lookTo = PAINT;
+  /** The colour of the light that it throws on the hall, made again when it is asked for. */
+  private readonly lightNow = new Color();
   private pattern: WallPattern;
   private readonly brightness: number;
   private readonly size: { widthM: number; heightM: number };
@@ -119,6 +177,7 @@ export class LightWall {
       uniforms: {
         pattern: { value: pattern.texture },
         color: { value: this.color },
+        looks: { value: this.looks },
         open: { value: 0 },
         brightness: { value: spec.brightness },
         nameScale: { value: 1 },
@@ -151,6 +210,48 @@ export class LightWall {
    */
   get radiance(): number {
     return this.brightness * this.open;
+  }
+
+  /** The shares of its three looks that it shows now: the colour of the paint, white, stripes. */
+  get shares(): readonly number[] {
+    return this.looks.toArray();
+  }
+
+  /** The look that it shows, or glides to: 0 the colour of the paint, 1 white, 2 stripes. */
+  get mode(): number {
+    return this.lookTo;
+  }
+
+  /**
+   * The colour of the light that it throws on the hall, as the mean of its look: the paint's colour, white, or the
+   * paint's colour less its dark bands. bake.py baked the light of a white wall, which this colours.
+   */
+  get light(): Color {
+    const { x: plain, y: white, z: striped } = this.looks;
+    const colour = plain + striped * STRIPED_LIGHT;
+    const { r, g, b } = this.color;
+    return this.lightNow.setRGB(
+      r * colour + WHITE.r * white,
+      g * colour + WHITE.g * white,
+      b * colour + WHITE.b * white,
+    );
+  }
+
+  /**
+   * Takes another look: at once, or gliding from the one that it shows. A number that names no look gives the
+   * colour of the paint.
+   */
+  look(mode: number, motion: Motion): void {
+    const to = Number.isInteger(mode) && mode >= 0 && mode < LOOKS.length ? mode : PAINT;
+    if (to === this.lookTo) {
+      return;
+    }
+    this.lookTo = to;
+    if (this.change) {
+      this.change.active = false;
+    }
+    this.change = new LookChange(this.looks, this.looks.clone(), to);
+    motion.number(this.change, 'share', 1);
   }
 
   /** How its name came out: the share of the width that it takes, and the typeface that drew it. */

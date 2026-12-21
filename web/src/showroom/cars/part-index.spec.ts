@@ -30,25 +30,29 @@ describe('PartIndex', () => {
 
     const parts = new PartIndex(car);
 
-    expect(parts.object('Wheel_FL')).toBe(car.getObjectByName('Wheel_FL'));
-    expect(parts.object('Tyre_FL')?.parent?.name).toBe('Wheel_FL');
+    expect(parts.objects('Wheel_FL')).toEqual([car.getObjectByName('Wheel_FL')]);
+    expect(parts.objects('Tyre_FL').map((tyre) => tyre.parent?.name)).toEqual(['Wheel_FL']);
   });
 
   it('finds nothing for a name that the model does not have', () => {
     const parts = new PartIndex(madeUpCar());
 
     expect(parts.materials('Caliper_Paint')).toEqual([]);
-    expect(parts.object('Part_Rear_Wing')).toBeUndefined();
+    expect(parts.objects('Part_Rear_Wing')).toEqual([]);
   });
 
-  it('takes the first object of a name, as the file lists them', () => {
+  it('finds every object of a name, as the file lists them, so that an option hides them all', () => {
     const car = new Group();
     const first = new Object3D();
     const second = new Object3D();
     first.name = second.name = 'Part_Spoiler';
     car.add(first, second);
 
-    expect(new PartIndex(car).object('Part_Spoiler')).toBe(first);
+    const spoilers = new PartIndex(car).objects('Part_Spoiler');
+
+    expect(spoilers).toHaveLength(2);
+    expect(spoilers[0]).toBe(first);
+    expect(spoilers[1]).toBe(second);
   });
 
   it('says whether a target of an option is there: a material or an object', () => {

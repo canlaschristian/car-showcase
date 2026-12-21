@@ -9,7 +9,8 @@ import { SceneStore } from '../data/scene-store';
 import { PREFERS_REDUCED_MOTION } from './reduced-motion';
 import { SceneBridge } from './scene-bridge';
 import { OptionEffect } from '../../showroom/contract';
-import { effectsOf } from '../data/chosen-effects';
+import { BuildStore } from '../data/build-store';
+import { effectsOf } from '../data/choices';
 
 /** The colours that effects give, in a few words. */
 const colours = (effects: readonly OptionEffect[]) =>
@@ -111,6 +112,39 @@ describe('SceneBridge', () => {
         'bmw-m3-1986: Body_Paint #B5121B, Light_Wall #B5121B',
         'mazda-rx7-1992: Body_Paint #B5121B, Light_Wall #B5121B',
       ]);
+    });
+
+    it('shows the choices of the car in the configurator, and each new one at once', async () => {
+      start();
+      bridge.attach(engine);
+      TestBed.tick();
+      await TestBed.inject(ApplicationRef).whenStable();
+      const build = TestBed.inject(BuildStore);
+
+      build.open('bmw-m3-1986', 'paint-lagoon-blue');
+      TestBed.tick();
+      build.choose('paint', 'paint-signal-red');
+      TestBed.tick();
+
+      expect(told('change')).toEqual(['change bmw-m3-1986', 'change bmw-m3-1986']);
+      expect(colours(engine.chosen.get('bmw-m3-1986') ?? [])).toBe(
+        'Body_Paint #B5121B, Light_Wall #B5121B',
+      );
+    });
+
+    it('changes nothing when the visitor leaves the configurator: the car keeps its choices', async () => {
+      start();
+      bridge.attach(engine);
+      TestBed.tick();
+      await TestBed.inject(ApplicationRef).whenStable();
+      const build = TestBed.inject(BuildStore);
+      build.open('bmw-m3-1986', 'paint-lagoon-blue');
+      TestBed.tick();
+
+      build.close();
+      TestBed.tick();
+
+      expect(told('change')).toEqual(['change bmw-m3-1986']);
     });
 
     it('lets the engine try the options that the ?perf panel chose for a car', () => {

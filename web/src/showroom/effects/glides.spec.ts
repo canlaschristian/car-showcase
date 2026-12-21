@@ -79,6 +79,59 @@ describe('Glides', () => {
 
     expect([body.equals(WHITE), callipers.equals(RED)]).toEqual([true, true]);
   });
+
+  describe('numbers', () => {
+    it('takes a number to its new value over 0.6 s, as a colour', () => {
+      const glides = new Glides();
+      const paint = { roughness: 0.35 };
+
+      glides.number(paint, 'roughness', 0.62);
+      glides.advance(300);
+      const halfway = paint.roughness;
+      glides.advance(300);
+
+      expect(halfway).toBeCloseTo((0.35 + 0.62) / 2, 5);
+      expect(paint.roughness).toBe(0.62);
+      expect(glides.moving).toBe(false);
+    });
+
+    it('starts from where the number is when it is asked to go elsewhere on the way', () => {
+      const glides = new Glides();
+      const lamp = { emissiveIntensity: 6 };
+      glides.number(lamp, 'emissiveIntensity', 0);
+      glides.advance(300);
+      const between = lamp.emissiveIntensity;
+
+      glides.number(lamp, 'emissiveIntensity', 6);
+      glides.advance(0);
+
+      expect(lamp.emissiveIntensity).toBe(between);
+      glides.advance(600);
+      expect(lamp.emissiveIntensity).toBe(6);
+    });
+
+    it('moves two numbers of one thing apart from each other', () => {
+      const glides = new Glides();
+      const paint = { roughness: 0.35, metalness: 0 };
+
+      glides.number(paint, 'roughness', 0.4);
+      glides.advance(300);
+      glides.number(paint, 'metalness', 0.7);
+      glides.advance(300);
+
+      expect(paint.roughness).toBe(0.4);
+      expect(paint.metalness).toBeCloseTo(0.35, 5);
+      expect(glides.moving).toBe(true);
+    });
+
+    it('has nothing to do for a number that is there already', () => {
+      const glides = new Glides();
+
+      glides.number({ clearcoat: 1 }, 'clearcoat', 1);
+
+      expect(glides.moving).toBe(false);
+    });
+  });
 });
 
 describe('atOnce', () => {
@@ -88,5 +141,13 @@ describe('atOnce', () => {
     atOnce.color(paint, WHITE);
 
     expect(paint.equals(WHITE)).toBe(true);
+  });
+
+  it('sets a number without a glide too', () => {
+    const paint = { roughness: 0.35 };
+
+    atOnce.number(paint, 'roughness', 0.62);
+
+    expect(paint.roughness).toBe(0.62);
   });
 });

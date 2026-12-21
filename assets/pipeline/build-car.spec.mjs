@@ -10,11 +10,14 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { build } from './build-car.mjs';
 import { countTriangles } from './car-steps.mjs';
 import {
+  boxesByMaterial,
   madeUpBakedHall,
   madeUpCar,
   madeUpHall,
   madeUpLight,
+  madeUpRim,
   madeUpWallsLight,
+  materialNames,
   names,
   node,
 } from './testing/made-up-models.mjs';
@@ -38,6 +41,8 @@ beforeAll(async () => {
   await mkdir(join(folder, 'source', 'hall'), { recursive: true });
   await io.write(join(folder, 'source', 'made-up-car', 'export.glb'), await madeUpCar());
   await io.write(join(folder, 'source', 'hall', 'export.glb'), madeUpHall());
+  await mkdir(join(folder, 'source', 'rims', 'made-up'), { recursive: true });
+  await io.write(join(folder, 'source', 'rims', 'made-up', 'export.glb'), await madeUpRim());
 });
 
 afterAll(() => rm(folder, { recursive: true, force: true }));
@@ -90,6 +95,49 @@ describe('a car', () => {
     const again = await build('made-up-car', 'v1', { ...folders, replace: true });
 
     expect(again.map(({ bytes }) => bytes)).toEqual(made.map(({ bytes }) => bytes));
+  });
+});
+
+describe('a rim', () => {
+  let made;
+  let rim;
+
+  beforeAll(async () => {
+    made = await build('rims/made-up', 'v1', folders);
+    rim = await read('rims', 'made-up', 'v1', 'rim.glb');
+  });
+
+  it('gets one file, rim.glb, which keeps its one object and its material', () => {
+    expect(made.map(({ file }) => file)).toEqual(['rims/made-up/v1/rim.glb']);
+    expect(names(rim)).toEqual(['Rim']);
+    expect(materialNames(rim)).toEqual(['Rim_Metal']);
+  });
+
+  it('keeps at most 11,000 triangles, in one draw call, with its picture', () => {
+    const [file] = made;
+
+    expect(file.triangles).toBeLessThanOrEqual(11_000);
+    expect(file.triangles).toBeGreaterThan(9_000);
+    expect(file.drawCalls).toBe(1);
+    expect(rim.getRoot().listTextures()).toHaveLength(1);
+  });
+
+  it('stays around its own centre, as wide and as large as Blender exported it', () => {
+    const { min, max } = boxesByMaterial(rim).get('Rim_Metal');
+    const size = max.map((value, axis) => value - min[axis]);
+
+    expect(min.map((value, axis) => Math.abs(value + max[axis]) < 0.002)).toEqual([
+      true,
+      true,
+      true,
+    ]);
+    expect(size.map((value) => Math.round(value * 1000))).toEqual([235, 460, 460]);
+  });
+
+  it('is never changed in place either', async () => {
+    await expect(build('rims/made-up', 'v1', folders)).rejects.toThrow(
+      /rims\/made-up\/v1\/rim\.glb is there already/,
+    );
   });
 });
 

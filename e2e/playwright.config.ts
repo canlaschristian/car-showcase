@@ -28,8 +28,9 @@ export default defineConfig({
   // On CI's processor the hall needs 16 to 24 s to arrive, which leaves too little of Playwright's 30 s for
   // a test that does more there, such as fading the light walls down and up again. GitHub's machines differ:
   // the test of the keys took 34 to 58 s on most of them, and ran out of 60 s on one where the hall needed
-  // 32.6 s.
-  timeout: 120_000,
+  // 32.6 s. In milestone 7 the longest test took 58 s on a usual machine, and 96 s on one that took 1.5 to 2.2
+  // times as long for every test that draws. At 2.2 times it would have run out of 120 s.
+  timeout: 180_000,
   reporter: process.env['CI'] ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {
     ...devices['Desktop Chrome'],

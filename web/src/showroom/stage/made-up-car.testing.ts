@@ -35,6 +35,84 @@ export function madeUpCar(): Group {
   return car;
 }
 
+/**
+ * The shape of a rim or a tyre around its hub: a short tube whose axis lies along X, so wide across and reaching from
+ * `inner` to `outer` along X, in metres.
+ */
+export function wheelShape(across: number, inner: number, outer: number): CylinderGeometry {
+  const shape = new CylinderGeometry(across / 2, across / 2, outer - inner, 24);
+  shape.rotateZ(-Math.PI / 2);
+  return shape.translate((inner + outer) / 2, 0, 0);
+}
+
+/** The hubs of the four wheels of a made-up car, in metres. L and R are as seen from the driver's seat. */
+const HUBS = [
+  ['FL', 0.76, 1.14],
+  ['FR', -0.76, 1.14],
+  ['RL', 0.76, -1.14],
+  ['RR', -0.76, -1.14],
+] as const;
+
+/**
+ * A car on four wheels, as the stage "wheels" of prepare_car.py leaves them and the loader hands them over: each
+ * wheel stands at its hub and holds its rim and its tyre in a node that scales them, as the loader's node of a
+ * compressed shape does. The rims are 460 mm across and reach from 102 mm inside to 106 mm outside: those on the
+ * right are turned round. They share one material, which has a picture. Its nose is at +Z, its left at +X.
+ */
+export function madeUpCarOnRims(): Group {
+  const car = new Group();
+  const body = new Mesh(
+    new BoxGeometry(1.8, 1.2, 4.4),
+    new MeshStandardMaterial({ name: 'Body_Paint' }),
+  );
+  body.name = 'Body';
+  body.position.y = 0.6;
+  car.add(body);
+  const metal = new MeshStandardMaterial({ name: 'Rim_Metal', map: new Texture(), metalness: 1 });
+  const rubber = new MeshStandardMaterial({ name: 'Tyre_Rubber' });
+  for (const [side, x, z] of HUBS) {
+    const wheel = new Object3D();
+    wheel.name = `Wheel_${side}`;
+    wheel.position.set(x, 0.31, z);
+    const scaled = new Group();
+    scaled.scale.setScalar(0.5);
+    const right = side.endsWith('R');
+    const rim = new Mesh(
+      wheelShape(0.46, right ? -0.106 : -0.102, right ? 0.102 : 0.106).scale(2, 2, 2),
+      metal,
+    );
+    rim.name = `Rim_${side}`;
+    const tyre = new Mesh(wheelShape(0.63, -0.118, 0.118).scale(2, 2, 2), rubber);
+    tyre.name = `Tyre_${side}`;
+    scaled.add(rim, tyre);
+    wheel.add(scaled);
+    car.add(wheel);
+  }
+  return car;
+}
+
+/**
+ * A rim's file as the loader hands it over (section 3.4 of PLAN.md): the object Rim around the middle of its hub,
+ * with its outer face along +X, its shape in a node that scales it. 434 mm across, from 120 mm inside to 127 mm
+ * outside, so that a rim that is put on the wrong way round shows. Its material Rim_Metal has a picture.
+ */
+export function madeUpRim(): Group {
+  const file = new Group();
+  const rim = new Object3D();
+  rim.name = 'Rim';
+  const scaled = new Group();
+  scaled.scale.setScalar(0.25);
+  scaled.add(
+    new Mesh(
+      wheelShape(0.434, -0.12, 0.127).scale(4, 4, 4),
+      new MeshStandardMaterial({ name: 'Rim_Metal', map: new Texture(), metalness: 1 }),
+    ),
+  );
+  rim.add(scaled);
+  file.add(rim);
+  return file;
+}
+
 /** Everything that a made-up car gives back when it is freed, each once. */
 export const ALL_OF_A_CAR = [
   'material Body_Paint',

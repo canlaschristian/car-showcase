@@ -26,7 +26,13 @@ import { BayCar, CarView, Destination, EngineEvents, OptionEffect, Quality } fro
 import { DrawingSize } from './render/drawing-size';
 import { HandClock } from './render/hand-clock.testing';
 import { Light, Painter, PictureCost } from './render/painter';
-import { ALL_OF_A_CAR, madeUpCar, watchFreed } from './stage/made-up-car.testing';
+import {
+  ALL_OF_A_CAR,
+  madeUpCar,
+  madeUpCarOnRims,
+  madeUpRim,
+  watchFreed,
+} from './stage/made-up-car.testing';
 import {
   madeUpHall,
   withBayLamps,
@@ -35,7 +41,7 @@ import {
   without,
 } from './stage/made-up-hall.testing';
 import { SMALLEST_NAME } from './stage/name-place';
-import { DrawWall, WallPattern } from './stage/wall-pattern';
+import { DrawWall, STRIPE_SHARE, WallPattern } from './stage/wall-pattern';
 import { ShowroomParts, ThreeShowroom } from './three-showroom';
 
 // "+ 0" turns the -0 that rounding can give into 0.
@@ -739,10 +745,12 @@ describe('ThreeShowroom', () => {
         rig: 'hall',
         eye: [0, 1.9, -16],
         lens: 38,
+        covered: { right: 0, bottom: 0 },
         quality: 'high',
         frames: 1,
         memory: { geometries: 4, textures: 2 },
         models: ['hall/v3/hall.glb'],
+        colors: {},
         walls: [],
         problems: [],
       });
@@ -1289,6 +1297,50 @@ describe('ThreeShowroom', () => {
         expect(shown.map(({ picture }) => picture).sort((one, other) => one - other)).toEqual(kept);
       });
 
+      it('casts those of a detailed model that comes while the visitor drags the car only once they let go', async () => {
+        // A frame that works out shadows takes 45 ms: in the middle of a drag the car would jump (M-1 of milestone 6).
+        let comes!: () => void;
+        const late = new Promise<void>((resolve) => (comes = resolve));
+        fetchCar = (url) =>
+          url === HERO ? late.then(() => madeUpCar()) : Promise.resolve(madeUpCar());
+        const press = (type: string, x: number) =>
+          canvas.dispatchEvent(
+            new PointerEvent(type, { pointerId: 1, isPrimary: true, clientX: x, clientY: 360 }),
+          );
+        canvas.setPointerCapture = () => undefined;
+        const loading = engine.load([porsche]);
+        await settle();
+        engine.goTo({
+          at: 'configure',
+          slug: porsche.slug,
+          view: {
+            code: 'side',
+            azimuthDeg: 0,
+            elevationDeg: 4,
+            distanceM: 7,
+            targetHeightM: 1.1,
+            fovDeg: 42,
+          },
+        });
+        untilItRests();
+        const before = painter.pictures.length;
+
+        press('pointerdown', 640);
+        press('pointermove', 700);
+        clock.tick(16);
+        comes();
+        await loading;
+        press('pointermove', 760);
+        clock.tick(16);
+        const held = painter.pictures.length;
+        press('pointerup', 760);
+        clock.tick(16);
+
+        expect(modelsAt('Bay_01')).toEqual(['stand-in/v1/hero.glb']);
+        expect(held).toBe(before);
+        expect(painter.pictures.length).toBeGreaterThan(before);
+      });
+
       it('casts those of a detailed model that comes on the way once the camera stands, and lets it mirror its bay at once', async () => {
         // As on the first visit of a quick visitor: the Porsche's detailed model comes while the camera flies there.
         // The BMW's models came before it, and the picture of the BMW's bay was made last.
@@ -1437,6 +1489,22 @@ describe('ThreeShowroom', () => {
         expect(getting[0].camera).toBe(painter.camera);
       });
 
+      it('gets nothing ready for the graphics card once the page has closed it', async () => {
+        let deliver!: (car: Group) => void;
+        fetchCar = (url) =>
+          url === HERO
+            ? new Promise((resolve) => (deliver = resolve))
+            : Promise.resolve(madeUpCar());
+        const loading = engine.load([porsche]);
+        await settle();
+
+        engine.dispose();
+        deliver(madeUpCar());
+        await loading;
+
+        expect(painter.prepared).toEqual([]);
+      });
+
       it('keeps the light model when the detailed one does not come, and says which file did not', async () => {
         fetchCar = blocked(HERO);
         listen('problem', ({ kind, detail }) => `${kind} ${detail}`);
@@ -1541,6 +1609,123 @@ describe('ThreeShowroom', () => {
         expect(paintOf('stand-in/v1/hero.glb').color.getHexString()).toBe('f2f1ec');
       });
 
+      it('dresses the detailed model in the chosen options before it gets it ready, so that its shaders fit', async () => {
+        const paintWhenReady: string[] = [];
+        painter.prepare = (model) => {
+          const body = model.getObjectByName('Body') as Mesh<BoxGeometry, MeshStandardMaterial>;
+          paintWhenReady.push(body.material.color.getHexString());
+          return Promise.resolve();
+        };
+        engine.applyEffects(porsche.slug, [white]);
+
+        await engine.load([porsche]);
+
+        expect(paintWhenReady).toEqual(['f2f1ec']);
+      });
+
+      describe('its rims', () => {
+        const MESH = 'rims/mesh/v1/rim.glb';
+        const HERO_FILE = 'stand-in/v1/hero.glb';
+        /** The rims of an option on all four wheels: the car's own for "self". */
+        const rims = (assetPath: string): OptionEffect => ({
+          targetKind: 'slot',
+          targetName: 'Wheel_Slots',
+          action: 'model-swap',
+          property: null,
+          color: null,
+          number: null,
+          assetPath,
+        });
+        /** Whether the front left wheel of a model shows the car's own rim, and the rim of the file. */
+        const wears = (model: string) => {
+          const wheel = painter.scene?.getObjectByName(model)?.getObjectByName('Wheel_FL');
+          return {
+            own: wheel?.getObjectByName('Rim_FL')?.visible,
+            other: wheel?.getObjectByName(MESH)?.visible ?? null,
+          };
+        };
+        /** A car on four rims, and the rim's file, which comes when `rim` says so. */
+        const carAndRim = (rim: () => Promise<Group>) => (url: string) =>
+          url === `/models/${MESH}` ? rim() : Promise.resolve(madeUpCarOnRims());
+
+        it('puts the rims of an option on the detailed model, which comes with them on', async () => {
+          let deliver!: (rim: Group) => void;
+          fetchCar = carAndRim(() => new Promise((resolve) => (deliver = resolve)));
+          engine.applyEffects(porsche.slug, [rims(MESH)]);
+
+          const loading = engine.load([porsche]);
+          await settle();
+          clock.tick();
+
+          expect(modelsAt('Bay_01')).toEqual(['stand-in/v1/far.glb']);
+          deliver(madeUpRim());
+          await loading;
+          clock.tick();
+
+          expect(modelsAt('Bay_01')).toEqual([HERO_FILE]);
+          expect(wears(HERO_FILE)).toEqual({ own: false, other: true });
+          expect(window.__showroom?.models).toEqual(['hall/v3/hall.glb', MESH, HERO_FILE]);
+          // The light model has no wheels of its own, and takes no rims.
+          expect(asked.filter((url) => url.includes('/rims/'))).toEqual([`/models/${MESH}`]);
+        });
+
+        it('changes the rims when the visitor chooses others, and shows the car\'s own again for "self"', async () => {
+          fetchCar = carAndRim(() => Promise.resolve(madeUpRim()));
+          await engine.load([porsche]);
+
+          engine.applyEffects(porsche.slug, [rims(MESH)]);
+          await settle();
+          clock.tick();
+
+          expect(wears(HERO_FILE)).toEqual({ own: false, other: true });
+
+          engine.applyEffects(porsche.slug, [rims('self')]);
+          clock.tick();
+
+          expect(wears(HERO_FILE)).toEqual({ own: true, other: false });
+          expect(window.__showroom?.models).toEqual(['hall/v3/hall.glb', HERO_FILE]);
+        });
+
+        it('frees a rim that comes after the page closed, and gets nothing ready for it', async () => {
+          let deliver!: (rim: Group) => void;
+          fetchCar = carAndRim(() => new Promise((resolve) => (deliver = resolve)));
+          await engine.load([porsche]);
+          engine.applyEffects(porsche.slug, [rims(MESH)]);
+          await settle();
+
+          engine.dispose();
+          const rim = madeUpRim();
+          const freed = watchFreed(rim);
+          deliver(rim);
+          await settle();
+
+          expect(freed.sort()).toEqual(['material Rim_Metal', 'picture of Rim_Metal', 'shape ']);
+          expect(painter.prepared.map(({ model }) => model.name)).toEqual([HERO_FILE]);
+        });
+
+        it('fetches a rim that did not come once more when the page tries again', async () => {
+          let blocking = true;
+          fetchCar = carAndRim(() =>
+            blocking ? Promise.reject(new Error('blocked')) : Promise.resolve(madeUpRim()),
+          );
+          listen('problem', ({ kind, detail }) => `${kind} ${detail}`);
+          engine.applyEffects(porsche.slug, [rims(MESH)]);
+
+          await engine.load([porsche]);
+          clock.tick();
+
+          expect(heard).toEqual([`problem model-failed ${MESH}`]);
+          expect(wears(HERO_FILE)).toEqual({ own: true, other: null });
+
+          blocking = false;
+          await engine.load([porsche]);
+          await settle();
+          clock.tick();
+
+          expect(wears(HERO_FILE)).toEqual({ own: false, other: true });
+        });
+      });
+
       it('lets the paint glide to a colour that the visitor chooses, and draws until it is there', async () => {
         await engine.load([{ ...porsche, effects: [red] }]);
         clock.tick();
@@ -1556,6 +1741,22 @@ describe('ThreeShowroom', () => {
         expect(halfway).not.toBe('f2f1ec');
         expect(paint.color.getHexString()).toBe('f2f1ec');
         expect(clock.waiting).toBe(0);
+      });
+
+      it('shows the tests the colours that the options give its materials, also while they glide', async () => {
+        await engine.load([{ ...porsche, effects: [red] }]);
+        clock.tick();
+        expect(window.__showroom?.colors).toEqual({ [porsche.slug]: { Body_Paint: '#b5121b' } });
+
+        engine.applyEffects(porsche.slug, [white]);
+        clock.tick();
+        clock.tick(300);
+        const halfway = window.__showroom?.colors[porsche.slug]?.['Body_Paint'];
+        untilItRests();
+
+        expect(halfway).not.toBe('#b5121b');
+        expect(halfway).not.toBe('#f2f1ec');
+        expect(window.__showroom?.colors).toEqual({ [porsche.slug]: { Body_Paint: '#f2f1ec' } });
       });
 
       it('remembers what was chosen for a car, and shows its detailed model so when it comes', async () => {
@@ -1656,6 +1857,16 @@ describe('ThreeShowroom', () => {
         property: null,
         color,
         number: null,
+        assetPath: null,
+      });
+      /** The look of the option "Light wall": 0 the paint's colour, 1 white, 2 stripes. */
+      const wallLook = (mode: number): OptionEffect => ({
+        targetKind: 'wall',
+        targetName: 'Light_Wall',
+        action: 'number',
+        property: 'mode',
+        color: null,
+        number: mode,
         assetPath: null,
       });
       const red = { ...porsche, effects: [wallColour('#D8232D')] };
@@ -1850,6 +2061,32 @@ describe('ThreeShowroom', () => {
 
         expect(amber).toEqual(halfOf('#F0B400'));
         expect(onTheFloor()).toEqual([0, 0, 0]);
+      });
+
+      it('lights the hall in white for the white wall, and with less of its colour for the striped one', async () => {
+        await engine.load([red]);
+        untilItRests();
+
+        engine.applyEffects(porsche.slug, [wallColour('#D8232D'), wallLook(1)]);
+        untilItRests();
+        const white = onTheFloor();
+        engine.applyEffects(porsche.slug, [wallColour('#D8232D'), wallLook(2)]);
+        untilItRests();
+
+        expect(white).toEqual(halfOf('#F2F2F2'));
+        // A third of the striped wall lies in bands at 30% of its colour.
+        expect(onTheFloor()[0]).toBeCloseTo(halfOf('#D8232D')[0] * (1 - STRIPE_SHARE * 0.7), 3);
+      });
+
+      it('makes the pictures of light again when the wall takes another look', async () => {
+        await engine.load([red]);
+        untilItRests();
+        const before = painter.lights.length;
+
+        engine.applyEffects(porsche.slug, [wallColour('#D8232D'), wallLook(2)]);
+        untilItRests();
+
+        expect(painter.lights.length).toBeGreaterThan(before);
       });
 
       it('stays dark when it comes after the walls were faded down', async () => {
@@ -2934,6 +3171,21 @@ describe('ThreeShowroom', () => {
       expect(aim.y).toBeCloseTo(1 - 444 / 664, 3);
     });
 
+    it('shows the tests the part of the picture that it keeps free of the car: what panels cover, at most 60%', () => {
+      canvasIs(390, 664);
+      engine.goTo(atPorsche(side));
+      engine.setCoveredArea({ right: 0, bottom: 220 });
+      untilItRests();
+
+      expect(window.__showroom?.covered).toEqual({ right: 0, bottom: 220 });
+
+      engine.setCoveredArea({ right: 0, bottom: 500 });
+      untilItRests();
+
+      // 60% of 664 px.
+      expect(window.__showroom?.covered).toEqual({ right: 0, bottom: 398 });
+    });
+
     it('lets the picture glide after the panel, and never jump', () => {
       engine.goTo(atPorsche(side));
       untilItRests();
@@ -3115,6 +3367,27 @@ describe('ThreeShowroom', () => {
 
         expect(painter.view?.from).toEqual(round([3.5 - 7 * cos(4), 1.1 + 7 * sin(4), -18]));
         expect(painter.view?.lens).toBe(42);
+      });
+
+      it('neither fades nor moves when a visitor who asked for less motion asks again for the view as it stands', () => {
+        engine.goTo(configuring(side), 'cut');
+        const shown = frames();
+
+        // Nothing to draw: the picture stays as bright as it is, and the camera where it stands.
+        expect(shown.every(({ exposure }) => exposure === 2)).toBe(true);
+        expect(shown.every(({ from }) => from.join(' ') === shown[0]?.from.join(' '))).toBe(true);
+        expect(window.__showroom!.arrived).toBe(true);
+      });
+
+      it('fades back to the view as it was, for a visitor who asked for less motion and turned it', () => {
+        drag([640, 360], [900, 500]);
+        clock.tick();
+
+        engine.goTo(configuring(side), 'cut');
+        const shown = frames();
+
+        expect(Math.min(...shown.map(({ exposure }) => exposure))).toBeLessThan(0.2);
+        expect(painter.view?.from).toEqual(round([3.5 - 7 * cos(4), 1.1 + 7 * sin(4), -18]));
       });
 
       it('neither turns nor zooms at a car outside the configurator', () => {

@@ -76,7 +76,7 @@ describe('ColorHandler', () => {
 
     handler.apply(
       effect('Light_Wall', '#F0B400', 'wall'),
-      { materials: () => [], wallColor: wall },
+      { materials: () => [], wall: { color: wall, look: () => undefined } },
       atOnce,
     );
 
@@ -89,7 +89,7 @@ describe('ColorHandler', () => {
 
     handler.apply(
       effect('Light_Wall', '#1E78D2', 'wall'),
-      { materials: () => [], wallColor: wall },
+      { materials: () => [], wall: { color: wall, look: () => undefined } },
       glides,
     );
 
@@ -105,7 +105,7 @@ describe('ColorHandler', () => {
 
     handler.apply(
       effect('Accent_Glow', '#FFB066', 'light'),
-      { materials: () => [], accentColor: accent },
+      { materials: () => [], accent: { color: accent, glow: { intensity: 1 } } },
       glides,
     );
 
@@ -131,7 +131,10 @@ describe('ColorHandler', () => {
     paint.color.set('#B5121B');
     const wall = new Color('#D8232D');
     const parts = new PartIndex(car);
-    const targets = { materials: (name: string) => parts.materials(name), wallColor: wall };
+    const targets = {
+      materials: (name: string) => parts.materials(name),
+      wall: { color: wall, look: () => undefined },
+    };
 
     handler.apply(effect('Light_Wall', '#1E78D2', 'wall'), targets, atOnce);
     expect([paint.color.getHexString(), wall.getHexString()]).toEqual(['b5121b', '1e78d2']);
@@ -144,17 +147,5 @@ describe('ColorHandler', () => {
 describe('handlerFor', () => {
   it('hands colours to the colour handler', () => {
     expect(handlerFor('color')).toBeInstanceOf(ColorHandler);
-  });
-
-  it('has no handler yet for the five other actions, which follow in milestone 7', () => {
-    const others = ['texture', 'visibility', 'intensity', 'model-swap', 'number'] as const;
-
-    expect(others.map((action) => handlerFor(action))).toEqual([
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-    ]);
   });
 });

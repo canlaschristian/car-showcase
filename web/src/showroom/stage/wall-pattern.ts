@@ -41,6 +41,8 @@ const SEAM_M = 0.015;
 /** The stripes of the "Stripes" wall: bands across it at an angle, in metres. */
 const STRIPE_M = { width: 0.32, every: 0.95 };
 const STRIPE_SLOPE = Math.tan((35 * Math.PI) / 180);
+/** How much of the wall its stripes cover: about a third. */
+export const STRIPE_SHARE = STRIPE_M.width / STRIPE_M.every;
 
 /**
  * The size of type, in pixels, at which a name fits its wall: as large as TALLEST allows, and smaller where the

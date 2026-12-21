@@ -18,12 +18,21 @@ import { alongTheHall, aroundTheCar, Course, fly, towardsLens } from './camera/f
 import { listenToVisitor } from './camera/hall-input';
 import { HallPath } from './camera/hall-path';
 import { HallWalk } from './camera/hall-walk';
-import { applyLens, cornersOf, freeAspect, freeInPicture, lensToFit, Screen } from './camera/lens';
+import {
+  applyLens,
+  cornersOf,
+  coveredPart,
+  freeAspect,
+  freeInPicture,
+  lensToFit,
+  Screen,
+} from './camera/lens';
 import { blendOrbits, LIMITS, Orbit, orbitOf, orbitShot, turned } from './camera/orbit';
 import { mayFollow, RigState, stateAt } from './camera/rig';
 import { quaternionOf, Shot, UP } from './camera/shot';
 import { usePaint } from './cars/paint';
 import { PartIndex } from './cars/part-index';
+import { OWN_RIMS, RimSupply, WheelSlots } from './cars/wheel-slots';
 import {
   BayCar,
   CarView,
@@ -213,6 +222,10 @@ interface CarModel extends Model {
   /** The light model shows the car from afar, the detailed one close up (section 2.4 of PLAN.md). */
   detailed: boolean;
   parts: PartIndex;
+  /** The wheels of the detailed model, which put on the rims of other cars. The light model has none of its own. */
+  wheels: WheelSlots | null;
+  /** What its options change: its parts, and its wheels. */
+  targets: Targets;
   /** The names that the options of its car looked for in vain. Each is reported once. */
   missing: Set<string>;
 }
@@ -279,6 +292,8 @@ export class ThreeShowroom implements ShowroomEngine {
   private zoom = 0;
   /** The space that the panel takes, as the page says, and as the picture shows it while it follows. */
   private covered = { wanted: { right: 0, bottom: 0 }, shown: { right: 0, bottom: 0 } };
+  /** Whether the visitor holds the canvas: while they drag, the picture follows them, and heavy work waits. */
+  private holding = false;
   /** A cut in progress: how long it has faded, and whether the camera has been moved. Empty without one. */
   private veil: { elapsedMs: number; cut: boolean } | null = null;
   /** How the camera moves: it flies, or it cuts with a short fade for a visitor who asked for less motion. */
@@ -334,6 +349,13 @@ export class ThreeShowroom implements ShowroomEngine {
   private frames = 0;
   private readonly problems: string[] = [];
   private disposed = false;
+  /** Where the wheels of a detailed model get the rims of other cars. Nothing comes once the page has closed. */
+  private readonly rims: RimSupply = {
+    fetch: async (file) => (this.disposed ? null : ((await this.fetchModel(file))?.root ?? null)),
+    prepare: (rim) =>
+      this.disposed ? Promise.resolve() : this.painter.prepare(rim, this.scene, this.camera),
+    changed: () => this.loop.invalidate(),
+  };
 
   constructor(canvas: HTMLCanvasElement, parts: Partial<ShowroomParts> = {}) {
     this.level = parts.quality ?? 'high';
@@ -367,6 +389,13 @@ export class ThreeShowroom implements ShowroomEngine {
       turn: (right, down) => this.turn(right, down),
       zoom: (by) => this.zoomBy(by),
       click: (x, y) => this.pick(x, y),
+      hold: (holding) => {
+        this.holding = holding;
+        // What waited for the visitor to let go comes in the next frame.
+        if (!holding) {
+          this.settleNext();
+        }
+      },
     });
     this.hideState = exposeState(() => this.state());
   }
@@ -408,6 +437,9 @@ export class ThreeShowroom implements ShowroomEngine {
 
     const stage = this.stage;
     if (first || !stage || !this.shot) {
+      this.cutTo(destination);
+    } else if (!this.course && !this.veil && sameShot(this.shot, this.shotOf(destination, stage))) {
+      // Asked for the place where it stands, as it stands: there is nothing to fly, and nothing to fade.
       this.cutTo(destination);
     } else if (how === 'cut' || destination.at === 'entrance' || before?.at === 'entrance') {
       this.fade();
@@ -503,7 +535,7 @@ export class ThreeShowroom implements ShowroomEngine {
     for (const { far, detailed } of this.parked.values()) {
       for (const model of [far, detailed]) {
         model?.root.removeFromParent();
-        if (model) freeModel(model.root);
+        if (model) this.freeCar(model);
       }
     }
     this.parked.clear();
@@ -636,12 +668,22 @@ export class ThreeShowroom implements ShowroomEngine {
     shown();
 
     const wanted = this.fileOf(car.assetFolder);
-    if (bay && this.parked.get(car.anchor)?.detailed?.file !== wanted) {
+    const standing = this.parked.get(car.anchor)?.detailed;
+    if (standing?.file === wanted) {
+      // Asked again, after "Try again": a rim that did not come is fetched once more.
+      standing.wheels?.retry();
+    } else if (bay) {
       const detailed = await this.fetchCar(wanted);
-      if (detailed) {
+      if (detailed && !this.disposed) {
+        // Dressed first, so that the graphics card compiles the shaders of the options that the visitor chose.
+        this.dress(detailed, this.chosen.get(car.slug) ?? car.effects, atOnce);
         // It may come while the camera moves, and its first picture would stop the move. If it cannot be got ready,
         // it is shown all the same, and its first picture waits.
         await this.painter.prepare(detailed.root, this.scene, this.camera).catch(() => undefined);
+        // The rims of another car come with it, so that it does not change once it is shown.
+        await detailed.wheels?.settled();
+      }
+      if (detailed) {
         this.put(detailed, car.anchor, this.disposed ? null : bay);
       }
     }
@@ -700,7 +742,7 @@ export class ThreeShowroom implements ShowroomEngine {
     const wanted = car && (model.detailed ? this.fileOf(car.assetFolder) : farOf(car.assetFolder));
     if (!bay || !car || model.file !== wanted) {
       // The bay is missing, the visitor has left, or the page or the level asks for another model meanwhile.
-      freeModel(model.root);
+      this.freeCar(model);
       return;
     }
     const before = this.parked.get(anchor) ?? { far: null, detailed: null };
@@ -713,7 +755,7 @@ export class ThreeShowroom implements ShowroomEngine {
     for (const other of [before.far, before.detailed]) {
       if (other && other !== now.far && other !== now.detailed) {
         other.root.removeFromParent();
-        freeModel(other.root);
+        this.freeCar(other);
       }
     }
 
@@ -783,7 +825,7 @@ export class ThreeShowroom implements ShowroomEngine {
         continue;
       }
       if (MADE_BY_THE_ENGINE.has(name) || model.parts.has(effect.targetKind, name)) {
-        handlerFor(effect.action)?.apply(effect, model.parts, motion);
+        handlerFor(effect.action).apply(effect, model.targets, motion);
       } else if (model.detailed && !model.missing.has(name)) {
         model.missing.add(name);
         this.report('missing-target', `${name} in ${model.file}`);
@@ -793,20 +835,20 @@ export class ThreeShowroom implements ShowroomEngine {
 
   /** Changes the accent light around a car as the options of the car say. */
   private dressAccent(accent: AccentLight, effects: readonly OptionEffect[], motion: Motion): void {
-    const targets: Targets = { materials: () => [], accentColor: accent.color };
+    const targets: Targets = { materials: () => [], accent };
     for (const effect of effects) {
       if (effect.targetKind === 'light') {
-        handlerFor(effect.action)?.apply(effect, targets, motion);
+        handlerFor(effect.action).apply(effect, targets, motion);
       }
     }
   }
 
   /** Changes the light wall behind a car as the options of the car say. */
   private dressWall(wall: LightWall, effects: readonly OptionEffect[], motion: Motion): void {
-    const targets: Targets = { materials: () => [], wallColor: wall.color };
+    const targets: Targets = { materials: () => [], wall };
     for (const effect of effects) {
       if (effect.targetKind === 'wall') {
-        handlerFor(effect.action)?.apply(effect, targets, motion);
+        handlerFor(effect.action).apply(effect, targets, motion);
       }
     }
   }
@@ -831,8 +873,8 @@ export class ThreeShowroom implements ShowroomEngine {
     this.glides.advance(elapsedMs);
     for (const [bay, { wall }] of this.walls) {
       wall.advance(elapsedMs);
-      // Its light on the floor, the brick and the boards follows its colour and its fade.
-      this.stage?.hall.lightWall(wallPointOf(bay), wall.color, wall.radiance);
+      // Its light on the floor, the brick and the boards follows its colour, its look and its fade.
+      this.stage?.hall.lightWall(wallPointOf(bay), wall.light, wall.radiance);
     }
     this.sinceRelit += elapsedMs;
     const still = !this.glides.moving && !this.wallsMoving();
@@ -881,10 +923,13 @@ export class ThreeShowroom implements ShowroomEngine {
     this.loop.invalidate();
   }
 
-  /** What the light walls show, as far as a picture of light sees it: their names, colours and brightness. */
+  /** What the light walls show, as far as a picture of light sees it: their names, colours, looks and brightness. */
   private wallsNow(): string {
     return [...this.walls.values()]
-      .map(({ wall, text }) => `${text} ${wall.color.getHexString()} ${wall.open.toFixed(2)}`)
+      .map(({ wall, text }) => {
+        const looks = wall.shares.map((share) => share.toFixed(2)).join(',');
+        return `${text} ${wall.color.getHexString()} ${looks} ${wall.open.toFixed(2)}`;
+      })
       .join(' | ');
   }
 
@@ -900,12 +945,28 @@ export class ThreeShowroom implements ShowroomEngine {
       return null;
     }
     usePaint(model.root);
+    const detailed = !model.file.endsWith('/far.glb');
+    const parts = new PartIndex(model.root);
+    // Measured before any rim of another car is put on.
+    const wheels = detailed ? new WheelSlots(model.root, this.rims) : null;
     return {
       ...model,
-      detailed: !model.file.endsWith('/far.glb'),
-      parts: new PartIndex(model.root),
+      detailed,
+      parts,
+      wheels,
+      targets: {
+        materials: (name) => parts.materials(name),
+        objects: (name) => parts.objects(name),
+        wheels,
+      },
       missing: new Set(),
     };
+  }
+
+  /** Gives back what a model of a car holds on the graphics card, with the rims it wears, and those still coming. */
+  private freeCar(model: CarModel): void {
+    model.wheels?.dispose();
+    freeModel(model.root);
   }
 
   /** Fetches a model. One that does not come is reported, and the answer is empty. */
@@ -1166,11 +1227,6 @@ export class ThreeShowroom implements ShowroomEngine {
     const now = this.orbitNow(stage);
     const bay = car && this.bayOf(car.slug, stage);
     const end = this.shotOf(place, stage);
-    if (!this.course && sameShot(this.shot!, end)) {
-      // Asked for the place where it stands, as it stands: there is nothing to fly.
-      this.cutTo(place);
-      return;
-    }
     // Both ways start at the picture shown now, whose lens may have widened on the way for a panel that came later.
     let course: Course;
     if (car && bay && now?.slug === car.slug) {
@@ -1367,6 +1423,12 @@ export class ThreeShowroom implements ShowroomEngine {
       }
     }
     return Math.round((seen / ((ACROSS + 1) * (UP_THE_LETTERS + 1))) * 1000) / 1000;
+  }
+
+  /** The part of the canvas that the picture keeps free of the car now, in whole pixels. */
+  private coveredAsShown(): { right: number; bottom: number } {
+    const { right, bottom } = coveredPart(this.screen(this.covered.shown));
+    return { right: Math.round(right), bottom: Math.round(bottom) };
   }
 
   /** The canvas, and the space that the panel takes on it. Before its size is known, a canvas of 16:9. */
@@ -1617,12 +1679,12 @@ export class ThreeShowroom implements ShowroomEngine {
   }
 
   /**
-   * Does what waits until the camera stands: in the frame after the one where it came to rest, so that no picture
-   * of a move waits for it. A model that comes while the camera moves is shown at once, because then nobody
+   * Does what waits until the camera stands and the visitor lets go of the canvas: in the frame after the one where
+   * it came to rest, so that no picture of a move or a drag waits for it. A model that comes while the camera moves is shown at once, because then nobody
    * notices (section 2.4 of PLAN.md), and the shadows of the model that it replaces stand in for its own until then.
    */
   private settle(): void {
-    if (this.endFlying || this.endMoving || this.disposed || !this.stage) {
+    if (this.endFlying || this.endMoving || this.holding || this.disposed || !this.stage) {
       return;
     }
     const { hall } = this.stage;
@@ -1663,9 +1725,35 @@ export class ThreeShowroom implements ShowroomEngine {
   private models(): string[] {
     const cars = [...this.parked.values()].flatMap(({ far, detailed }) => {
       const shown = detailed ?? far;
-      return shown ? [shown.file] : [];
+      const rims = shown?.wheels?.shown ?? OWN_RIMS;
+      return shown ? [shown.file, ...(rims === OWN_RIMS ? [] : [rims])] : [];
     });
     return [...(this.stage ? [HALL_FILE] : []), ...cars].sort();
+  }
+
+  /** The colours that the options of each car give the materials of the model that its bay shows. */
+  private colors(): Record<string, Record<string, string>> {
+    const colors: Record<string, Record<string, string>> = {};
+    for (const car of this.cars) {
+      const { far, detailed } = this.parked.get(car.anchor) ?? { far: null, detailed: null };
+      const shown = detailed ?? far;
+      if (!shown) {
+        continue;
+      }
+      const named: Record<string, string> = {};
+      for (const { targetKind, targetName, action } of this.chosen.get(car.slug) ?? car.effects) {
+        if (targetKind !== 'material' || action !== 'color') {
+          continue;
+        }
+        const [material] = shown.targets.materials(targetName);
+        const color = (material as { color?: unknown } | undefined)?.color;
+        if (color instanceof Color) {
+          named[targetName] = `#${color.getHexString()}`;
+        }
+      }
+      colors[car.slug] = named;
+    }
+    return colors;
   }
 
   private state(): ShowroomState {
@@ -1678,10 +1766,12 @@ export class ThreeShowroom implements ShowroomEngine {
         ? this.shot.at.toArray().map((value) => Math.round(value * 1000) / 1000)
         : null,
       lens: Math.round((this.shot?.lensDeg ?? this.hallLens()) * 10) / 10,
+      covered: this.coveredAsShown(),
       quality: this.level,
       frames: this.frames,
       memory: this.painter.memory(),
       models: this.models(),
+      colors: this.colors(),
       // By their bay: the walls go up in the order in which their names are drawn.
       walls: [...this.walls.entries()]
         .sort(([one], [other]) => one.localeCompare(other))

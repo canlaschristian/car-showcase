@@ -30,6 +30,12 @@ export const LEVELS = {
   far: { triangles: 30_000, error: 0.006, texture: 128, outsideOnly: true },
 };
 
+/**
+ * The one file of a rim that other cars can wear: as detailed as "lite", and within the rim's budget of 12,000. Its
+ * one object is called Rim, where a car's is called Body.
+ */
+export const RIM = { triangles: 11_000, error: 0.002, texture: 512, holder: 'Rim' };
+
 /** Additions to the file format that the app never uses. */
 const UNUSED = [
   'KHR_materials_variants',
@@ -86,9 +92,9 @@ const strip =
 
 /** Puts each mesh directly under its part, or under one "Body" object. Only then is joining safe. */
 const groupByPart =
-  ({ outsideOnly }) =>
+  ({ outsideOnly, holder = 'Body' }) =>
   (doc) => {
-    const body = doc.createNode('Body');
+    const body = doc.createNode(holder);
     doc.getRoot().listScenes()[0].addChild(body);
     const meshNodes = nodes(doc).filter((n) => n.getMesh());
     const partOf = new Map(meshNodes.map((n) => [n, outsideOnly ? null : ownPart(n)]));

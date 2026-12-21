@@ -85,7 +85,7 @@ export function freeInPicture(screen: Screen): { right: number; bottom: number }
 }
 
 /** The covered part, never more than MOST_COVERED of the canvas. */
-function coveredPart({ width, height, covered }: Screen): { right: number; bottom: number } {
+export function coveredPart({ width, height, covered }: Screen): { right: number; bottom: number } {
   return {
     right: MathUtils.clamp(covered.right, 0, width * MOST_COVERED),
     bottom: MathUtils.clamp(covered.bottom, 0, height * MOST_COVERED),

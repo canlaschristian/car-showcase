@@ -1,27 +1,82 @@
-import { Component, computed, DestroyRef, effect, inject, input } from '@angular/core';
+import {
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  ElementRef,
+  inject,
+  input,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { Title } from '@angular/platform-browser';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { of, switchMap } from 'rxjs';
 import { Covers } from '../../core/covers';
 import { CAR_STEPS, keyForThePage } from '../../core/keys';
 import { NotFound } from '../../core/not-found';
+import { CarDto } from '../../data/api/models';
+import { UnknownCode } from '../../data/build-link';
+import { BuildStore } from '../../data/build-store';
+import { LatestCar } from '../../data/catalogue-repository';
 import { CatalogueStore } from '../../data/catalogue-store';
+import { PAGE_COMMIT } from '../../data/page-commit';
 import { SceneStore } from '../../data/scene-store';
 import { viewOf } from '../../data/views';
+import { FigurePipe } from '../../ui/figure-pipe';
+import { PricePipe } from '../../ui/price-pipe';
+import { SegmentedControl } from '../../ui/segmented-control';
+import { SwatchGroup } from '../../ui/swatch-group';
+import { Toggle } from '../../ui/toggle';
+
+const untilThen = 'Until then you see the prices of the last update.';
+const instead = 'You see the prices of the last update.';
+
+/** What the configurator says about its prices while it asks the API for the car. */
+const NEWS: Record<LatestCar['state'], string> = {
+  asking: 'Asking for the prices of today.',
+  waking: `API and database are waking up, which can take a minute. ${untilThen}`,
+  'database-waking': `The API is awake, its database is still waking up. ${untilThen}`,
+  unreachable: `The API cannot be reached. Trying again. ${untilThen}`,
+  here: 'These are the prices of today.',
+  'used-up': `The free database has used up this month’s time. ${instead}`,
+  'gave-up': `The API did not answer. ${instead}`,
+  gone: '',
+};
+
+/** "a", "a and b", "a, b and c". */
+const listed = (words: readonly string[]) =>
+  words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`;
 
 /**
- * The configurator of a car. Until milestone 7 brings the options and the price, it shows only the views of the
- * car, the neighbouring cars in the same view and the way back to the car (section 1.1 of PLAN.md). The view is
- * in the address, and changing it adds no step to the history (section 2.3).
+ * The configurator of a car (section 1.1 of PLAN.md): a panel with a control for every group of options, the
+ * specifications and a summary of the price, and a bar with the views and the neighbouring cars. The address holds
+ * the view and every choice, as "?v=side&o=paint-lagoon-blue.finish-gloss…", and changing them adds no step to the
+ * history (section 2.3). The car comes from the file at once, and the configurator asks the API for its prices of
+ * today.
  */
 @Component({
   selector: 'app-configurator',
-  imports: [RouterLink, NotFound, Covers],
+  imports: [
+    RouterLink,
+    NotFound,
+    Covers,
+    SwatchGroup,
+    SegmentedControl,
+    Toggle,
+    PricePipe,
+    FigurePipe,
+  ],
   templateUrl: './configurator.html',
   styleUrl: './configurator.css',
   host: { '(window:keydown)': 'key($event)' },
 })
 export class Configurator {
+  private readonly build = inject(BuildStore);
   private readonly catalogue = inject(CatalogueStore);
+  private readonly pageCommit = inject(PAGE_COMMIT);
   private readonly scene = inject(SceneStore);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -30,8 +85,33 @@ export class Configurator {
   readonly slug = input.required<string>();
   /** The view from the address, as "?v=side". */
   readonly v = input<string>();
+  /** The choices from the address, as "?o=paint-lagoon-blue.finish-gloss…". */
+  readonly o = input<string>();
 
-  protected readonly car = computed(() => this.catalogue.find(this.slug()));
+  private readonly known = computed(() => this.catalogue.find(this.slug()));
+  /** Only a car that exists is worth waking the API for. */
+  private readonly question = computed(() => (this.known() ? this.slug() : null));
+  private readonly latest = toSignal<LatestCar, LatestCar>(
+    toObservable(this.question).pipe(
+      switchMap((slug) =>
+        slug === null ? of<LatestCar>({ state: 'asking' }) : this.catalogue.refresh(slug),
+      ),
+    ),
+    { initialValue: { state: 'asking' } },
+  );
+
+  protected readonly car = computed(() =>
+    this.latest().state === 'gone' ? undefined : this.known(),
+  );
+  protected readonly news = computed(() => NEWS[this.latest().state]);
+  /** A deploy or a roll back can change only one of the two. Then both have to be visible. */
+  protected readonly otherCommit = computed(() => {
+    const latest = this.latest();
+    return latest.state === 'here' && latest.apiCommit !== this.pageCommit
+      ? latest.apiCommit
+      : null;
+  });
+
   protected readonly neighbours = computed(() => this.catalogue.neighbours(this.slug()));
   /** In the order of the database, which is the order of the keys 1 to 5. */
   protected readonly views = computed(() => this.car()?.views ?? []);
@@ -40,6 +120,59 @@ export class Configurator {
     () => this.views().find(({ code }) => code === this.v()) ?? this.views()[0],
   );
   protected readonly ready = computed(() => this.catalogue.state() === 'ready');
+
+  /** The configurators of the neighbouring cars, in the same view and with the choices of this visit. */
+  protected readonly ways = computed(() => {
+    const v = this.view()?.code;
+    const way = (car?: CarDto) =>
+      car && { slug: car.card.slug, address: { v, o: this.build.linkFor(car.card.slug) } };
+    const { previous, next } = this.neighbours();
+    return { previous: way(previous), next: way(next) };
+  });
+
+  /** The code of the option that the car shows, by the code of its group. */
+  protected readonly chosen = computed(
+    () => new Map(this.build.choices().map(({ group, option }) => [group.code, option.code])),
+  );
+  /** One line for each group of options, with the option that the car shows and its price. */
+  protected readonly summary = this.build.choices;
+  protected readonly total = this.build.price;
+  /** Whether every group shows its standard option. */
+  protected readonly standard = computed(() =>
+    this.build.choices().every(({ option }) => option.isDefault),
+  );
+  /** Figures can come from several pages, but mostly they share one. */
+  protected readonly sources = computed(() => {
+    const addresses = new Set(this.car()?.specs.map(({ sourceUrl }) => sourceUrl));
+    return [...addresses].map((url) => ({
+      url,
+      name: new URL(url).hostname.replace(/^www\./, ''),
+    }));
+  });
+  private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
+
+  /** The codes of the last address from outside that the car does not offer. */
+  private readonly unknown = signal<readonly UnknownCode[]>([]);
+  /** The address that this page wrote last. Reading it back is no news. */
+  private written?: { slug: string; o: string };
+
+  /** Says which codes of a shared address the car does not offer, and what it shows instead. */
+  protected readonly notice = computed(() => {
+    const unknown = this.unknown();
+    const card = this.car()?.card;
+    if (unknown.length === 0 || !card) {
+      return '';
+    }
+    const instead = this.build
+      .choices()
+      .filter(
+        // By code: the API's answer brings new objects for the same groups.
+        ({ group, option }) =>
+          option.isDefault && unknown.some((code) => code.group?.code === group.code),
+      )
+      .map(({ group, option }) => ` ${group.label} shows ${option.label}, its standard option.`);
+    return `This link asks for ${listed(unknown.map(({ code }) => code))}, which the ${card.model} does not have.${instead.join('')}`;
+  });
 
   constructor() {
     const title = inject(Title);
@@ -53,7 +186,19 @@ export class Configurator {
         car ? `Configure the ${car.card.make} ${car.card.model} · Longhall` : 'Longhall',
       );
     });
-    inject(DestroyRef).onDestroy(() => this.scene.destination.set(null));
+    // The address decides what the car shows. What this page writes into it comes back here as well.
+    effect(() => {
+      const car = this.car();
+      const slug = this.slug();
+      const o = this.o();
+      const v = this.v();
+      const view = this.view()?.code;
+      untracked(() => this.read(car, slug, o, v, view));
+    });
+    inject(DestroyRef).onDestroy(() => {
+      this.scene.destination.set(null);
+      this.build.close();
+    });
   }
 
   /**
@@ -65,36 +210,87 @@ export class Configurator {
       this.scene.viewPresses.update((presses) => presses + 1);
       return;
     }
-    void this.router.navigate([], {
-      relativeTo: this.route,
-      queryParams: { v: code },
-      queryParamsHandling: 'merge',
-      replaceUrl: true,
-    });
+    this.write(code, this.build.link());
   }
 
-  /** The keys 1 to 5 show the views, the arrows open the neighbouring car, and Escape goes back to the car. */
+  /** Chooses an option: the car changes at once, and the address follows. */
+  protected pick(group: string, option: string): void {
+    this.build.choose(group, option);
+    this.write(this.view()?.code, this.build.link());
+  }
+
+  /** Goes back to the standard option of every group, unless every group has it already. */
+  protected reset(): void {
+    if (this.standard()) {
+      return;
+    }
+    this.build.reset();
+    this.write(this.view()?.code, this.build.link());
+  }
+
+  /**
+   * The keys 1 to 5 show the views, the arrows open the neighbouring car, and Escape goes back to the car. In the
+   * panel the arrows stay with the browser: they move between the options of a group, or scroll the panel.
+   */
   protected key(event: KeyboardEvent): void {
     if (!keyForThePage(event)) {
       return;
     }
     const chosen = /^[1-9]$/.test(event.key) ? this.views()[Number(event.key) - 1] : undefined;
-    const step = CAR_STEPS[event.key];
+    const inPanel =
+      event.target instanceof Node && !!this.panel()?.nativeElement.contains(event.target);
+    const step = inPanel ? undefined : CAR_STEPS[event.key];
     if (chosen) {
       event.preventDefault();
       this.choose(chosen.code);
     } else if (step) {
-      const { previous, next } = this.neighbours();
+      const { previous, next } = this.ways();
       const to = step === 1 ? next : previous;
       event.preventDefault();
       if (to) {
-        void this.router.navigate(['/cars', to.card.slug, 'configure'], {
-          queryParams: { v: this.view()?.code },
-        });
+        void this.router.navigate(['/cars', to.slug, 'configure'], { queryParams: to.address });
       }
     } else if (event.key === 'Escape') {
       event.preventDefault();
       void this.router.navigate(['/cars', this.slug()]);
     }
+  }
+
+  /**
+   * Opens the car of the address with its choices, and writes the view and every choice back when the address
+   * lacks one, names a view that the car does not have, or an option that it does not offer.
+   */
+  private read(
+    car: CarDto | undefined,
+    slug: string,
+    o: string | undefined,
+    v: string | undefined,
+    view: string | undefined,
+  ): void {
+    if (!car) {
+      this.build.close();
+      return;
+    }
+    const unknown = this.build.open(slug, o);
+    if (this.written?.slug !== slug || this.written.o !== o) {
+      this.unknown.set(unknown);
+    }
+    const link = this.build.link();
+    if (o !== link || v !== view) {
+      this.write(view, link);
+    }
+  }
+
+  /** Changes view and choices in the address, without a new step in the history. Other parameters stay. */
+  private write(v: string | undefined, o: string): void {
+    this.written = { slug: this.slug(), o };
+    const others = Object.entries(this.route.snapshot.queryParams).filter(
+      ([name]) => name !== 'v' && name !== 'o',
+    );
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { ...Object.fromEntries(others), v, o },
+      replaceUrl: true,
+    });
   }
 }

@@ -2,6 +2,7 @@
 //
 //   node assets/pipeline/build-car.mjs stand-in v1    three files of a car: hero.glb, lite.glb, far.glb
 //   node assets/pipeline/build-car.mjs hall v1        the hall: hall.glb, and its pictures of light if it has them
+//   node assets/pipeline/build-car.mjs rims/mesh v1   a rim that other cars can wear: rim.glb
 //
 // It reads assets/source/<name>/export.glb and writes into web/public/models/<name>/<version>/. A hall whose
 // light Blender has baked (bake.py) names its pictures of light in its scene: that of its lamps, and from
@@ -14,7 +15,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import sharp from 'sharp';
-import { buildLevel, countTriangles, LEVELS } from './car-steps.mjs';
+import { buildLevel, countTriangles, LEVELS, RIM } from './car-steps.mjs';
 
 const repository = new URL('../../', import.meta.url);
 
@@ -52,7 +53,9 @@ export async function build(name, version, where = {}) {
       `${source} is missing. Blender's export.py writes it, and rename-stand-in.mjs the one of the stand-in car.`,
     );
   }
-  const files = name === 'hall' ? ['hall'] : Object.keys(LEVELS);
+  // A rim's folder lies in rims/, and export_rim.py writes its export there.
+  const rim = name.startsWith('rims/');
+  const files = name === 'hall' ? ['hall'] : rim ? ['rim'] : Object.keys(LEVELS);
   const target = (file) => new URL(`${name}/${version}/${file}.glb`, models);
   const pictures = name === 'hall' ? await picturesOf(source, new URL(`${name}/`, sources)) : [];
   const written = [
@@ -94,7 +97,7 @@ export async function build(name, version, where = {}) {
         }),
       );
     } else {
-      await buildLevel(doc, LEVELS[file], sharp);
+      await buildLevel(doc, rim ? RIM : LEVELS[file], sharp);
     }
     await io.write(fileURLToPath(target(file)), doc);
     made.push({

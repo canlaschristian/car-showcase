@@ -1,0 +1,47 @@
+import { MeshStandardMaterial } from 'three';
+import { OptionEffect } from '../contract';
+import { Motion } from './glides';
+import { EffectHandler, Targets } from './handlers';
+
+/**
+ * The colour in which the lamps of a car glow (section 2.6 of PLAN.md): white in front, red behind. A lamp glows in
+ * this colour alone: the picture of its lens, which the car's file also gives it to glow through, can be dark, as
+ * the Porsche's is. Off, the lens shows as the file drew it.
+ */
+const LAMPS: Readonly<Record<string, string>> = {
+  Headlight_Glow: '#FFFFFF',
+  Taillight_Glow: '#FF0000',
+};
+
+/**
+ * Sets how brightly something glows: a lamp of the car, in its colour, or the accent light around it. 0 is dark.
+ * Above 2 a lamp glows on the level High, through the bloom. A visitor sees it fade over 0.6 s.
+ */
+export class IntensityHandler implements EffectHandler {
+  apply({ targetKind, targetName, number }: OptionEffect, targets: Targets, motion: Motion): void {
+    if (targetKind !== 'light' || number === null) {
+      return;
+    }
+    if (targetName === 'Accent_Glow') {
+      if (targets.accent) {
+        motion.number(targets.accent.glow, 'intensity', number);
+      }
+      return;
+    }
+    for (const material of targets.materials(targetName)) {
+      if (material instanceof MeshStandardMaterial) {
+        const colour = LAMPS[targetName];
+        if (colour) {
+          material.emissive.set(colour);
+          if (material.emissiveMap) {
+            material.emissiveMap = null;
+            // A lamp that was drawn before gets the shader without the picture. The engine dresses a model before
+            // it gets the model ready, so this costs nothing there.
+            material.needsUpdate = true;
+          }
+        }
+        motion.number(material, 'emissiveIntensity', number);
+      }
+    }
+  }
+}

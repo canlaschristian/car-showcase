@@ -1,6 +1,7 @@
+import priceCases from '../../../../shared/price-cases.json';
 import { CarDto, OptionEffectDto, OptionGroupDto } from './api/models';
 import { catalogue } from './catalogue.testing';
-import { effectsOf } from './chosen-effects';
+import { choicesOf, effectsOf, priceOf } from './choices';
 
 /** A row of OptionEffects that gives the callipers a colour. */
 const callipers = (color: string): OptionEffectDto => ({
@@ -72,5 +73,48 @@ describe('effectsOf', () => {
     };
 
     expect(colours(effectsOf({ ...first, optionGroups: [noDefault] }))).toEqual([]);
+  });
+});
+
+describe('choicesOf', () => {
+  it('gives one option for each group: the chosen one, or the default', () => {
+    const choices = choicesOf(porsche, { caliper: 'caliper-red' });
+
+    expect(choices.map(({ group, option }) => `${group.code} ${option.code}`)).toEqual([
+      'paint paint-signal-red',
+      'caliper caliper-red',
+    ]);
+  });
+});
+
+/** A price example of shared/price-cases.json, as a car of the catalogue. */
+type PriceCar = (typeof priceCases.cars)['porsche'];
+
+function exampleCar(name: string): CarDto {
+  const { basePrice, options } = (priceCases.cars as Record<string, PriceCar>)[name];
+  const groups = [...new Set(options.map(({ groupCode }) => groupCode))];
+  return {
+    ...first,
+    card: { ...first.card, basePrice },
+    optionGroups: groups.map((code) => ({
+      code,
+      label: code,
+      control: 'segmented',
+      options: options
+        .filter(({ groupCode }) => groupCode === code)
+        .map((option) => ({ ...option, label: option.code, swatchHex: null, effects: [] })),
+    })),
+  };
+}
+
+describe('priceOf', () => {
+  it.each(priceCases.cases)('gives the total of the API: $name', ({ car, chosen, total }) => {
+    const example = exampleCar(car);
+    const groupOf = (code: string) =>
+      example.optionGroups.find(({ options }) => options.some((option) => option.code === code))!;
+
+    const byGroup = Object.fromEntries(chosen.map((code) => [groupOf(code).code, code]));
+
+    expect(priceOf(example, byGroup)).toBe(total);
   });
 });
