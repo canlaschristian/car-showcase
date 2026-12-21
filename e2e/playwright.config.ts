@@ -25,9 +25,11 @@ const secret = 'only-for-these-tests';
  */
 export default defineConfig({
   forbidOnly: !!process.env['CI'],
-  // On CI's processor the hall needs 15 to 25 s to arrive, which leaves too little of Playwright's 30 s for
-  // a test that does more there, such as fading the light walls down and up again.
-  timeout: 60_000,
+  // On CI's processor the hall needs 18 to 24 s to arrive, which leaves too little of Playwright's 30 s for
+  // a test that does more there, such as fading the light walls down and up again. GitHub's machines differ:
+  // the test of the keys took 46 to 58 s on most of them, and ran out of 60 s on one where the hall needed
+  // 32.6 s.
+  timeout: 120_000,
   reporter: process.env['CI'] ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {
     ...devices['Desktop Chrome'],
