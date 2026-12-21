@@ -14,8 +14,7 @@
  * first time that a browser draws something new it compiles a shader for it, which can hold a frame for 70 ms. The
  * window fills the screen that it opens on, and the script
  * finds that screen's speed from the frames of a picture that stands still. Leave the mouse and the keys alone for
- * the minute that it runs. Until the BMW is published the page gets it in the second bay in place of the catalogue
- * file, with the model of the Porsche, as `withSecondCar` in e2e/showroom.ts does.
+ * the minute that it runs.
  */
 import { chromium } from "@playwright/test";
 
@@ -60,31 +59,6 @@ async function holdDetailedModels(page) {
     await route.fulfill({ response });
   });
   return letThemCome;
-}
-
-/** The BMW in the second bay, with the figures of its seed file and the model of the Porsche. */
-async function withSecondCar(page) {
-  await page.route("**/catalogue/catalogue.json", async (route) => {
-    const response = await route.fetch();
-    const catalogue = await response.json();
-    if (!catalogue.showroom.bays.some((bay) => bay.sequence === 2)) {
-      const [porsche] = catalogue.cars;
-      const figures = { power: 200, "zero-to-100": 6.7, "top-speed": 235, weight: 1165 };
-      const card = {
-        ...porsche.card,
-        slug: "bmw-m3-1986",
-        make: "BMW",
-        model: "M3",
-        variant: "E30",
-        year: 1986,
-        wallText: "M3",
-        headline: porsche.card.headline.map((figure) => ({ ...figure, number: figures[figure.key] })),
-      };
-      catalogue.cars.push({ ...porsche, card });
-      catalogue.showroom.bays.push({ anchor: "Bay_02", sequence: 2, car: card });
-    }
-    await route.fulfill({ response, json: catalogue });
-  });
 }
 
 /** Notes every frame of the screen: its time, the engine's count of drawn pictures, the eye and the arrival. */
@@ -195,7 +169,6 @@ for (const level of levels) {
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await withSecondCar(page);
   const letModelsCome = late ? await holdDetailedModels(page) : null;
   // The whole screen, as F11 gives it.
   const cdp = await context.newCDPSession(page);

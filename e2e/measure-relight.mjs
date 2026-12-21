@@ -11,30 +11,21 @@
  *
  * Without a site it measures http://localhost:4200, without a level both levels, and without runs one run of each.
  * Measure a production build: Angular's development mode adds work to every frame. Each level gets a fresh browser.
- * Leave the mouse and the keys alone while it runs. Until the BMW is published the page gets it in the second bay
- * in place of the catalogue file, with the model of the Porsche, as `withSecondCar` in e2e/showroom.ts does, but in
- * Lagoon blue, so that its wall is blue and the Porsche's red.
+ * Leave the mouse and the keys alone while it runs. The page gets the BMW in Lagoon blue in place of its first paint,
+ * so that its wall is blue and the Porsche's red.
  */
 import { chromium } from "@playwright/test";
 
 const [site = "http://localhost:4200", level, runs = "1"] = process.argv.slice(2);
 const levels = level ? [level] : ["high", "low"];
 
-async function withSecondCar(page) {
+/** The BMW in Lagoon blue: the catalogue file that the page gets makes that its first paint. */
+async function withBlueBmw(page) {
   await page.route("**/catalogue/catalogue.json", async (route) => {
     const response = await route.fetch();
     const catalogue = await response.json();
-    const [porsche] = catalogue.cars;
-    const card = {
-      ...porsche.card,
-      slug: "bmw-m3-1986",
-      make: "BMW",
-      model: "M3",
-      variant: "E30",
-      year: 1986,
-      wallText: "M3",
-    };
-    const optionGroups = porsche.optionGroups.map((group) =>
+    const bmw = catalogue.cars.find((car) => car.card.slug === "bmw-m3-1986");
+    bmw.optionGroups = bmw.optionGroups.map((group) =>
       group.code !== "paint"
         ? group
         : {
@@ -45,8 +36,6 @@ async function withSecondCar(page) {
             })),
           },
     );
-    catalogue.cars.push({ ...porsche, card, optionGroups });
-    catalogue.showroom.bays.push({ anchor: "Bay_02", sequence: 2, car: card });
     await route.fulfill({ response, json: catalogue });
   });
 }
@@ -80,7 +69,7 @@ async function measure(browser, level, run) {
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await withSecondCar(page);
+  await withBlueBmw(page);
   await context.addInitScript(countFaces);
   // The whole screen, as F11 gives it, as e2e/measure-moves.mjs measures.
   const cdp = await context.newCDPSession(page);

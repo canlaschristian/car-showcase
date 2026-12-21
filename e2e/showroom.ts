@@ -46,10 +46,11 @@ export async function arrival(page: Page): Promise<ShowroomState> {
 }
 
 /**
- * A wall fades up once its name is drawn, which waits for the typeface. So the hall comes to rest only when its
- * walls glow fully, and the detailed car of the level is there.
+ * A wall fades up once its name is drawn, which waits for the typeface. So the hall comes to rest only when the
+ * wall of every car glows fully, and the detailed model of each car is there for the level.
  */
 export async function hallAtRest(page: Page, models: string[]): Promise<ShowroomState> {
+  const cars = models.filter((file) => !file.startsWith('hall/')).length;
   await expect
     .poll(
       async () => {
@@ -58,7 +59,7 @@ export async function hallAtRest(page: Page, models: string[]): Promise<Showroom
       },
       { timeout: 30_000 },
     )
-    .toEqual([models, [1]]);
+    .toEqual([models, Array<number>(cars).fill(1)]);
   return (await showroom(page)) as ShowroomState;
 }
 
@@ -86,40 +87,6 @@ export async function recordFrames(page: Page): Promise<() => Promise<Frame[]>> 
     requestAnimationFrame(record);
   });
   return () => page.evaluate(() => (window as { __frames?: Frame[] }).__frames ?? []);
-}
-
-/**
- * A second car for the tests until the BMW has a model of its own: the BMW in the second bay, with its own name,
- * figures and light wall, and the model of the Porsche. The page gets it in place of the catalogue file.
- */
-export async function withSecondCar(page: Page): Promise<void> {
-  await page.route('**/catalogue/catalogue.json', async (route) => {
-    const response = await route.fetch();
-    const catalogue = await response.json();
-    const [porsche] = catalogue.cars;
-    const figures: Record<string, number> = {
-      power: 200,
-      'zero-to-100': 6.7,
-      'top-speed': 235,
-      weight: 1165,
-    };
-    const card = {
-      ...porsche.card,
-      slug: 'bmw-m3-1986',
-      make: 'BMW',
-      model: 'M3',
-      variant: 'E30',
-      year: 1986,
-      wallText: 'M3',
-      headline: porsche.card.headline.map((figure: { key: string }) => ({
-        ...figure,
-        number: figures[figure.key],
-      })),
-    };
-    catalogue.cars.push({ ...porsche, card });
-    catalogue.showroom.bays.push({ anchor: 'Bay_02', sequence: 2, car: card });
-    await route.fulfill({ response, json: catalogue });
-  });
 }
 
 /** Waits until the engine draws no more frames: everything has loaded and stands still. */

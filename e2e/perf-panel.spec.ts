@@ -6,8 +6,8 @@ test.use({ viewport: { width: 640, height: 360 } });
 
 /** The model files in the picture on each level. */
 const models = {
-  high: ['hall/v3/hall.glb', 'porsche-911-turbo-1975/v1/hero.glb'],
-  low: ['hall/v3/hall.glb', 'porsche-911-turbo-1975/v1/lite.glb'],
+  high: ['bmw-m3-1986/v1/hero.glb', 'hall/v3/hall.glb', 'porsche-911-turbo-1975/v1/hero.glb'],
+  low: ['bmw-m3-1986/v1/lite.glb', 'hall/v3/hall.glb', 'porsche-911-turbo-1975/v1/lite.glb'],
 };
 
 /** With ?perf the engine draws frame after frame. A few more, and everything new is on the graphics card. */
@@ -85,7 +85,7 @@ test.describe('the ?perf panel', () => {
 
     await expect
       .poll(async () => (await showroom(page))?.walls.map(({ text }) => text), { timeout: 15_000 })
-      .toEqual(['WWWWWWWWWWWWWWWW']);
+      .toEqual(['WWWWWWWWWWWWWWWW', 'M3']);
     const [wall] = (await showroom(page))?.walls ?? [];
     expect(wall.nameShare).toBeGreaterThan(0.75);
     expect(wall.nameShare).toBeLessThanOrEqual(0.8);
@@ -99,9 +99,9 @@ test.describe('the ?perf panel', () => {
     const brightness = async () => (await showroom(page))?.walls.map(({ open }) => open);
 
     await walls.getByRole('button', { name: 'Fade down' }).click();
-    await expect.poll(brightness, { timeout: 15_000 }).toEqual([0]);
+    await expect.poll(brightness, { timeout: 15_000 }).toEqual([0, 0]);
     await walls.getByRole('button', { name: 'Fade up' }).click();
-    await expect.poll(brightness, { timeout: 15_000 }).toEqual([1]);
+    await expect.poll(brightness, { timeout: 15_000 }).toEqual([1, 1]);
   });
 
   test('shows what the frames of the last second cost', async ({ page }) => {

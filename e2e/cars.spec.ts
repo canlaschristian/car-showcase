@@ -1,5 +1,5 @@
 import { expect, Page, test } from '@playwright/test';
-import { arrival, atRest, errorsOf, recordFrames, showroom, withSecondCar } from './showroom';
+import { arrival, atRest, errorsOf, recordFrames, showroom } from './showroom';
 
 // CI machines draw without a graphics card. A small picture on the Low level keeps that quick.
 test.use({ viewport: { width: 640, height: 360 } });
@@ -69,7 +69,6 @@ test('a visitor goes from the hall to a car and through its views, and Back retu
 });
 
 test('Next, Previous and Next, clicked quickly, end at the next car in one move', async ({ page }) => {
-  await withSecondCar(page);
   await page.goto(`${porsche}?quality=low`);
   await standsAt(page, { at: 'car', slug: 'porsche-911-turbo-1975' });
   await atRest(page);
@@ -108,7 +107,6 @@ test('Next, Previous and Next, clicked quickly, end at the next car in one move'
 test('the keys choose the views and the neighbouring car, and Escape goes back up to the hall', async ({
   page,
 }) => {
-  await withSecondCar(page);
   await page.goto(`${porsche}/configure?v=side&quality=low`);
   await standsAt(page, { at: 'configure', slug: 'porsche-911-turbo-1975', view: { code: 'side' } });
 
@@ -128,7 +126,6 @@ test('the keys choose the views and the neighbouring car, and Escape goes back u
 });
 
 test('in the hall every light wall glows, and at a car only its own', async ({ page }) => {
-  await withSecondCar(page);
   await page.goto('/hall?quality=low');
   await arrival(page);
   const glow = async () =>
@@ -247,6 +244,13 @@ test('the Credits page names author, source, licence and changes of every model,
     'https://creativecommons.org/licenses/by/4.0/',
   );
   await expect(porsche.getByRole('definition').last()).not.toBeEmpty();
+  // The credit of a car shows from the day that the car is published, with what was changed on its model.
+  const bmw = page
+    .getByRole('listitem')
+    .filter({ has: page.getByRole('heading', { name: '[FREE] BMW M3 E30' }) });
+  await expect(bmw).toContainText('BMW M3');
+  await expect(bmw).toContainText('Martin Trafas');
+  await expect(bmw).toContainText('roundel on the wheel caps covered');
   // The stand-in left the site with its files in milestone 6, one release after the Porsche's own model came.
   await expect(page.getByRole('heading', { name: 'Car Concept' })).toHaveCount(0);
   expect(calls).toEqual([]);

@@ -93,6 +93,9 @@ import { SceneStore } from '../data/scene-store';
       top: 1rem;
       right: 1rem;
       max-width: calc(100% - 2rem);
+      /* Each car adds its buttons, so on a small screen the panel scrolls instead of running off its edge. */
+      max-height: calc(100% - 2rem);
+      overflow-y: auto;
     }
 
     section {
