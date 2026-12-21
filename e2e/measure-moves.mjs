@@ -3,7 +3,8 @@
  * PLAN.md): from the doorway to the first car, from car to car, from view to view, and back to the hall. For each
  * move it gives how long the picture changed, how much of the way the camera went in the first and in the last
  * fifth of that time, and how often the screen showed a picture twice: for each of its refreshes the engine must
- * draw a new picture, and in time.
+ * draw a new picture, and in time. It counts the same for the 1.2 s after the camera has landed, in which the light
+ * walls still fade and the counter on the card still rolls, so that a frame that comes late there holds them.
  *
  *   node e2e/measure-moves.mjs [site] [high|low] [--late]
  *
@@ -23,6 +24,8 @@ const [site = "http://localhost:4200", level] = process.argv.slice(2).filter((ar
 const levels = level ? [level] : ["high", "low"];
 /** How long after the click on the first car its detailed model comes, with --late. */
 const LATE_MS = 300;
+/** How long after landing the light walls and the counter on the card still move. */
+const AFTER_LANDING_MS = 1200;
 
 const VIEWS = "app-configurator [role=group] button";
 
@@ -136,6 +139,20 @@ function analyse(frames, from, to, refresh) {
     }
     way.push(way[k - 1] + distance(shown[k].eye, shown[k - 1].eye));
   }
+  // After landing the camera stands, but the light walls fade and the counter rolls: a late frame holds them.
+  const landing = { longest: 0, twice: 0, gaps: [] };
+  if (arrival >= 0) {
+    const landed = run[arrival].t;
+    for (let k = arrival + 1; k < run.length && run[k].t <= landed + AFTER_LANDING_MS; k++) {
+      const gap = run[k].t - run[k - 1].t;
+      landing.longest = Math.max(landing.longest, gap);
+      const missed = Math.max(0, Math.round(gap / refresh) - 1);
+      landing.twice += missed;
+      if (missed > 0) {
+        landing.gaps.push(`${gap.toFixed(1)} ms at ${(run[k - 1].t - landed).toFixed(0)} ms after landing`);
+      }
+    }
+  }
   const total = way.at(-1);
   /** The share of the way that the camera had gone at a share of the time. */
   const wayAt = (share) => {
@@ -159,6 +176,7 @@ function analyse(frames, from, to, refresh) {
     lastFifth: 1 - wayAt(0.8),
     arrived: arrival >= 0,
     gaps,
+    landing,
   };
 }
 
@@ -221,9 +239,11 @@ for (const level of levels) {
   );
   console.log(`\n${site} on ${level}: ${screen}, screen ${(1000 / refresh).toFixed(1)} Hz (${refresh.toFixed(2)} ms)`);
   console.log(
-    "  move                              wait   time  frames  longest  twice  not drawn  way    first fifth  last fifth",
+    "  move                              wait   time  frames  longest  twice  not drawn  way    first fifth  last fifth" +
+      "  after landing: longest  twice",
   );
   let allTwice = 0;
+  let allLandingTwice = 0;
   marks.forEach((mark, k) => {
     const result = analyse(frames, mark.t, marks[k + 1]?.t ?? Infinity, refresh);
     if (!result) {
@@ -231,18 +251,21 @@ for (const level of levels) {
       return;
     }
     allTwice += result.twice + result.notDrawn;
+    allLandingTwice += result.landing.twice;
     console.log(
       `  ${mark.name.padEnd(32)} ${result.waitMs.toFixed(0).padStart(4)} ms ${result.ms.toFixed(0).padStart(4)} ms` +
         ` ${String(result.frames).padStart(6)} ${result.longest.toFixed(1).padStart(6)} ms ${String(result.twice).padStart(5)}` +
         ` ${String(result.notDrawn).padStart(10)}  ${result.metres.toFixed(1).padStart(4)} m` +
         ` ${(100 * result.firstFifth).toFixed(0).padStart(8)}% ${(100 * result.lastFifth).toFixed(1).padStart(10)}%` +
-        (result.arrived ? "" : "  (glided)"),
+        (result.arrived
+          ? ` ${result.landing.longest.toFixed(1).padStart(17)} ms ${String(result.landing.twice).padStart(6)}`
+          : "  (glided)"),
     );
-    for (const gap of result.gaps) {
+    for (const gap of [...result.gaps, ...result.landing.gaps]) {
       console.log(`      a frame of ${gap}`);
     }
   });
-  console.log(`  pictures shown twice during the moves: ${allTwice}`);
+  console.log(`  pictures shown twice during the moves: ${allTwice}, in the 1.2 s after landing: ${allLandingTwice}`);
   if (errors.length > 0) {
     console.log(`  errors on the page: ${errors.join("; ")}`);
   }
