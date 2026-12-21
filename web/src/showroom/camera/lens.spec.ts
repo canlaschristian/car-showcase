@@ -1,6 +1,6 @@
 import { Box3, PerspectiveCamera, Vector3 } from 'three';
 import { HALL, VIEWS } from './camera.testing';
-import { applyLens, cornersOf, lensToFit, WIDEST_LENS_DEG } from './lens';
+import { applyLens, cornersOf, freeInPicture, lensToFit, WIDEST_LENS_DEG } from './lens';
 import { orbitOf, orbitShot } from './orbit';
 import { quaternionOf, Shot } from './shot';
 
@@ -128,4 +128,25 @@ describe('every view of a car on an upright phone', () => {
       expect(points.every(({ y }) => y >= 0 && y <= free.height)).toBe(true);
     });
   }
+});
+
+describe('freeInPicture', () => {
+  it('gives the part of the canvas that no panel covers, in the coordinates of its picture', () => {
+    // A panel 400 px wide on the right of 1280 px, and 220 px high at the bottom of 664 px.
+    expect(
+      freeInPicture({ width: 1280, height: 664, covered: { right: 400, bottom: 220 } }),
+    ).toEqual({
+      right: 1 - 800 / 1280,
+      bottom: -1 + 440 / 664,
+    });
+  });
+
+  it('leaves the car at least 40% of the canvas, however large the panel says it is', () => {
+    expect(
+      freeInPicture({ width: 1000, height: 500, covered: { right: 900, bottom: 450 } }),
+    ).toEqual({
+      right: 1 - 1200 / 1000,
+      bottom: -1 + 600 / 500,
+    });
+  });
 });

@@ -147,6 +147,39 @@ test('in the hall every light wall glows, and at a car only its own', async ({ p
   ]);
 });
 
+test.describe('on an upright phone', () => {
+  // As much of an iPhone 14 as Brave leaves the page, upright.
+  test.use({ viewport: { width: 390, height: 664 } });
+
+  test('the name on the light wall shrinks into the part of the wall that a view shows, and stays whole', async ({
+    page,
+  }) => {
+    await page.goto(`${porsche}/configure?v=three-quarter&quality=low`);
+    await arrival(page);
+    const name = async () => {
+      const wall = (await showroom(page))?.walls.find(({ bay }) => bay === 'Bay_01');
+      return wall && { ...wall.name, seen: wall.nameSeen, open: wall.open };
+    };
+
+    // From three quarters the phone sees too little of the wall for the name as it was drawn.
+    await expect.poll(name, { timeout: 30_000 }).toMatchObject({ seen: 1, open: 1 });
+    expect((await name())?.scale).toBeLessThan(1);
+
+    // From the front it sees the far end of the wall, and the name moves there.
+    const view = (label: string) =>
+      page.getByRole('group', { name: 'Views' }).getByRole('button', { name: label, exact: true }).click();
+    await view('Front');
+    await standsAt(page, { at: 'configure', view: { code: 'front' } });
+    await expect.poll(name).toMatchObject({ seen: 1 });
+    expect((await name())?.scale).toBeLessThan(0.5);
+
+    // From the side it sees all of it.
+    await view('Side');
+    await standsAt(page, { at: 'configure', view: { code: 'side' } });
+    await expect.poll(name).toMatchObject({ scale: 1, offsetM: 0, seen: 1 });
+  });
+});
+
 test('with less motion asked for, the camera cuts to the car behind a short fade, and flies nowhere', async ({
   page,
 }) => {

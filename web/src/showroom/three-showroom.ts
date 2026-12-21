@@ -18,7 +18,7 @@ import { alongTheHall, aroundTheCar, Course, fly, towardsLens } from './camera/f
 import { listenToVisitor } from './camera/hall-input';
 import { HallPath } from './camera/hall-path';
 import { HallWalk } from './camera/hall-walk';
-import { applyLens, cornersOf, freeAspect, lensToFit, Screen } from './camera/lens';
+import { applyLens, cornersOf, freeAspect, freeInPicture, lensToFit, Screen } from './camera/lens';
 import { blendOrbits, LIMITS, Orbit, orbitOf, orbitShot, turned } from './camera/orbit';
 import { mayFollow, RigState, stateAt } from './camera/rig';
 import { quaternionOf, Shot, UP } from './camera/shot';
@@ -51,7 +51,8 @@ import { Hall } from './stage/hall';
 import { LightWall, wallSpec } from './stage/light-wall';
 import { LightBank } from './stage/lights';
 import { loadGlb, LoadModel, LoadPicture, readPicture } from './stage/load-model';
-import { DrawWall, drawWallPattern } from './stage/wall-pattern';
+import { AS_DRAWN, placeName } from './stage/name-place';
+import { DrawWall, drawWallPattern, NAME_MIDDLE } from './stage/wall-pattern';
 
 /** The background of the page (section 2.3 of PLAN.md). */
 const NIGHT = '#07080A';
@@ -684,6 +685,8 @@ export class ThreeShowroom implements ShowroomEngine {
         wall.fade('up');
       }
     }
+    // A new name is as wide as it is: it takes its place in the view where the camera stands, or flies to.
+    this.placeNames('at once');
     this.keepChanging();
   }
 
@@ -961,10 +964,16 @@ export class ThreeShowroom implements ShowroomEngine {
     spotlights: { discs: LightBank; keys: number[] } | null = null,
   ): Light {
     const shown = new Scene();
-    const walls = [...this.walls.values()].map(({ wall }) => wall.mesh);
-    for (const part of [...hall.bakedParts, ...hall.skyParts, hall.lamps.mesh, ...walls]) {
+    const walls = [...this.walls.values()].map(({ wall }) => wall);
+    for (const part of [...hall.bakedParts, ...hall.skyParts, hall.lamps.mesh]) {
       shown.add(copyOf(part));
     }
+    for (const wall of walls) {
+      shown.add(copyOf(wall.mesh));
+    }
+    // The picture shows each wall as it stands in the hall, with its name in the middle as it was drawn, whatever part
+    // of the wall the camera sees now.
+    const putBack = walls.map((wall) => wall.nameAsDrawn());
     const levels = spotlights?.keys.map((key) => hall.lamps.level(key)) ?? [];
     spotlights?.keys.forEach((key) => hall.lamps.set(key, 0));
     if (spotlights) {
@@ -975,6 +984,7 @@ export class ThreeShowroom implements ShowroomEngine {
     } finally {
       spotlights?.keys.forEach((key, index) => hall.lamps.set(key, levels[index]));
       spotlights?.discs.dispose();
+      putBack.forEach((back) => back());
     }
   }
 
@@ -1119,6 +1129,7 @@ export class ThreeShowroom implements ShowroomEngine {
     if (stage) {
       this.show(this.shotOf(place, stage));
     }
+    this.placeNames('at once');
   }
 
   /** A cut: the picture fades down, the camera moves, and the picture fades up again. */
@@ -1175,6 +1186,7 @@ export class ThreeShowroom implements ShowroomEngine {
     this.atCar = null;
     this.needle = { from: this.hallPosition, to: this.positionOf(place, stage) };
     this.endFlying ??= this.loop.keepRunning();
+    this.placeNames('glide');
   }
 
   /** The view of a car where the camera is now, as numbers: at the car, or on its way around it. */
@@ -1279,6 +1291,61 @@ export class ThreeShowroom implements ShowroomEngine {
       // In the hall and outside the lens follows the shape of the canvas.
       this.show({ ...this.shot, lensDeg: this.hallLens() });
     }
+    this.placeNames('at once');
+  }
+
+  /**
+   * Places the name on every light wall. At a view of a car the name on the car's own wall fits what the view shows
+   * of the wall, as an upright phone needs (name-place.ts). That is the view as the database stores it, so the name
+   * stays where it is while the visitor turns the car or zooms. In the hall and outside every name stands as drawn.
+   */
+  private placeNames(how: 'glide' | 'at once'): void {
+    const stage = this.stage;
+    const place = this.place;
+    const car = place?.at === 'car' || place?.at === 'configure' ? place : null;
+    const bay = car && stage ? this.bayOf(car.slug, stage) : null;
+    const shot = car && bay ? orbitShot(bay.place, this.fitted(orbitOf(car.view), bay)) : null;
+    const free = freeAspect(this.screen(this.covered.shown));
+    for (const [anchor, { wall }] of this.walls) {
+      const own = shot && bay?.anchor === anchor;
+      wall.placeName(own ? placeName(wall.named(), shot, free) : AS_DRAWN, how);
+    }
+    if (this.wallsMoving()) {
+      this.keepChanging();
+    }
+  }
+
+  /**
+   * How much of the name on a wall the last picture showed, from 0 to 1: of points spread over the box of its letters,
+   * the share that lies where no panel covers the canvas. Empty before the camera has a place.
+   */
+  private nameSeen(wall: LightWall): number | null {
+    if (!this.shot || !this.canvasSize) {
+      return null;
+    }
+    const { matrixWorld, widthM, heightM, name } = wall.named();
+    const { scale, offsetM } = wall.name;
+    const free = freeInPicture(this.screen(this.covered.shown));
+    this.camera.updateMatrixWorld();
+    const ACROSS = 20;
+    const UP_THE_LETTERS = 4;
+    let seen = 0;
+    for (let i = 0; i <= ACROSS; i++) {
+      for (let j = 0; j <= UP_THE_LETTERS; j++) {
+        const point = new Vector3(
+          offsetM + (i / ACROSS - 0.5) * name.widthShare * widthM * scale,
+          heightM * (1 - NAME_MIDDLE) +
+            (j / UP_THE_LETTERS - 0.5) * name.heightShare * heightM * scale,
+          0,
+        ).applyMatrix4(matrixWorld);
+        const ahead = point.clone().applyMatrix4(this.camera.matrixWorldInverse).z < 0;
+        const { x, y } = point.project(this.camera);
+        if (ahead && x >= -1 && x <= free.right && y >= free.bottom && y <= 1) {
+          seen++;
+        }
+      }
+    }
+    return Math.round((seen / ((ACROSS + 1) * (UP_THE_LETTERS + 1))) * 1000) / 1000;
   }
 
   /** The canvas, and the space that the panel takes on it. Before its size is known, a canvas of 16:9. */
@@ -1457,6 +1524,10 @@ export class ThreeShowroom implements ShowroomEngine {
     this.covered.shown = next;
     // At a car the lens follows, so that the car always fits what the panel leaves free.
     this.reshow();
+    if (this.course) {
+      // On the way the name of the car's wall glides to its place in the free picture as it is now.
+      this.placeNames('glide');
+    }
     return next.right !== wanted.right || next.bottom !== wanted.bottom;
   }
 
@@ -1599,6 +1670,12 @@ export class ThreeShowroom implements ShowroomEngine {
           ...wall.drawn,
           open: Math.round(wall.open * 100) / 100,
           color: `#${wall.color.getHexString()}`,
+          // "+ 0" turns the -0 that rounding can give into 0.
+          name: {
+            scale: Math.round(wall.name.scale * 1000) / 1000,
+            offsetM: Math.round(wall.name.offsetM * 1000) / 1000 + 0,
+          },
+          nameSeen: this.nameSeen(wall),
         })),
       problems: this.problems,
     };

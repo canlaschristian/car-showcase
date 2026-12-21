@@ -17,7 +17,11 @@ export interface ShowroomState {
   memory: { geometries: number; textures: number };
   /** The model files in the picture, sorted. */
   models: string[];
-  /** The light wall behind each car: how its name came out, how brightly it glows from 0 to 1, its colour. */
+  /**
+   * The light wall behind each car: how its name came out, how brightly it glows from 0 to 1, its colour, where its
+   * name stands (its size, 1 as it was drawn, and how far it moved along the wall) and how much of the name the
+   * picture shows where no panel covers it, from 0 to 1.
+   */
   walls: {
     bay: string;
     text: string;
@@ -25,6 +29,8 @@ export interface ShowroomState {
     typeface: string;
     open: number;
     color: string;
+    name: { scale: number; offsetM: number };
+    nameSeen: number | null;
   }[];
   problems: string[];
 }

@@ -1,5 +1,6 @@
 import { Color, Mesh, Object3D, PlaneGeometry, ShaderMaterial } from 'three';
-import { WallPattern } from './wall-pattern';
+import { AS_DRAWN, NamedWall, NamePlace } from './name-place';
+import { NAME_MIDDLE, WallPattern } from './wall-pattern';
 
 /**
  * What hall.py writes on the point of a light wall, Wall_Bay_01 and the others: its size in metres, and how
@@ -38,6 +39,14 @@ const FADE_MS = 1100;
 /** Starts slowly and lands softly. */
 const ease = (t: number) => t * t * (3 - 2 * t);
 
+/** How quickly the name glides to a new place: fast at first, and softly at the end, within a move to another view. */
+const NAME_GLIDE_MS = 160;
+/** Nearer than this to its place, in scale and in metres, the name stands there. */
+const NAME_NEAR = 0.001;
+
+const samePlace = (one: NamePlace, other: NamePlace) =>
+  one.scale === other.scale && one.offsetM === other.offsetM;
+
 const VERTEX = /* glsl */ `
   varying vec2 vUv;
 
@@ -56,16 +65,23 @@ const FRAGMENT = /* glsl */ `
   uniform vec3 color;
   uniform float open;
   uniform float brightness;
+  uniform float nameScale;
+  uniform float nameShift;
   varying vec2 vUv;
+
+  // The middle of the name, where the canvas drew it.
+  const vec2 DRAWN_AT = vec2(0.5, ${(1 - NAME_MIDDLE).toFixed(3)});
 
   void main() {
     vec3 shapes = texture2D(pattern, vUv).rgb;
+    // The name shrinks around its middle and moves along the wall here, so its picture is drawn only once.
+    float name = texture2D(pattern, DRAWN_AT + (vUv - DRAWN_AT - vec2(nameShift, 0.0)) / nameScale).r;
     // The panels glow in the colour of the paint, and the seams between them less.
     vec3 glow = color * mix(1.0, 0.45, shapes.b);
     // White letters on a dark colour, letters of a deep shade of the colour on a light one, such as yellow.
     float light = dot(color, vec3(0.2126, 0.7152, 0.0722));
     vec3 ink = mix(vec3(1.0), color * 0.15, smoothstep(0.35, 0.45, light));
-    glow = mix(glow, ink, shapes.r);
+    glow = mix(glow, ink, name);
     // A wall that is off is a dark panel, not a hole in the hall. The last pass of the picture turns this light
     // into the colours of the screen, so the shader ends here (appendix B of PLAN.md).
     gl_FragColor = vec4(vec3(0.008) + glow * (open * brightness), 1.0);
@@ -84,13 +100,18 @@ export class LightWall {
   readonly color = new Color(1, 1, 1);
   private pattern: WallPattern;
   private readonly brightness: number;
+  private readonly size: { widthM: number; heightM: number };
   /** How far the fade has come, from 0 to 1, before easing. */
   private shown = 0;
   private target = 0;
+  /** Where the name stands now, and where it glides. */
+  private nameShown: NamePlace = AS_DRAWN;
+  private nameTarget: NamePlace = AS_DRAWN;
 
   constructor(spec: WallSpec, pattern: WallPattern) {
     this.pattern = pattern;
     this.brightness = spec.brightness;
+    this.size = { widthM: spec.widthM, heightM: spec.heightM };
     // Its foot lies on the point, and a plane faces its own +Z: there the hall's file turns the point to the hall.
     const shape = new PlaneGeometry(spec.widthM, spec.heightM).translate(0, spec.heightM / 2, 0);
     const material = new ShaderMaterial({
@@ -100,6 +121,8 @@ export class LightWall {
         color: { value: this.color },
         open: { value: 0 },
         brightness: { value: spec.brightness },
+        nameScale: { value: 1 },
+        nameShift: { value: 0 },
       },
       vertexShader: VERTEX,
       fragmentShader: FRAGMENT,
@@ -114,7 +137,12 @@ export class LightWall {
   }
 
   get moving(): boolean {
-    return this.shown !== this.target;
+    return this.shown !== this.target || !samePlace(this.nameShown, this.nameTarget);
+  }
+
+  /** Where its name stands now, and how large it is. */
+  get name(): NamePlace {
+    return this.nameShown;
   }
 
   /**
@@ -126,7 +154,7 @@ export class LightWall {
   }
 
   /** How its name came out: the share of the width that it takes, and the typeface that drew it. */
-  get drawn(): Omit<WallPattern, 'texture'> {
+  get drawn(): Pick<WallPattern, 'nameShare' | 'typeface'> {
     return { nameShare: this.pattern.nameShare, typeface: this.pattern.typeface };
   }
 
@@ -135,16 +163,65 @@ export class LightWall {
     this.target = to === 'up' ? 1 : 0;
   }
 
-  advance(elapsedMs: number): void {
-    if (!this.moving) {
-      return;
+  /**
+   * Gives the name another size and place: at once, or gliding there. A dark wall takes it at once, where nobody
+   * sees it glide.
+   */
+  placeName(place: NamePlace, how: 'glide' | 'at once'): void {
+    this.nameTarget = place;
+    if (how === 'at once' || this.open === 0) {
+      this.showName(place);
     }
-    const step = elapsedMs / FADE_MS;
-    this.shown =
-      this.target > this.shown
-        ? Math.min(this.target, this.shown + step)
-        : Math.max(this.target, this.shown - step);
-    this.mesh.material.uniforms['open'].value = this.open;
+  }
+
+  /**
+   * Shows the name as it was drawn, in the middle of the wall, until the function that this returns puts it back: a
+   * picture of light shows the wall as it stands in the hall, whatever part of it the camera sees.
+   */
+  nameAsDrawn(): () => void {
+    const shown = this.nameShown;
+    this.showName(AS_DRAWN);
+    return () => this.showName(shown);
+  }
+
+  /** Where the wall stands and how its name was drawn, for placing the name in a picture. */
+  named(): NamedWall {
+    this.mesh.updateWorldMatrix(true, false);
+    return {
+      matrixWorld: this.mesh.matrixWorld,
+      ...this.size,
+      name: { widthShare: this.pattern.nameShare, heightShare: this.pattern.nameHeightShare },
+    };
+  }
+
+  advance(elapsedMs: number): void {
+    if (this.shown !== this.target) {
+      const step = elapsedMs / FADE_MS;
+      this.shown =
+        this.target > this.shown
+          ? Math.min(this.target, this.shown + step)
+          : Math.max(this.target, this.shown - step);
+      this.mesh.material.uniforms['open'].value = this.open;
+    }
+    if (!samePlace(this.nameShown, this.nameTarget)) {
+      const share = 1 - Math.exp(-elapsedMs / NAME_GLIDE_MS);
+      const next = {
+        scale: this.nameShown.scale + (this.nameTarget.scale - this.nameShown.scale) * share,
+        offsetM:
+          this.nameShown.offsetM + (this.nameTarget.offsetM - this.nameShown.offsetM) * share,
+      };
+      const near =
+        Math.abs(this.nameTarget.scale - next.scale) < NAME_NEAR &&
+        Math.abs(this.nameTarget.offsetM - next.offsetM) < NAME_NEAR;
+      this.showName(near ? this.nameTarget : next);
+    }
+  }
+
+  private showName(place: NamePlace): void {
+    this.nameShown = place;
+    const { uniforms } = this.mesh.material;
+    uniforms['nameScale'].value = place.scale;
+    uniforms['nameShift'].value = place.offsetM / this.size.widthM;
   }
 
   /** Shows a new picture, for a new name. The old picture is freed. */

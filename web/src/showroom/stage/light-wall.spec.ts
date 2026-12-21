@@ -1,11 +1,13 @@
 import { Box3, Object3D, Texture, Vector3 } from 'three';
 import { LightWall, wallSpec } from './light-wall';
+import { AS_DRAWN } from './name-place';
 import { WallPattern } from './wall-pattern';
 
 /** The picture of a wall, as the canvas would draw it. */
 const pattern = (nameShare = 0.5): WallPattern => ({
   texture: new Texture(),
   nameShare,
+  nameHeightShare: 0.2,
   typeface: 'Mona Sans Wide',
 });
 
@@ -136,6 +138,91 @@ describe('LightWall', () => {
     expect(wall.mesh.material.uniforms['pattern'].value).toBe(next.texture);
     expect(wall.drawn).toEqual({ nameShare: 0.8, typeface: 'Mona Sans Wide' });
     expect(freed).toBe(true);
+  });
+
+  it('shows its name as it was drawn until the name is placed elsewhere', () => {
+    const wall = new LightWall(wallSpec(pointOnTheRight()), pattern());
+    const { uniforms } = wall.mesh.material;
+
+    expect(wall.name).toEqual(AS_DRAWN);
+    expect([uniforms['nameScale'].value, uniforms['nameShift'].value]).toEqual([1, 0]);
+  });
+
+  it('places its name in the shader: its size, and how far it moves along the wall as a share of the width', () => {
+    const wall = new LightWall(wallSpec(pointOnTheRight()), pattern());
+    const { uniforms } = wall.mesh.material;
+    const texture = uniforms['pattern'].value as Texture;
+    const version = texture.version;
+
+    wall.placeName({ scale: 0.5, offsetM: -0.88 }, 'at once');
+
+    expect(wall.name).toEqual({ scale: 0.5, offsetM: -0.88 });
+    expect(uniforms['nameScale'].value).toBe(0.5);
+    expect(uniforms['nameShift'].value).toBeCloseTo(-0.1, 6);
+    expect(wall.moving).toBe(false);
+    expect(texture.version).toBe(version);
+  });
+
+  it('lets the name of a lit wall glide to its new place, fast at first and landing softly', () => {
+    const wall = new LightWall(wallSpec(pointOnTheRight()), pattern());
+    wall.fade('up');
+    wall.advance(1100);
+
+    wall.placeName({ scale: 0.6, offsetM: 1 }, 'glide');
+    const scales: number[] = [];
+    for (let frame = 0; frame < 50; frame++) {
+      wall.advance(16);
+      scales.push(wall.name.scale);
+    }
+
+    expect(scales[0]).toBeLessThan(1);
+    expect(scales[0]).toBeGreaterThan(0.9);
+    expect(1 - scales[0]).toBeGreaterThan(scales[30] - scales[31]);
+    // In the 0.8 s of a move to another view it has nearly arrived.
+    expect(scales[49]).toBeCloseTo(0.6, 2);
+    expect(wall.moving).toBe(true);
+    wall.advance(2000);
+    expect(wall.name).toEqual({ scale: 0.6, offsetM: 1 });
+    expect(wall.moving).toBe(false);
+  });
+
+  it('places the name of a dark wall at once, where nobody sees it glide', () => {
+    const wall = new LightWall(wallSpec(pointOnTheRight()), pattern());
+
+    wall.placeName({ scale: 0.6, offsetM: 1 }, 'glide');
+
+    expect(wall.name).toEqual({ scale: 0.6, offsetM: 1 });
+    expect(wall.moving).toBe(false);
+  });
+
+  it('shows its name as drawn while a picture of light is made, and puts it back afterwards', () => {
+    const wall = new LightWall(wallSpec(pointOnTheRight()), pattern());
+    const { uniforms } = wall.mesh.material;
+    wall.placeName({ scale: 0.5, offsetM: -0.88 }, 'at once');
+
+    const putBack = wall.nameAsDrawn();
+    const during = [uniforms['nameScale'].value, uniforms['nameShift'].value];
+    putBack();
+
+    expect(during).toEqual([1, 0]);
+    expect(uniforms['nameScale'].value).toBe(0.5);
+    expect(uniforms['nameShift'].value).toBeCloseTo(-0.1, 6);
+  });
+
+  it('tells where it stands and how large its name was drawn, for placing the name', () => {
+    const point = pointOnTheRight();
+    const wall = new LightWall(wallSpec(point), pattern(0.7));
+    point.add(wall.mesh);
+
+    const named = wall.named();
+
+    expect(named).toEqual({
+      matrixWorld: wall.mesh.matrixWorld,
+      widthM: 8.8,
+      heightM: 4.7,
+      name: { widthShare: 0.7, heightShare: 0.2 },
+    });
+    expect(round(new Vector3().applyMatrix4(named.matrixWorld))).toEqual([7.65, 0, -18]);
   });
 
   it('frees its shape, its material and its picture', () => {

@@ -34,6 +34,7 @@ import {
   withSpotlights,
   without,
 } from './stage/made-up-hall.testing';
+import { SMALLEST_NAME } from './stage/name-place';
 import { DrawWall, WallPattern } from './stage/wall-pattern';
 import { ShowroomParts, ThreeShowroom } from './three-showroom';
 
@@ -56,6 +57,8 @@ class CountingPainter implements Painter {
     freed: boolean;
     freedShapes: string[];
     lampColours: number[];
+    /** The size of the name on each light wall that the picture showed. */
+    nameScales: number[];
   }[] = [];
   /** Every picture painted once, such as the shadows of a car: how large, how many shapes, and whether it was freed. */
   readonly pictures: {
@@ -140,6 +143,11 @@ class CountingPainter implements Painter {
       texture: new Texture(),
       freed: false,
       freedShapes: [] as string[],
+      nameScales: lamps.children
+        .filter(
+          (shown): shown is Mesh<PlaneGeometry, ShaderMaterial> => shown.name === 'Light_Wall',
+        )
+        .map((wall) => wall.material.uniforms['nameScale'].value as number),
     };
     for (const shown of lamps.children) {
       if (shown instanceof Mesh) {
@@ -261,7 +269,12 @@ describe('ThreeShowroom', () => {
     fetchPicture = () => Promise.resolve(new Texture());
     drawn = [];
     drawWall = (): Promise<WallPattern> =>
-      Promise.resolve({ texture: new Texture(), nameShare: 0.6, typeface: 'Mona Sans Wide' });
+      Promise.resolve({
+        texture: new Texture(),
+        nameShare: 0.6,
+        nameHeightShare: 0.17,
+        typeface: 'Mona Sans Wide',
+      });
     start();
   });
 
@@ -1672,6 +1685,8 @@ describe('ThreeShowroom', () => {
             typeface: 'Mona Sans Wide',
             open: 0,
             color: '#ffffff',
+            name: { scale: 1, offsetM: 0 },
+            nameSeen: 1,
           },
         ]);
       });
@@ -1870,6 +1885,7 @@ describe('ThreeShowroom', () => {
         const pattern = () => ({
           texture: new Texture(),
           nameShare: 0.6,
+          nameHeightShare: 0.17,
           typeface: 'Mona Sans Wide',
         });
         const second: BayCar = {
@@ -1892,7 +1908,12 @@ describe('ThreeShowroom', () => {
       it('shows only the last name, when the page asks for another while the first is drawn', async () => {
         const waiting: ((pattern: WallPattern) => void)[] = [];
         drawWall = () => new Promise((resolve) => waiting.push(resolve));
-        const first = { texture: new Texture(), nameShare: 0.6, typeface: 'Mona Sans Wide' };
+        const first = {
+          texture: new Texture(),
+          nameShare: 0.6,
+          nameHeightShare: 0.17,
+          typeface: 'Mona Sans Wide',
+        };
         let freed = false;
         first.texture.addEventListener('dispose', () => (freed = true));
 
@@ -2720,6 +2741,130 @@ describe('ThreeShowroom', () => {
       }
       // From the side the car is longest: there the lens widens most.
       expect(lenses[2]).toBeGreaterThan(60);
+    });
+
+    describe('the name on the light wall', () => {
+      /** How the name on the Porsche's wall stands, and how much of it the last picture showed. */
+      const name = () => {
+        const wall = window.__showroom!.walls.find(({ bay }) => bay === 'Bay_01')!;
+        return { ...wall.name, seen: wall.nameSeen };
+      };
+      /** Runs the frames until nothing moves any more, and keeps the size of the name in each. */
+      const scales = () => {
+        const shown: number[] = [];
+        clock.tick(16);
+        for (let frame = 1; frame < 2000 && clock.waiting > 0; frame++) {
+          clock.tick(16);
+          shown.push(name().scale);
+        }
+        return shown;
+      };
+      const steps = (shown: number[]) =>
+        shown.slice(1).map((scale, k) => Math.abs(scale - shown[k]));
+
+      it('shrinks and moves until it lies whole in the view of an upright phone', () => {
+        canvasIs(390, 664);
+        engine.goTo(atPorsche(threeQuarter));
+        untilItRests();
+
+        const { scale, seen } = name();
+        expect(scale).toBeLessThan(1);
+        expect(scale).toBeGreaterThanOrEqual(SMALLEST_NAME);
+        expect(seen).toBe(1);
+      });
+
+      it('stays as it was drawn where the view shows it whole: on a wide canvas, and from the side on a phone', () => {
+        engine.goTo(atPorsche(threeQuarter));
+        untilItRests();
+        const wide = name();
+
+        canvasIs(390, 664);
+        engine.goTo(atPorsche(side), 'cut');
+        untilItRests();
+
+        expect(wide).toEqual({ scale: 1, offsetM: 0, seen: 1 });
+        expect(name()).toEqual({ scale: 1, offsetM: 0, seen: 1 });
+      });
+
+      it('glides with the camera from view to view, and back to its drawn size in the hall', () => {
+        canvasIs(390, 664);
+        engine.goTo(atPorsche(side));
+        untilItRests();
+        const before = name().scale;
+
+        engine.goTo(atPorsche(threeQuarter));
+        const there = scales();
+        const fitted = name();
+        engine.goTo({ at: 'hall', position: 1 });
+        const back = scales();
+
+        // It starts with the move, and goes there a little with every frame.
+        expect(there[0]).not.toBe(before);
+        expect(Math.max(...steps(there))).toBeLessThan(0.1);
+        expect(fitted.scale).toBeLessThan(1);
+        expect(fitted.seen).toBe(1);
+        expect(Math.max(...steps(back))).toBeLessThan(0.1);
+        expect(name()).toMatchObject({ scale: 1, offsetM: 0 });
+      });
+
+      it('takes its place at once when the canvas changes its size', () => {
+        engine.goTo(atPorsche(threeQuarter));
+        untilItRests();
+        const wide = name();
+
+        canvasIs(390, 664);
+        clock.tick(16);
+
+        expect(wide).toMatchObject({ scale: 1, offsetM: 0 });
+        expect(name().scale).toBeLessThan(1);
+        expect(name().seen).toBe(1);
+      });
+
+      it('takes its place at once in the cut of a visitor who asked for less motion', () => {
+        canvasIs(390, 664);
+        engine.goTo(atPorsche(side));
+        untilItRests();
+        const before = name().scale;
+
+        engine.goTo(atPorsche(threeQuarter), 'cut');
+        const shown = scales();
+
+        const changes = shown.filter((scale, k) => scale !== (k === 0 ? before : shown[k - 1]));
+        expect(changes).toEqual([name().scale]);
+        expect(name().scale).toBeLessThan(1);
+      });
+
+      it('takes its place at once on a wall whose new name comes after the camera stands', async () => {
+        canvasIs(390, 664);
+        engine.goTo(atPorsche(threeQuarter));
+        untilItRests();
+        const short = name();
+        drawWall = () =>
+          Promise.resolve({
+            texture: new Texture(),
+            nameShare: 0.8,
+            nameHeightShare: 0.17,
+            typeface: 'Mona Sans Wide',
+          });
+
+        await engine.load([{ ...porsche, wallText: 'CARRERA RS' }, bmw]);
+        clock.tick(16);
+
+        expect(name().scale).toBeLessThan(short.scale);
+        expect(name().seen).toBe(1);
+      });
+
+      it('stands as drawn in the pictures of light, which the cars and the steel mirror', () => {
+        canvasIs(390, 664);
+        const before = painter.lights.length;
+        engine.goTo(atPorsche(threeQuarter));
+        untilItRests();
+
+        const made = painter.lights.slice(before);
+        expect(made.length).toBeGreaterThan(0);
+        expect(new Set(made.flatMap(({ nameScales }) => nameScales))).toEqual(new Set([1]));
+        expect(name().scale).toBeLessThan(1);
+      });
     });
 
     it('fits the car into what the panel leaves free, and keeps it in the middle of it', () => {

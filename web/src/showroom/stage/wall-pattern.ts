@@ -6,6 +6,8 @@ export interface WallPattern {
   texture: Texture;
   /** How much of the wall's width the name takes. */
   nameShare: number;
+  /** How much of the wall's height its letters take. */
+  nameHeightShare: number;
   /** The typeface that the name was drawn in: the wide Mona Sans, or "substitute" when it did not come. */
   typeface: string;
 }
@@ -29,7 +31,7 @@ const TALLEST = 0.3;
 /** The share of the wall's width that a name may take at most (section 2.4 of PLAN.md). */
 const WIDEST = 0.8;
 /** Where the middle of the name lies, as a share of the height from the top: above a car's roof. */
-const NAME_MIDDLE = 0.3;
+export const NAME_MIDDLE = 0.3;
 
 /** How many pixels a wall has across. A name of 16 letters still gets letters about 60 pixels wide. */
 const PIXELS_WIDE = 1024;
@@ -129,6 +131,7 @@ export const drawWallPattern: DrawWall = async (name, { widthM, heightM }) => {
   return {
     texture,
     nameShare: inked(size) / canvas.width,
+    nameHeightShare: (box.actualBoundingBoxAscent + box.actualBoundingBoxDescent) / canvas.height,
     typeface: faces.length > 0 ? WIDE_TYPEFACE : 'substitute',
   };
 };

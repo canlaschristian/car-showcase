@@ -21,7 +21,10 @@ export interface ShowroomState {
   models: string[];
   /**
    * The light wall behind each car: its bay, its name, the share of the width that the name takes, the typeface
-   * that drew it ("substitute" when it did not come), how brightly it glows from 0 to 1, and its colour.
+   * that drew it ("substitute" when it did not come), how brightly it glows from 0 to 1, and its colour. Then where
+   * its name stands: its size, 1 as it was drawn, and how far it moved from the middle of the wall, in metres. And
+   * how much of the name the last picture showed in the part that no panel covers, from 0 to 1: empty before the
+   * first picture.
    */
   walls: {
     bay: string;
@@ -30,6 +33,8 @@ export interface ShowroomState {
     typeface: string;
     open: number;
     color: string;
+    name: { scale: number; offsetM: number };
+    nameSeen: number | null;
   }[];
   problems: string[];
 }

@@ -75,6 +75,15 @@ export function applyLens(camera: PerspectiveCamera, lensDeg: number, screen: Sc
   camera.updateProjectionMatrix();
 }
 
+/**
+ * The part of the canvas that no panel covers, in the coordinates of its picture: from -1 to `right` across, and
+ * from `bottom` to 1 up.
+ */
+export function freeInPicture(screen: Screen): { right: number; bottom: number } {
+  const { right, bottom } = coveredPart(screen);
+  return { right: 1 - (2 * right) / screen.width, bottom: -1 + (2 * bottom) / screen.height };
+}
+
 /** The covered part, never more than MOST_COVERED of the canvas. */
 function coveredPart({ width, height, covered }: Screen): { right: number; bottom: number } {
   return {
