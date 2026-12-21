@@ -47,7 +47,10 @@ async function looksLike(page: Page, expected: { paint: string; wall: string }, 
   await expect.poll(() => looks(page, car), { timeout: 30_000 }).toEqual(expected);
 }
 
-/** The page's words about its prices. A timer of the page can fire late on CI's processor, so a test waits longer. */
+/**
+ * The page's words about its prices. While the browser readies the models without a graphics card, the page is
+ * blocked for seconds at a time, longer on CI's processor, and nothing on it changes meanwhile. So a test waits longer.
+ */
 const news = (page: Page) => page.getByRole('status');
 const late = { timeout: 20_000 };
 
@@ -265,6 +268,13 @@ interface Paint {
 }
 
 test.describe('the prices of today', () => {
+  // These tests are about the API's words, not the hall. Readying the models in software blocks the page for seconds,
+  // and no timer of the page fires meanwhile: the switch to "waking up" came after 6.7 s instead of 2 s on this
+  // computer, and after more than 20 s on CI. Without the models the page's timers keep their time.
+  test.beforeEach(async ({ page }) => {
+    await page.route('**/models/**', (route) => route.abort());
+  });
+
   test('without the API the configurator works from the file, and says so', async ({ page }) => {
     await page.route('**/api/**', (route) => route.abort());
     await page.goto(`${porsche}?quality=low&v=side`);
