@@ -82,8 +82,9 @@ jobs:
 
   browser:
     runs-on: ubuntu-24.04
-    # 6.5 to 9 minutes on most of GitHub's machines, and more than 10 on one that was 1.7 times slower.
-    timeout-minutes: 20
+    # About 12 minutes on most of GitHub's machines, and 19.3 on one that took 1.5 to 2.2 times as long for every
+    # browser test that draws.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
