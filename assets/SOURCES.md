@@ -83,7 +83,7 @@ The hall in `web/public/models/hall/` is the one model that this project makes i
 
 ## Stand-in car: Car Concept
 
-It stood in the Porsche's bay until milestone 5 brought the Porsche's own model. Its files stay for one more release, as rule 5 asks of a model that was online.
+It stood in the Porsche's bay until milestone 5 brought the Porsche's own model. Its files stayed online for one more release, as rule 5 asks of a model that was online, and milestone 6 removed them and their credit. The download stays in `assets/source/stand-in/`.
 
 - **Page, author:** ["Car Concept"](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept) in the glTF sample models of the Khronos Group. Its `metadata.json` names Eric Chadwick as the artist of model and textures, and Darmstadt Graphics Group GmbH as the owner, 2024
 - **Licence:** [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). It leaves out the Khronos and 3D Commerce logos on the car, which are trademarks of the Khronos Group
@@ -92,7 +92,7 @@ It stood in the Porsche's bay until milestone 5 brought the Porsche's own model.
 - **Files:** `CarConcept.glb` from the folder `glTF-Binary`, 11,778,688 bytes. SHA-256 `c272098089d78c5cd9fd9f24ff50ee8acf8d932c55f2d55fc10adb6c8998966b`
 - **Made by the author:** a sample model that the Khronos Group publishes to show what glTF can do
 - **NoAI mark:** does not apply, because the model is not on Sketchfab
-- **Changes:** `rename-stand-in.mjs` gives the parts the names of this project and removes the three pictures with logos (the glow picture of `Rim1`, and the colour and the bump picture of the tyre sides), the number plate and the wipers. `build-car.mjs` then makes `web/public/models/stand-in/v1/` with fewer triangles and smaller pictures
+- **Changes:** `rename-stand-in.mjs` gives the parts the names of this project and removes the three pictures with logos (the glow picture of `Rim1`, and the colour and the bump picture of the tyre sides), the number plate and the wipers. `build-car.mjs` then made `web/public/models/stand-in/v1/` with fewer triangles and smaller pictures
 
 ## Typeface: Mona Sans
 

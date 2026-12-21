@@ -192,31 +192,29 @@ test('the Credits page names author, source, licence and changes of every model,
     }
   });
   await page.goto('/');
-  // No page shows the stand-in any more, so the footer, which is on every page, does not credit it.
-  await expect(page.getByRole('contentinfo')).not.toContainText('Car Concept');
+  // The footer, which is on every page, credits what every page shows, and not the model of a car.
+  await expect(page.getByRole('contentinfo')).not.toContainText('Lionsharp Studios');
 
   await page.getByRole('contentinfo').getByRole('link', { name: 'Credits' }).click();
 
   await expect(page).toHaveURL('/credits');
   await expect(page).toHaveTitle('Credits · Longhall');
-  // The stand-in, which no car shows any more, but whose files are still online. It names the car it stood in for.
-  const standIn = page
+  // The model of a car names its car.
+  const porsche = page
     .getByRole('listitem')
-    .filter({ has: page.getByRole('heading', { name: 'Car Concept' }) });
-  await expect(standIn).toContainText('Porsche 911 Turbo');
-  await expect(standIn).toContainText('Eric Chadwick, Darmstadt Graphics Group GmbH');
-  await expect(standIn.getByRole('link', { name: 'github.com' })).toHaveAttribute(
+    .filter({ has: page.getByRole('heading', { name: 'FREE 1975 Porsche 911 (930) Turbo' }) });
+  await expect(porsche).toContainText('Porsche 911 Turbo');
+  await expect(porsche).toContainText('Lionsharp Studios');
+  await expect(porsche.getByRole('link', { name: 'sketchfab.com' })).toHaveAttribute(
     'href',
-    'https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept',
+    'https://sketchfab.com/3d-models/8568d9d14a994b9cae59499f0dbed21e',
   );
-  await expect(standIn.getByRole('link', { name: 'CC BY 4.0' })).toHaveAttribute(
+  await expect(porsche.getByRole('link', { name: 'CC BY 4.0' })).toHaveAttribute(
     'href',
     'https://creativecommons.org/licenses/by/4.0/',
   );
-  await expect(standIn.getByRole('definition').last()).not.toBeEmpty();
-  // The model of a car names its car.
-  await expect(
-    page.getByRole('listitem').filter({ hasText: 'Lionsharp Studios' }),
-  ).toContainText('Porsche 911 Turbo');
+  await expect(porsche.getByRole('definition').last()).not.toBeEmpty();
+  // The stand-in left the site with its files in milestone 6, one release after the Porsche's own model came.
+  await expect(page.getByRole('heading', { name: 'Car Concept' })).toHaveCount(0);
   expect(calls).toEqual([]);
 });
