@@ -2761,6 +2761,8 @@ describe('ThreeShowroom', () => {
       };
       const steps = (shown: number[]) =>
         shown.slice(1).map((scale, k) => Math.abs(scale - shown[k]));
+      const press = (key: string) =>
+        window.dispatchEvent(new KeyboardEvent('keydown', { key, cancelable: true }));
 
       it('shrinks and moves until it lies whole in the view of an upright phone', () => {
         canvasIs(390, 664);
@@ -2776,17 +2778,60 @@ describe('ThreeShowroom', () => {
       it('stays as it was drawn where the view shows it whole: on a wide canvas, and from the side on a phone', () => {
         engine.goTo(atPorsche(threeQuarter));
         untilItRests();
-        const wide = name();
+        const wide = [name()];
+        for (const position of [0, 1]) {
+          engine.goTo({ at: 'hall', position }, 'cut');
+          untilItRests();
+          wide.push(name());
+        }
 
         canvasIs(390, 664);
         engine.goTo(atPorsche(side), 'cut');
         untilItRests();
 
-        expect(wide).toEqual({ scale: 1, offsetM: 0, seen: 1 });
+        expect(wide).toEqual(Array(3).fill({ scale: 1, offsetM: 0, seen: 1 }));
         expect(name()).toEqual({ scale: 1, offsetM: 0, seen: 1 });
       });
 
-      it('glides with the camera from view to view, and back to its drawn size in the hall', () => {
+      it('moves, and shrinks if need be, until it lies whole at the stops of the hall, the doorway too, on an upright phone', () => {
+        canvasIs(390, 664);
+        const fits = [];
+        for (const position of [0, 1]) {
+          engine.goTo({ at: 'hall', position }, 'cut');
+          untilItRests();
+          fits.push(name());
+        }
+        // The BMW stands on the left of the hall, and its stop turns the camera to it.
+        engine.goTo({ at: 'hall', position: 2 }, 'cut');
+        untilItRests();
+        const bmwWall = window.__showroom!.walls.find(({ bay }) => bay === 'Bay_02')!;
+        fits.push({ ...bmwWall.name, seen: bmwWall.nameSeen });
+
+        for (const { scale, offsetM, seen } of fits) {
+          expect({ scale, offsetM }).not.toEqual({ scale: 1, offsetM: 0 });
+          expect(scale).toBeGreaterThanOrEqual(SMALLEST_NAME);
+          expect(seen).toBe(1);
+        }
+        // The doorway sees only the far end of the Porsche's wall.
+        expect(fits[0].scale).toBeLessThan(1);
+      });
+
+      it('glides to its place at the next stop while the visitor walks there', () => {
+        canvasIs(390, 664);
+        engine.goTo({ at: 'hall', position: 0 }, 'cut');
+        untilItRests();
+        const doorway = name();
+
+        press('ArrowUp');
+        const shown = scales();
+
+        expect(window.__showroom!.hallPosition).toBe(1);
+        expect(Math.max(...steps(shown))).toBeLessThan(0.1);
+        expect(name().scale).not.toBe(doorway.scale);
+        expect(name().seen).toBe(1);
+      });
+
+      it('glides with the camera from view to view, on to its place at the stop in the hall, and stands as drawn outside', () => {
         canvasIs(390, 664);
         engine.goTo(atPorsche(side));
         untilItRests();
@@ -2797,6 +2842,9 @@ describe('ThreeShowroom', () => {
         const fitted = name();
         engine.goTo({ at: 'hall', position: 1 });
         const back = scales();
+        const inTheHall = name();
+        engine.goTo({ at: 'entrance' });
+        untilItRests();
 
         // It starts with the move, and goes there a little with every frame.
         expect(there[0]).not.toBe(before);
@@ -2804,6 +2852,9 @@ describe('ThreeShowroom', () => {
         expect(fitted.scale).toBeLessThan(1);
         expect(fitted.seen).toBe(1);
         expect(Math.max(...steps(back))).toBeLessThan(0.1);
+        expect(inTheHall.scale).not.toBe(fitted.scale);
+        expect(inTheHall.seen).toBe(1);
+        // From the street the walls lie far inside, behind the doors, and the edges of the picture cut no name.
         expect(name()).toMatchObject({ scale: 1, offsetM: 0 });
       });
 

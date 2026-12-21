@@ -1,7 +1,7 @@
 # Longhall: a 3D car showroom in the browser
 
 Project plan and step-by-step build plan, written 17 December 2026.
-**Status:** [milestone 1](#milestone-1-a-page-an-api-and-a-database-online), [milestone 2](#milestone-2-the-catalogue), [milestone 3](#milestone-3-the-hall), [milestone 4](#milestone-4-a-hall-of-your-own) and [milestone 5](#milestone-5-the-first-real-car-in-its-bay) are built and online. Next: [milestone 6](#milestone-6-camera-and-navigation).
+**Status:** [milestone 1](#milestone-1-a-page-an-api-and-a-database-online), [milestone 2](#milestone-2-the-catalogue), [milestone 3](#milestone-3-the-hall), [milestone 4](#milestone-4-a-hall-of-your-own), [milestone 5](#milestone-5-the-first-real-car-in-its-bay) and [milestone 6](#milestone-6-camera-and-navigation) are built and online. Next: [milestone 7](#milestone-7-the-configurator).
 
 Longhall (a working name: check that it is free before you buy a domain) is a dark hall you travel through in the browser. Five real cars stand in their own bays, each in front of a glowing wall with its name in huge letters. You stop at one, change its paint, wheels and lights, watch the price follow, and share the result with a link. Cars, options and prices come from an ASP.NET Core API with SQL Server.
 
@@ -293,11 +293,11 @@ Feature components read stores and navigate. Components in `ui/` only have input
 | Light | Blender's Cycles bakes the light of the 78 lamps once, from their real watts and colours (`bake.py`), into `light.webp`. The walls, floor, ceiling, front and street show it through a plain material: no lamp is computed per pixel. Each group of parts has its own scale, `light_scale` |
 | Lamps | The glowing parts of all lamps, `Light_01` and on, are one mesh, each in the colour of its light. A lens is dark outside its beam, with the curve of a Cycles spotlight, and a diffuser glows only to the side it faces |
 | Floor | Matte concrete in its baked light, with the joints in its pictures. It mirrors nothing |
-| Light wall | A plane just in front of the brick behind each car (milestone 5). Its brightness grows with `open`, from 0 to full. Its texture is drawn once on a 2D canvas and holds only shapes: seams, stripes, model name. The colours are values in a small shader, so they fade without sending the texture again (6 ms a frame instead of 30 in the test). The name is measured and scaled to at most 80% of the width. So "INTEGRALE" gets a smaller size than "M3". Where a view of a car shows only part of the wall, as on an upright phone, the name shrinks into that part and moves along the wall, down to 20% of its size (milestone 6). Its light on the floor, the brick and the boards is baked as a layer of its own, which the wall colours and fades |
+| Light wall | A plane just in front of the brick behind each car (milestone 5). Its brightness grows with `open`, from 0 to full. Its texture is drawn once on a 2D canvas and holds only shapes: seams, stripes, model name. The colours are values in a small shader, so they fade without sending the texture again (6 ms a frame instead of 30 in the test). The name is measured and scaled to at most 80% of the width. So "INTEGRALE" gets a smaller size than "M3". Where a view of a car or a stop in the hall, the doorway too, shows only part of the wall, as on an upright phone, the name shrinks into that part and moves along the wall, down to 20% of its size (milestone 6). Its light on the floor, the brick and the boards is baked as a layer of its own, which the wall colours and fades |
 | Light on the car | A picture of the hall in its baked light (an environment map), seen from 1.6 m above the floor of the car's bay. In it, the bay's two spotlights are discs 45 cm wide of the same strength, because a lens 12 cm wide covers too few of its pixels to be counted right. Milestone 5 adds the light wall's colour, and rebuilds the picture a few times while the colour changes on a computer, once on a phone. Steel, shades and glass mirror two pictures, the hall from `Probe_Hall` and the street from `Probe_Outside`: a face takes the picture of the box that its mirrored ray goes into first, fitted to that box, dimmed in the channels of the steel. Glass mirrors 4% where it is seen straight on and more at a glancing angle, as real glass does |
 | Car | One car at a time is the detailed one: the car you visit or, in the hall, the nearest one in view. It uses `hero`, or `lite` on phones. All others use `far`, which looks clean only from 10 m away. `hero` replaces `far` as soon as it is ready, best while the camera still moves, because then nobody notices |
 | Accent light | A thin glowing outline on the floor around the car, 4 cm wide and half a metre larger than the car. Made in code, material `Accent_Glow`, brightness 1: as bright as a white wall, which the exposure of 2 inside the hall doubles. At 2.6 the tone mapping turned amber and blue into pale tints of white |
-| Contact shadow | One soft dark texture under each car. From milestone 5, the browser also works out the light of the detailed car's two spotlights and its hanging lamp on the floor, so that the car casts their shadows there. No other real-time shadows |
+| Contact shadow | One soft dark texture under each car. From milestone 5, the browser also works out the light of the detailed car's two spotlights and its hanging lamp on the floor, so that the car casts their shadows there, and since milestone 6 the light of each car's own bay, so that every car casts them. No other real-time shadows |
 | Exposure, bloom and tone mapping | `postprocessing`, all in one pass. The exposure follows the camera: 8 outside and 2 inside, changing in stops from 6 m before the doors to the doorway. Bloom acts only above 2, so only lamps glow |
 
 **Settings that worked in the test:**
@@ -1053,14 +1053,14 @@ WebGPU is left out because the `postprocessing` library works only with `WebGLRe
 | 3 | The hall | 27 | about 12 | 35 | 7 | 4 | 3 |
 | 4 | A hall of your own | 16 | 16 | 51 | 11 | 6 | 4 |
 | 5 | The first real car in its bay | 25 | 19 | 70 | 14 | 7 | 5 |
-| 6 | Camera and navigation | 16 | | 86 | 18 | 9 | 6 |
-| 7 | The configurator | 21 | | 107 | 22 | 11 | 8 |
-| 8 | Save and share | 11 | | 118 | 24 | 12 | 8 |
-| 9 | All five cars and the opening | 22 | | 140 | 28 | 14 | 10 |
-| 10 | Speed, phones, accessibility | 18 | | 158 | 32 | 16 | 11 |
-| 11 | Launch | 11 | | 169 | 34 | 17 | 12 |
+| 6 | Camera and navigation | 16 | 20 | 90 | 18 | 9 | 6 |
+| 7 | The configurator | 21 | | 111 | 23 | 12 | 8 |
+| 8 | Save and share | 11 | | 122 | 25 | 13 | 9 |
+| 9 | All five cars and the opening | 17 | | 139 | 28 | 14 | 10 |
+| 10 | Speed, phones, accessibility | 18 | | 157 | 32 | 16 | 11 |
+| 11 | Launch | 11 | | 168 | 34 | 17 | 12 |
 
-These are your hours: deciding, reviewing, accounts, Blender, testing on devices. The time Claude Code needs to write the code is small next to them and is not counted. They are estimates, so compare them with the hours you really spent after milestones 2 and 5, and adjust the rest. Milestone 4 took 3 hours from milestone 9: the front and the street are built, and there are no blades to open. Milestone 5 loses its blades too, but gains the light of the light walls on the room and on the floor near the car, so it keeps its 25. After milestone 5, milestones 1 to 5 had taken 70 of the 105 hours planned. Milestones 2, 4 and 5, where you decided, prepared a car in Blender and reviewed pictures as the rest asks of you, took 50 of 60. So milestones 6 to 11 keep 80% of their hours, 99 of 124, and *Total* counts the real hours of the milestones that are done. Milestone 6 times the BMW, which sets the three cars of milestone 9 again.
+These are your hours: deciding, reviewing, accounts, Blender, testing on devices. The time Claude Code needs to write the code is small next to them and is not counted. They are estimates, so compare them with the hours you really spent after milestones 2 and 5, and adjust the rest. Milestone 4 took 3 hours from milestone 9: the front and the street are built, and there are no blades to open. Milestone 5 loses its blades too, but gains the light of the light walls on the room and on the floor near the car, so it keeps its 25. After milestone 5, milestones 1 to 5 had taken 70 of the 105 hours planned. Milestones 2, 4 and 5, where you decided, prepared a car in Blender and reviewed pictures as the rest asks of you, took 50 of 60. So milestones 6 to 11 keep 80% of their hours, 99 of 124, and *Total* counts the real hours of the milestones that are done. Milestone 6 timed the BMW: at your request Claude ran its stages in Blender, in 1 min 48 s, after about 45 minutes of work on its recipe and on the script, and you looked at the pictures. So the three cars of milestone 9 no longer cost you 3 to 5 hours each, and milestone 9 drops from 22 to 17 hours.
 
 **You can show the site on a computer from the end of milestone 7:** two real cars, fully configurable, with a working link. Phones follow in milestone 10. Milestone 8 adds the part that shows most .NET skill. If time runs short, cut in this order: the fifth car, the fourth car, accent light. The end wall is part of the hall since milestone 4. Three cars are enough for the MVP.
 
@@ -1233,24 +1233,24 @@ Milestone 3 built a hall after the video, and its tag `m3` keeps it. This milest
 
 **Tasks**
 
-- [ ] Build the camera states of [section 2.4](#24-the-3d-engine) and refuse moves that are not in the table.
-- [ ] Turn a view from the database into a camera position. Widen the lens until all eight corners of the car's box fit the free area.
-- [ ] Build both kinds of path: around a car, and along the hall. Every move starts fast and lands softly: about 0.8 s from view to view and 1 to 1.2 s from car to car, with no cut and no frame drawn twice on the desktop.
-- [ ] Light up and fade down the light walls by the rule in [section 2.4](#24-the-3d-engine).
-- [ ] Give each car the light picture of its own bay, as milestone 4 did for the stand-in car. Moved here from milestone 9 on 21 December 2026: with two cars in the hall, a car mirrored the bay and the light wall of the car that came last.
-- [ ] Let each car cast the shadows of its own bay's lamps on the floor. Added on 21 December 2026: with two cars in the hall, only the car whose model came last cast them, and the other stood on a bright floor.
-- [ ] Let the visitor turn the car by dragging and zoom, within the limits of [section 2.4](#24-the-3d-engine).
-- [ ] Add the routes and connect them through `SceneBridge`. Until milestone 7, `/cars/:slug/configure` shows only the view buttons. Until milestone 9, `/` leads to `/hall`.
-- [ ] Build the info card with the rolling counter, the dial, previous and next (inactive at the ends of the hall), back to the hall, and the view buttons. A click on a car in the hall, or on its name on the dial, goes there.
-- [ ] Add keys. At a car and in the configurator: arrows for the neighbouring car, unless a control in the panel has the focus, and Escape to go back. In the configurator also 1 to 5 for the views. In the hall the arrows keep moving the camera.
-- [ ] Respect "reduce motion": cut with a short fade.
-- [ ] Compare the views from `Cam_Hall_Start` and `Cam_Hall_End` with Blender's renders too, with `e2e/compare-views.mjs`, now that the camera can stand there. Milestone 4 compared the doorway and the street.
-- [ ] **You:** take the BMW through the pipeline and time it. That is your real cost per car.
+- [x] Build the camera states of [section 2.4](#24-the-3d-engine) and refuse moves that are not in the table.
+- [x] Turn a view from the database into a camera position. Widen the lens until all eight corners of the car's box fit the free area.
+- [x] Build both kinds of path: around a car, and along the hall. Every move starts fast and lands softly: about 0.8 s from view to view and 1 to 1.2 s from car to car, with no cut and no frame drawn twice on the desktop.
+- [x] Light up and fade down the light walls by the rule in [section 2.4](#24-the-3d-engine).
+- [x] Give each car the light picture of its own bay, as milestone 4 did for the stand-in car. Moved here from milestone 9 on 21 December 2026: with two cars in the hall, a car mirrored the bay and the light wall of the car that came last.
+- [x] Let each car cast the shadows of its own bay's lamps on the floor. Added on 21 December 2026: with two cars in the hall, only the car whose model came last cast them, and the other stood on a bright floor.
+- [x] Let the visitor turn the car by dragging and zoom, within the limits of [section 2.4](#24-the-3d-engine).
+- [x] Add the routes and connect them through `SceneBridge`. Until milestone 7, `/cars/:slug/configure` shows only the view buttons. Until milestone 9, `/` leads to `/hall`.
+- [x] Build the info card with the rolling counter, the dial, previous and next (inactive at the ends of the hall), back to the hall, and the view buttons. A click on a car in the hall, or on its name on the dial, goes there.
+- [x] Add keys. At a car and in the configurator: arrows for the neighbouring car, unless a control in the panel has the focus, and Escape to go back. In the configurator also 1 to 5 for the views. In the hall the arrows keep moving the camera.
+- [x] Respect "reduce motion": cut with a short fade.
+- [x] Compare the views from `Cam_Hall_Start` and `Cam_Hall_End` with Blender's renders too, with `e2e/compare-views.mjs`, now that the camera can stand there. Milestone 4 compared the doorway and the street.
+- [x] Take the BMW through the pipeline and time it. That is the real cost per car. Since 21 December 2026 Claude runs the stages in Blender, at your request, and you look at the pictures of the result.
 
 **Accepted when**
 
 - *Next*, *Previous*, *Next* clicked quickly end at the right car in one smooth move.
-- A move between two views takes about 0.8 s and one between two cars 1 to 1.2 s. Each starts fast and lands softly, and the desktop draws no frame twice during it.
+- A move between two views takes about 0.8 s and one between two cars 1 to 1.2 s. Each starts fast and lands softly, and the desktop draws no frame twice during it. Milestone 9 does the same for a detailed model that comes during the move.
 - One press on the browser's Back button returns to the previous place, also after trying all five views.
 - In the hall both light walls are lit. At a car only its own is.
 - The camera never enters a car, a column, a wall or the ceiling, also while you drag. On an upright phone, all five views show the whole car.
@@ -1323,12 +1323,13 @@ Milestone 3 built a hall after the video, and its tag `m3` keeps it. This milest
 
 **Tasks**
 
-- [ ] **You:** prepare and publish the Mazda, the Audi and the Lancia, one at a time. Tune their views, and give neighbouring bays different default paints.
+- [ ] Prepare and publish the Mazda, the Audi and the Lancia, one at a time, as the BMW in milestone 6: Claude runs the stages in Blender, and **you** look at each car's pictures before it is published. Tune their views, and give neighbouring bays different default paints.
 - [ ] Add the sign over the gate at `Sign_Front`, the headline and the *Open the hall* button. The front and the street came with milestone 4.
 - [ ] Swing the four leaves of the glass gate, `Door_01` to `Door_04`, open on their hinges. A click on the gate or on the button starts the opening.
 - [ ] Fit the front to the screen, as milestone 6 fits a car: on an upright phone the lens widens until the whole gate and both tall windows show. In milestone 4's pictures from the iPhone, the view from the street cuts off the sides of the front.
 - [ ] Put the opening on one timeline of about 7 seconds, as [the brief](docs/hall-brief.md#the-first-picture-and-the-opening) describes: the gate opens, the camera glides in, the dial appears, and last the five light walls light up one after another, each in the colour of its car's paint. The lamps are on from the start, and the exposure follows the camera, as it does since milestone 4. The glide starts fast and lands softly, as the moves of milestone 6 do. *Skip* is there from the first moment. Returning visitors start in the hall.
 - [ ] Plan the downloads: all `far` cars first, `hero` for the car you head to or come near, neighbours when idle. Cancel what is no longer needed.
+- [ ] Spread the work that a model brings over several frames: reading its file and sending its pictures and shaders to the graphics card while the camera moves, and working out its shadows and its light after the camera lands, one bay at a time. Moved here from milestone 6 on 21 December 2026: when the detailed models came during the first flight, the desktop showed 7 pictures twice on High while the camera flew, and the frame after landing took 61 ms on High and 45 ms on Low, which held the fading light walls and the counter.
 - [ ] Free the memory of cars you left two stops ago.
 
 **Accepted when**
@@ -1336,6 +1337,7 @@ Milestone 3 built a hall after the video, and its tag `m3` keeps it. This milest
 - Five cars are published, each within budget and fully credited.
 - *Skip* works at any moment. Switching to another browser tab during the opening and back breaks nothing.
 - The first view is still ≤ 4.5 MB, and the desktop shows no frame longer than 50 ms during the opening, and no frame twice.
+- A detailed model that comes during a move shows no picture twice on the desktop while the camera flies, and makes no frame longer than 16.7 ms after it lands.
 - Visiting all cars twice uses no more memory the second time.
 
 **Tests:** timeline at its start, after a skip and at its end; cancelled downloads; a browser tour of all five cars.
