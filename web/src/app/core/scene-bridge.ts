@@ -1,17 +1,19 @@
 import { computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { Router } from '@angular/router';
 import { BayCar, ShowroomEngine } from '../../showroom/contract';
+import { BuildStore } from '../data/build-store';
 import { CatalogueStore } from '../data/catalogue-store';
-import { effectsOf } from '../data/chosen-effects';
+import { effectsOf } from '../data/choices';
 import { SceneStore } from '../data/scene-store';
 
 /**
  * The only class that talks to the 3D engine. It turns state into commands, and the engine's events into state:
- * a click on a car in the picture becomes the address of its page (section 2.3 of PLAN.md). What the visitor
- * chooses for a car follows with the BuildStore in milestone 7.
+ * a click on a car in the picture becomes the address of its page (section 2.3 of PLAN.md), and what the visitor
+ * chooses in the configurator becomes the look of the car.
  */
 @Injectable({ providedIn: 'root' })
 export class SceneBridge {
+  private readonly build = inject(BuildStore);
   private readonly catalogue = inject(CatalogueStore);
   private readonly scene = inject(SceneStore);
   private readonly router = inject(Router);
@@ -66,6 +68,15 @@ export class SceneBridge {
       this.scene.attempts();
       if (engine && cars) {
         untracked(() => void engine.load(cars));
+      }
+    });
+    effect(() => {
+      const engine = this.engine();
+      const slug = this.build.slug();
+      const effects = this.build.effects();
+      // A car that the visitor leaves keeps its choices in the engine, in the hall too.
+      if (engine && slug) {
+        untracked(() => engine.applyEffects(slug, effects));
       }
     });
     effect(() => {

@@ -4,7 +4,7 @@ import { of } from 'rxjs';
 import { EngineEvents } from '../../showroom/contract';
 import { catalogue } from '../data/catalogue.testing';
 import { Catalogue, CatalogueRepository } from '../data/catalogue-repository';
-import { effectsOf } from '../data/chosen-effects';
+import { effectsOf } from '../data/choices';
 import { SceneStore } from '../data/scene-store';
 import { PerfPanel } from './perf-panel';
 

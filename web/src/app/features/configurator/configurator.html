@@ -5,6 +5,15 @@
       Configure the {{ card.make }} {{ card.model }}
     </h1>
     <a class="back" [routerLink]="['/cars', card.slug]">Back to the car</a>
+    <p class="news" role="status">
+      {{ news() }}
+      @if (otherCommit(); as commit) {
+        They come from version {{ commit }} of the API.
+      }
+    </p>
+    @if (notice(); as notice) {
+      <p class="notice">{{ notice }}</p>
+    }
     <div role="group" aria-label="Views">
       @for (each of views(); track each.code) {
         <button
@@ -17,23 +26,19 @@
       }
     </div>
     <nav class="neighbours" aria-label="Neighbouring cars">
-      @if (neighbours().previous?.card; as previous) {
+      @if (ways().previous; as previous) {
         <a
           rel="prev"
           [routerLink]="['/cars', previous.slug, 'configure']"
-          [queryParams]="{ v: view()?.code }"
+          [queryParams]="previous.address"
         >
           Previous car
         </a>
       } @else {
         <span aria-disabled="true">Previous car</span>
       }
-      @if (neighbours().next?.card; as next) {
-        <a
-          rel="next"
-          [routerLink]="['/cars', next.slug, 'configure']"
-          [queryParams]="{ v: view()?.code }"
-        >
+      @if (ways().next; as next) {
+        <a rel="next" [routerLink]="['/cars', next.slug, 'configure']" [queryParams]="next.address">
           Next car
         </a>
       } @else {
