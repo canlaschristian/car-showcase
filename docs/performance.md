@@ -128,6 +128,18 @@ Since milestone 5 the hall also loads one file of the typeface, for the names on
 | 2026-12-21 | `ac2638e` | Desktop, AMD Radeon RX 9060 XT, Edge | 1920 × 1080, 179 Hz | Low | Doorway | 5.6 / 5.7 ms | 0.4 ms | 70 | 180,712 |
 | 2026-12-21 | `ac2638e` | Desktop, AMD Radeon RX 9060 XT, Edge | 1920 × 1080, 179 Hz | Low | Front | 5.6 / 5.7 ms | 0.3 ms | 63 | 180,254 |
 | 2026-12-21 | `ac2638e` | Desktop, AMD Radeon RX 9060 XT, Edge | 1920 × 1080, 179 Hz | Low | Top | 5.6 / 5.7 ms | 0.3 ms | 42 | 97,161 |
+| 2026-12-21 | `e18b7eb` | iPhone 14, Brave, Low Power Mode off, battery 100% | Upright, 60 Hz | High | Doorway | 33.0 / 35.0 ms | | 84 | 284,737 |
+| 2026-12-21 | `e18b7eb` | iPhone 14, Brave, Low Power Mode off, battery 100% | Upright, 60 Hz | High | Front of the Porsche | 33.0 / 36.0 ms | | 56 | 167,673 |
+| 2026-12-21 | `e18b7eb` | iPhone 14, Brave, Low Power Mode off, battery 100% | Upright, 60 Hz | High | Outside | 33.0 / 35.0 ms | | 89 | 284,927 |
+| 2026-12-21 | `e18b7eb` | iPhone 14, Brave, Low Power Mode off, battery 100% | Upright, 60 Hz | Low | Doorway | 33.0 / 35.0 ms | | 69 | 178,986 |
+| 2026-12-21 | `e18b7eb` | iPhone 14, Brave, Low Power Mode off, battery 100% | Upright, 60 Hz | Low | Front of the BMW | 33.0 / 40.0 ms | | 38 | 95,233 |
+| 2026-12-21 | `e18b7eb` | iPhone 14, Brave, Low Power Mode off, battery 100% | Upright, 60 Hz | Low | Outside | 33.0 / 35.0 ms | | 74 | 179,176 |
+| 2026-12-21 | `e18b7eb` | iPhone 14, Brave, Low Power Mode off, battery 99% | Upright, 60 Hz | High | Doorway | 17.0 / 19.0 ms | | 84 | 284,737 |
+| 2026-12-21 | `e18b7eb` | iPhone 14, Brave, Low Power Mode off, battery 99% | Upright, 60 Hz | High | Front of the BMW | 17.0 / 19.0 ms | | 53 | 129,898 |
+| 2026-12-21 | `e18b7eb` | iPhone 14, Brave, Low Power Mode off, battery 99% | Upright, 60 Hz | High | Outside | 17.0 / 20.0 ms | | 89 | 284,927 |
+| 2026-12-21 | `e18b7eb` | iPhone 14, Brave, Low Power Mode off, battery 99% | Upright, 60 Hz | Low | Doorway | 17.0 / 20.0 ms | | 69 | 178,986 |
+| 2026-12-21 | `e18b7eb` | iPhone 14, Brave, Low Power Mode off, battery 99% | Upright, 60 Hz | Low | Front of the BMW | 17.0 / 18.0 ms | | 38 | 95,233 |
+| 2026-12-21 | `e18b7eb` | iPhone 14, Brave, Low Power Mode off, battery 99% | Upright, 60 Hz | Low | Outside | 17.0 / 18.0 ms | | 74 | 179,176 |
 
 The 180 Hz lines were read through the browser extension, once a second for five seconds at each place. Their frame times stayed the same in all five seconds, and their graphics time is the middle of the five readings.
 
@@ -150,6 +162,10 @@ The iPhone lines of `e546c90` were read on the live site after the merge, from t
 The lines of `5df5b85` and `ac2638e` measure the name on the light wall, which since `ac2638e` shrinks and moves until it lies whole in what a view of a car shows of the wall. At the Porsche's front view, the *Front* place of these lines, it stands at about half its size. Both were read as the lines of `de666a0`, one after the other, with no other program running. The wall's shader reads its name at a place and a size that it gets as two numbers, so no texture, draw call or triangle is added, and the graphics card works as before: 1.0, 1.0 and 0.8 ms on High, 0.3 to 0.4 ms on Low. The 2.8 ms of `5df5b85` at the front view is the middle of readings that jumped between 1.0 and 4.1 ms, while the code after the change read 1.0 to 1.1 ms there.
 
 On 21 December 2026 the names began to fit the stops in the hall as well, the doorway too. That adds no work for the graphics card, which gets the same two numbers, and little for the processor: placing the name of one wall took 5.2 to 6.0 µs on this computer, over 10,000 placings in the test runner, and the hall places the name on every wall only when the stop nearest the camera changes, once on the way from one stop to the next. With two walls that is about 12 µs a stop.
+
+The iPhone lines of `e18b7eb` were read on the live site after the first merge of milestone 6, from the panel on the phone's own screen, upright, with Low Power Mode off, in two sets 20 minutes apart. In the first, at 19:27 to 19:29, the battery showed 100% after charging from 18% that afternoon, and the iPhone drew 30 frames a second at every place and on both levels. Ten minutes later [TestUFO](https://www.testufo.com) ran at 60 frames a second in the same browser. In the second set, at 19:49 and 19:50, after the phone had rested off the charger, with the battery at 99%, the same code drew 60 at every place and on both levels, and its slowest frame took 18 to 20 ms. So the phone held the first set at 30, not the code: most likely it was still warm from charging, and a warm phone slows its chip. The hall needs most of a frame of 16.7 ms on this phone, and a screen of 60 Hz shows a new picture after 16.7 or 33.3 ms, with nothing in between, so a little less speed costs half the frames. Measure the phone when it has been off the charger for a while. Whether milestone 3's 30 frames with Low Power Mode off had the same cause, these lines cannot tell.
+
+Edge on this computer, at the size of an upright iPhone 14, draws the same draw calls and triangles at all six places, and shows how little a frame asks of the engine: 0.4 to 0.6 ms of work on the main thread and 0.1 to 1.2 ms on the graphics card. Apart from the panel's timer of the graphics card, which the phone lacks, no frame sends a picture or a buffer to the graphics card or asks it for anything. With "reduce motion" on, which may still have been on from the check before the first set, the engine draws the same frames in the same time. Next to milestone 5, the doorway and the street draw 22 to 25 more draw calls and 82,000 to 132,000 more triangles, which are the BMW and its bay, and the iPhone still draws 60. The front view on Low is the BMW's in both sets, and on High in the second set as well. The Porsche's front view draws fewer draw calls and triangles than the doorway, which drew 60.
 
 ## Moves
 
