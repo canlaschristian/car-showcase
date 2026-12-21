@@ -235,22 +235,10 @@ dd {
   cursor: default;
 }
 
-/* On a narrow screen the bar and the panel lie under the car, one above the other, as low as they can: the views in
-   one row, the way back and the neighbouring cars in another, and the panel scrolls. The phone gets a sheet of its
-   own in milestone 10. */
-@media (max-width: 47.99rem) {
-  :host {
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-end;
-    gap: 0.375rem;
-  }
-
-  .controls,
-  .panel {
-    position: static;
-  }
-
+/* On a narrow or a short screen, such as a phone upright or on its side, the bar and the panel take less room: the
+   way back and the neighbouring cars in one row, the views in another, and the car's name only for screen readers,
+   because it stands on its light wall. The phone gets a sheet of its own, and a shorter footer, in milestone 10. */
+@media (max-width: 47.99rem), (max-height: 32rem) {
   .controls {
     display: grid;
     grid-template-columns: 1fr auto;
@@ -283,13 +271,8 @@ dd {
     white-space: nowrap;
   }
 
-  .panel {
-    width: auto;
-    max-height: 36dvh;
-  }
-
   .panel > header {
-    padding: 0.5rem 1rem;
+    padding: 0.375rem 1rem;
   }
 
   .year {
@@ -297,14 +280,12 @@ dd {
   }
 
   h1 {
-    margin: 0 0 0.125rem;
-    font-size: 1.125rem;
-  }
-
-  .make {
-    display: inline;
-    margin-right: 0.25rem;
-    font-size: 0.75em;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   .news {
@@ -317,10 +298,44 @@ dd {
   }
 
   .panel > footer {
-    padding: 0.5rem 1rem;
+    padding: 0.375rem 1rem;
+  }
+
+  .total {
+    display: flex;
+    gap: 0.5rem;
+    align-items: baseline;
   }
 
   .total strong {
-    font-size: 1.25rem;
+    font-size: 1.125rem;
+  }
+
+  .reset {
+    padding: 0.375rem 0.625rem;
+  }
+}
+
+/* On a narrow screen the bar and the panel lie under the car, one above the other, and the panel scrolls. The camera
+   fits the car into what panels leave free, but never into less than the top 40% of the screen (MOST_COVERED in
+   camera/lens.ts), so the bar begins there and no higher. The page itself begins below the frame's edge and its light
+   strip of 3px (app.ts). */
+@media (max-width: 47.99rem) {
+  :host {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+    padding-top: calc(40dvh - var(--edge) - 3px);
+  }
+
+  .controls,
+  .panel {
+    position: static;
+  }
+
+  .panel {
+    flex: 1 1 0;
+    width: auto;
+    min-height: 0;
   }
 }

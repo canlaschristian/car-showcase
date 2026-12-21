@@ -1,5 +1,9 @@
 import { expect, Page } from '@playwright/test';
 
+/** The standard options of both published cars, as the configurator writes them into the address. */
+export const standard =
+  'paint-signal-red.finish-gloss.rims-original.caliper-black.headlights-on.taillights-on.accent-white.wall-match';
+
 /** What the 3D engine tells about itself as window.__showroom (section 2.10 of PLAN.md). */
 export interface ShowroomState {
   place: { at: string; position?: number; slug?: string; view?: { code: string } } | null;

@@ -1,5 +1,5 @@
 import { expect, Page, test } from '@playwright/test';
-import { arrival, errorsOf, hallAtRest, showroom } from './showroom';
+import { arrival, errorsOf, hallAtRest, showroom, standard } from './showroom';
 
 // CI machines draw without a graphics card. A small picture keeps that quick.
 test.use({ viewport: { width: 640, height: 360 } });
@@ -125,7 +125,7 @@ test.describe('the ?perf panel', () => {
       .getByRole('group', { name: 'Porsche 911 Turbo' })
       .getByRole('button', { name: 'Front' })
       .click();
-    await expect(page).toHaveURL('/cars/porsche-911-turbo-1975/configure?v=front');
+    await expect(page).toHaveURL(`/cars/porsche-911-turbo-1975/configure?v=front&o=${standard}`);
     await expect
       .poll(
         async () => {
