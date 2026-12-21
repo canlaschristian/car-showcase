@@ -55,6 +55,18 @@ describe('Covers', () => {
     expect(TestBed.inject(SceneStore).covered()).toEqual({ right: 0, bottom: 420 });
   });
 
+  it('says the same for a panel that lies on another at the bottom, and reaches into the lower half', async () => {
+    await start(box(16, 200, 1248, 200));
+
+    expect(TestBed.inject(SceneStore).covered()).toEqual({ right: 0, bottom: 520 });
+  });
+
+  it('takes nothing for a panel that stays in the upper half', async () => {
+    await start(box(0, 0, 1280, 120));
+
+    expect(TestBed.inject(SceneStore).covered()).toEqual({ right: 0, bottom: 0 });
+  });
+
   it('gives the space back when the panel goes', async () => {
     const page = await start(box(900, 80, 340, 400));
 

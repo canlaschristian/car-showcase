@@ -18,7 +18,15 @@ import { alongTheHall, aroundTheCar, Course, fly, towardsLens } from './camera/f
 import { listenToVisitor } from './camera/hall-input';
 import { HallPath } from './camera/hall-path';
 import { HallWalk } from './camera/hall-walk';
-import { applyLens, cornersOf, freeAspect, freeInPicture, lensToFit, Screen } from './camera/lens';
+import {
+  applyLens,
+  cornersOf,
+  coveredPart,
+  freeAspect,
+  freeInPicture,
+  lensToFit,
+  Screen,
+} from './camera/lens';
 import { blendOrbits, LIMITS, Orbit, orbitOf, orbitShot, turned } from './camera/orbit';
 import { mayFollow, RigState, stateAt } from './camera/rig';
 import { quaternionOf, Shot, UP } from './camera/shot';
@@ -1417,6 +1425,12 @@ export class ThreeShowroom implements ShowroomEngine {
     return Math.round((seen / ((ACROSS + 1) * (UP_THE_LETTERS + 1))) * 1000) / 1000;
   }
 
+  /** The part of the canvas that the picture keeps free of the car now, in whole pixels. */
+  private coveredAsShown(): { right: number; bottom: number } {
+    const { right, bottom } = coveredPart(this.screen(this.covered.shown));
+    return { right: Math.round(right), bottom: Math.round(bottom) };
+  }
+
   /** The canvas, and the space that the panel takes on it. Before its size is known, a canvas of 16:9. */
   private screen(covered: { right: number; bottom: number }): Screen {
     return {
@@ -1727,6 +1741,7 @@ export class ThreeShowroom implements ShowroomEngine {
         ? this.shot.at.toArray().map((value) => Math.round(value * 1000) / 1000)
         : null,
       lens: Math.round((this.shot?.lensDeg ?? this.hallLens()) * 10) / 10,
+      covered: this.coveredAsShown(),
       quality: this.level,
       frames: this.frames,
       memory: this.painter.memory(),

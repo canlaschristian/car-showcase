@@ -1,4 +1,4 @@
-import { expect, Page, test } from '@playwright/test';
+import { expect, Locator, Page, test } from '@playwright/test';
 import { arrival, atRest, errorsOf, recordFrames, showroom, standard } from './showroom';
 
 // CI machines draw without a graphics card. A small picture on the Low level keeps that quick.
@@ -21,6 +21,32 @@ async function standsAt(page: Page, place: object): Promise<void> {
 }
 
 const dial = (page: Page) => page.getByRole('navigation', { name: 'Cars in the hall' });
+
+/**
+ * Waits until the camera keeps the car out of every one of these panels: each lies right of the part of the picture
+ * that the camera keeps for the car, or below it.
+ */
+async function keepsTheCarClearOf(page: Page, panels: Locator[]): Promise<void> {
+  const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
+  const boxes = await Promise.all(panels.map((panel) => panel.boundingBox()));
+  await expect
+    .poll(async () => {
+      const covered = (await showroom(page))?.covered;
+      return boxes.map(
+        (box) =>
+          !!box &&
+          !!covered &&
+          (box.x >= width - covered.right - 1 || box.y >= height - covered.bottom - 1),
+      );
+    })
+    .toEqual(panels.map(() => true));
+}
+
+/** The two panels of the configurator. */
+const configurator = (page: Page, car: string) => [
+  page.getByRole('region', { name: 'Views and neighbouring cars' }),
+  page.getByRole('region', { name: `Configure the ${car}` }),
+];
 
 test('a visitor goes from the hall to a car and through its views, and Back returns place by place', async ({
   page,
@@ -151,15 +177,12 @@ test.describe('on an upright phone', () => {
   // As much of an iPhone 14 as Brave leaves the page, upright.
   test.use({ viewport: { width: 390, height: 664 } });
 
-  test('the configurator leaves the car the top 40% of the screen, where every view shows it whole', async ({
-    page,
-  }) => {
+  test('the configurator keeps clear of the car, which every view shows whole above it', async ({ page }) => {
     await page.goto(`${porsche}/configure?v=front&quality=low`);
     await arrival(page);
 
-    // The camera fits the car into what the panels leave free, as long as that is at least 40% of the height.
-    const bar = await page.getByRole('region', { name: 'Views and neighbouring cars' }).boundingBox();
-    expect(bar?.y).toBeGreaterThanOrEqual(0.4 * 664 - 0.5);
+    // The camera fits the car into what the panels leave free, which is never less than 40% of the height.
+    await keepsTheCarClearOf(page, configurator(page, 'Porsche 911 Turbo'));
     // Below the car, the views, the first choices and the total stay on the screen.
     await expect(page.getByRole('button', { name: 'Top', exact: true })).toBeInViewport({ ratio: 1 });
     const swatch = page.locator('label', { has: page.getByRole('radio', { name: 'Signal red' }) });
@@ -181,13 +204,16 @@ test.describe('on an upright phone', () => {
     await expect.poll(name, { timeout: 30_000 }).toMatchObject({ seen: 1, open: 1 });
     expect((await name())?.scale).toBeLessThan(1);
 
-    // From the front it sees the far end of the wall, and the name moves there.
+    // From the front it sees the far end of the wall, and the name moves there: more than a metre along the wall,
+    // at about half its size. Under the configurator's panel the picture keeps the top 60% of the phone for the car.
     const view = (label: string) =>
       page.getByRole('group', { name: 'Views' }).getByRole('button', { name: label, exact: true }).click();
     await view('Front');
     await standsAt(page, { at: 'configure', view: { code: 'front' } });
     await expect.poll(name).toMatchObject({ seen: 1 });
-    expect((await name())?.scale).toBeLessThan(0.5);
+    const front = await name();
+    expect(Math.abs(front?.offsetM ?? 0)).toBeGreaterThan(1);
+    expect(front?.scale).toBeLessThan(0.6);
 
     // From the side it sees all of it.
     await view('Side');
@@ -199,12 +225,11 @@ test.describe('on an upright phone', () => {
 test.describe('on a phone on its side', () => {
   test.use({ viewport: { width: 844, height: 390 } });
 
-  test('the configurator leaves the car the top 40% of the screen, beside the panel', async ({ page }) => {
+  test('the configurator keeps clear of the car, beside the panel and above the bar', async ({ page }) => {
     await page.goto(`${porsche}/configure?v=front&quality=low`);
     await arrival(page);
 
-    const bar = await page.getByRole('region', { name: 'Views and neighbouring cars' }).boundingBox();
-    expect(bar?.y).toBeGreaterThanOrEqual(0.4 * 390 - 0.5);
+    await keepsTheCarClearOf(page, configurator(page, 'Porsche 911 Turbo'));
     await expect(page.getByRole('button', { name: 'Top', exact: true })).toBeInViewport({ ratio: 1 });
     // The panel shows a whole row of choices, not only the name of the first group.
     const swatch = page.locator('label', { has: page.getByRole('radio', { name: 'Signal red' }) });

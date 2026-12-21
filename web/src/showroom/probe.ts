@@ -13,6 +13,11 @@ export interface ShowroomState {
   eye: number[] | null;
   /** The lens in degrees of the free part of the picture. */
   lens: number;
+  /**
+   * The part of the canvas that the camera keeps free of the car, in pixels from its right and from its bottom edge:
+   * what the panels of the page cover, at most 60% of each side.
+   */
+  covered: { right: number; bottom: number };
   quality: Quality;
   /** Frames drawn since the start. In a hall that stands still the number stays. */
   frames: number;

@@ -745,6 +745,7 @@ describe('ThreeShowroom', () => {
         rig: 'hall',
         eye: [0, 1.9, -16],
         lens: 38,
+        covered: { right: 0, bottom: 0 },
         quality: 'high',
         frames: 1,
         memory: { geometries: 4, textures: 2 },
@@ -3151,6 +3152,21 @@ describe('ThreeShowroom', () => {
       }
       const [aim] = seen(new Vector3(3.5, 1.1, -18));
       expect(aim.y).toBeCloseTo(1 - 444 / 664, 3);
+    });
+
+    it('shows the tests the part of the picture that it keeps free of the car: what panels cover, at most 60%', () => {
+      canvasIs(390, 664);
+      engine.goTo(atPorsche(side));
+      engine.setCoveredArea({ right: 0, bottom: 220 });
+      untilItRests();
+
+      expect(window.__showroom?.covered).toEqual({ right: 0, bottom: 220 });
+
+      engine.setCoveredArea({ right: 0, bottom: 500 });
+      untilItRests();
+
+      // 60% of 664 px.
+      expect(window.__showroom?.covered).toEqual({ right: 0, bottom: 398 });
     });
 
     it('lets the picture glide after the panel, and never jump', () => {

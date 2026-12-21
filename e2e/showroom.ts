@@ -14,6 +14,11 @@ export interface ShowroomState {
   eye: number[] | null;
   /** The height of the picture in degrees. */
   lens: number;
+  /**
+   * The part of the canvas that the camera keeps free of the car, in pixels from its right and from its bottom edge:
+   * what the panels of the page cover, at most 60% of each side.
+   */
+  covered: { right: number; bottom: number };
   hallPosition: number;
   quality: string;
   /** Frames drawn since the start. */

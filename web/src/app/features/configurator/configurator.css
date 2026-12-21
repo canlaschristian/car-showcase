@@ -1,6 +1,7 @@
 /* The panel on the right of the picture, and the bar of views and neighbouring cars along the bottom of what it
    leaves free. Both tell the engine how much they cover, so that the car stays in the middle of the rest. The frame
-   of the page lets clicks through to the picture, where the visitor turns the car, so only these take them. */
+   of the page lets clicks through to the picture, where the visitor turns the car, so only these take them. The
+   panel comes first, as it reads: from the top right, and with the page's heading. */
 :host {
   --panel-width: min(23rem, 40vw);
 
@@ -316,11 +317,12 @@ dd {
   }
 }
 
-/* On a narrow screen the bar and the panel lie under the car, one above the other, and the panel scrolls. The camera
-   fits the car into what panels leave free, but never into less than the top 40% of the screen (MOST_COVERED in
-   camera/lens.ts), so the bar begins there and no higher. The page itself begins below the frame's edge and its light
-   strip of 3px (app.ts). */
-@media (max-width: 47.99rem) {
+/* On a narrow upright screen the panel and the bar lie under the car, the bar at the bottom, where a thumb reaches
+   it, and the panel scrolls. The camera fits the car into what panels leave free, but never into less than the top
+   40% of the screen (MOST_COVERED in camera/lens.ts), so the panel begins there and no higher. The page itself begins
+   below the frame's edge and its light strip of 3px (app.ts). A screen wider than tall keeps the panel beside the
+   car, because under it there would be no room. */
+@media (max-width: 47.99rem) and (orientation: portrait) {
   :host {
     display: flex;
     flex-direction: column;
