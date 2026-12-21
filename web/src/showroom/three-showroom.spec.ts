@@ -5,6 +5,7 @@ import {
   Color,
   Group,
   MathUtils,
+  Matrix4,
   Mesh,
   MeshBasicMaterial,
   MeshPhysicalMaterial,
@@ -1179,6 +1180,36 @@ describe('ThreeShowroom', () => {
         floor.material.onBeforeCompile(shader as never, {} as never);
         return { key: floor.material.customProgramCacheKey(), uniforms: shader.uniforms };
       };
+      /**
+       * The shadows that the floor shows, in the order of the bays from the doors: where each bay stands, which of the
+       * painter's pictures holds its shadows, and the red light of its three lamps.
+       */
+      const floorShadows = () => {
+        const { uniforms } = floorUniforms();
+        const froms = uniforms['lampShadowsFrom'].value as Matrix4[];
+        const powers = uniforms['shadowLampPower'].value as Vector3[];
+        return (uniforms['lampShadows'].value as (Texture | null)[])
+          .flatMap((texture, place) =>
+            texture
+              ? [
+                  {
+                    bay: round(
+                      new Vector3().setFromMatrixPosition(froms[place].clone().invert()).toArray(),
+                    ),
+                    picture: painter.pictures.findIndex((picture) => picture.texture === texture),
+                    powers: powers.slice(3 * place, 3 * place + 3).map(({ x }) => x),
+                  },
+                ]
+              : [],
+          )
+          .sort((one, other) => other.bay[2] - one.bay[2]);
+      };
+      /** The hall with lamps in two bays: the second spotlight lights the second bay. */
+      const twoBaysLit = () => {
+        const hall = withBayLamps(madeUpHall());
+        hall.getObjectByName('Light_02')!.userData['bay'] = 2;
+        return hall;
+      };
 
       it('lets the car that is shown cast its shadows on the floor, once it stands in its bay', async () => {
         await engine.load([porsche]);
@@ -1189,12 +1220,11 @@ describe('ThreeShowroom', () => {
           { shapes: 1, freed: true },
           { shapes: 1, freed: false },
         ]);
-        const { key, uniforms } = floorUniforms();
-        expect(key).toBe('walls-light+lamp-shadows');
-        expect(uniforms['lampShadows'].value).toBe(painter.pictures[1].texture);
+        expect(floorUniforms().key).toBe('walls-light+lamp-shadows');
         // The bay's two spotlights and its pendant.
-        const powers = uniforms['shadowLampPower'].value as Vector3[];
-        expect(powers.map((power) => power.x)).toEqual([3000, 3000, 135]);
+        expect(floorShadows()).toEqual([
+          { bay: [3.5, 0, -18], picture: 1, powers: [3000, 3000, 135] },
+        ]);
       });
 
       it('casts them again for the model of a new level', async () => {
@@ -1204,7 +1234,46 @@ describe('ThreeShowroom', () => {
         clock.tick();
 
         expect(painter.pictures.map(({ freed }) => freed)).toEqual([true, true, false]);
-        expect(floorUniforms().uniforms['lampShadows'].value).toBe(painter.pictures[2].texture);
+        expect(floorShadows()).toEqual([
+          { bay: [3.5, 0, -18], picture: 2, powers: [3000, 3000, 135] },
+        ]);
+      });
+
+      it("lets each car cast the shadows of its own bay's lamps, and keeps those of the car that came first", async () => {
+        fetchHall = () => Promise.resolve(twoBaysLit());
+
+        await engine.load([porsche, bmw]);
+        clock.tick();
+
+        // Each bay shows the shadows of the model that came to it last, the detailed one, beside the other bay's.
+        const kept = painter.pictures.flatMap(({ freed }, index) => (freed ? [] : [index]));
+        expect(kept.length).toBe(2);
+        const shown = floorShadows();
+        expect(shown.map(({ bay, powers }) => ({ bay, powers }))).toEqual([
+          { bay: [3.5, 0, -18], powers: [3000, 135, 0] },
+          { bay: [-3.5, 0, -28], powers: [3000, 0, 0] },
+        ]);
+        expect(shown.map(({ picture }) => picture).sort((one, other) => one - other)).toEqual(kept);
+      });
+
+      it('keeps the shadows of the other bay when the level changes', async () => {
+        fetchHall = () => Promise.resolve(twoBaysLit());
+        await engine.load([porsche, bmw]);
+        clock.tick();
+
+        engine.setQuality('low');
+        await settle();
+        clock.tick();
+
+        // The light models of the new level cast them again in both bays, and the floor shows those.
+        const kept = painter.pictures.flatMap(({ freed }, index) => (freed ? [] : [index]));
+        expect(kept.length).toBe(2);
+        const shown = floorShadows();
+        expect(shown.map(({ bay }) => bay)).toEqual([
+          [3.5, 0, -18],
+          [-3.5, 0, -28],
+        ]);
+        expect(shown.map(({ picture }) => picture).sort((one, other) => one - other)).toEqual(kept);
       });
 
       it('casts those of a detailed model that comes on the way once the camera stands, and lets it mirror its bay at once', async () => {
@@ -1277,13 +1346,15 @@ describe('ThreeShowroom', () => {
         expect(painter.pictures).toEqual([]);
       });
 
-      it('gives back the picture of the shadows with everything else', async () => {
-        await engine.load([porsche]);
+      it('gives back the pictures of the shadows of every bay with everything else', async () => {
+        fetchHall = () => Promise.resolve(twoBaysLit());
+        await engine.load([porsche, bmw]);
         clock.tick();
 
         engine.dispose();
 
-        expect(painter.pictures.map(({ freed }) => freed)).toEqual([true, true]);
+        expect(painter.pictures.length).toBeGreaterThan(1);
+        expect(painter.pictures.filter(({ freed }) => !freed)).toEqual([]);
       });
     });
 

@@ -25,10 +25,10 @@ import { BayLamp, LampShadows, ShadowDrawing } from './lamp-shadows';
 const round = (numbers: readonly number[]) =>
   numbers.map((number) => Math.round(number * 1000) / 1000 + 0);
 
-/** Bay 1 of the hall with a car in it: a cube 1 m wide and high, and glass above it if asked. */
-const bayWithCar = ({ glass = false, turned = false } = {}) => {
+/** Bay 1 of the hall, or the bay at another point, with a car in it: a cube 1 m wide and high, and glass above it if asked. */
+const bayWithCar = ({ glass = false, turned = false, at = [3.5, 0, -18] } = {}) => {
   const bay = new Group();
-  bay.position.set(3.5, 0, -18);
+  bay.position.fromArray(at);
   if (turned) {
     bay.rotation.y = Math.PI / 2;
   }
@@ -65,6 +65,13 @@ const PENDANT: BayLamp = {
   cone: null,
   power: [135, 112.5, 78.75],
   radius: 0.225,
+};
+/** Bay 2 stands across the walk, 10 m deeper: a spotlight 5 m towards the middle of the hall from it. */
+const BAY_2 = [-3.5, 0, -28];
+const KEY_2: BayLamp = {
+  ...KEY,
+  at: new Vector3(1.5, 7, -28),
+  axis: new Vector3(-5, -6.3, 0).normalize(),
 };
 
 /** The car as the graphics card draws it for the picture: one shape, drawn once for each point of light. */
@@ -107,6 +114,41 @@ const floorShader = (shadows: LampShadows) => {
   return { material, shader, uniforms: shader.uniforms };
 };
 
+/**
+ * What the floor's shader holds in one of its places for a bay: the bay's picture, its patch of floor, the way from
+ * the hall into the bay, and its three lamps.
+ */
+const placeIn = (uniforms: Record<string, { value: unknown }>, place: number) => {
+  const lamps = (name: string) =>
+    (uniforms[name].value as (Vector3 | Vector2)[])
+      .slice(3 * place, 3 * place + 3)
+      .map((value) => round(value.toArray()));
+  return {
+    picture: (uniforms['lampShadows'].value as (Texture | null)[])[place],
+    area: (uniforms['lampShadowsArea'].value as Vector4[])[place],
+    from: (uniforms['lampShadowsFrom'].value as Matrix4[])[place],
+    at: lamps('shadowLampAt'),
+    axis: lamps('shadowLampAxis'),
+    cone: lamps('shadowLampCone'),
+    power: lamps('shadowLampPower'),
+  };
+};
+
+/**
+ * Unrolls the loops of a shader as three.js does before it compiles one (unrollLoops in WebGLProgram.js of three.js
+ * 0.187): a list of pictures may only be read at a fixed place, so each place needs its own lines.
+ */
+const unrolled = (glsl: string) =>
+  glsl.replace(
+    /#pragma unroll_loop_start\s+for\s*\(\s*int\s+i\s*=\s*(\d+)\s*;\s*i\s*<\s*(\d+)\s*;\s*i\s*\+\+\s*\)\s*{([\s\S]+?)}\s+#pragma unroll_loop_end/g,
+    (_, start: string, end: string, snippet: string) =>
+      Array.from({ length: Number(end) - Number(start) }, (_, step) =>
+        snippet
+          .replace(/\[\s*i\s*\]/g, `[ ${Number(start) + step} ]`)
+          .replace(/UNROLLED_LOOP_INDEX/g, String(Number(start) + step)),
+      ).join(''),
+  );
+
 describe('LampShadows', () => {
   it('draws the car once into a picture of the floor around it, as far as its shadows fall: 2 cm to a texel', () => {
     const { bay, car } = bayWithCar();
@@ -116,7 +158,12 @@ describe('LampShadows', () => {
     shadows.cast(car, bay, [KEY, PENDANT], paint);
 
     expect(drawings.length).toBe(1);
-    const { minX, maxX, minZ, maxZ } = shadows.area ?? { minX: 0, maxX: 0, minZ: 0, maxZ: 0 };
+    const { minX, maxX, minZ, maxZ } = shadows.areaIn(bay) ?? {
+      minX: 0,
+      maxX: 0,
+      minZ: 0,
+      maxZ: 0,
+    };
     // In the bay's coordinates. The car's own patch of floor, on the side towards the lamps.
     expect(minX).toBeLessThan(-0.5);
     expect(minX).toBeGreaterThan(-0.6);
@@ -236,37 +283,61 @@ describe('LampShadows', () => {
 
     shadows.cast(car, bay, [KEY, PENDANT], paint);
 
-    const { minX, maxX, minZ, maxZ } = shadows.area ?? { minX: 0, maxX: 1, minZ: 0, maxZ: 1 };
-    expect(uniforms['lampShadows'].value).toBe(pictures[0].texture);
-    expect(round((uniforms['lampShadowsArea'].value as Vector4).toArray())).toEqual(
+    const { minX, maxX, minZ, maxZ } = shadows.areaIn(bay) ?? {
+      minX: 0,
+      maxX: 1,
+      minZ: 0,
+      maxZ: 1,
+    };
+    const own = placeIn(uniforms, 0);
+    expect(own.picture).toBe(pictures[0].texture);
+    expect(round(own.area.toArray())).toEqual(
       round([minX, minZ, 1 / (maxX - minX), 1 / (maxZ - minZ)]),
     );
     // In the bay's coordinates, with no third lamp.
-    const vectors = (name: string) =>
-      (uniforms[name].value as (Vector3 | Vector2)[]).map((value) => round(value.toArray()));
-    expect(vectors('shadowLampAt')).toEqual([
+    expect(own.at).toEqual([
       [-5, 7, 0],
       [-3.5, 6.63, 0],
       [0, 0, 0],
     ]);
-    expect(vectors('shadowLampAxis')).toEqual([round(KEY.axis.toArray()), [0, -1, 0], [0, 0, 0]]);
+    expect(own.axis).toEqual([round(KEY.axis.toArray()), [0, -1, 0], [0, 0, 0]]);
     // A diffuser has no cone.
-    expect(vectors('shadowLampCone')).toEqual([
+    expect(own.cone).toEqual([
       [0.94, 0.5],
       [0, 0],
       [0, 0],
     ]);
-    expect(vectors('shadowLampPower')).toEqual([
+    expect(own.power).toEqual([
       [3000, 2700, 2400],
       [135, 112.5, 78.75],
       [0, 0, 0],
     ]);
     // From the hall into the bay.
-    const from = uniforms['lampShadowsFrom'].value as Matrix4;
-    expect(round(new Vector3(3.5, 0, -18).applyMatrix4(from).toArray())).toEqual([0, 0, 0]);
+    expect(round(new Vector3(3.5, 0, -18).applyMatrix4(own.from).toArray())).toEqual([0, 0, 0]);
+    // The four other places, for the other bays of the hall, hold none.
+    expect(uniforms['lampShadows'].value).toEqual([pictures[0].texture, null, null, null, null]);
     expect(material.customProgramCacheKey()).toBe('lamp-shadows');
     expect(shader.fragmentShader).toContain('reflectedLight.indirectDiffuse - hiddenLight(');
-    expect(shader.vertexShader).toContain('vLampShadowsAt = ( lampShadowsFrom * modelMatrix');
+    // The point of the floor in the hall's coordinates: the shader takes it into the coordinates of each bay.
+    expect(shader.vertexShader).toContain(
+      'vLampShadowsAt = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;',
+    );
+  });
+
+  it('looks into the picture of each of the five bays at a fixed place, as the graphics card needs it', () => {
+    const { shader } = floorShader(new LampShadows());
+
+    // Once three.js has unrolled the loop over the bays, each bay has lines of its own, and no line still names
+    // a place by a number that only the loop knows.
+    const fragment = unrolled(shader.fragmentShader);
+    expect(fragment).not.toContain('#pragma unroll_loop');
+    expect(fragment).not.toMatch(/\[\s*i\s*\]|UNROLLED_LOOP_INDEX/);
+    for (let place = 0; place < 5; place++) {
+      expect(fragment).toContain(`texture2D( lampShadows[ ${place} ], uv )`);
+      expect(fragment).toContain(`shadowLampAt[ ${place} * 3 + 2 ]`);
+    }
+    expect(fragment).not.toContain('texture2D( lampShadows[ 5 ]');
+    expect(fragment).toContain('uniform sampler2D lampShadows[ 5 ];');
   });
 
   it('works in the coordinates of a bay that is turned', () => {
@@ -278,24 +349,91 @@ describe('LampShadows', () => {
     shadows.cast(car, bay, [KEY], paint);
 
     // Turned by 90°, the bay's +Z looks along the hall's +X, where the lamp is not: it stands at the bay's -Z.
-    const at = (uniforms['shadowLampAt'].value as Vector3[])[0];
-    expect(round(at.toArray())).toEqual([0, 7, -5]);
-    const from = uniforms['lampShadowsFrom'].value as Matrix4;
+    const { at, from } = placeIn(uniforms, 0);
+    expect(at[0]).toEqual([0, 7, -5]);
     expect(round(new Vector3(3.5, 0, -17).applyMatrix4(from).toArray())).toEqual([-1, 0, 0]);
   });
 
-  it('takes the shadows of a new car in place of the last, and frees the last picture', () => {
-    const first = bayWithCar();
-    const second = bayWithCar();
+  it('takes the shadows of a new car in its bay in place of the last, and frees the last picture', () => {
+    const { bay, car } = bayWithCar();
+    // A second car, where the first stood.
+    const next = bayWithCar();
     const { pictures, paint } = painting();
     const shadows = new LampShadows();
     const { uniforms } = floorShader(shadows);
 
-    shadows.cast(first.car, first.bay, [KEY], paint);
-    shadows.cast(second.car, second.bay, [KEY, PENDANT], paint);
+    shadows.cast(car, bay, [KEY], paint);
+    shadows.cast(next.car, bay, [KEY, PENDANT], paint);
 
     expect(pictures.map(({ freed }) => freed)).toEqual([true, false]);
-    expect(uniforms['lampShadows'].value).toBe(pictures[1].texture);
+    expect(uniforms['lampShadows'].value).toEqual([pictures[1].texture, null, null, null, null]);
+    expect(placeIn(uniforms, 0).power[1]).toEqual([135, 112.5, 78.75]);
+  });
+
+  it('keeps the shadows of each bay beside those of the others, each with its own lamps and patch of floor', () => {
+    const first = bayWithCar();
+    const second = bayWithCar({ at: BAY_2 });
+    const { pictures, paint } = painting();
+    const shadows = new LampShadows();
+    const { uniforms } = floorShader(shadows);
+
+    shadows.cast(first.car, first.bay, [KEY, PENDANT], paint);
+    shadows.cast(second.car, second.bay, [KEY_2], paint);
+
+    expect(pictures.map(({ freed }) => freed)).toEqual([false, false]);
+    expect(uniforms['lampShadows'].value).toEqual([
+      pictures[0].texture,
+      pictures[1].texture,
+      null,
+      null,
+      null,
+    ]);
+    const [one, two] = [placeIn(uniforms, 0), placeIn(uniforms, 1)];
+    expect(round(new Vector3(3.5, 0, -18).applyMatrix4(one.from).toArray())).toEqual([0, 0, 0]);
+    expect(round(new Vector3(...BAY_2).applyMatrix4(two.from).toArray())).toEqual([0, 0, 0]);
+    expect(one.power).toEqual([
+      [3000, 2700, 2400],
+      [135, 112.5, 78.75],
+      [0, 0, 0],
+    ]);
+    expect(two.power).toEqual([
+      [3000, 2700, 2400],
+      [0, 0, 0],
+      [0, 0, 0],
+    ]);
+    // The second bay's spotlight, 5 m towards the middle of the hall from its car, in the second bay's coordinates.
+    expect(two.at[0]).toEqual([5, 7, 0]);
+    // Each patch lies around its own car, on the side away from its spotlight.
+    const { minX, maxX, minZ, maxZ } = shadows.areaIn(second.bay) ?? {
+      minX: 0,
+      maxX: 0,
+      minZ: 0,
+      maxZ: 0,
+    };
+    expect(round(two.area.toArray())).toEqual(
+      round([minX, minZ, 1 / (maxX - minX), 1 / (maxZ - minZ)]),
+    );
+    expect(maxX).toBeLessThan(0.6);
+    expect(minX).toBeLessThan(-1.4);
+    expect(shadows.areaIn(first.bay)?.maxX).toBeGreaterThan(1.4);
+  });
+
+  it('casts in as many bays as the hall has, five, and none in a sixth', () => {
+    const bays = Array.from({ length: 6 }, (_, bay) =>
+      bayWithCar({ at: [bay % 2 ? -3.5 : 3.5, 0, -18 - 10 * bay] }),
+    );
+    const { drawings, pictures, paint } = painting();
+    const shadows = new LampShadows();
+    const { uniforms } = floorShader(shadows);
+
+    for (const { car, bay } of bays) {
+      shadows.cast(car, bay, [KEY], paint);
+    }
+
+    expect(drawings.length).toBe(5);
+    expect(pictures.map(({ freed }) => freed)).toEqual([false, false, false, false, false]);
+    expect(uniforms['lampShadows'].value).toEqual(pictures.map(({ texture }) => texture));
+    expect(shadows.areaIn(bays[5].bay)).toBeNull();
   });
 
   it('casts nothing without lamps or without a car that hides them, and the floor then takes nothing away', () => {
@@ -312,8 +450,13 @@ describe('LampShadows', () => {
 
     expect(drawings.length).toBe(1);
     expect(pictures[0].freed).toBe(true);
-    expect(shadows.area).toBeNull();
-    expect(uniforms['lampShadows'].value).toBeNull();
+    expect(shadows.areaIn(bay)).toBeNull();
+    expect(shadows.areaIn(glass.bay)).toBeNull();
+    expect(uniforms['lampShadows'].value).toEqual([null, null, null, null, null]);
+    // A place without a patch: the shader looks no further there.
+    for (const area of uniforms['lampShadowsArea'].value as Vector4[]) {
+      expect(area.toArray()).toEqual([0, 0, 0, 0]);
+    }
     for (const power of uniforms['shadowLampPower'].value as Vector3[]) {
       expect(power.toArray()).toEqual([0, 0, 0]);
     }
@@ -330,15 +473,18 @@ describe('LampShadows', () => {
     expect(shares[47]).toEqual([0, 0, 1 / 16, 0]);
   });
 
-  it('frees its picture when it is disposed', () => {
-    const { bay, car } = bayWithCar();
+  it('frees the picture of every bay when it is disposed', () => {
+    const first = bayWithCar();
+    const second = bayWithCar({ at: BAY_2 });
     const { pictures, paint } = painting();
     const shadows = new LampShadows();
-    shadows.cast(car, bay, [KEY], paint);
+    shadows.cast(first.car, first.bay, [KEY], paint);
+    shadows.cast(second.car, second.bay, [KEY_2], paint);
 
     shadows.dispose();
 
-    expect(pictures[0].freed).toBe(true);
-    expect(shadows.area).toBeNull();
+    expect(pictures.map(({ freed }) => freed)).toEqual([true, true]);
+    expect(shadows.areaIn(first.bay)).toBeNull();
+    expect(shadows.areaIn(second.bay)).toBeNull();
   });
 });

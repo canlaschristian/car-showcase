@@ -1236,6 +1236,7 @@ Milestone 3 built a hall after the video, and its tag `m3` keeps it. This milest
 - [ ] Build both kinds of path: around a car, and along the hall. Every move starts fast and lands softly: about 0.8 s from view to view and 1 to 1.2 s from car to car, with no cut and no frame drawn twice on the desktop.
 - [ ] Light up and fade down the light walls by the rule in [section 2.4](#24-the-3d-engine).
 - [ ] Give each car the light picture of its own bay, as milestone 4 did for the stand-in car. Moved here from milestone 9 on 21 December 2026: with two cars in the hall, a car mirrored the bay and the light wall of the car that came last.
+- [ ] Let each car cast the shadows of its own bay's lamps on the floor. Added on 21 December 2026: with two cars in the hall, only the car whose model came last cast them, and the other stood on a bright floor.
 - [ ] Let the visitor turn the car by dragging and zoom, within the limits of [section 2.4](#24-the-3d-engine).
 - [ ] Add the routes and connect them through `SceneBridge`. Until milestone 7, `/cars/:slug/configure` shows only the view buttons. Until milestone 9, `/` leads to `/hall`.
 - [ ] Build the info card with the rolling counter, the dial, previous and next (inactive at the ends of the hall), back to the hall, and the view buttons. A click on a car in the hall, or on its name on the dial, goes there.
