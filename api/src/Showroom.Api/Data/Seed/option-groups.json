@@ -124,7 +124,7 @@
       {
         "code": "taillights-on", "label": "On",
         "effects": [
-          { "targetKind": "light", "targetName": "Taillight_Glow", "action": "intensity", "number": 4 }
+          { "targetKind": "light", "targetName": "Taillight_Glow", "action": "intensity", "number": 1 }
         ]
       },
       {
