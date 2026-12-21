@@ -1,7 +1,7 @@
 # Longhall: a 3D car showroom in the browser
 
 Project plan and step-by-step build plan, written 17 December 2026.
-**Status:** [milestone 1](#milestone-1-a-page-an-api-and-a-database-online), [milestone 2](#milestone-2-the-catalogue), [milestone 3](#milestone-3-the-hall), [milestone 4](#milestone-4-a-hall-of-your-own) and [milestone 5](#milestone-5-the-first-real-car-in-its-bay) are built and online. Next: [milestone 6](#milestone-6-camera-and-navigation).
+**Status:** [milestone 1](#milestone-1-a-page-an-api-and-a-database-online), [milestone 2](#milestone-2-the-catalogue), [milestone 3](#milestone-3-the-hall), [milestone 4](#milestone-4-a-hall-of-your-own), [milestone 5](#milestone-5-the-first-real-car-in-its-bay) and [milestone 6](#milestone-6-camera-and-navigation) are built and online. Next: [milestone 7](#milestone-7-the-configurator).
 
 Longhall (a working name: check that it is free before you buy a domain) is a dark hall you travel through in the browser. Five real cars stand in their own bays, each in front of a glowing wall with its name in huge letters. You stop at one, change its paint, wheels and lights, watch the price follow, and share the result with a link. Cars, options and prices come from an ASP.NET Core API with SQL Server.
 
@@ -1233,19 +1233,19 @@ Milestone 3 built a hall after the video, and its tag `m3` keeps it. This milest
 
 **Tasks**
 
-- [ ] Build the camera states of [section 2.4](#24-the-3d-engine) and refuse moves that are not in the table.
-- [ ] Turn a view from the database into a camera position. Widen the lens until all eight corners of the car's box fit the free area.
-- [ ] Build both kinds of path: around a car, and along the hall. Every move starts fast and lands softly: about 0.8 s from view to view and 1 to 1.2 s from car to car, with no cut and no frame drawn twice on the desktop.
-- [ ] Light up and fade down the light walls by the rule in [section 2.4](#24-the-3d-engine).
-- [ ] Give each car the light picture of its own bay, as milestone 4 did for the stand-in car. Moved here from milestone 9 on 21 December 2026: with two cars in the hall, a car mirrored the bay and the light wall of the car that came last.
-- [ ] Let each car cast the shadows of its own bay's lamps on the floor. Added on 21 December 2026: with two cars in the hall, only the car whose model came last cast them, and the other stood on a bright floor.
-- [ ] Let the visitor turn the car by dragging and zoom, within the limits of [section 2.4](#24-the-3d-engine).
-- [ ] Add the routes and connect them through `SceneBridge`. Until milestone 7, `/cars/:slug/configure` shows only the view buttons. Until milestone 9, `/` leads to `/hall`.
-- [ ] Build the info card with the rolling counter, the dial, previous and next (inactive at the ends of the hall), back to the hall, and the view buttons. A click on a car in the hall, or on its name on the dial, goes there.
-- [ ] Add keys. At a car and in the configurator: arrows for the neighbouring car, unless a control in the panel has the focus, and Escape to go back. In the configurator also 1 to 5 for the views. In the hall the arrows keep moving the camera.
-- [ ] Respect "reduce motion": cut with a short fade.
-- [ ] Compare the views from `Cam_Hall_Start` and `Cam_Hall_End` with Blender's renders too, with `e2e/compare-views.mjs`, now that the camera can stand there. Milestone 4 compared the doorway and the street.
-- [ ] Take the BMW through the pipeline and time it. That is the real cost per car. Since 21 December 2026 Claude runs the stages in Blender, at your request, and you look at the pictures of the result.
+- [x] Build the camera states of [section 2.4](#24-the-3d-engine) and refuse moves that are not in the table.
+- [x] Turn a view from the database into a camera position. Widen the lens until all eight corners of the car's box fit the free area.
+- [x] Build both kinds of path: around a car, and along the hall. Every move starts fast and lands softly: about 0.8 s from view to view and 1 to 1.2 s from car to car, with no cut and no frame drawn twice on the desktop.
+- [x] Light up and fade down the light walls by the rule in [section 2.4](#24-the-3d-engine).
+- [x] Give each car the light picture of its own bay, as milestone 4 did for the stand-in car. Moved here from milestone 9 on 21 December 2026: with two cars in the hall, a car mirrored the bay and the light wall of the car that came last.
+- [x] Let each car cast the shadows of its own bay's lamps on the floor. Added on 21 December 2026: with two cars in the hall, only the car whose model came last cast them, and the other stood on a bright floor.
+- [x] Let the visitor turn the car by dragging and zoom, within the limits of [section 2.4](#24-the-3d-engine).
+- [x] Add the routes and connect them through `SceneBridge`. Until milestone 7, `/cars/:slug/configure` shows only the view buttons. Until milestone 9, `/` leads to `/hall`.
+- [x] Build the info card with the rolling counter, the dial, previous and next (inactive at the ends of the hall), back to the hall, and the view buttons. A click on a car in the hall, or on its name on the dial, goes there.
+- [x] Add keys. At a car and in the configurator: arrows for the neighbouring car, unless a control in the panel has the focus, and Escape to go back. In the configurator also 1 to 5 for the views. In the hall the arrows keep moving the camera.
+- [x] Respect "reduce motion": cut with a short fade.
+- [x] Compare the views from `Cam_Hall_Start` and `Cam_Hall_End` with Blender's renders too, with `e2e/compare-views.mjs`, now that the camera can stand there. Milestone 4 compared the doorway and the street.
+- [x] Take the BMW through the pipeline and time it. That is the real cost per car. Since 21 December 2026 Claude runs the stages in Blender, at your request, and you look at the pictures of the result.
 
 **Accepted when**
 
