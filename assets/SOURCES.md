@@ -39,8 +39,18 @@ The hall in `web/public/models/hall/` is the one model that this project makes i
   - `free-bmw-m3-e30.zip`, the author's Blender file with 26 pictures. SHA-256 `cdc4e0475f775487d2965f00d5d3b90bbd57a778c0be87a6660d7b92ae852e79`
   - `free_bmw_m3_e30.zip`, Sketchfab's glTF version with its `license.txt`. SHA-256 `a427cd6d761619793ba5d2109098454f499f8a0c05404afdfbbfa2510f38e885`
 - **Made by the author:** the download holds the author's own Blender file, and the page links to that file as well
-- **NoAI mark:** none on 18 December 2026
-- **Changes:** none yet
+- **NoAI mark:** none on 18 December 2026, nor on 21 December 2026, the day it was prepared: neither among the tags nor in the page's source text, read while signed out, nor in Sketchfab's API
+- **Changes:** `assets/blender/prepare_car.py` in Blender 5.2, with the recipe `assets/blender/cars/bmw-m3-1986.json`, on a copy of the glTF version, in eight stages:
+  1. Tidy: deletes the roundels on the bonnet and the boot lid, the M3 badges on the grille and the boot lid, and the brake maker's name on the four calipers, and closes the holes under the roundels with the paint. Joins the pieces of each part: 114,455 triangles instead of 117,261
+  2. Size: scales the car by 0.9899 to the real wheelbase of 2.565 m. It is then 4.318 m long; BMW says 4.345 m
+  3. Wheels and brakes: straightens the front wheels, which were turned by 28.7°, hangs each rim and tyre from a point of its own that can turn, `Wheel_FL` to `Wheel_RR`, and gives the car's own brake discs and calipers the plain colours of the app's
+  4. Materials: gives the 11 materials that remain the names of [section 3.3 of the plan](../PLAN.md#33-names). Paint, glass, chrome and the black and dark trims become plain colours without pictures. The car then uses 7 of the model's 18 pictures
+  5. Lamps: makes the head and tail lights, which are faces of the body, parts of their own that glow
+  6. Cover lettering: paints over the roundel on the wheels' centre caps, in the colour, gloss and bump pictures of the rims. The covered pictures are new files beside the Blender file
+  7. and 8. Check and Export: check the names the engine looks for, and write `export.glb`
+
+  `build-car.mjs` then makes `web/public/models/bmw-m3-1986/v1/` with smaller pictures, and with fewer triangles for lite and far: `hero.glb` 1.49 MB and 114,455 triangles, `lite.glb` 1.01 MB and 79,999, `far.glb` 0.34 MB and 30,000
+- **Watch out:** at the real wheelbase the body is 1.727 m wide and 1.338 m high, about 5 cm wider and 3 cm lower than the real car, which is 1.680 m wide and 1.370 m high ([auto-data.net](https://www.auto-data.net/en/bmw-m3-coupe-e30-2.3-200hp-30376)). Its tyres are 247 mm wide at the front and 252 mm at the rear, where the real car has 205/55 VR15 on all four. It keeps the author's proportions, as the Porsche does
 
 ## Mazda RX-7 FD (1992)
 
