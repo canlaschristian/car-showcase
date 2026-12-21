@@ -26,7 +26,13 @@ import { BayCar, CarView, Destination, EngineEvents, OptionEffect, Quality } fro
 import { DrawingSize } from './render/drawing-size';
 import { HandClock } from './render/hand-clock.testing';
 import { Light, Painter, PictureCost } from './render/painter';
-import { ALL_OF_A_CAR, madeUpCar, watchFreed } from './stage/made-up-car.testing';
+import {
+  ALL_OF_A_CAR,
+  madeUpCar,
+  madeUpCarOnRims,
+  madeUpRim,
+  watchFreed,
+} from './stage/made-up-car.testing';
 import {
   madeUpHall,
   withBayLamps,
@@ -1569,6 +1575,109 @@ describe('ThreeShowroom', () => {
         await engine.load([porsche]);
 
         expect(paintWhenReady).toEqual(['f2f1ec']);
+      });
+
+      describe('its rims', () => {
+        const MESH = 'rims/mesh/v1/rim.glb';
+        const HERO_FILE = 'stand-in/v1/hero.glb';
+        /** The rims of an option on all four wheels: the car's own for "self". */
+        const rims = (assetPath: string): OptionEffect => ({
+          targetKind: 'slot',
+          targetName: 'Wheel_Slots',
+          action: 'model-swap',
+          property: null,
+          color: null,
+          number: null,
+          assetPath,
+        });
+        /** Whether the front left wheel of a model shows the car's own rim, and the rim of the file. */
+        const wears = (model: string) => {
+          const wheel = painter.scene?.getObjectByName(model)?.getObjectByName('Wheel_FL');
+          return {
+            own: wheel?.getObjectByName('Rim_FL')?.visible,
+            other: wheel?.getObjectByName(MESH)?.visible ?? null,
+          };
+        };
+        /** A car on four rims, and the rim's file, which comes when `rim` says so. */
+        const carAndRim = (rim: () => Promise<Group>) => (url: string) =>
+          url === `/models/${MESH}` ? rim() : Promise.resolve(madeUpCarOnRims());
+
+        it('puts the rims of an option on the detailed model, which comes with them on', async () => {
+          let deliver!: (rim: Group) => void;
+          fetchCar = carAndRim(() => new Promise((resolve) => (deliver = resolve)));
+          engine.applyEffects(porsche.slug, [rims(MESH)]);
+
+          const loading = engine.load([porsche]);
+          await settle();
+          clock.tick();
+
+          expect(modelsAt('Bay_01')).toEqual(['stand-in/v1/far.glb']);
+          deliver(madeUpRim());
+          await loading;
+          clock.tick();
+
+          expect(modelsAt('Bay_01')).toEqual([HERO_FILE]);
+          expect(wears(HERO_FILE)).toEqual({ own: false, other: true });
+          expect(window.__showroom?.models).toEqual(['hall/v3/hall.glb', MESH, HERO_FILE]);
+          // The light model has no wheels of its own, and takes no rims.
+          expect(asked.filter((url) => url.includes('/rims/'))).toEqual([`/models/${MESH}`]);
+        });
+
+        it('changes the rims when the visitor chooses others, and shows the car\'s own again for "self"', async () => {
+          fetchCar = carAndRim(() => Promise.resolve(madeUpRim()));
+          await engine.load([porsche]);
+
+          engine.applyEffects(porsche.slug, [rims(MESH)]);
+          await settle();
+          clock.tick();
+
+          expect(wears(HERO_FILE)).toEqual({ own: false, other: true });
+
+          engine.applyEffects(porsche.slug, [rims('self')]);
+          clock.tick();
+
+          expect(wears(HERO_FILE)).toEqual({ own: true, other: false });
+          expect(window.__showroom?.models).toEqual(['hall/v3/hall.glb', HERO_FILE]);
+        });
+
+        it('frees a rim that comes after the page closed, and gets nothing ready for it', async () => {
+          let deliver!: (rim: Group) => void;
+          fetchCar = carAndRim(() => new Promise((resolve) => (deliver = resolve)));
+          await engine.load([porsche]);
+          engine.applyEffects(porsche.slug, [rims(MESH)]);
+          await settle();
+
+          engine.dispose();
+          const rim = madeUpRim();
+          const freed = watchFreed(rim);
+          deliver(rim);
+          await settle();
+
+          expect(freed.sort()).toEqual(['material Rim_Metal', 'picture of Rim_Metal', 'shape ']);
+          expect(painter.prepared.map(({ model }) => model.name)).toEqual([HERO_FILE]);
+        });
+
+        it('fetches a rim that did not come once more when the page tries again', async () => {
+          let blocking = true;
+          fetchCar = carAndRim(() =>
+            blocking ? Promise.reject(new Error('blocked')) : Promise.resolve(madeUpRim()),
+          );
+          listen('problem', ({ kind, detail }) => `${kind} ${detail}`);
+          engine.applyEffects(porsche.slug, [rims(MESH)]);
+
+          await engine.load([porsche]);
+          clock.tick();
+
+          expect(heard).toEqual([`problem model-failed ${MESH}`]);
+          expect(wears(HERO_FILE)).toEqual({ own: true, other: null });
+
+          blocking = false;
+          await engine.load([porsche]);
+          await settle();
+          clock.tick();
+
+          expect(wears(HERO_FILE)).toEqual({ own: false, other: true });
+        });
       });
 
       it('lets the paint glide to a colour that the visitor chooses, and draws until it is there', async () => {

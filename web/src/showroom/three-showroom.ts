@@ -24,6 +24,7 @@ import { mayFollow, RigState, stateAt } from './camera/rig';
 import { quaternionOf, Shot, UP } from './camera/shot';
 import { usePaint } from './cars/paint';
 import { PartIndex } from './cars/part-index';
+import { OWN_RIMS, RimSupply, WheelSlots } from './cars/wheel-slots';
 import {
   BayCar,
   CarView,
@@ -213,6 +214,10 @@ interface CarModel extends Model {
   /** The light model shows the car from afar, the detailed one close up (section 2.4 of PLAN.md). */
   detailed: boolean;
   parts: PartIndex;
+  /** The wheels of the detailed model, which put on the rims of other cars. The light model has none of its own. */
+  wheels: WheelSlots | null;
+  /** What its options change: its parts, and its wheels. */
+  targets: Targets;
   /** The names that the options of its car looked for in vain. Each is reported once. */
   missing: Set<string>;
 }
@@ -334,6 +339,13 @@ export class ThreeShowroom implements ShowroomEngine {
   private frames = 0;
   private readonly problems: string[] = [];
   private disposed = false;
+  /** Where the wheels of a detailed model get the rims of other cars. Nothing comes once the page has closed. */
+  private readonly rims: RimSupply = {
+    fetch: async (file) => (this.disposed ? null : ((await this.fetchModel(file))?.root ?? null)),
+    prepare: (rim) =>
+      this.disposed ? Promise.resolve() : this.painter.prepare(rim, this.scene, this.camera),
+    changed: () => this.loop.invalidate(),
+  };
 
   constructor(canvas: HTMLCanvasElement, parts: Partial<ShowroomParts> = {}) {
     this.level = parts.quality ?? 'high';
@@ -503,7 +515,7 @@ export class ThreeShowroom implements ShowroomEngine {
     for (const { far, detailed } of this.parked.values()) {
       for (const model of [far, detailed]) {
         model?.root.removeFromParent();
-        if (model) freeModel(model.root);
+        if (model) this.freeCar(model);
       }
     }
     this.parked.clear();
@@ -636,7 +648,11 @@ export class ThreeShowroom implements ShowroomEngine {
     shown();
 
     const wanted = this.fileOf(car.assetFolder);
-    if (bay && this.parked.get(car.anchor)?.detailed?.file !== wanted) {
+    const standing = this.parked.get(car.anchor)?.detailed;
+    if (standing?.file === wanted) {
+      // Asked again, after "Try again": a rim that did not come is fetched once more.
+      standing.wheels?.retry();
+    } else if (bay) {
       const detailed = await this.fetchCar(wanted);
       if (detailed && !this.disposed) {
         // Dressed first, so that the graphics card compiles the shaders of the options that the visitor chose.
@@ -644,6 +660,8 @@ export class ThreeShowroom implements ShowroomEngine {
         // It may come while the camera moves, and its first picture would stop the move. If it cannot be got ready,
         // it is shown all the same, and its first picture waits.
         await this.painter.prepare(detailed.root, this.scene, this.camera).catch(() => undefined);
+        // The rims of another car come with it, so that it does not change once it is shown.
+        await detailed.wheels?.settled();
       }
       if (detailed) {
         this.put(detailed, car.anchor, this.disposed ? null : bay);
@@ -704,7 +722,7 @@ export class ThreeShowroom implements ShowroomEngine {
     const wanted = car && (model.detailed ? this.fileOf(car.assetFolder) : farOf(car.assetFolder));
     if (!bay || !car || model.file !== wanted) {
       // The bay is missing, the visitor has left, or the page or the level asks for another model meanwhile.
-      freeModel(model.root);
+      this.freeCar(model);
       return;
     }
     const before = this.parked.get(anchor) ?? { far: null, detailed: null };
@@ -717,7 +735,7 @@ export class ThreeShowroom implements ShowroomEngine {
     for (const other of [before.far, before.detailed]) {
       if (other && other !== now.far && other !== now.detailed) {
         other.root.removeFromParent();
-        freeModel(other.root);
+        this.freeCar(other);
       }
     }
 
@@ -787,7 +805,7 @@ export class ThreeShowroom implements ShowroomEngine {
         continue;
       }
       if (MADE_BY_THE_ENGINE.has(name) || model.parts.has(effect.targetKind, name)) {
-        handlerFor(effect.action).apply(effect, model.parts, motion);
+        handlerFor(effect.action).apply(effect, model.targets, motion);
       } else if (model.detailed && !model.missing.has(name)) {
         model.missing.add(name);
         this.report('missing-target', `${name} in ${model.file}`);
@@ -907,12 +925,28 @@ export class ThreeShowroom implements ShowroomEngine {
       return null;
     }
     usePaint(model.root);
+    const detailed = !model.file.endsWith('/far.glb');
+    const parts = new PartIndex(model.root);
+    // Measured before any rim of another car is put on.
+    const wheels = detailed ? new WheelSlots(model.root, this.rims) : null;
     return {
       ...model,
-      detailed: !model.file.endsWith('/far.glb'),
-      parts: new PartIndex(model.root),
+      detailed,
+      parts,
+      wheels,
+      targets: {
+        materials: (name) => parts.materials(name),
+        objects: (name) => parts.objects(name),
+        wheels,
+      },
       missing: new Set(),
     };
+  }
+
+  /** Gives back what a model of a car holds on the graphics card, with the rims it wears, and those still coming. */
+  private freeCar(model: CarModel): void {
+    model.wheels?.dispose();
+    freeModel(model.root);
   }
 
   /** Fetches a model. One that does not come is reported, and the answer is empty. */
@@ -1670,7 +1704,8 @@ export class ThreeShowroom implements ShowroomEngine {
   private models(): string[] {
     const cars = [...this.parked.values()].flatMap(({ far, detailed }) => {
       const shown = detailed ?? far;
-      return shown ? [shown.file] : [];
+      const rims = shown?.wheels?.shown ?? OWN_RIMS;
+      return shown ? [shown.file, ...(rims === OWN_RIMS ? [] : [rims])] : [];
     });
     return [...(this.stage ? [HALL_FILE] : []), ...cars].sort();
   }

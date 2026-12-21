@@ -17,7 +17,10 @@ export interface ShowroomState {
   /** Frames drawn since the start. In a hall that stands still the number stays. */
   frames: number;
   memory: { geometries: number; textures: number };
-  /** The model files in the picture, sorted, for example "porsche-911-turbo-1975/v1/hero.glb". */
+  /**
+   * The model files in the picture, sorted, for example "porsche-911-turbo-1975/v1/hero.glb", with the rims of
+   * other cars that a car wears, such as "rims/mesh/v1/rim.glb".
+   */
   models: string[];
   /**
    * The light wall behind each car: its bay, its name, the share of the width that the name takes, the typeface
