@@ -415,6 +415,8 @@ export interface ShowroomEngine {
   applyEffects(slug: string, effects: readonly OptionEffect[]): void;
   setCoveredArea(pixels: { right: number; bottom: number }): void;   // space taken by the panel
   setQuality(level: Quality | 'auto'): void;
+  setMoveStyle(how: 'fly' | 'cut'): void;                            // 'cut' for a visitor who asked for less motion
+  setLightWalls(lit: boolean): void;                                 // fades every light wall up or down, for the ?perf panel
   on<K extends keyof EngineEvents>(type: K, listener: (event: EngineEvents[K]) => void): () => void;
   dispose(): void;
 }
