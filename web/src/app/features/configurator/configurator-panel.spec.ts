@@ -139,14 +139,22 @@ describe('The panel of the configurator', () => {
   it('goes back to the standard options, and offers that only when an option differs', async () => {
     await go(`${PORSCHE}?v=side&o=paint-lagoon-blue`);
     const reset = button('Standard options');
-    expect(reset.disabled).toBe(false);
+    expect(reset.getAttribute('aria-disabled')).toBeNull();
 
     reset.click();
     await settled();
 
     expect(router.url).toBe(`${PORSCHE}?v=side&o=${DEFAULTS}`);
-    expect(reset.disabled).toBe(true);
     expect(words(total())).toBe('Total $148,000');
+    // It says that it has nothing to do, but keeps the focus, so that a keyboard does not lose its place.
+    expect(reset.getAttribute('aria-disabled')).toBe('true');
+    expect(reset.disabled).toBe(false);
+
+    const navigate = vi.spyOn(router, 'navigate');
+    reset.click();
+    await settled();
+
+    expect(navigate).not.toHaveBeenCalled();
   });
 
   it('shows the specifications of the car and where they come from', async () => {

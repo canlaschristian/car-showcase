@@ -219,8 +219,11 @@ export class Configurator {
     this.write(this.view()?.code, this.build.link());
   }
 
-  /** Goes back to the standard option of every group. */
+  /** Goes back to the standard option of every group, unless every group has it already. */
   protected reset(): void {
+    if (this.standard()) {
+      return;
+    }
     this.build.reset();
     this.write(this.view()?.code, this.build.link());
   }

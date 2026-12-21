@@ -209,6 +209,24 @@ describe('WheelSlots', () => {
     expect(fetched).toEqual([MESH, MESH]);
   });
 
+  it('fetches a file again after "Try again", also when other rims were chosen since it did not come', async () => {
+    supply.fetch = (file) => {
+      fetched.push(file);
+      return Promise.resolve(null);
+    };
+    const slots = new WheelSlots(car, supply);
+
+    slots.fit(MESH);
+    await slots.settled();
+    // The visitor goes back to the car's own rims, presses "Try again" and chooses the file once more.
+    slots.fit('self');
+    slots.retry();
+    slots.fit(MESH);
+    await slots.settled();
+
+    expect(fetched).toEqual([MESH, MESH]);
+  });
+
   it("mirrors the picture of light that the car's own rims mirror", async () => {
     const light = new Texture();
     const metal = own('Wheel_FL').material as MeshStandardMaterial;

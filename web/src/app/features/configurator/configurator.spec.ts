@@ -157,7 +157,9 @@ describe('Configurator', () => {
     expect(previous?.hasAttribute('href')).toBe(false);
     expect(previous?.getAttribute('aria-disabled')).toBe('true');
     expect(previous?.getAttribute('tabindex')).toBe('0');
-    expect(words(page().querySelector('[aria-disabled=true]'))).toBe('Previous car');
+    expect(
+      [...page().querySelectorAll('.neighbours [aria-disabled=true]')].map((each) => words(each)),
+    ).toEqual(['Previous car']);
   });
 
   it('goes back to the car with Escape, and with its link', async () => {

@@ -189,10 +189,13 @@ test('everything in the configurator works by keyboard, and a screen reader hear
   await page.keyboard.press('Space');
   await expect(headlights).toHaveAttribute('aria-checked', 'false');
 
-  await tabTo(page, page.getByRole('button', { name: 'Standard options' }));
+  const reset = page.getByRole('button', { name: 'Standard options' });
+  await tabTo(page, reset);
   await page.keyboard.press('Enter');
   await expect(announced).toHaveText('Total $148,000');
   await expect(page).toHaveURL(`${porsche}?quality=low&v=side&o=${standard}`);
+  // The button keeps the focus, so that the next Tab goes on from there and not from the top of the page.
+  await expect(reset).toBeFocused();
 
   await tabTo(page, page.getByRole('button', { name: 'Rear' }));
   await page.keyboard.press('Enter');

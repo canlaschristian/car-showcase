@@ -231,7 +231,7 @@ dd {
   cursor: pointer;
 }
 
-.reset:disabled {
+.reset[aria-disabled='true'] {
   opacity: 0.45;
   cursor: default;
 }

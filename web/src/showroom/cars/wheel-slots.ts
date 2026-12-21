@@ -113,9 +113,12 @@ export class WheelSlots implements WheelTarget {
     }
   }
 
-  /** Fetches the chosen rim once more, if it did not come. */
+  /**
+   * Lets every rim that did not come be fetched once more, as "Try again" asks for all that failed: the chosen one at
+   * once, the others when they are chosen again.
+   */
   retry(): void {
-    this.failed.delete(this.wanted);
+    this.failed.clear();
     this.fit(this.wanted);
   }
 

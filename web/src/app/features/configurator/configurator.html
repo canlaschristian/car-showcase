@@ -97,7 +97,13 @@
       <p class="total" aria-live="polite" aria-atomic="true">
         <span>Total </span><strong>{{ total() | price }}</strong>
       </p>
-      <button type="button" class="reset" [disabled]="standard()" (click)="reset()">
+      <!-- Not disabled, so that it keeps the focus after a press, but marked as having nothing to do. -->
+      <button
+        type="button"
+        class="reset"
+        [attr.aria-disabled]="standard() || null"
+        (click)="reset()"
+      >
         Standard options
       </button>
     </footer>
