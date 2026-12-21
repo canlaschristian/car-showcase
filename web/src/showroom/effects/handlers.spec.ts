@@ -5,6 +5,7 @@ import {
   Mesh,
   MeshPhysicalMaterial,
   MeshStandardMaterial,
+  Texture,
 } from 'three';
 import { PartIndex } from '../cars/part-index';
 import { EffectAction, OptionEffect } from '../contract';
@@ -154,6 +155,21 @@ describe('IntensityHandler', () => {
 
     expect(taillights.emissive.getHexString()).toBe('ff0000');
     expect(taillights.emissiveIntensity).toBe(4);
+  });
+
+  it('glows in its colour alone, not through the picture of its lens, which can be dark', () => {
+    const { headlights, parts } = carWithLamps();
+    headlights.emissiveMap = new Texture();
+    const version = headlights.version;
+
+    handler.apply(lights('Headlight_Glow', 6), parts, atOnce);
+    const once = headlights.version;
+    handler.apply(lights('Headlight_Glow', 0), parts, atOnce);
+
+    expect(headlights.emissiveMap).toBeNull();
+    // A lamp that was drawn before gets its new shader, and only once.
+    expect(once).toBe(version + 1);
+    expect(headlights.version).toBe(once);
   });
 
   it('switches a lamp off at 0, and lets it fade there', () => {

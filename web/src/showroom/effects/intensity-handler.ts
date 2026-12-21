@@ -4,8 +4,9 @@ import { Motion } from './glides';
 import { EffectHandler, Targets } from './handlers';
 
 /**
- * The colour in which the lamps of a car glow (section 2.6 of PLAN.md): white in front, red behind. Each glows
- * through its own picture, the lens that the car's file drew, so the colour tints that picture.
+ * The colour in which the lamps of a car glow (section 2.6 of PLAN.md): white in front, red behind. A lamp glows in
+ * this colour alone: the picture of its lens, which the car's file also gives it to glow through, can be dark, as
+ * the Porsche's is. Off, the lens shows as the file drew it.
  */
 const LAMPS: Readonly<Record<string, string>> = {
   Headlight_Glow: '#FFFFFF',
@@ -32,6 +33,12 @@ export class IntensityHandler implements EffectHandler {
         const colour = LAMPS[targetName];
         if (colour) {
           material.emissive.set(colour);
+          if (material.emissiveMap) {
+            material.emissiveMap = null;
+            // A lamp that was drawn before gets the shader without the picture. The engine dresses a model before
+            // it gets the model ready, so this costs nothing there.
+            material.needsUpdate = true;
+          }
         }
         motion.number(material, 'emissiveIntensity', number);
       }
