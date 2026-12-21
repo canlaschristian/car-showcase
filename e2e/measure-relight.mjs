@@ -3,9 +3,9 @@
  * PLAN.md). The camera stands at the second place of the hall, where both cars and both light walls show, and the
  * ?perf panel gives the Porsche Paper white and then Signal red again: each time its wall glides from red to yellow
  * or back, and the engine makes its pictures of light again, as often as the level allows. It gives the longest
- * frame of each glide, how often the screen showed a picture twice, and how many faces of cube pictures the
- * graphics card drew into during the first glide: each picture of light draws into the same number, so they count
- * the pictures.
+ * frame of each glide, how often the screen showed a picture twice in the 2.5 s after the click, and how many faces
+ * of cube pictures the graphics card drew into during the glide: each picture of light draws into the same number,
+ * 78, so they count the pictures.
  *
  *   node e2e/measure-relight.mjs [site] [high|low] [runs]
  *

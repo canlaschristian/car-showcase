@@ -846,9 +846,9 @@ export class ThreeShowroom implements ShowroomEngine {
   }
 
   /**
-   * Makes a picture of light again where the light walls have changed since it was made: the picture that the
-   * cars mirror, and the one that the steel mirrors, so that the columns show a wall's colour (section 2.4 of
-   * PLAN.md).
+   * Makes a picture of light again where the light walls have changed since it was made: the picture of each bay,
+   * which its cars mirror, and the one that the steel mirrors, so that the columns show a wall's colour (section
+   * 2.4 of PLAN.md). Each picture shows every wall, so a change of one wall makes them all again.
    */
   private relight(): void {
     this.sinceRelit = 0;
