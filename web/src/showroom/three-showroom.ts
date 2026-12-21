@@ -638,10 +638,14 @@ export class ThreeShowroom implements ShowroomEngine {
     const wanted = this.fileOf(car.assetFolder);
     if (bay && this.parked.get(car.anchor)?.detailed?.file !== wanted) {
       const detailed = await this.fetchCar(wanted);
-      if (detailed) {
+      if (detailed && !this.disposed) {
+        // Dressed first, so that the graphics card compiles the shaders of the options that the visitor chose.
+        this.dress(detailed, this.chosen.get(car.slug) ?? car.effects, atOnce);
         // It may come while the camera moves, and its first picture would stop the move. If it cannot be got ready,
         // it is shown all the same, and its first picture waits.
         await this.painter.prepare(detailed.root, this.scene, this.camera).catch(() => undefined);
+      }
+      if (detailed) {
         this.put(detailed, car.anchor, this.disposed ? null : bay);
       }
     }
@@ -783,7 +787,7 @@ export class ThreeShowroom implements ShowroomEngine {
         continue;
       }
       if (MADE_BY_THE_ENGINE.has(name) || model.parts.has(effect.targetKind, name)) {
-        handlerFor(effect.action)?.apply(effect, model.parts, motion);
+        handlerFor(effect.action).apply(effect, model.parts, motion);
       } else if (model.detailed && !model.missing.has(name)) {
         model.missing.add(name);
         this.report('missing-target', `${name} in ${model.file}`);
@@ -793,20 +797,20 @@ export class ThreeShowroom implements ShowroomEngine {
 
   /** Changes the accent light around a car as the options of the car say. */
   private dressAccent(accent: AccentLight, effects: readonly OptionEffect[], motion: Motion): void {
-    const targets: Targets = { materials: () => [], accentColor: accent.color };
+    const targets: Targets = { materials: () => [], accent };
     for (const effect of effects) {
       if (effect.targetKind === 'light') {
-        handlerFor(effect.action)?.apply(effect, targets, motion);
+        handlerFor(effect.action).apply(effect, targets, motion);
       }
     }
   }
 
   /** Changes the light wall behind a car as the options of the car say. */
   private dressWall(wall: LightWall, effects: readonly OptionEffect[], motion: Motion): void {
-    const targets: Targets = { materials: () => [], wallColor: wall.color };
+    const targets: Targets = { materials: () => [], wall };
     for (const effect of effects) {
       if (effect.targetKind === 'wall') {
-        handlerFor(effect.action)?.apply(effect, targets, motion);
+        handlerFor(effect.action).apply(effect, targets, motion);
       }
     }
   }
@@ -831,8 +835,8 @@ export class ThreeShowroom implements ShowroomEngine {
     this.glides.advance(elapsedMs);
     for (const [bay, { wall }] of this.walls) {
       wall.advance(elapsedMs);
-      // Its light on the floor, the brick and the boards follows its colour and its fade.
-      this.stage?.hall.lightWall(wallPointOf(bay), wall.color, wall.radiance);
+      // Its light on the floor, the brick and the boards follows its colour, its look and its fade.
+      this.stage?.hall.lightWall(wallPointOf(bay), wall.light, wall.radiance);
     }
     this.sinceRelit += elapsedMs;
     const still = !this.glides.moving && !this.wallsMoving();
@@ -881,10 +885,13 @@ export class ThreeShowroom implements ShowroomEngine {
     this.loop.invalidate();
   }
 
-  /** What the light walls show, as far as a picture of light sees it: their names, colours and brightness. */
+  /** What the light walls show, as far as a picture of light sees it: their names, colours, looks and brightness. */
   private wallsNow(): string {
     return [...this.walls.values()]
-      .map(({ wall, text }) => `${text} ${wall.color.getHexString()} ${wall.open.toFixed(2)}`)
+      .map(({ wall, text }) => {
+        const looks = wall.shares.map((share) => share.toFixed(2)).join(',');
+        return `${text} ${wall.color.getHexString()} ${looks} ${wall.open.toFixed(2)}`;
+      })
       .join(' | ');
   }
 

@@ -44,15 +44,26 @@ const FRAGMENT = /* glsl */ `
 export class AccentLight {
   /** The colour of its option, white until the options say otherwise. Glides change it, and the shader reads it. */
   readonly color = new Color(1, 1, 1);
+  /**
+   * How brightly it glows, as the intensity of a light, for an option that dims it or turns it off. The shader
+   * reads it, so a glide changes only this number.
+   */
+  readonly glow: { intensity: number };
   readonly mesh: Mesh<ShapeGeometry, ShaderMaterial>;
 
   constructor() {
+    const brightness = { value: ACCENT_BRIGHTNESS };
+    this.glow = {
+      get intensity() {
+        return brightness.value;
+      },
+      set intensity(intensity: number) {
+        brightness.value = intensity;
+      },
+    };
     const material = new ShaderMaterial({
       name: NAME,
-      uniforms: {
-        color: { value: this.color },
-        brightness: { value: ACCENT_BRIGHTNESS },
-      },
+      uniforms: { color: { value: this.color }, brightness },
       vertexShader: VERTEX,
       fragmentShader: FRAGMENT,
     });

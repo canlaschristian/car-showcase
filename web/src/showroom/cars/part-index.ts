@@ -7,12 +7,12 @@ import { TargetKind } from '../contract';
  */
 export class PartIndex {
   private readonly materialsByName = new Map<string, Material[]>();
-  private readonly objectsByName = new Map<string, Object3D>();
+  private readonly objectsByName = new Map<string, Object3D[]>();
 
   constructor(model: Object3D) {
     model.traverse((part) => {
-      if (part.name && !this.objectsByName.has(part.name)) {
-        this.objectsByName.set(part.name, part);
+      if (part.name) {
+        this.objectsByName.set(part.name, [...this.objects(part.name), part]);
       }
       if (part instanceof Mesh) {
         for (const material of [part.material as Material | Material[]].flat()) {
@@ -34,13 +34,13 @@ export class PartIndex {
     return this.materialsByName.get(name) ?? [];
   }
 
-  /** The first object of this name, in the order of the file. */
-  object(name: string): Object3D | undefined {
-    return this.objectsByName.get(name);
+  /** Every object of this name, in the order of the file. */
+  objects(name: string): readonly Object3D[] {
+    return this.objectsByName.get(name) ?? [];
   }
 
   /** Whether the car has what an option names: an object for a node, and a material for everything else. */
   has(kind: TargetKind, name: string): boolean {
-    return kind === 'node' ? this.objectsByName.has(name) : this.materials(name).length > 0;
+    return (kind === 'node' ? this.objects(name) : this.materials(name)).length > 0;
   }
 }

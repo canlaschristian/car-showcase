@@ -94,6 +94,17 @@ describe('the accent light', () => {
     expect(mesh.material.uniforms['brightness'].value).toBe(ACCENT_BRIGHTNESS);
   });
 
+  it('glows as brightly as an option says, as the intensity of a light, and the shader reads it at once', () => {
+    const accent = new AccentLight();
+
+    const before = accent.glow.intensity;
+    accent.glow.intensity = 0.5;
+
+    expect(before).toBe(ACCENT_BRIGHTNESS);
+    expect(accent.glow.intensity).toBe(0.5);
+    expect(accent.mesh.material.uniforms['brightness'].value).toBe(0.5);
+  });
+
   it('shows amber and blue inside the hall in the colours of their swatches, not as pale tints of white', () => {
     const accent = new AccentLight();
 

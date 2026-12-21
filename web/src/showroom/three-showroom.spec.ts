@@ -35,7 +35,7 @@ import {
   without,
 } from './stage/made-up-hall.testing';
 import { SMALLEST_NAME } from './stage/name-place';
-import { DrawWall, WallPattern } from './stage/wall-pattern';
+import { DrawWall, STRIPE_SHARE, WallPattern } from './stage/wall-pattern';
 import { ShowroomParts, ThreeShowroom } from './three-showroom';
 
 // "+ 0" turns the -0 that rounding can give into 0.
@@ -1437,6 +1437,22 @@ describe('ThreeShowroom', () => {
         expect(getting[0].camera).toBe(painter.camera);
       });
 
+      it('gets nothing ready for the graphics card once the page has closed it', async () => {
+        let deliver!: (car: Group) => void;
+        fetchCar = (url) =>
+          url === HERO
+            ? new Promise((resolve) => (deliver = resolve))
+            : Promise.resolve(madeUpCar());
+        const loading = engine.load([porsche]);
+        await settle();
+
+        engine.dispose();
+        deliver(madeUpCar());
+        await loading;
+
+        expect(painter.prepared).toEqual([]);
+      });
+
       it('keeps the light model when the detailed one does not come, and says which file did not', async () => {
         fetchCar = blocked(HERO);
         listen('problem', ({ kind, detail }) => `${kind} ${detail}`);
@@ -1539,6 +1555,20 @@ describe('ThreeShowroom', () => {
 
         expect(paintOf('stand-in/v1/far.glb').color.getHexString()).toBe('f2f1ec');
         expect(paintOf('stand-in/v1/hero.glb').color.getHexString()).toBe('f2f1ec');
+      });
+
+      it('dresses the detailed model in the chosen options before it gets it ready, so that its shaders fit', async () => {
+        const paintWhenReady: string[] = [];
+        painter.prepare = (model) => {
+          const body = model.getObjectByName('Body') as Mesh<BoxGeometry, MeshStandardMaterial>;
+          paintWhenReady.push(body.material.color.getHexString());
+          return Promise.resolve();
+        };
+        engine.applyEffects(porsche.slug, [white]);
+
+        await engine.load([porsche]);
+
+        expect(paintWhenReady).toEqual(['f2f1ec']);
       });
 
       it('lets the paint glide to a colour that the visitor chooses, and draws until it is there', async () => {
@@ -1656,6 +1686,16 @@ describe('ThreeShowroom', () => {
         property: null,
         color,
         number: null,
+        assetPath: null,
+      });
+      /** The look of the option "Light wall": 0 the paint's colour, 1 white, 2 stripes. */
+      const wallLook = (mode: number): OptionEffect => ({
+        targetKind: 'wall',
+        targetName: 'Light_Wall',
+        action: 'number',
+        property: 'mode',
+        color: null,
+        number: mode,
         assetPath: null,
       });
       const red = { ...porsche, effects: [wallColour('#D8232D')] };
@@ -1850,6 +1890,32 @@ describe('ThreeShowroom', () => {
 
         expect(amber).toEqual(halfOf('#F0B400'));
         expect(onTheFloor()).toEqual([0, 0, 0]);
+      });
+
+      it('lights the hall in white for the white wall, and with less of its colour for the striped one', async () => {
+        await engine.load([red]);
+        untilItRests();
+
+        engine.applyEffects(porsche.slug, [wallColour('#D8232D'), wallLook(1)]);
+        untilItRests();
+        const white = onTheFloor();
+        engine.applyEffects(porsche.slug, [wallColour('#D8232D'), wallLook(2)]);
+        untilItRests();
+
+        expect(white).toEqual(halfOf('#F2F2F2'));
+        // A third of the striped wall lies in bands at 30% of its colour.
+        expect(onTheFloor()[0]).toBeCloseTo(halfOf('#D8232D')[0] * (1 - STRIPE_SHARE * 0.7), 3);
+      });
+
+      it('makes the pictures of light again when the wall takes another look', async () => {
+        await engine.load([red]);
+        untilItRests();
+        const before = painter.lights.length;
+
+        engine.applyEffects(porsche.slug, [wallColour('#D8232D'), wallLook(2)]);
+        untilItRests();
+
+        expect(painter.lights.length).toBeGreaterThan(before);
       });
 
       it('stays dark when it comes after the walls were faded down', async () => {

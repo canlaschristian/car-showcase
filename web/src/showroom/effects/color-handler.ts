@@ -23,7 +23,7 @@ export class ColorHandler implements EffectHandler {
 
 /**
  * The colours that an effect changes. Of the glowing materials, only the accent light around the car takes a
- * colour: the car's own lamps follow with their intensity handler in milestone 7.
+ * colour: the car's own lamps glow in theirs, white in front and red behind, at the strength of their option.
  */
 function colorsOf({ targetKind, targetName }: OptionEffect, targets: Targets): Color[] {
   switch (targetKind) {
@@ -33,9 +33,9 @@ function colorsOf({ targetKind, targetName }: OptionEffect, targets: Targets): C
         return color instanceof Color ? [color] : [];
       });
     case 'wall':
-      return targets.wallColor ? [targets.wallColor] : [];
+      return targets.wall ? [targets.wall.color] : [];
     case 'light':
-      return targetName === 'Accent_Glow' && targets.accentColor ? [targets.accentColor] : [];
+      return targetName === 'Accent_Glow' && targets.accent ? [targets.accent.color] : [];
     default:
       return [];
   }
