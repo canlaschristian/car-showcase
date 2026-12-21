@@ -1,24 +1,11 @@
 import { expect, Locator, Page, test } from '@playwright/test';
-import { arrival, atRest, errorsOf, recordFrames, showroom, standard } from './showroom';
+import { arrival, atRest, errorsOf, recordFrames, showroom, standard, standsAt } from './showroom';
 
 // CI machines draw without a graphics card. A small picture on the Low level keeps that quick.
 test.use({ viewport: { width: 640, height: 360 } });
 
 const porsche = '/cars/porsche-911-turbo-1975';
 const bmw = '/cars/bmw-m3-1986';
-
-/** Waits until the camera stands at a place like this one. */
-async function standsAt(page: Page, place: object): Promise<void> {
-  await expect
-    .poll(
-      async () => {
-        const state = await showroom(page);
-        return { place: state?.place, arrived: state?.arrived };
-      },
-      { timeout: 30_000 },
-    )
-    .toMatchObject({ place, arrived: true });
-}
 
 const dial = (page: Page) => page.getByRole('navigation', { name: 'Cars in the hall' });
 

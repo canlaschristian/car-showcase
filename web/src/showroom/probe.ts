@@ -28,6 +28,12 @@ export interface ShowroomState {
    */
   models: string[];
   /**
+   * The colours that the options of each car give its materials, in the model that its bay shows: by the car's slug,
+   * then by the name of the material, such as "Body_Paint", as a screen shows them. A colour that glides changes from
+   * frame to frame (section 2.10 of PLAN.md).
+   */
+  colors: Record<string, Record<string, string>>;
+  /**
    * The light wall behind each car: its bay, its name, the share of the width that the name takes, the typeface
    * that drew it ("substitute" when it did not come), how brightly it glows from 0 to 1, and its colour. Then where
    * its name stands: its size, 1 as it was drawn, and how far it moved from the middle of the wall, in metres. And

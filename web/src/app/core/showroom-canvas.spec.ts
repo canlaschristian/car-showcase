@@ -89,6 +89,22 @@ describe('ShowroomCanvas', () => {
       expect(starts).toHaveLength(1);
     });
 
+    it('shows the hall in a landmark of its own, which a screen reader lists beside the page', async () => {
+      await open('/hall');
+
+      const showroom = canvas().closest('[role=region]');
+      expect(showroom?.getAttribute('aria-label')).toBe('Showroom');
+      expect(showroom?.contains(page().querySelector('main'))).toBe(false);
+    });
+
+    it('is no landmark while it rests behind a page without the hall', async () => {
+      await open('/hall');
+
+      await go('/credits');
+
+      expect(page().querySelector('[aria-label=Showroom]')).toBeNull();
+    });
+
     it('rests behind a page without the hall', async () => {
       await open('/hall');
 

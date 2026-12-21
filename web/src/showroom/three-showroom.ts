@@ -1731,6 +1731,31 @@ export class ThreeShowroom implements ShowroomEngine {
     return [...(this.stage ? [HALL_FILE] : []), ...cars].sort();
   }
 
+  /** The colours that the options of each car give the materials of the model that its bay shows. */
+  private colors(): Record<string, Record<string, string>> {
+    const colors: Record<string, Record<string, string>> = {};
+    for (const car of this.cars) {
+      const { far, detailed } = this.parked.get(car.anchor) ?? { far: null, detailed: null };
+      const shown = detailed ?? far;
+      if (!shown) {
+        continue;
+      }
+      const named: Record<string, string> = {};
+      for (const { targetKind, targetName, action } of this.chosen.get(car.slug) ?? car.effects) {
+        if (targetKind !== 'material' || action !== 'color') {
+          continue;
+        }
+        const [material] = shown.targets.materials(targetName);
+        const color = (material as { color?: unknown } | undefined)?.color;
+        if (color instanceof Color) {
+          named[targetName] = `#${color.getHexString()}`;
+        }
+      }
+      colors[car.slug] = named;
+    }
+    return colors;
+  }
+
   private state(): ShowroomState {
     return {
       place: this.place,
@@ -1746,6 +1771,7 @@ export class ThreeShowroom implements ShowroomEngine {
       frames: this.frames,
       memory: this.painter.memory(),
       models: this.models(),
+      colors: this.colors(),
       // By their bay: the walls go up in the order in which their names are drawn.
       walls: [...this.walls.entries()]
         .sort(([one], [other]) => one.localeCompare(other))

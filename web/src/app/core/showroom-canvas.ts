@@ -27,6 +27,12 @@ const levels: readonly string[] = ['high', 'medium', 'low'] satisfies Quality[];
 @Component({
   selector: 'app-showroom-canvas',
   imports: [LoadingScreen],
+  // The hall lies behind every page, outside its main part: a landmark of its own while it shows, so that it is not
+  // lost there.
+  host: {
+    '[attr.role]': "scene.destination() ? 'region' : null",
+    '[attr.aria-label]': "scene.destination() ? 'Showroom' : null",
+  },
   template: `
     <canvas
       #canvas

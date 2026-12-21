@@ -750,6 +750,7 @@ describe('ThreeShowroom', () => {
         frames: 1,
         memory: { geometries: 4, textures: 2 },
         models: ['hall/v3/hall.glb'],
+        colors: {},
         walls: [],
         problems: [],
       });
@@ -1740,6 +1741,22 @@ describe('ThreeShowroom', () => {
         expect(halfway).not.toBe('f2f1ec');
         expect(paint.color.getHexString()).toBe('f2f1ec');
         expect(clock.waiting).toBe(0);
+      });
+
+      it('shows the tests the colours that the options give its materials, also while they glide', async () => {
+        await engine.load([{ ...porsche, effects: [red] }]);
+        clock.tick();
+        expect(window.__showroom?.colors).toEqual({ [porsche.slug]: { Body_Paint: '#b5121b' } });
+
+        engine.applyEffects(porsche.slug, [white]);
+        clock.tick();
+        clock.tick(300);
+        const halfway = window.__showroom?.colors[porsche.slug]?.['Body_Paint'];
+        untilItRests();
+
+        expect(halfway).not.toBe('#b5121b');
+        expect(halfway).not.toBe('#f2f1ec');
+        expect(window.__showroom?.colors).toEqual({ [porsche.slug]: { Body_Paint: '#f2f1ec' } });
       });
 
       it('remembers what was chosen for a car, and shows its detailed model so when it comes', async () => {

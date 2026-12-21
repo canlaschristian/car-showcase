@@ -201,6 +201,21 @@ describe('Configurator', () => {
       );
     });
 
+    it('still says what it shows instead once the API has answered with the car of today', async () => {
+      await go('/cars/bmw-m3-1986/configure?v=side&o=paint-gold');
+
+      // The API's car is another object than the file's, as a copy is.
+      await answer('bmw-m3-1986', {
+        state: 'here',
+        car: structuredClone(bmw),
+        apiCommit: '3ff66f4',
+      });
+
+      expect(text('.notice')).toBe(
+        'This link asks for paint-gold, which the M3 does not have. Paint shows Signal red, its standard option.',
+      );
+    });
+
     it('says so also for a code that belongs to no group of the car', async () => {
       await go('/cars/bmw-m3-1986/configure?o=paint-lagoon-blue.sunroof-open');
 

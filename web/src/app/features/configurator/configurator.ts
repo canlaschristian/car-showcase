@@ -166,7 +166,9 @@ export class Configurator {
     const instead = this.build
       .choices()
       .filter(
-        ({ group, option }) => option.isDefault && unknown.some((code) => code.group === group),
+        // By code: the API's answer brings new objects for the same groups.
+        ({ group, option }) =>
+          option.isDefault && unknown.some((code) => code.group?.code === group.code),
       )
       .map(({ group, option }) => ` ${group.label} shows ${option.label}, its standard option.`);
     return `This link asks for ${listed(unknown.map(({ code }) => code))}, which the ${card.model} does not have.${instead.join('')}`;

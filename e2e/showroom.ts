@@ -27,6 +27,11 @@ export interface ShowroomState {
   /** The model files in the picture, sorted. */
   models: string[];
   /**
+   * The colours that the options of each car give its materials, in the model that its bay shows: by the car's slug,
+   * then by the name of the material, such as "Body_Paint". A colour that glides changes from frame to frame.
+   */
+  colors: Record<string, Record<string, string>>;
+  /**
    * The light wall behind each car: how its name came out, how brightly it glows from 0 to 1, its colour, where its
    * name stands (its size, 1 as it was drawn, and how far it moved along the wall) and how much of the name the
    * picture shows where no panel covers it, from 0 to 1.
@@ -52,6 +57,19 @@ export const showroom = (page: Page): Promise<ShowroomState | undefined> =>
 export async function arrival(page: Page): Promise<ShowroomState> {
   await expect.poll(async () => (await showroom(page))?.arrived, { timeout: 30_000 }).toBe(true);
   return (await showroom(page)) as ShowroomState;
+}
+
+/** Waits until the camera stands at a place like this one. */
+export async function standsAt(page: Page, place: object): Promise<void> {
+  await expect
+    .poll(
+      async () => {
+        const state = await showroom(page);
+        return { place: state?.place, arrived: state?.arrived };
+      },
+      { timeout: 30_000 },
+    )
+    .toMatchObject({ place, arrived: true });
 }
 
 /**
