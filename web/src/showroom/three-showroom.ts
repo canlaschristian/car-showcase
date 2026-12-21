@@ -3,6 +3,7 @@ import {
   Color,
   MathUtils,
   Mesh,
+  MeshStandardMaterial,
   Object3D,
   PerspectiveCamera,
   Quaternion,
@@ -126,15 +127,26 @@ interface Stage {
   walk: HallWalk;
   /** A point in the middle of the hall at the height of the eye, and the direction into the hall. */
   middle: { at: Vector3; along: Vector3 };
-  /** The picture of the hall from Probe_Hall, which its steel, shades and glass mirror, and the cars until a bay has one. */
+  /**
+   * The picture of the hall from Probe_Hall, which its steel, shades and glass mirror, and a car until its bay has a
+   * picture of its own.
+   */
   hallLight: Picture;
   /**
    * The picture of the street from Probe_Outside, which the steel, shades and glass mirror where they face the
    * street. It is made once: the light walls, deep in the hall, hardly reach it. Null when the file has no point for it.
    */
   streetLight: Light | null;
-  /** The picture of the bay of the car that was put there last, which the cars mirror, and where it was made. */
-  bayLight: (Picture & { anchor: string; from: Vector3 }) | null;
+  /**
+   * The picture of each bay that has had a car, by the bay's name, which the models in the bay mirror: so each car
+   * mirrors its own spotlights and its own light wall.
+   */
+  bayLights: Map<string, BayLight>;
+}
+
+/** The picture of light of a bay, and where it was made: above its car. */
+interface BayLight extends Picture {
+  from: Vector3;
 }
 
 /** A picture of light, and what the light walls showed when it was made: it is made again when they change. */
@@ -307,12 +319,12 @@ export class ThreeShowroom implements ShowroomEngine {
   private readonly parking = new Map<string, Promise<void>>();
   /**
    * What waits until the camera stands, because each takes longer than a frame and a fast screen would show a
-   * frame of a move twice meanwhile: the bays whose shown model casts the shadows of their lamps anew, and the bay
-   * whose picture of light the cars mirror next.
+   * frame of a move twice meanwhile: the bays whose shown model casts the shadows of their lamps anew, and the bays
+   * whose first car has come and needs the bay's picture of light.
    */
   private readonly waiting = {
     shadows: new Map<string, Object3D>(),
-    light: null as { anchor: string; bay: Object3D } | null,
+    lights: new Map<string, Object3D>(),
   };
   /** How much of each file has come, for the loading screen. */
   private readonly downloads = new Map<string, { loaded: number; total: number }>();
@@ -511,7 +523,9 @@ export class ThreeShowroom implements ShowroomEngine {
     this.lampShadows.dispose();
     this.stage?.hallLight.light.dispose();
     this.stage?.streetLight?.dispose();
-    this.stage?.bayLight?.light.dispose();
+    for (const { light } of this.stage?.bayLights.values() ?? []) {
+      light.dispose();
+    }
     this.stage?.hall.dispose();
     this.stage = null;
     this.painter.dispose();
@@ -570,7 +584,7 @@ export class ThreeShowroom implements ShowroomEngine {
       walls: this.wallsNow(),
     };
     const streetLight = at.street ? this.lightOf(hall, at.street) : null;
-    this.stage = { hall, path, walk, middle, hallLight, streetLight, bayLight: null };
+    this.stage = { hall, path, walk, middle, hallLight, streetLight, bayLights: new Map() };
     hall.reflect(hallLight.light.texture, streetLight?.texture ?? null);
     this.scene.add(hall.root);
     this.useKit(this.kit);
@@ -724,8 +738,12 @@ export class ThreeShowroom implements ShowroomEngine {
     if (model.root.visible) {
       this.waiting.shadows.set(anchor, bay);
     }
-    this.waiting.light = { anchor, bay };
     this.parked.set(anchor, now);
+    // A model that comes to a bay that has its picture mirrors it at once. The first waits for the picture.
+    this.mirror(anchor);
+    if (!this.stage?.bayLights.has(anchor)) {
+      this.waiting.lights.set(anchor, bay);
+    }
     this.settle();
     // The accent light may glide to the colour of a new car in the bay.
     this.keepChanging();
@@ -839,21 +857,24 @@ export class ThreeShowroom implements ShowroomEngine {
       return;
     }
     const walls = this.wallsNow();
-    const { hall, hallLight, bayLight } = stage;
+    const { hall, hallLight, bayLights } = stage;
     if (hallLight.walls !== walls) {
       stage.hallLight = {
         light: this.lightOf(hall, hall.probePoints.hall ?? middleOf(hall)),
         walls,
       };
       hall.reflect(stage.hallLight.light.texture, stage.streetLight?.texture ?? null);
+      this.scene.environment = stage.hallLight.light.texture;
       hallLight.light.dispose();
     }
-    if (bayLight && bayLight.walls !== walls) {
-      const light = this.lightOf(hall, bayLight.from, hall.keyDiscs(bayLight.anchor));
-      stage.bayLight = { ...bayLight, light, walls };
-      bayLight.light.dispose();
+    for (const [anchor, bayLight] of bayLights) {
+      if (bayLight.walls !== walls) {
+        const light = this.lightOf(hall, bayLight.from, hall.keyDiscs(anchor));
+        bayLights.set(anchor, { ...bayLight, light, walls });
+        this.mirror(anchor);
+        bayLight.light.dispose();
+      }
     }
-    this.scene.environment = (stage.bayLight ?? stage.hallLight).light.texture;
     this.loop.invalidate();
   }
 
@@ -958,21 +979,43 @@ export class ThreeShowroom implements ShowroomEngine {
   }
 
   /**
-   * Lets the cars mirror the picture of the bay of the car that was put there last, made once for each bay.
-   * Seen from above its car, the bay's spotlights shine at it, and the car gets their light: from the middle of
-   * the floor they face away, and give the car none. Each bay gets its own picture in milestone 9, when the hall
-   * has more than one car.
+   * Makes the picture of a bay, once, for every model of every car that it will hold, and lets the models in the bay
+   * mirror it. Seen from above its car, the bay's spotlights shine at it, and the car gets their light: from the
+   * middle of the floor they face away, and give the car none. So each car mirrors its own spotlights and its own
+   * light wall, and not those of the car that came last.
    */
   private lightTheBay(anchor: string, bay: Object3D): void {
-    if (!this.stage || this.stage.bayLight?.anchor === anchor) {
+    const stage = this.stage;
+    if (!stage || stage.bayLights.has(anchor)) {
       return;
     }
-    const { hall } = this.stage;
     const from = bay.getWorldPosition(new Vector3()).add(new Vector3(0, ABOVE_THE_BAY_M, 0));
-    const light = this.lightOf(hall, from, hall.keyDiscs(anchor));
-    this.stage.bayLight?.light.dispose();
-    this.stage.bayLight = { anchor, from, light, walls: this.wallsNow() };
-    this.scene.environment = light.texture;
+    const light = this.lightOf(stage.hall, from, stage.hall.keyDiscs(anchor));
+    stage.bayLights.set(anchor, { from, light, walls: this.wallsNow() });
+    this.mirror(anchor);
+  }
+
+  /**
+   * Lets the models in a bay mirror the bay's picture, as strongly as the scene lights: until the bay has a picture,
+   * they mirror the scene's, that of the hall. A model shows the hall's picture and a bay's with the same shader, so
+   * a new picture only needs to be bound.
+   */
+  private mirror(anchor: string): void {
+    const light = this.stage?.bayLights.get(anchor)?.light.texture ?? null;
+    const { far, detailed } = this.parked.get(anchor) ?? { far: null, detailed: null };
+    for (const model of [far, detailed]) {
+      model?.root.traverse((part) => {
+        if (!(part instanceof Mesh)) {
+          return;
+        }
+        for (const material of [part.material].flat()) {
+          if (material instanceof MeshStandardMaterial) {
+            material.envMap = light;
+            material.envMapIntensity = LIGHT_STRENGTH;
+          }
+        }
+      });
+    }
   }
 
   /** Applies what a quality level changes. The new number of pixels follows with the next picture. */
@@ -1511,16 +1554,15 @@ export class ThreeShowroom implements ShowroomEngine {
       }
     }
     this.waiting.shadows.clear();
-    const light = this.waiting.light;
-    this.waiting.light = null;
-    if (light) {
-      this.lightTheBay(light.anchor, light.bay);
+    for (const [anchor, bay] of this.waiting.lights) {
+      this.lightTheBay(anchor, bay);
     }
+    this.waiting.lights.clear();
   }
 
   /** Asks for one more frame when work waits for the camera, which has just come to rest. */
   private settleNext(): void {
-    if (this.waiting.shadows.size > 0 || this.waiting.light) {
+    if (this.waiting.shadows.size > 0 || this.waiting.lights.size > 0) {
       this.loop.invalidate();
     }
   }

@@ -1235,6 +1235,7 @@ Milestone 3 built a hall after the video, and its tag `m3` keeps it. This milest
 - [ ] Turn a view from the database into a camera position. Widen the lens until all eight corners of the car's box fit the free area.
 - [ ] Build both kinds of path: around a car, and along the hall. Every move starts fast and lands softly: about 0.8 s from view to view and 1 to 1.2 s from car to car, with no cut and no frame drawn twice on the desktop.
 - [ ] Light up and fade down the light walls by the rule in [section 2.4](#24-the-3d-engine).
+- [ ] Give each car the light picture of its own bay, as milestone 4 did for the stand-in car. Moved here from milestone 9 on 21 December 2026: with two cars in the hall, a car mirrored the bay and the light wall of the car that came last.
 - [ ] Let the visitor turn the car by dragging and zoom, within the limits of [section 2.4](#24-the-3d-engine).
 - [ ] Add the routes and connect them through `SceneBridge`. Until milestone 7, `/cars/:slug/configure` shows only the view buttons. Until milestone 9, `/` leads to `/hall`.
 - [ ] Build the info card with the rolling counter, the dial, previous and next (inactive at the ends of the hall), back to the hall, and the view buttons. A click on a car in the hall, or on its name on the dial, goes there.
@@ -1324,7 +1325,6 @@ Milestone 3 built a hall after the video, and its tag `m3` keeps it. This milest
 - [ ] Swing the four leaves of the glass gate, `Door_01` to `Door_04`, open on their hinges. A click on the gate or on the button starts the opening.
 - [ ] Fit the front to the screen, as milestone 6 fits a car: on an upright phone the lens widens until the whole gate and both tall windows show. In milestone 4's pictures from the iPhone, the view from the street cuts off the sides of the front.
 - [ ] Put the opening on one timeline of about 7 seconds, as [the brief](docs/hall-brief.md#the-first-picture-and-the-opening) describes: the gate opens, the camera glides in, the dial appears, and last the five light walls light up one after another, each in the colour of its car's paint. The lamps are on from the start, and the exposure follows the camera, as it does since milestone 4. The glide starts fast and lands softly, as the moves of milestone 6 do. *Skip* is there from the first moment. Returning visitors start in the hall.
-- [ ] Give each car the light picture of its own bay, as milestone 4 did for the stand-in car.
 - [ ] Plan the downloads: all `far` cars first, `hero` for the car you head to or come near, neighbours when idle. Cancel what is no longer needed.
 - [ ] Free the memory of cars you left two stops ago.
 

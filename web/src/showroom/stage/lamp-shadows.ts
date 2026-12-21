@@ -32,8 +32,8 @@ import { insert, patchShader } from './shader-patch';
  *
  * For the picture, the car is cast onto the floor from points across each lamp: each point adds its share where
  * the car hides it, so the shadows grow soft where the lamp is wide, as the pendant's disc is. Only the car that
- * came last casts them, as only it mirrors its own bay (three-showroom.ts). A part that an option shows or hides
- * (milestone 7) needs the shadows cast again.
+ * came last casts them (three-showroom.ts). A part that an option shows or hides (milestone 7) needs the shadows
+ * cast again.
  */
 
 /**

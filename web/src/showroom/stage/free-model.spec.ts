@@ -25,4 +25,20 @@ describe('freeModel', () => {
 
     expect(freed.sort()).toEqual(['bumps', 'glow']);
   });
+
+  it('leaves the picture of light that its materials mirror, which belongs to its bay', () => {
+    const car = madeUpCar();
+    const light = new Texture();
+    car.traverse((part) => {
+      if (part instanceof Mesh) {
+        (part.material as MeshStandardMaterial).envMap = light;
+      }
+    });
+    let freed = false;
+    light.addEventListener('dispose', () => (freed = true));
+
+    freeModel(car);
+
+    expect(freed).toBe(false);
+  });
 });

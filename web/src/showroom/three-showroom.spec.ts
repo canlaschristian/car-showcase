@@ -940,6 +940,14 @@ describe('ThreeShowroom', () => {
       wallText: '911 TURBO',
       effects: [],
     };
+    /** A second car, in the second bay, at (-3.5, 0, -28). */
+    const bmw: BayCar = {
+      ...porsche,
+      anchor: 'Bay_02',
+      slug: 'bmw-m3-1986',
+      assetFolder: 'bmw/v1',
+      wallText: 'M3',
+    };
     const HALL_FILE = '/models/hall/v3/hall.glb';
     const LIGHT = '/models/hall/v3/light.webp';
     const WALLS = '/models/hall/v3/walls.webp';
@@ -956,6 +964,38 @@ describe('ThreeShowroom', () => {
         .filter((model) => model.visible)
         .map((model) => model.name)
         .sort();
+    /**
+     * The pictures of light that the models shown at a point of the hall mirror, as the graphics card gets them:
+     * a material's own picture, or else the scene's. For each, where it was made, whether it was freed since, and
+     * how strongly it lights.
+     */
+    const mirroredAt = (anchor: string) => {
+      const found = new Map<string, { from: number[]; freed: boolean; strength: number }>();
+      for (const model of carsAt(anchor).filter(({ visible }) => visible)) {
+        model.traverse((part) => {
+          if (!(part instanceof Mesh)) {
+            return;
+          }
+          for (const material of [part.material].flat()) {
+            if (material instanceof MeshStandardMaterial) {
+              const own = material.envMap;
+              const texture = own ?? painter.scene?.environment;
+              const light = painter.lights.find((made) => made.texture === texture);
+              const seen = {
+                from: light?.from ?? [],
+                freed: light?.freed ?? true,
+                strength: own ? material.envMapIntensity : painter.scene!.environmentIntensity,
+              };
+              found.set(JSON.stringify(seen), seen);
+            }
+          }
+        });
+      }
+      return [...found.values()];
+    };
+    /** What a car mirrors once the picture of its bay is made: that picture, which is not freed. */
+    const ABOVE_BAY_01 = { from: [3.5, 1.6, -18], freed: false, strength: 1 };
+    const ABOVE_BAY_02 = { from: [-3.5, 1.6, -28], freed: false, strength: 1 };
     /** The paint of the bodywork of the model of a file, in the last picture. */
     const paintOf = (file: string) =>
       (
@@ -993,7 +1033,56 @@ describe('ThreeShowroom', () => {
         // 1.6 m above the floor of the bay: about 1 m above the middle of a car.
         expect(bay.from).toEqual([3.5, 1.6, -18]);
         expect(bay.lamps).toEqual([...hall.lamps, 'Key_Discs'].sort());
-        expect(painter.view?.litBy).toBe(bay.texture);
+        expect(mirroredAt('Bay_01')).toEqual([ABOVE_BAY_01]);
+      });
+
+      it('lets each car mirror the picture of its own bay, and not that of the car that came last', async () => {
+        await engine.load([porsche, bmw]);
+        clock.tick();
+
+        expect(mirroredAt('Bay_01')).toEqual([ABOVE_BAY_01]);
+        expect(mirroredAt('Bay_02')).toEqual([ABOVE_BAY_02]);
+        // The scene keeps the picture of the hall, for a car whose bay has no picture yet.
+        expect(painter.view?.litBy).toBe(painter.lights[0].texture);
+      });
+
+      it('makes the picture of a bay whose car comes on the way once the camera stands, and the car mirrors the hall until then', async () => {
+        // The BMW's models come while the camera flies to the Porsche.
+        let comes!: () => void;
+        const late = new Promise<void>((resolve) => (comes = resolve));
+        fetchCar = (url) =>
+          url.includes('/bmw/') ? late.then(() => madeUpCar()) : Promise.resolve(madeUpCar());
+        const side: CarView = {
+          code: 'side',
+          azimuthDeg: 0,
+          elevationDeg: 4,
+          distanceM: 7,
+          targetHeightM: 1.1,
+          fovDeg: 42,
+        };
+        const loading = engine.load([porsche, bmw]);
+        await settle();
+        engine.goTo({ at: 'hall', position: 1 });
+        untilItRests();
+        engine.goTo({ at: 'car', slug: porsche.slug, view: side });
+        for (let frame = 0; frame < 10; frame++) {
+          clock.tick(16);
+        }
+        const before = painter.lights.length;
+        comes();
+        await loading;
+
+        // A picture takes longer than a frame, and a fast screen would show a picture of the move twice.
+        expect(window.__showroom!.arrived).toBe(false);
+        expect(modelsAt('Bay_02')).toEqual(['bmw/v1/hero.glb']);
+        expect(painter.lights.length).toBe(before);
+        const hall = { from: painter.lights[0].from, freed: false, strength: 1 };
+        expect(mirroredAt('Bay_02')).toEqual([hall]);
+        expect(mirroredAt('Bay_01')).toEqual([ABOVE_BAY_01]);
+        untilItRests();
+
+        expect(mirroredAt('Bay_01')).toEqual([ABOVE_BAY_01]);
+        expect(mirroredAt('Bay_02')).toEqual([ABOVE_BAY_02]);
       });
 
       it('switches the spotlights of the bay off while that picture is made, and on again', async () => {
@@ -1042,6 +1131,32 @@ describe('ThreeShowroom', () => {
         engine.dispose();
 
         expect(painter.lights.map((picture) => picture.freed)).toEqual([true, true, true]);
+      });
+
+      it('keeps the picture of a bay when a model in it is freed, as when the level changes', async () => {
+        await engine.load([porsche]);
+        clock.tick();
+        const bay = painter.lights.find(({ from }) => from[1] === 1.6)!;
+        let freed = false;
+        bay.texture.addEventListener('dispose', () => (freed = true));
+
+        engine.setQuality('low');
+        await settle();
+        clock.tick();
+
+        // The detailed model of High is freed, and the one of Low mirrors the same picture.
+        expect(modelsAt('Bay_01')).toEqual(['stand-in/v1/lite.glb']);
+        expect(freed).toBe(false);
+        expect(mirroredAt('Bay_01')).toEqual([ABOVE_BAY_01]);
+      });
+
+      it('gives back the picture of every bay with everything else', async () => {
+        await engine.load([porsche, bmw]);
+        clock.tick();
+
+        engine.dispose();
+
+        expect(painter.lights.filter(({ freed }) => !freed).map(({ from }) => from)).toEqual([]);
       });
     });
 
@@ -1092,16 +1207,9 @@ describe('ThreeShowroom', () => {
         expect(floorUniforms().uniforms['lampShadows'].value).toBe(painter.pictures[2].texture);
       });
 
-      it('casts those of a detailed model that comes on the way once the camera stands, and lights its bay then', async () => {
+      it('casts those of a detailed model that comes on the way once the camera stands, and lets it mirror its bay at once', async () => {
         // As on the first visit of a quick visitor: the Porsche's detailed model comes while the camera flies there.
-        // The BMW's models came first, and the cars mirror the picture of its bay.
-        const bmw: BayCar = {
-          ...porsche,
-          anchor: 'Bay_02',
-          slug: 'bmw-m3-1986',
-          assetFolder: 'bmw/v1',
-          wallText: 'M3',
-        };
+        // The BMW's models came before it, and the picture of the BMW's bay was made last.
         const side: CarView = {
           code: 'side',
           azimuthDeg: 0,
@@ -1139,8 +1247,10 @@ describe('ThreeShowroom', () => {
         comes();
         await loading;
         const onTheWay = [{ ...made(), arrived: window.__showroom!.arrived }];
-        // It is shown at once, while the camera still moves: then nobody notices (section 2.4 of PLAN.md).
+        // It is shown at once, while the camera still moves: then nobody notices (section 2.4 of PLAN.md). It mirrors
+        // the picture of its own bay, which its light model mirrored.
         expect(modelsAt('Bay_01')).toEqual(['stand-in/v1/hero.glb']);
+        expect(mirroredAt('Bay_01')).toEqual([ABOVE_BAY_01]);
         while (!window.__showroom!.arrived && clock.waiting > 0) {
           clock.tick(16);
           onTheWay.push({ ...made(), arrived: window.__showroom!.arrived });
@@ -1155,8 +1265,7 @@ describe('ThreeShowroom', () => {
         }
         expect(painter.pictures.length).toBe(before.pictures + 1);
         expect([before.shadow, shadowWidth()]).toEqual([2.115, 3.13]);
-        const aboveBay01 = painter.lights.filter(({ from }) => from[0] === 3.5 && from[2] === -18);
-        expect(painter.view!.litBy).toBe(aboveBay01.at(-1)!.texture);
+        expect(mirroredAt('Bay_01')).toEqual([ABOVE_BAY_01]);
       });
 
       it('casts none in a bay without such lamps', async () => {
@@ -1527,7 +1636,8 @@ describe('ThreeShowroom', () => {
         expect(hall.lamps).toContain('Light_Wall');
         expect(bay.lamps).toContain('Light_Wall');
         expect(bay.from).toEqual([3.5, 1.6, -18]);
-        expect(painter.view?.litBy).toBe(bay.texture);
+        expect(mirroredAt('Bay_01')).toEqual([ABOVE_BAY_01]);
+        expect(painter.view?.litBy).toBe(hall.texture);
         // The pictures of the dark wall are freed. The street's stays: the walls hardly reach it.
         expect(
           painter.lights
@@ -1549,6 +1659,24 @@ describe('ThreeShowroom', () => {
         // At 256 ms, at 512 ms and at the end, each time the picture of the bay and the one of the hall.
         expect(painter.lights.length - before).toBe(6);
         expect(pictures()[0].from).toEqual([3.5, 1.6, -18]);
+      });
+
+      it('makes the picture of every bay again when a wall changes, and each car goes on mirroring its own', async () => {
+        await engine.load([red, bmw]);
+        untilItRests();
+
+        engine.applyEffects(porsche.slug, [wallColour('#F0B400')]);
+        untilItRests();
+
+        expect(mirroredAt('Bay_01')).toEqual([ABOVE_BAY_01]);
+        expect(mirroredAt('Bay_02')).toEqual([ABOVE_BAY_02]);
+        // Those of the street and the hall, and one of each bay: the older ones are freed.
+        expect(painter.lights.filter(({ freed }) => !freed).map(({ from }) => from)).toEqual([
+          [0, 2.5, 6],
+          painter.lights[0].from,
+          [3.5, 1.6, -18],
+          [-3.5, 1.6, -28],
+        ]);
       });
 
       it('makes the light on the car again only once, at the end, on Low', async () => {
@@ -1662,7 +1790,7 @@ describe('ThreeShowroom', () => {
         expect(freed).toBe(true);
         // The car and the steel mirror the new name: the picture of the hall, then the one of the bay.
         expect(painter.lights.length - before).toBe(2);
-        expect(painter.view?.litBy).toBe(painter.lights.at(-1)?.texture);
+        expect(mirroredAt('Bay_01')).toEqual([ABOVE_BAY_01]);
       });
 
       it('lists the walls by their bay, whichever name is drawn first', async () => {
