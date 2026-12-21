@@ -1090,9 +1090,14 @@ export class ThreeShowroom implements ShowroomEngine {
 
   /** The visitor is at a hall position now: move the camera, and tell the dial if the place is new. */
   private walkedTo(position: number): void {
+    const stop = Math.round(this.hallPosition);
     this.setNeedle(position);
     if (this.stage) {
       this.show(this.hallShot(position, this.stage));
+    }
+    // Halfway to the next stop the names set off for their places there.
+    if (Math.round(position) !== stop) {
+      this.placeNames('glide');
     }
   }
 
@@ -1295,24 +1300,40 @@ export class ThreeShowroom implements ShowroomEngine {
   }
 
   /**
-   * Places the name on every light wall. At a view of a car the name on the car's own wall fits what the view shows
-   * of the wall, as an upright phone needs (name-place.ts). That is the view as the database stores it, so the name
-   * stays where it is while the visitor turns the car or zooms. In the hall and outside every name stands as drawn.
+   * Places the name on every light wall. Where the picture shows only part of a wall, as on an upright phone, the
+   * name fits what it shows of the wall (name-place.ts). At a view of a car that is the name on the car's own wall,
+   * in the view as the database stores it, so the name stays where it is while the visitor turns the car or zooms.
+   * In the hall it is every name, in the picture of the stop where the visitor stands or goes.
    */
   private placeNames(how: 'glide' | 'at once'): void {
-    const stage = this.stage;
-    const place = this.place;
-    const car = place?.at === 'car' || place?.at === 'configure' ? place : null;
-    const bay = car && stage ? this.bayOf(car.slug, stage) : null;
-    const shot = car && bay ? orbitShot(bay.place, this.fitted(orbitOf(car.view), bay)) : null;
+    const fitIn = this.stage ? this.namePictures(this.stage) : () => null;
     const free = freeAspect(this.screen(this.covered.shown));
     for (const [anchor, { wall }] of this.walls) {
-      const own = shot && bay?.anchor === anchor;
-      wall.placeName(own ? placeName(wall.named(), shot, free) : AS_DRAWN, how);
+      const shot = fitIn(anchor);
+      wall.placeName(shot ? placeName(wall.named(), shot, free) : AS_DRAWN, how);
     }
     if (this.wallsMoving()) {
       this.keepChanging();
     }
+  }
+
+  /** The picture that the name on the wall of a bay fits, by the bay's anchor. Empty where it stands as drawn. */
+  private namePictures(stage: Stage): (anchor: string) => Shot | null {
+    const place = this.place;
+    if (place?.at === 'car' || place?.at === 'configure') {
+      const bay = this.bayOf(place.slug, stage);
+      const shot = bay ? orbitShot(bay.place, this.fitted(orbitOf(place.view), bay)) : null;
+      return (anchor) => (anchor === bay?.anchor ? shot : null);
+    }
+    // From the street the walls lie far inside, behind the doors, and the edges of the picture cut no name.
+    if (place?.at === 'entrance') {
+      return () => null;
+    }
+    // While the visitor walks, the stop nearest the camera.
+    const stop =
+      place && !this.endMoving ? stage.path.clamp(place.position) : Math.round(stage.walk.position);
+    const shot = this.hallShot(stop, stage);
+    return () => shot;
   }
 
   /**
