@@ -4,7 +4,8 @@
 //
 // It reads every car and rim under web/public/models/, the seed files of the API and budgets.json. It fails when a
 // file is over its budget or holds more than 12 pictures, when hero or lite lacks a name that the website looks
-// for or has a wheel that carries a mesh or is scaled, and when a published car has no credit or lacks a file.
+// for or has a wheel that carries a mesh or is scaled, and when a published car has no credit, lacks a file or
+// offers a rim whose file is missing.
 // Where Blender's export of a car lies in assets/source/, which is not in git and so only on the machine where the
 // car was made, it also fails when the parts of one material in hero or lite have moved by more than 2 cm.
 // The hall has a budget of its own in assets/blender/hall.json, which hall-file.spec.mjs checks.
@@ -309,6 +310,18 @@ export async function checkModels(where = {}) {
         problems.push(
           `the car ${car.slug}: it is published, but ${car.assetFolder}/${file} is missing.`,
         );
+      }
+    }
+    // A rim of another car, which the website loads when a visitor chooses it. "self" is the car's own.
+    for (const { code } of car.options ?? []) {
+      for (const { action, assetPath } of effects.get(code) ?? []) {
+        if (action !== 'model-swap' || assetPath === 'self') continue;
+        const at = assetPath.lastIndexOf('/');
+        if (!folders.get(assetPath.slice(0, at))?.includes(assetPath.slice(at + 1))) {
+          problems.push(
+            `the car ${car.slug}: its option ${code} puts on ${assetPath}, which is missing.`,
+          );
+        }
       }
     }
   }

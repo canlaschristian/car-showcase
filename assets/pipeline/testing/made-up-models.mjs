@@ -296,6 +296,37 @@ export async function madeUpConceptCar() {
   return doc;
 }
 
+/**
+ * A rim as export_rim.py writes it from a car: one object "Rim" around its own centre, as wide along X as a rim
+ * of 235 mm and 460 mm across, with its outer face along +X, in the material Rim_Metal with a picture. About
+ * 16,100 triangles, more than a rim may keep.
+ */
+export async function madeUpRim() {
+  const doc = quietDocument();
+  doc.createBuffer();
+  const scene = doc.createScene('Scene');
+  const picture = await sharp({
+    create: {
+      width: 256,
+      height: 256,
+      channels: 3,
+      background: { r: 180, g: 180, b: 180 },
+      noise: { type: 'gaussian', mean: 120, sigma: 30 },
+    },
+  })
+    .png()
+    .toBuffer();
+  const metal = doc
+    .createMaterial('Rim_Metal')
+    .setMetallicFactor(1)
+    .setRoughnessFactor(0.3)
+    .setBaseColorTexture(doc.createTexture('rim').setMimeType('image/png').setImage(picture));
+  scene.addChild(
+    doc.createNode('Rim').setMesh(paint(ball(doc, 'rim', 0.23, 128, 64, [0.51, 1, 1]), metal)),
+  );
+  return doc;
+}
+
 /** A hall with one of everything that the app looks for by name (section 3.3 of PLAN.md). */
 export function madeUpHall() {
   const doc = quietDocument();

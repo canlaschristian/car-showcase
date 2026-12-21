@@ -27,6 +27,7 @@ The hall in `web/public/models/hall/` is the one model that this project makes i
   7. and 8. Check and Export: check the names the engine looks for, and write `export.glb`
 
   `build-car.mjs` then makes `web/public/models/porsche-911-turbo-1975/v1/` with fewer triangles and smaller pictures: `hero.glb` 2.01 MB and 151,355 triangles, `lite.glb` 1.05 MB and 81,563, `far.glb` 0.33 MB and 31,055. For hero and lite it weighs the normals too when it removes triangles, so that the turn of the light stays in the folds of the paint and does not spread over the lids as dark streaks
+- **Its rim for other cars:** `assets/blender/export_rim.py` takes the front left rim, `Rim_FL`, from the prepared Blender file into `assets/source/rims/turbo/` (`work.blend`, `export.glb`), and leaves the car's file as it was. It is 460 mm across and 208 mm wide, with 8,196 triangles and the 3 pictures of the rim. `build-car.mjs` makes `web/public/models/rims/turbo/v1/rim.glb` from it, 0.12 MB with all 8,196 triangles, which the BMW can wear as `rims-turbo`. Taking the Porsche down takes this rim down too
 - **Watch out:** at the real wheelbase the body is 1.895 m wide and 1.262 m high, about 12 cm wider and 5 cm lower than the real car, which is 1.775 m wide and 1.311 to 1.320 m high ([Wikipedia](https://en.wikipedia.org/wiki/Porsche_930), [auto-data.net](https://www.auto-data.net/en/porsche-911-coupe-type-930-3.0-turbo-260hp-6649)). It keeps the author's proportions, because a narrower body would make the round headlights oval. In `lite.glb` the paint shows through the black guard behind each front wheel in spots: lite may move a surface by about 9 mm, more than the guard lies above the paint. Until milestone 10 only a visitor who chooses Low sees lite
 
 ## BMW M3 E30 (1986)
@@ -50,6 +51,7 @@ The hall in `web/public/models/hall/` is the one model that this project makes i
   7. and 8. Check and Export: check the names the engine looks for, and write `export.glb`
 
   `build-car.mjs` then makes `web/public/models/bmw-m3-1986/v1/` with smaller pictures, and with fewer triangles for lite and far: `hero.glb` 1.49 MB and 114,455 triangles, `lite.glb` 1.01 MB and 79,999, `far.glb` 0.34 MB and 30,000
+- **Its rim for other cars:** `assets/blender/export_rim.py` takes the front left rim, `Rim_FL`, from the prepared Blender file into `assets/source/rims/mesh/` (`work.blend`, `export.glb`), and leaves the car's file as it was. It is 434 mm across and 247 mm wide, with 3,840 triangles and the 3 covered pictures of the rim. `build-car.mjs` makes `web/public/models/rims/mesh/v1/rim.glb` from it, 0.13 MB with all 3,840 triangles, which the Porsche can wear as `rims-mesh`. Taking the BMW down takes this rim down too
 - **Watch out:** at the real wheelbase the body is 1.727 m wide and 1.338 m high, about 5 cm wider and 3 cm lower than the real car, which is 1.680 m wide and 1.370 m high ([auto-data.net](https://www.auto-data.net/en/bmw-m3-coupe-e30-2.3-200hp-30376)). Its tyres are 247 mm wide at the front and 252 mm at the rear, where the real car has 205/55 VR15 on all four. It keeps the author's proportions, as the Porsche does
 
 ## Mazda RX-7 FD (1992)

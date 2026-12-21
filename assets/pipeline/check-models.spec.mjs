@@ -6,12 +6,12 @@ import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { build } from './build-car.mjs';
 import { checkModels } from './check-models.mjs';
-import { madeUpCar, node } from './testing/made-up-models.mjs';
+import { madeUpCar, madeUpRim, node } from './testing/made-up-models.mjs';
 
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({
   'meshopt.decoder': MeshoptDecoder,
@@ -119,13 +119,13 @@ const newFolder = async (name) => {
 };
 const url = (path) => pathToFileURL(path + '/');
 
-/** Seed files with these cars and credits. */
-async function seed({ cars = [CAR], credits = [CREDIT] } = {}) {
+/** Seed files with these cars, credits and option groups. */
+async function seed({ cars = [CAR], credits = [CREDIT], groups = OPTION_GROUPS } = {}) {
   const path = await newFolder('seed');
   await mkdir(join(path, 'cars'));
   for (const car of cars)
     await writeFile(join(path, 'cars', `${car.slug}.json`), JSON.stringify(car));
-  await writeFile(join(path, 'option-groups.json'), JSON.stringify(OPTION_GROUPS));
+  await writeFile(join(path, 'option-groups.json'), JSON.stringify(groups));
   await writeFile(join(path, 'credits.json'), JSON.stringify(credits));
   return url(path);
 }
@@ -168,6 +168,9 @@ beforeAll(async () => {
   exports = url(join(folder, 'source'));
   noExports = url(await newFolder('no-source'));
   await build('made-up-car', 'v1', { sources: exports, models: url(join(folder, 'models')) });
+  await mkdir(join(folder, 'source', 'rims', 'made-up'), { recursive: true });
+  await io.write(join(folder, 'source', 'rims', 'made-up', 'export.glb'), await madeUpRim());
+  await build('rims/made-up', 'v1', { sources: exports, models: url(join(folder, 'rims-built')) });
 });
 
 afterAll(() => rm(folder, { recursive: true, force: true }));
@@ -359,6 +362,55 @@ describe('a car that breaks a rule', () => {
 });
 
 describe('a published car', () => {
+  /** The made-up car, which offers a rim of another car as well: the made-up rim. */
+  const withRim = async () => ({
+    seed: await seed({
+      cars: [{ ...CAR, options: [...CAR.options, { code: 'rims-made-up', isDefault: false }] }],
+      groups: OPTION_GROUPS.map((group) =>
+        group.code === 'rims'
+          ? {
+              ...group,
+              options: [
+                ...group.options,
+                {
+                  code: 'rims-made-up',
+                  effects: [
+                    {
+                      targetKind: 'slot',
+                      targetName: 'Wheel_Slots',
+                      action: 'model-swap',
+                      assetPath: 'rims/made-up/v1/rim.glb',
+                    },
+                  ],
+                },
+              ],
+            }
+          : group,
+      ),
+    }),
+  });
+
+  it('fails when an option of it puts on a rim whose file is missing', async () => {
+    const { problems } = await check(await withRim());
+
+    expect(problems).toEqual([
+      'the car made-up-car: its option rims-made-up puts on rims/made-up/v1/rim.glb, which is missing.',
+    ]);
+  });
+
+  it('passes with the rim that its option puts on, which keeps the budget of a rim', async () => {
+    const where = await withRim();
+    where.models = await models();
+    await cp(join(folder, 'rims-built', 'rims'), join(fileURLToPath(where.models), 'rims'), {
+      recursive: true,
+    });
+
+    const { problems, files } = await check(where);
+
+    expect(problems).toEqual([]);
+    expect(files.map(({ file }) => file)).toContain('rims/made-up/v1/rim.glb');
+  });
+
   it('fails without a credit', async () => {
     const { problems } = await check({ seed: await seed({ credits: [] }) });
 
