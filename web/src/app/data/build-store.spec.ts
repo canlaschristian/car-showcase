@@ -3,27 +3,13 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { BuildStore } from './build-store';
-import { Catalogue } from './catalogue-repository';
 import { CatalogueStore } from './catalogue-store';
-import { SEED_CARS } from './seed.testing';
+import { SEED_CARS, SEED_CATALOGUE } from './seed.testing';
 
 const PORSCHE = 'porsche-911-turbo-1975';
 const BMW = 'bmw-m3-1986';
 const DEFAULTS =
   'paint-signal-red.finish-gloss.rims-original.caliper-black.headlights-on.taillights-on.accent-white.wall-match';
-
-/** The catalogue file with the cars of the seed files. */
-const seedCatalogue: Catalogue = {
-  showroom: {
-    bays: SEED_CARS.map(({ card }, index) => ({
-      anchor: `Bay_0${index + 1}`,
-      sequence: index + 1,
-      car: card,
-    })),
-  },
-  cars: SEED_CARS,
-  credits: [],
-};
 
 describe('BuildStore', () => {
   let http: HttpTestingController;
@@ -36,7 +22,7 @@ describe('BuildStore', () => {
     http = TestBed.inject(HttpTestingController);
     build = TestBed.inject(BuildStore);
     TestBed.tick();
-    http.expectOne('/catalogue/catalogue.json').flush(seedCatalogue);
+    http.expectOne('/catalogue/catalogue.json').flush(SEED_CATALOGUE);
     await TestBed.inject(ApplicationRef).whenStable();
   });
 

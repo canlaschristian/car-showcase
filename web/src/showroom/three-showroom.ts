@@ -284,6 +284,8 @@ export class ThreeShowroom implements ShowroomEngine {
   private zoom = 0;
   /** The space that the panel takes, as the page says, and as the picture shows it while it follows. */
   private covered = { wanted: { right: 0, bottom: 0 }, shown: { right: 0, bottom: 0 } };
+  /** Whether the visitor holds the canvas: while they drag, the picture follows them, and heavy work waits. */
+  private holding = false;
   /** A cut in progress: how long it has faded, and whether the camera has been moved. Empty without one. */
   private veil: { elapsedMs: number; cut: boolean } | null = null;
   /** How the camera moves: it flies, or it cuts with a short fade for a visitor who asked for less motion. */
@@ -379,6 +381,13 @@ export class ThreeShowroom implements ShowroomEngine {
       turn: (right, down) => this.turn(right, down),
       zoom: (by) => this.zoomBy(by),
       click: (x, y) => this.pick(x, y),
+      hold: (holding) => {
+        this.holding = holding;
+        // What waited for the visitor to let go comes in the next frame.
+        if (!holding) {
+          this.settleNext();
+        }
+      },
     });
     this.hideState = exposeState(() => this.state());
   }
@@ -420,6 +429,9 @@ export class ThreeShowroom implements ShowroomEngine {
 
     const stage = this.stage;
     if (first || !stage || !this.shot) {
+      this.cutTo(destination);
+    } else if (!this.course && !this.veil && sameShot(this.shot, this.shotOf(destination, stage))) {
+      // Asked for the place where it stands, as it stands: there is nothing to fly, and nothing to fade.
       this.cutTo(destination);
     } else if (how === 'cut' || destination.at === 'entrance' || before?.at === 'entrance') {
       this.fade();
@@ -1207,11 +1219,6 @@ export class ThreeShowroom implements ShowroomEngine {
     const now = this.orbitNow(stage);
     const bay = car && this.bayOf(car.slug, stage);
     const end = this.shotOf(place, stage);
-    if (!this.course && sameShot(this.shot!, end)) {
-      // Asked for the place where it stands, as it stands: there is nothing to fly.
-      this.cutTo(place);
-      return;
-    }
     // Both ways start at the picture shown now, whose lens may have widened on the way for a panel that came later.
     let course: Course;
     if (car && bay && now?.slug === car.slug) {
@@ -1658,12 +1665,12 @@ export class ThreeShowroom implements ShowroomEngine {
   }
 
   /**
-   * Does what waits until the camera stands: in the frame after the one where it came to rest, so that no picture
-   * of a move waits for it. A model that comes while the camera moves is shown at once, because then nobody
+   * Does what waits until the camera stands and the visitor lets go of the canvas: in the frame after the one where
+   * it came to rest, so that no picture of a move or a drag waits for it. A model that comes while the camera moves is shown at once, because then nobody
    * notices (section 2.4 of PLAN.md), and the shadows of the model that it replaces stand in for its own until then.
    */
   private settle(): void {
-    if (this.endFlying || this.endMoving || this.disposed || !this.stage) {
+    if (this.endFlying || this.endMoving || this.holding || this.disposed || !this.stage) {
       return;
     }
     const { hall } = this.stage;

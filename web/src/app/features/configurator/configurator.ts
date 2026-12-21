@@ -3,10 +3,12 @@ import {
   computed,
   DestroyRef,
   effect,
+  ElementRef,
   inject,
   input,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { Title } from '@angular/platform-browser';
@@ -23,6 +25,11 @@ import { CatalogueStore } from '../../data/catalogue-store';
 import { PAGE_COMMIT } from '../../data/page-commit';
 import { SceneStore } from '../../data/scene-store';
 import { viewOf } from '../../data/views';
+import { FigurePipe } from '../../ui/figure-pipe';
+import { PricePipe } from '../../ui/price-pipe';
+import { SegmentedControl } from '../../ui/segmented-control';
+import { SwatchGroup } from '../../ui/swatch-group';
+import { Toggle } from '../../ui/toggle';
 
 const untilThen = 'Until then you see the prices of the last update.';
 const instead = 'You see the prices of the last update.';
@@ -44,13 +51,24 @@ const listed = (words: readonly string[]) =>
   words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`;
 
 /**
- * The configurator of a car (section 1.1 of PLAN.md). The address holds the view and every choice, as
- * "?v=side&o=paint-lagoon-blue.finish-gloss…", and changing them adds no step to the history (section 2.3). The
- * car comes from the file at once, and the configurator asks the API for its prices of today.
+ * The configurator of a car (section 1.1 of PLAN.md): a panel with a control for every group of options, the
+ * specifications and a summary of the price, and a bar with the views and the neighbouring cars. The address holds
+ * the view and every choice, as "?v=side&o=paint-lagoon-blue.finish-gloss…", and changing them adds no step to the
+ * history (section 2.3). The car comes from the file at once, and the configurator asks the API for its prices of
+ * today.
  */
 @Component({
   selector: 'app-configurator',
-  imports: [RouterLink, NotFound, Covers],
+  imports: [
+    RouterLink,
+    NotFound,
+    Covers,
+    SwatchGroup,
+    SegmentedControl,
+    Toggle,
+    PricePipe,
+    FigurePipe,
+  ],
   templateUrl: './configurator.html',
   styleUrl: './configurator.css',
   host: { '(window:keydown)': 'key($event)' },
@@ -112,6 +130,27 @@ export class Configurator {
     return { previous: way(previous), next: way(next) };
   });
 
+  /** The code of the option that the car shows, by the code of its group. */
+  protected readonly chosen = computed(
+    () => new Map(this.build.choices().map(({ group, option }) => [group.code, option.code])),
+  );
+  /** One line for each group of options, with the option that the car shows and its price. */
+  protected readonly summary = this.build.choices;
+  protected readonly total = this.build.price;
+  /** Whether every group shows its standard option. */
+  protected readonly standard = computed(() =>
+    this.build.choices().every(({ option }) => option.isDefault),
+  );
+  /** Figures can come from several pages, but mostly they share one. */
+  protected readonly sources = computed(() => {
+    const addresses = new Set(this.car()?.specs.map(({ sourceUrl }) => sourceUrl));
+    return [...addresses].map((url) => ({
+      url,
+      name: new URL(url).hostname.replace(/^www\./, ''),
+    }));
+  });
+  private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
+
   /** The codes of the last address from outside that the car does not offer. */
   private readonly unknown = signal<readonly UnknownCode[]>([]);
   /** The address that this page wrote last. Reading it back is no news. */
@@ -172,13 +211,30 @@ export class Configurator {
     this.write(code, this.build.link());
   }
 
-  /** The keys 1 to 5 show the views, the arrows open the neighbouring car, and Escape goes back to the car. */
+  /** Chooses an option: the car changes at once, and the address follows. */
+  protected pick(group: string, option: string): void {
+    this.build.choose(group, option);
+    this.write(this.view()?.code, this.build.link());
+  }
+
+  /** Goes back to the standard option of every group. */
+  protected reset(): void {
+    this.build.reset();
+    this.write(this.view()?.code, this.build.link());
+  }
+
+  /**
+   * The keys 1 to 5 show the views, the arrows open the neighbouring car, and Escape goes back to the car. In the
+   * panel the arrows stay with the browser: they move between the options of a group, or scroll the panel.
+   */
   protected key(event: KeyboardEvent): void {
     if (!keyForThePage(event)) {
       return;
     }
     const chosen = /^[1-9]$/.test(event.key) ? this.views()[Number(event.key) - 1] : undefined;
-    const step = CAR_STEPS[event.key];
+    const inPanel =
+      event.target instanceof Node && !!this.panel()?.nativeElement.contains(event.target);
+    const step = inPanel ? undefined : CAR_STEPS[event.key];
     if (chosen) {
       event.preventDefault();
       this.choose(chosen.code);

@@ -1295,6 +1295,50 @@ describe('ThreeShowroom', () => {
         expect(shown.map(({ picture }) => picture).sort((one, other) => one - other)).toEqual(kept);
       });
 
+      it('casts those of a detailed model that comes while the visitor drags the car only once they let go', async () => {
+        // A frame that works out shadows takes 45 ms: in the middle of a drag the car would jump (M-1 of milestone 6).
+        let comes!: () => void;
+        const late = new Promise<void>((resolve) => (comes = resolve));
+        fetchCar = (url) =>
+          url === HERO ? late.then(() => madeUpCar()) : Promise.resolve(madeUpCar());
+        const press = (type: string, x: number) =>
+          canvas.dispatchEvent(
+            new PointerEvent(type, { pointerId: 1, isPrimary: true, clientX: x, clientY: 360 }),
+          );
+        canvas.setPointerCapture = () => undefined;
+        const loading = engine.load([porsche]);
+        await settle();
+        engine.goTo({
+          at: 'configure',
+          slug: porsche.slug,
+          view: {
+            code: 'side',
+            azimuthDeg: 0,
+            elevationDeg: 4,
+            distanceM: 7,
+            targetHeightM: 1.1,
+            fovDeg: 42,
+          },
+        });
+        untilItRests();
+        const before = painter.pictures.length;
+
+        press('pointerdown', 640);
+        press('pointermove', 700);
+        clock.tick(16);
+        comes();
+        await loading;
+        press('pointermove', 760);
+        clock.tick(16);
+        const held = painter.pictures.length;
+        press('pointerup', 760);
+        clock.tick(16);
+
+        expect(modelsAt('Bay_01')).toEqual(['stand-in/v1/hero.glb']);
+        expect(held).toBe(before);
+        expect(painter.pictures.length).toBeGreaterThan(before);
+      });
+
       it('casts those of a detailed model that comes on the way once the camera stands, and lets it mirror its bay at once', async () => {
         // As on the first visit of a quick visitor: the Porsche's detailed model comes while the camera flies there.
         // The BMW's models came before it, and the picture of the BMW's bay was made last.
@@ -3290,6 +3334,27 @@ describe('ThreeShowroom', () => {
 
         expect(painter.view?.from).toEqual(round([3.5 - 7 * cos(4), 1.1 + 7 * sin(4), -18]));
         expect(painter.view?.lens).toBe(42);
+      });
+
+      it('neither fades nor moves when a visitor who asked for less motion asks again for the view as it stands', () => {
+        engine.goTo(configuring(side), 'cut');
+        const shown = frames();
+
+        // Nothing to draw: the picture stays as bright as it is, and the camera where it stands.
+        expect(shown.every(({ exposure }) => exposure === 2)).toBe(true);
+        expect(shown.every(({ from }) => from.join(' ') === shown[0]?.from.join(' '))).toBe(true);
+        expect(window.__showroom!.arrived).toBe(true);
+      });
+
+      it('fades back to the view as it was, for a visitor who asked for less motion and turned it', () => {
+        drag([640, 360], [900, 500]);
+        clock.tick();
+
+        engine.goTo(configuring(side), 'cut');
+        const shown = frames();
+
+        expect(Math.min(...shown.map(({ exposure }) => exposure))).toBeLessThan(0.2);
+        expect(painter.view?.from).toEqual(round([3.5 - 7 * cos(4), 1.1 + 7 * sin(4), -18]));
       });
 
       it('neither turns nor zooms at a car outside the configurator', () => {

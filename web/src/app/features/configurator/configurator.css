@@ -1,34 +1,43 @@
-/* One bar along the bottom of the picture. The frame of the page lets clicks through to the picture, where the
-   visitor turns the car, so only the bar takes them. */
+/* The panel on the right of the picture, and the bar of views and neighbouring cars along the bottom of what it
+   leaves free. Both tell the engine how much they cover, so that the car stays in the middle of the rest. The frame
+   of the page lets clicks through to the picture, where the visitor turns the car, so only these take them. */
 :host {
+  --panel-width: min(23rem, 40vw);
+
+  position: relative;
   flex: 1;
-  display: grid;
-  align-content: end;
+}
+
+.controls,
+.panel {
+  position: absolute;
+  /* Square, as the card of the car is, so that its first picture costs no shader of its own. */
+  border: 1px solid rgb(from var(--lines) r g b / 60%);
+  background: rgb(from var(--panel) r g b / 90%);
+  pointer-events: auto;
 }
 
 .controls {
+  right: calc(var(--panel-width) + 1rem);
+  bottom: 0;
+  left: 0;
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem 1.5rem;
   align-items: center;
   justify-content: space-between;
   padding: 0.75rem 1rem;
-  /* Square, as the card of the car is, so that its first picture costs no shader of its own. */
-  border: 1px solid rgb(from var(--lines) r g b / 60%);
-  background: rgb(from var(--panel) r g b / 88%);
-  pointer-events: auto;
 }
 
-[role='group'],
+.controls [role='group'],
 .neighbours {
   display: flex;
   flex-wrap: wrap;
   gap: 0.375rem;
 }
 
-button,
-.neighbours a,
-.neighbours span {
+.controls button,
+.neighbours a {
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--lines);
   border-radius: 0.25rem;
@@ -46,7 +55,7 @@ button,
 }
 
 /* Inactive at the ends of the hall. */
-[aria-disabled='true'] {
+.neighbours [aria-disabled='true'] {
   opacity: 0.45;
   cursor: default;
 }
@@ -54,4 +63,264 @@ button,
 .back {
   color: var(--muted);
   font-size: 0.875rem;
+}
+
+.panel {
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  width: var(--panel-width);
+  box-sizing: border-box;
+  flex-direction: column;
+}
+
+.panel > header {
+  padding: 1rem 1.25rem 0.75rem;
+  border-bottom: 1px solid rgb(from var(--lines) r g b / 40%);
+}
+
+.year,
+.news,
+h2,
+dt,
+.sources {
+  color: var(--muted);
+}
+
+.year {
+  margin: 0;
+  font-size: 0.8125rem;
+  letter-spacing: 0.08em;
+}
+
+h1 {
+  margin: 0.25rem 0 0.375rem;
+  font-size: clamp(1.375rem, 2vw, 1.75rem);
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+
+.make {
+  display: block;
+  font-size: 0.55em;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.news {
+  margin: 0;
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
+/* Only this part scrolls, so that the views, the cars and the total stay at hand. */
+.choices {
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  align-content: start;
+  gap: 1.25rem;
+  padding: 1rem 1.25rem 1.25rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: rgb(from var(--lines) r g b / 80%) transparent;
+  scrollbar-width: thin;
+}
+
+.notice {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border-left: 3px solid var(--accent);
+  background: rgb(from var(--accent) r g b / 10%);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+
+h2 {
+  margin: 0.5rem 0 0.75rem;
+  font-size: 0.8125rem;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+dl {
+  margin: 0;
+}
+
+dd {
+  margin: 0;
+}
+
+.figures dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.625rem 1rem;
+}
+
+.figures dt {
+  font-size: 0.6875rem;
+  letter-spacing: 0.04em;
+}
+
+.figures dd {
+  margin-top: 0.125rem;
+  font-size: 0.875rem;
+}
+
+.sources {
+  margin: 0.75rem 0 0;
+  font-size: 0.6875rem;
+}
+
+.summary dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.3125rem 0;
+  border-bottom: 1px solid rgb(from var(--lines) r g b / 30%);
+  font-size: 0.8125rem;
+}
+
+.summary dt .option {
+  margin-left: 0.375rem;
+  color: var(--text);
+}
+
+.summary dd {
+  white-space: nowrap;
+}
+
+.panel > footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 1.25rem;
+  border-top: 1px solid rgb(from var(--lines) r g b / 40%);
+}
+
+.total {
+  display: grid;
+  margin: 0;
+}
+
+.total span {
+  color: var(--muted);
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.total strong {
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.reset {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--lines);
+  border-radius: 0.25rem;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+
+.reset:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* On a narrow screen the bar and the panel lie under the car, one above the other, as low as they can: the views in
+   one row, the way back and the neighbouring cars in another, and the panel scrolls. The phone gets a sheet of its
+   own in milestone 10. */
+@media (max-width: 47.99rem) {
+  :host {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 0.375rem;
+  }
+
+  .controls,
+  .panel {
+    position: static;
+  }
+
+  .controls {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0.375rem 0.5rem;
+    padding: 0.5rem;
+  }
+
+  .controls [role='group'] {
+    grid-column: 1 / -1;
+    flex-wrap: nowrap;
+    justify-content: space-between;
+  }
+
+  .back {
+    grid-row: 1;
+    align-self: center;
+    font-size: 0.8125rem;
+  }
+
+  .neighbours {
+    grid-row: 1;
+    grid-column: 2;
+    flex-wrap: nowrap;
+  }
+
+  .controls button,
+  .neighbours a {
+    padding: 0.375rem 0.5rem;
+    font-size: 0.8125rem;
+    white-space: nowrap;
+  }
+
+  .panel {
+    width: auto;
+    max-height: 36dvh;
+  }
+
+  .panel > header {
+    padding: 0.5rem 1rem;
+  }
+
+  .year {
+    display: none;
+  }
+
+  h1 {
+    margin: 0 0 0.125rem;
+    font-size: 1.125rem;
+  }
+
+  .make {
+    display: inline;
+    margin-right: 0.25rem;
+    font-size: 0.75em;
+  }
+
+  .news {
+    font-size: 0.6875rem;
+  }
+
+  .choices {
+    gap: 1rem;
+    padding: 0.75rem 1rem;
+  }
+
+  .panel > footer {
+    padding: 0.5rem 1rem;
+  }
+
+  .total strong {
+    font-size: 1.25rem;
+  }
 }

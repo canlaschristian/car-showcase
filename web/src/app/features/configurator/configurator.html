@@ -1,19 +1,7 @@
 @if (car(); as car) {
   @let card = car.card;
-  <section class="controls" appCovers aria-labelledby="configure-name">
-    <h1 id="configure-name" class="for-screen-readers">
-      Configure the {{ card.make }} {{ card.model }}
-    </h1>
+  <section class="controls" appCovers aria-label="Views and neighbouring cars">
     <a class="back" [routerLink]="['/cars', card.slug]">Back to the car</a>
-    <p class="news" role="status">
-      {{ news() }}
-      @if (otherCommit(); as commit) {
-        They come from version {{ commit }} of the API.
-      }
-    </p>
-    @if (notice(); as notice) {
-      <p class="notice">{{ notice }}</p>
-    }
     <div role="group" aria-label="Views">
       @for (each of views(); track each.code) {
         <button
@@ -25,26 +13,134 @@
         </button>
       }
     </div>
+    <!-- At the ends of the hall a link stays in its place without a way on, so that it keeps the focus. -->
     <nav class="neighbours" aria-label="Neighbouring cars">
-      @if (ways().previous; as previous) {
-        <a
-          rel="prev"
-          [routerLink]="['/cars', previous.slug, 'configure']"
-          [queryParams]="previous.address"
-        >
-          Previous car
-        </a>
-      } @else {
-        <span aria-disabled="true">Previous car</span>
-      }
-      @if (ways().next; as next) {
-        <a rel="next" [routerLink]="['/cars', next.slug, 'configure']" [queryParams]="next.address">
-          Next car
-        </a>
-      } @else {
-        <span aria-disabled="true">Next car</span>
-      }
+      @let previous = ways().previous;
+      <a
+        rel="prev"
+        role="link"
+        [routerLink]="previous ? ['/cars', previous.slug, 'configure'] : null"
+        [queryParams]="previous?.address"
+        [attr.aria-disabled]="previous ? null : true"
+        [attr.tabindex]="previous ? null : 0"
+      >
+        Previous car
+      </a>
+      @let next = ways().next;
+      <a
+        rel="next"
+        role="link"
+        [routerLink]="next ? ['/cars', next.slug, 'configure'] : null"
+        [queryParams]="next?.address"
+        [attr.aria-disabled]="next ? null : true"
+        [attr.tabindex]="next ? null : 0"
+      >
+        Next car
+      </a>
     </nav>
+  </section>
+
+  <section #panel class="panel" appCovers aria-labelledby="configure-name">
+    <header>
+      <p class="year">{{ card.year }}{{ card.variant ? ' · ' + card.variant : '' }}</p>
+      <h1 id="configure-name">
+        <span class="for-screen-readers">Configure the </span>
+        <span class="make">{{ card.make }}</span> {{ card.model }}
+      </h1>
+      <p class="news" role="status">
+        {{ news() }}
+        @if (otherCommit(); as commit) {
+          They come from version {{ commit }} of the API.
+        }
+      </p>
+    </header>
+
+    <div class="choices">
+      @if (notice(); as notice) {
+        <p class="notice">{{ notice }}</p>
+      }
+      @for (group of car.optionGroups; track group.code) {
+        @switch (group.control) {
+          @case ('swatch') {
+            <app-swatch-group
+              [name]="group.code"
+              [label]="group.label"
+              [options]="group.options"
+              [chosen]="chosen().get(group.code)"
+              (choose)="pick(group.code, $event)"
+            />
+          }
+          @case ('segmented') {
+            <app-segmented-control
+              [name]="group.code"
+              [label]="group.label"
+              [options]="group.options"
+              [chosen]="chosen().get(group.code)"
+              (choose)="pick(group.code, $event)"
+            />
+          }
+          @case ('toggle') {
+            <app-toggle
+              [label]="group.label"
+              [options]="group.options"
+              [chosen]="chosen().get(group.code)"
+              (choose)="pick(group.code, $event)"
+            />
+          }
+        }
+      }
+
+      <section class="figures" aria-labelledby="figures">
+        <h2 id="figures">Specifications</h2>
+        <dl>
+          @for (spec of car.specs; track spec.key) {
+            <div>
+              <dt>{{ spec.label }}</dt>
+              <dd>{{ spec | figure }}</dd>
+            </div>
+          }
+        </dl>
+        <p class="sources">
+          Source:
+          @for (source of sources(); track source.url; let last = $last) {
+            <a [href]="source.url">{{ source.name }}</a>{{ last ? '' : ', ' }}
+          }
+        </p>
+      </section>
+
+      <section class="summary" aria-labelledby="summary">
+        <h2 id="summary">Summary</h2>
+        <dl>
+          <div>
+            <dt>Base price</dt>
+            <dd>{{ card.basePrice | price }}</dd>
+          </div>
+          @for (line of summary(); track line.group.code) {
+            <div>
+              <dt>
+                {{ line.group.label }} <span class="option">{{ line.option.label }}</span>
+              </dt>
+              <dd>
+                @if (line.option.price > 0) {
+                  + {{ line.option.price | price }}
+                } @else {
+                  included
+                }
+              </dd>
+            </div>
+          }
+        </dl>
+      </section>
+    </div>
+
+    <footer>
+      <p class="total" aria-live="polite" aria-atomic="true">
+        <span>Total </span><strong>{{ total() | price }}</strong>
+      </p>
+      <button type="button" class="reset" [disabled]="standard()" (click)="reset()">
+        Standard options
+      </button>
+    </footer>
   </section>
 } @else if (ready()) {
   <app-not-found>This car is not in the showroom.</app-not-found>

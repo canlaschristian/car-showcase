@@ -152,7 +152,11 @@ describe('Configurator', () => {
     await press('ArrowLeft');
 
     expect(router.url).toBe('/cars/porsche-911-turbo-1975/configure?v=rear&o=paint-signal-red');
-    expect(page().querySelector('a[rel=prev]')).toBeNull();
+    // At the end of the hall the link stays in its place, so that it keeps the focus, but leads nowhere.
+    const previous = page().querySelector('a[rel=prev]');
+    expect(previous?.hasAttribute('href')).toBe(false);
+    expect(previous?.getAttribute('aria-disabled')).toBe('true');
+    expect(previous?.getAttribute('tabindex')).toBe('0');
     expect(words(page().querySelector('[aria-disabled=true]'))).toBe('Previous car');
   });
 
