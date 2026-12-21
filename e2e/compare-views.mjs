@@ -10,8 +10,9 @@
  * Blender's pictures to assets/source/hall/views/, and this script writes the website's next to them, as
  * web-<name>.png. The browser draws without the graphics card, as in the browser tests: slow, but the same
  * colours, and no window opens. The areas lie away from the car, which Blender's hall does not have, and away from
- * the lamps, whose glow on Low is the website's own. Only the doorway and the street are compared: the website
- * turns towards a car at the other camera points, and before milestone 6 nothing moves it there exactly.
+ * the lamps, whose glow on Low is the website's own. The website goes to the doorway and the street with buttons of
+ * the ?perf panel, and walks to the points before the first and the last bay with the arrow key, where it turns 16°
+ * towards the bay, as render_views.py turns Blender's camera.
  *
  * The steel has no baked light: the picture of the hall lights it, seen from one point. Its areas are shown too,
  * but they do not count, because that picture cannot be exact for every beam.
@@ -33,8 +34,8 @@ const SIZE = { width: 640, height: 360 };
 const ALLOWED = 0.1;
 
 /**
- * The views, each with the button of the ?perf panel that goes there, and its areas as shares of the picture's
- * width and height: left, top, right, bottom.
+ * The views, each with the button of the ?perf panel that goes there or the hall position that the arrow key walks
+ * to, and its areas as shares of the picture's width and height: left, top, right, bottom.
  */
 const VIEWS = [
   {
@@ -54,6 +55,42 @@ const VIEWS = [
         steel: true,
       },
       { what: "steel: trusses", box: [0.3, 0.12, 0.7, 0.2], steel: true },
+    ],
+  },
+  {
+    // 12 m before the first car, turned 16° towards it. The car stands in the middle, its light wall on the right.
+    name: "Cam_Hall_Start",
+    position: 1,
+    areas: [
+      { what: "brick on the left", box: [0.008, 0.26, 0.035, 0.36] },
+      { what: "roof: boards and trusses", box: [0.05, 0.0, 0.55, 0.08] },
+      { what: "end wall", box: [0.2, 0.43, 0.32, 0.5] },
+      { what: "floor on the left", box: [0.02, 0.82, 0.3, 0.97] },
+      // Above the light wall of the first bay, whose top falls from 0.24 to 0.1 across this area.
+      { what: "brick on the right, high", box: [0.72, 0.0, 0.92, 0.06] },
+      {
+        what: "steel: column on the left",
+        box: [0.132, 0.3, 0.14, 0.5],
+        steel: true,
+      },
+    ],
+  },
+  {
+    // Before the fifth and last bay, turned towards it. No car stands there. The window in the corner is darker
+    // in Blender's picture, so the areas leave it out.
+    name: "Cam_Hall_End",
+    position: 5,
+    areas: [
+      { what: "end wall, left", box: [0.0, 0.3, 0.07, 0.5] },
+      { what: "end wall, washed", box: [0.2, 0.3, 0.35, 0.5] },
+      { what: "brick on the right", box: [0.7, 0.15, 0.9, 0.45] },
+      { what: "green base on the right", box: [0.68, 0.6, 0.85, 0.65] },
+      { what: "floor on the left", box: [0.02, 0.82, 0.28, 0.97] },
+      {
+        what: "steel: column in the corner",
+        box: [0.61, 0.15, 0.625, 0.5],
+        steel: true,
+      },
     ],
   },
   {
@@ -95,7 +132,19 @@ try {
   );
   const results = [];
   for (const view of VIEWS) {
-    await page.getByRole("button", { name: view.button, exact: true }).click();
+    if (view.button) {
+      await page.getByRole("button", { name: view.button, exact: true }).click();
+    }
+    // One step after the other, as a visitor walks, until the camera stands at the position.
+    while (view.position && (await hallPosition(page)) < view.position) {
+      const from = await hallPosition(page);
+      await page.keyboard.press("ArrowUp");
+      await page.waitForFunction(
+        (to) => window.__showroom?.hallPosition === to,
+        Math.round(from) + 1,
+        { timeout: 60_000 },
+      );
+    }
     await page.waitForFunction(
       () => window.__showroom?.arrived === true,
       null,
@@ -143,7 +192,7 @@ try {
           ? "too bright"
           : "too dark";
     console.log(
-      `  ${view.padEnd(12)} ${area.padEnd(26)} ${cycles.toFixed(4)}  ${website.toFixed(4)}  ` +
+      `  ${view.padEnd(14)} ${area.padEnd(27)} ${cycles.toFixed(4)}  ${website.toFixed(4)}  ` +
         `${(off * 100).toFixed(1).padStart(6)}%  ${verdict}`,
     );
   }
@@ -156,6 +205,10 @@ try {
   }
 } finally {
   await browser.close();
+}
+
+function hallPosition(page) {
+  return page.evaluate(() => window.__showroom?.hallPosition ?? 0);
 }
 
 /**

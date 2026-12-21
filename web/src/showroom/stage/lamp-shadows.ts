@@ -28,12 +28,12 @@ import { insert, patchShader } from './shader-patch';
  * of PLAN.md). The baked light of the floor holds the light of those lamps as if no car stood there. So the
  * graphics card works out once, when the car arrives, how much of each lamp the car hides from each point of the
  * floor around it, and the floor's shader takes that share of the lamp's light away again, worked out as bake.py
- * worked it out. All other light stays baked. It costs a few sums per pixel of the floor near the car.
+ * worked it out. All other light stays baked. It costs a few sums per pixel of the floor near a car.
  *
  * For the picture, the car is cast onto the floor from points across each lamp: each point adds its share where
- * the car hides it, so the shadows grow soft where the lamp is wide, as the pendant's disc is. Only the car that
- * came last casts them, as only it mirrors its own bay (three-showroom.ts). A part that an option shows or hides
- * (milestone 7) needs the shadows cast again.
+ * the car hides it, so the shadows grow soft where the lamp is wide, as the pendant's disc is. Each bay keeps the
+ * picture of the car that came to it last, beside those of the other bays: the floor's shader finds the patch of
+ * floor of each bay. A part that an option shows or hides (milestone 7) needs the shadows cast again.
  */
 
 /**
@@ -72,6 +72,8 @@ export interface ShadowPicture {
 
 /** One lamp in each channel of the picture: red, green and blue. */
 const LAMPS = 3;
+/** The bays whose floor takes shadows, each with a picture of its own: the hall has five (section 3.3 of PLAN.md). */
+const BAYS = 5;
 /** Points of light across each lamp. Their shares make the soft edge of its shadow. */
 const POINTS = 16;
 /** The side of one texel, in metres: the spotlights' shadows are sharp, a centimetre or two at their edge. */
@@ -111,20 +113,21 @@ void main() {
 	gl_FragColor = vShare;
 }`;
 
+/** The point of the floor in the coordinates of the hall: the fragment shader takes it into those of each bay. */
 const VERTEX_PARTS = /* glsl */ `
-uniform mat4 lampShadowsFrom;
 varying vec3 vLampShadowsAt;`;
 
 const VERTEX_MAIN = /* glsl */ `
-vLampShadowsAt = ( lampShadowsFrom * modelMatrix * vec4( transformed, 1.0 ) ).xyz;`;
+vLampShadowsAt = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;`;
 
 const FRAGMENT_PARTS = /* glsl */ `
-uniform sampler2D lampShadows;
-uniform vec4 lampShadowsArea;
-uniform vec3 shadowLampAt[ ${LAMPS} ];
-uniform vec3 shadowLampAxis[ ${LAMPS} ];
-uniform vec2 shadowLampCone[ ${LAMPS} ];
-uniform vec3 shadowLampPower[ ${LAMPS} ];
+uniform sampler2D lampShadows[ ${BAYS} ];
+uniform vec4 lampShadowsArea[ ${BAYS} ];
+uniform mat4 lampShadowsFrom[ ${BAYS} ];
+uniform vec3 shadowLampAt[ ${BAYS * LAMPS} ];
+uniform vec3 shadowLampAxis[ ${BAYS * LAMPS} ];
+uniform vec2 shadowLampCone[ ${BAYS * LAMPS} ];
+uniform vec3 shadowLampPower[ ${BAYS * LAMPS} ];
 varying vec3 vLampShadowsAt;
 
 // The light straight from one lamp at a point of the floor, as bake.py works it out: I × cos(incidence) / (π d²).
@@ -141,18 +144,31 @@ vec3 lampOnFloor( vec3 lamp, vec3 axis, vec2 cone, vec3 power, vec3 point ) {
 	return power * strength * max( -direction.y, 0.0 ) / ( PI * distanceSq );
 }
 
-// The light that the car hides from a point of the floor: each lamp's share, which the picture holds in its own
-// colour, of that lamp's light.
-vec3 hiddenLight( vec3 point ) {
-	vec2 uv = ( point.xz - lampShadowsArea.xy ) * lampShadowsArea.zw;
-	if ( uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0 ) {
-		return vec3( 0.0 );
+// The light that the cars hide from a point of the floor, in the coordinates of the hall: in the patch of each bay
+// that has shadows, each lamp's share, which the bay's picture holds in its own colour, of that lamp's light. A
+// place without a bay has no width, and is passed by. three.js unrolls the loop, so that each bay's picture is read
+// at a fixed place in the list, as the graphics card needs it.
+vec3 hiddenLight( vec3 onFloor ) {
+	vec3 hidden = vec3( 0.0 );
+	vec3 point;
+	vec2 uv;
+	vec3 shares;
+	#pragma unroll_loop_start
+	for ( int i = 0; i < ${BAYS}; i ++ ) {
+		if ( lampShadowsArea[ i ].z > 0.0 ) {
+			point = ( lampShadowsFrom[ i ] * vec4( onFloor, 1.0 ) ).xyz;
+			uv = ( point.xz - lampShadowsArea[ i ].xy ) * lampShadowsArea[ i ].zw;
+			if ( uv.x >= 0.0 && uv.y >= 0.0 && uv.x <= 1.0 && uv.y <= 1.0 ) {
+				shares = texture2D( lampShadows[ i ], uv ).rgb;
+				hidden +=
+					shares.r * lampOnFloor( shadowLampAt[ UNROLLED_LOOP_INDEX * 3 ], shadowLampAxis[ UNROLLED_LOOP_INDEX * 3 ], shadowLampCone[ UNROLLED_LOOP_INDEX * 3 ], shadowLampPower[ UNROLLED_LOOP_INDEX * 3 ], point ) +
+					shares.g * lampOnFloor( shadowLampAt[ UNROLLED_LOOP_INDEX * 3 + 1 ], shadowLampAxis[ UNROLLED_LOOP_INDEX * 3 + 1 ], shadowLampCone[ UNROLLED_LOOP_INDEX * 3 + 1 ], shadowLampPower[ UNROLLED_LOOP_INDEX * 3 + 1 ], point ) +
+					shares.b * lampOnFloor( shadowLampAt[ UNROLLED_LOOP_INDEX * 3 + 2 ], shadowLampAxis[ UNROLLED_LOOP_INDEX * 3 + 2 ], shadowLampCone[ UNROLLED_LOOP_INDEX * 3 + 2 ], shadowLampPower[ UNROLLED_LOOP_INDEX * 3 + 2 ], point );
+			}
+		}
 	}
-	vec3 hidden = texture2D( lampShadows, uv ).rgb;
-	return
-		hidden.r * lampOnFloor( shadowLampAt[ 0 ], shadowLampAxis[ 0 ], shadowLampCone[ 0 ], shadowLampPower[ 0 ], point ) +
-		hidden.g * lampOnFloor( shadowLampAt[ 1 ], shadowLampAxis[ 1 ], shadowLampCone[ 1 ], shadowLampPower[ 1 ], point ) +
-		hidden.b * lampOnFloor( shadowLampAt[ 2 ], shadowLampAxis[ 2 ], shadowLampCone[ 2 ], shadowLampPower[ 2 ], point );
+	#pragma unroll_loop_end
+	return hidden;
 }`;
 
 const FRAGMENT_MAIN = /* glsl */ `
@@ -170,27 +186,31 @@ interface Corners {
 }
 
 export class LampShadows {
-  /** Shared by every material that it patched, so that one change reaches them all. */
+  /**
+   * Shared by every material that it patched, so that one change reaches them all. Each bay has a place in the
+   * lists: its picture, its patch of floor and the way into its coordinates, and its three lamps one after another.
+   */
   private readonly uniforms = {
-    lampShadows: { value: null as Texture | null },
-    lampShadowsArea: { value: new Vector4() },
-    lampShadowsFrom: { value: new Matrix4() },
-    shadowLampAt: { value: Array.from({ length: LAMPS }, () => new Vector3()) },
-    shadowLampAxis: { value: Array.from({ length: LAMPS }, () => new Vector3()) },
-    shadowLampCone: { value: Array.from({ length: LAMPS }, () => new Vector2()) },
-    shadowLampPower: { value: Array.from({ length: LAMPS }, () => new Vector3()) },
+    lampShadows: { value: Array.from({ length: BAYS }, () => null as Texture | null) },
+    lampShadowsArea: { value: Array.from({ length: BAYS }, () => new Vector4(0, 0, 0, 0)) },
+    lampShadowsFrom: { value: Array.from({ length: BAYS }, () => new Matrix4()) },
+    shadowLampAt: { value: Array.from({ length: BAYS * LAMPS }, () => new Vector3()) },
+    shadowLampAxis: { value: Array.from({ length: BAYS * LAMPS }, () => new Vector3()) },
+    shadowLampCone: { value: Array.from({ length: BAYS * LAMPS }, () => new Vector2()) },
+    shadowLampPower: { value: Array.from({ length: BAYS * LAMPS }, () => new Vector3()) },
   };
-  private picture: ShadowPicture | null = null;
-  private patch_: FloorArea | null = null;
+  /** The shadows of each bay that has had a car, by the bay's point, in the place that the bay has in the lists. */
+  private readonly bays = new Map<Object3D, BayShadows>();
 
-  /** The patch of floor that the picture covers, in the coordinates of the bay. Empty without shadows. */
-  get area(): FloorArea | null {
-    return this.patch_;
+  /** The patch of floor that the picture of a bay covers, in the coordinates of the bay. Empty without shadows. */
+  areaIn(bay: Object3D): FloorArea | null {
+    return this.bays.get(bay)?.area ?? null;
   }
 
   /**
-   * Works out where a car hides the lamps of its bay from the floor around it, in place of the last car's
-   * shadows. Its glass, and whatever else lets light through, hides nothing.
+   * Works out where a car hides the lamps of its bay from the floor around it, in place of the shadows of the last
+   * car in that bay. The other bays keep theirs. Its glass, and whatever else lets light through, hides nothing.
+   * There are places for five bays, as many as the hall has: a sixth casts none.
    *
    * @param car In its bay, as it is shown.
    * @param bay The point of the bay. Its floor is the floor.
@@ -203,7 +223,11 @@ export class LampShadows {
     lamps: readonly BayLamp[],
     paint: (drawing: ShadowDrawing) => ShadowPicture,
   ): void {
-    this.clear();
+    const own = this.shadowsOf(bay);
+    if (!own) {
+      return;
+    }
+    this.clear(own);
     bay.updateWorldMatrix(true, false);
     const fromWorld = bay.matrixWorld.clone().invert();
     const corners = lamps.length > 0 ? cornersOf(car, fromWorld) : null;
@@ -228,23 +252,27 @@ export class LampShadows {
 
     const shape = castShape(corners, points, onFloor);
     const scene = new Scene().add(shape);
+    let picture: ShadowPicture;
     try {
-      this.picture = paint({ scene, camera: new OrthographicCamera(), width, height });
+      picture = paint({ scene, camera: new OrthographicCamera(), width, height });
     } finally {
       scene.remove(shape);
       shape.geometry.dispose();
       shape.material.dispose();
     }
-    this.patch_ = area;
+    own.picture = picture;
+    own.area = area;
     const { uniforms } = this;
-    uniforms.lampShadows.value = this.picture.texture;
-    uniforms.lampShadowsArea.value.copy(onFloor);
-    uniforms.lampShadowsFrom.value.copy(fromWorld);
+    const { place } = own;
+    uniforms.lampShadows.value[place] = picture.texture;
+    uniforms.lampShadowsArea.value[place].copy(onFloor);
+    uniforms.lampShadowsFrom.value[place].copy(fromWorld);
     shown.forEach(({ lamp, at, axis }, index) => {
-      uniforms.shadowLampAt.value[index].copy(at);
-      uniforms.shadowLampAxis.value[index].copy(axis);
-      uniforms.shadowLampCone.value[index].set(...(lamp.cone ?? [0, 0]));
-      uniforms.shadowLampPower.value[index].set(...lamp.power);
+      const each = place * LAMPS + index;
+      uniforms.shadowLampAt.value[each].copy(at);
+      uniforms.shadowLampAxis.value[each].copy(axis);
+      uniforms.shadowLampCone.value[each].set(...(lamp.cone ?? [0, 0]));
+      uniforms.shadowLampPower.value[each].set(...lamp.power);
     });
   }
 
@@ -287,21 +315,41 @@ export class LampShadows {
   }
 
   dispose(): void {
-    this.clear();
-  }
-
-  /** No shadows: the floor shows its baked light alone. */
-  private clear(): void {
-    this.picture?.dispose();
-    this.picture = null;
-    this.patch_ = null;
-    const { uniforms } = this;
-    uniforms.lampShadows.value = null;
-    uniforms.lampShadowsArea.value.set(0, 0, 0, 0);
-    for (const power of uniforms.shadowLampPower.value) {
-      power.set(0, 0, 0);
+    for (const own of this.bays.values()) {
+      this.clear(own);
     }
   }
+
+  /** The shadows of a bay, with the next free place in the lists for a bay that has had none. Null once all are taken. */
+  private shadowsOf(bay: Object3D): BayShadows | null {
+    let own = this.bays.get(bay);
+    if (!own && this.bays.size < BAYS) {
+      own = { place: this.bays.size, picture: null, area: null };
+      this.bays.set(bay, own);
+    }
+    return own ?? null;
+  }
+
+  /** No shadows in a bay: its floor shows its baked light alone. */
+  private clear(own: BayShadows): void {
+    own.picture?.dispose();
+    own.picture = null;
+    own.area = null;
+    const { uniforms } = this;
+    const { place } = own;
+    uniforms.lampShadows.value[place] = null;
+    uniforms.lampShadowsArea.value[place].set(0, 0, 0, 0);
+    for (let lamp = 0; lamp < LAMPS; lamp++) {
+      uniforms.shadowLampPower.value[place * LAMPS + lamp].set(0, 0, 0);
+    }
+  }
+}
+
+/** The shadows of one bay: its place in the floor's lists, its picture, and the patch of floor that it covers. */
+interface BayShadows {
+  readonly place: number;
+  picture: ShadowPicture | null;
+  area: FloorArea | null;
 }
 
 /**

@@ -16,7 +16,7 @@
     "sourceUrl": "https://sketchfab.com/3d-models/ac3c7013434e403e8faff87948caf422",
     "licenceCode": "CC-BY-4.0",
     "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
-    "changesMade": "None yet.",
+    "changesMade": "Scaled to the real wheelbase; parts renamed and joined; roundels, M3 badges and the brake maker's name removed; roundel on the wheel caps covered; front wheels straightened and made to turn; plain paint, glass, trim and brakes; fewer triangles, smaller pictures.",
     "retrievedOn": "2026-12-18"
   },
   {
@@ -47,16 +47,6 @@
     "licenceCode": "CC-BY-4.0",
     "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
     "changesMade": "None yet.",
-    "retrievedOn": "2026-12-18"
-  },
-  {
-    "car": "porsche-911-turbo-1975",
-    "title": "Car Concept",
-    "authorName": "Eric Chadwick, Darmstadt Graphics Group GmbH",
-    "sourceUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept",
-    "licenceCode": "CC-BY-4.0",
-    "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
-    "changesMade": "Stood in for the Porsche until its own model was ready. Parts renamed; the Khronos and 3D Commerce logos, the number plate and the wipers removed; fewer triangles and smaller pictures.",
     "retrievedOn": "2026-12-18"
   }
 ]

@@ -220,6 +220,15 @@ describe('the level "far"', () => {
     expect(largestMove(source, boxesByMaterial(built))).toBeLessThan(0.05);
   });
 
+  it('comes down to its aim, although small parts keep more than their share', async () => {
+    // Asked to keep a tenth, the lamps and the glass stop where their surface would move more than the level
+    // allows. The share alone left 6,788 triangles of an aim of 6,000, and the BMW's spokes 33,541 of 30,000.
+    const fewer = await buildLevel(await madeUpCar(), { ...LEVELS.far, triangles: 6_000 }, sharp);
+
+    expect(countTriangles(fewer)).toBeLessThanOrEqual(6_000);
+    expect(countTriangles(fewer)).toBeGreaterThan(5_500);
+  });
+
   it('makes its picture small', async () => {
     expect(await sizeOf(built.getRoot().listTextures()[0])).toEqual({
       format: 'webp',

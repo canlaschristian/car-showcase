@@ -65,8 +65,8 @@ describe('ShowroomCanvas', () => {
   const told = (start: string) => engine.told.filter((command) => command.startsWith(start));
 
   describe('the engine', () => {
-    it('is not started for the list of cars, which needs no 3D', async () => {
-      await open('/');
+    it('is not started for a page without the hall, which needs no 3D', async () => {
+      await open('/credits');
 
       expect(starts).toEqual([]);
       expect(canvas().hidden).toBe(true);
@@ -92,7 +92,7 @@ describe('ShowroomCanvas', () => {
     it('rests behind a page without the hall', async () => {
       await open('/hall');
 
-      await go('/');
+      await go('/credits');
 
       expect(canvas().hidden).toBe(true);
     });
@@ -154,7 +154,7 @@ describe('ShowroomCanvas', () => {
     it('goes with the hall', async () => {
       await open('/hall?perf');
 
-      await go('/?perf');
+      await go('/credits?perf');
 
       expect(panel()).toBeNull();
     });
@@ -192,7 +192,7 @@ describe('ShowroomCanvas', () => {
     it('is not shown on a page without the hall', async () => {
       await open('/hall');
 
-      await go('/');
+      await go('/credits');
 
       expect(bar()).toBeNull();
     });

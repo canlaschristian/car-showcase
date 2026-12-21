@@ -1,3 +1,4 @@
+import { RigState } from './camera/rig';
 import { Destination, Quality } from './contract';
 
 /** What the engine tells the browser tests about itself (section 2.10 of PLAN.md). */
@@ -6,15 +7,24 @@ export interface ShowroomState {
   place: Destination | null;
   arrived: boolean;
   hallPosition: number;
+  /** The state of the camera rig (section 2.4 of PLAN.md). */
+  rig: RigState;
+  /** Where the camera stands, in metres. Empty until the hall is there. */
+  eye: number[] | null;
+  /** The lens in degrees of the free part of the picture. */
+  lens: number;
   quality: Quality;
   /** Frames drawn since the start. In a hall that stands still the number stays. */
   frames: number;
   memory: { geometries: number; textures: number };
-  /** The model files in the picture, sorted, for example "stand-in/v1/hero.glb". */
+  /** The model files in the picture, sorted, for example "porsche-911-turbo-1975/v1/hero.glb". */
   models: string[];
   /**
    * The light wall behind each car: its bay, its name, the share of the width that the name takes, the typeface
-   * that drew it ("substitute" when it did not come), how brightly it glows from 0 to 1, and its colour.
+   * that drew it ("substitute" when it did not come), how brightly it glows from 0 to 1, and its colour. Then where
+   * its name stands: its size, 1 as it was drawn, and how far it moved from the middle of the wall, in metres. And
+   * how much of the name the last picture showed in the part that no panel covers, from 0 to 1: empty before the
+   * first picture.
    */
   walls: {
     bay: string;
@@ -23,6 +33,8 @@ export interface ShowroomState {
     typeface: string;
     open: number;
     color: string;
+    name: { scale: number; offsetM: number };
+    nameSeen: number | null;
   }[];
   problems: string[];
 }

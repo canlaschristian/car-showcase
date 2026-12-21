@@ -3,6 +3,7 @@ import { Primitive } from '@gltf-transform/core';
 import {
   clearNodeParent,
   clearNodeTransform,
+  cloneDocument,
   compactPrimitive,
   dedup,
   join,
@@ -175,6 +176,37 @@ function simplifyWithNormals(piece, ratio, error, weight) {
   }
 }
 
+/** Asks every piece to keep this share of its triangles, as far as the level's error allows. */
+const removeTriangles = (share, level) =>
+  level.normals
+    ? simplifyKeepingTheLight(share, level)
+    : simplify({ simplifier: MeshoptSimplifier, ratio: share, error: level.error });
+
+/** How often shareToKeep() tries a share on a copy of the car. */
+const TRIES = 5;
+
+/**
+ * The share of its triangles that each piece of a car is asked to keep, so that the car comes down to its level's
+ * number. A piece whose surface would move more than the level allows keeps more than its share: the fine spokes
+ * of the BMW's rims in "far" kept so many that the car had 33,541 triangles instead of 30,000. So each share is
+ * tried on a copy, and the next one asks the others for what was kept beyond the aim. It finds a line through the
+ * last two tries, the first of them the whole car, and follows it to the aim.
+ */
+async function shareToKeep(doc, level) {
+  let before = { share: 1, kept: countTriangles(doc) };
+  let share = Math.min(1, level.triangles / before.kept);
+  for (let tried = 0; share < 1 && tried < TRIES; tried++) {
+    const copy = cloneDocument(doc);
+    await copy.transform(removeTriangles(share, level));
+    const kept = countTriangles(copy);
+    if (kept <= level.triangles) break;
+    const next = share - ((kept - level.triangles) * (before.share - share)) / (before.kept - kept);
+    before = { share, kept };
+    share = next > 0 && next < share ? next : share * (level.triangles / kept);
+  }
+  return share;
+}
+
 /**
  * Turns Blender's export into one of the three files of a car.
  *
@@ -194,14 +226,8 @@ export async function buildLevel(doc, level, encoder) {
     join({ keepMeshes: false, keepNamed: false }),
     weld(),
   );
-  const ratio = Math.min(1, level.triangles / countTriangles(doc));
-  if (ratio < 1) {
-    await doc.transform(
-      level.normals
-        ? simplifyKeepingTheLight(ratio, level)
-        : simplify({ simplifier: MeshoptSimplifier, ratio, error: level.error }),
-    );
-  }
+  const share = await shareToKeep(doc, level);
+  if (share < 1) await doc.transform(removeTriangles(share, level));
   return doc.transform(
     prune(),
     textureCompress({

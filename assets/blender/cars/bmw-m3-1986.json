@@ -1,0 +1,95 @@
+{
+  "car": "BMW M3 E30 (1986) by Martin Trafas, from the glTF that Sketchfab made of it (assets/SOURCES.md)",
+  "delete": {
+    "parts": [
+      { "part": "Logo_Plane", "why": "the maker's name on the caliper of the front left wheel" },
+      { "part": "Logo_Plane.001", "why": "the same on the rear left wheel" },
+      { "part": "Logo_Plane.002", "why": "the same on the front right wheel" },
+      { "part": "Logo_Plane.003", "why": "the same on the rear right wheel" }
+    ],
+    "materials": {
+      "BMW_E30_M3_EMBLEMS": "the roundels on bonnet and boot lid, and the M3 badges on the grille and the boot lid"
+    }
+  },
+  "repaint": [
+    {
+      "material": "BMW_E30_M3_BLACKOUT",
+      "box": [[-0.063, -2.036, 0.697], [0.063, -1.92, 0.775]],
+      "to": "BMW_E30_M3_PAINT",
+      "why": "the black ground of the roundel on the bonnet, which closes a hole in the paint"
+    },
+    {
+      "material": "BMW_E30_M3_BLACKOUT",
+      "box": [[-0.063, 2.118, 0.76], [0.063, 2.174, 0.884]],
+      "to": "BMW_E30_M3_PAINT",
+      "why": "the same on the boot lid"
+    }
+  ],
+  "size": {
+    "wheelbase_m": 2.565,
+    "length_m": 4.345,
+    "source": "https://auto-data.net/en/bmw-m3-coupe-e30-2.3-200hp-30376",
+    "not_in_size": []
+  },
+  "wheels": {
+    "materials": { "rim": "BMW_E30_M3_RIM", "tyre": "BMW_E30_M3_TIRE" },
+    "FL": { "part": "BMW_E30_M3_TIRE", "rim": "BMW_E30_M3_RIM", "disc": "Brake_disc", "caliper": "Brembo_Calipers" },
+    "FR": { "part": "BMW_E30_M3_TIRE.002", "rim": "BMW_E30_M3_RIM.002", "disc": "Brake_disc.002", "caliper": "Brembo_Calipers.002" },
+    "RL": { "part": "BMW_E30_M3_TIRE.001", "rim": "BMW_E30_M3_RIM.001", "disc": "Brake_disc.001", "caliper": "Brembo_Calipers.001" },
+    "RR": { "part": "BMW_E30_M3_TIRE.003", "rim": "BMW_E30_M3_RIM.003", "disc": "Brake_disc.003", "caliper": "Brembo_Calipers.003" }
+  },
+  "brakes": {
+    "disc_material": "Disc_Metal",
+    "disc": { "color": "#8A8B8D", "metallic": 1, "roughness": 0.45 },
+    "caliper": { "color": "#1A1B1E", "roughness": 0.4 }
+  },
+  "materials": {
+    "BMW_E30_M3_PAINT": { "name": "Body_Paint", "plain": { "color": "#B5121B", "roughness": 0.35 } },
+    "BMW_E30_M3_WINDOWS": { "name": "Glass", "plain": { "color": "#060607", "roughness": 0.05, "alpha": 0.35 } },
+    "BMW_E30_M3_CHROME": { "name": "Trim_Chrome", "plain": { "color": "#CFCFCF", "metallic": 1, "roughness": 0.12 } },
+    "BMW_E30_M3_SIDE_MIRROR": { "name": "Trim_Chrome", "plain": { "color": "#CFCFCF", "metallic": 1, "roughness": 0.12 } },
+    "BMW_E30_M3_HEADLIGHT_REFLECTOR": { "name": "Trim_Chrome", "plain": { "color": "#CFCFCF", "metallic": 1, "roughness": 0.12 } },
+    "BMW_E30_M3_TAILLIGHT_REFLECTOR": { "name": "Trim_Chrome", "plain": { "color": "#CFCFCF", "metallic": 1, "roughness": 0.12 } },
+    "BMW_E30_M3_BLACKOUT": { "name": "Trim_Black", "plain": { "color": "#0B0B0C", "roughness": 0.5 } },
+    "BMW_E30_M3_PLASTIC": { "name": "Trim_Dark", "plain": { "color": "#141414", "roughness": 0.45 } },
+    "BMW_E30_M3_RIM": { "name": "Rim_Metal" },
+    "BMW_E30_M3_TIRE": { "name": "Tyre_Rubber", "unlink": ["Metallic", "Roughness", "Occlusion"], "Metallic": 0, "Roughness": 0.85 },
+    "BMW_E30_M3_LENS": { "name": "Lamp_Lens", "unlink": ["Metallic", "Roughness", "Alpha"], "Metallic": 0, "Roughness": 0.15 }
+  },
+  "material_names": [
+    "Body_Paint", "Glass", "Trim_Chrome", "Trim_Black", "Trim_Dark", "Rim_Metal", "Tyre_Rubber", "Lamp_Lens",
+    "Disc_Metal", "Caliper_Paint"
+  ],
+  "lamps": {
+    "material": "Lamp_Lens",
+    "glow": [
+      {
+        "name": "Headlight",
+        "material": "Headlight_Glow",
+        "parts": ["BMW_E30_M3_BODY"],
+        "where": { "circles": [[1442, 2166, 680], [2824, 2166, 680]] }
+      },
+      { "name": "Taillight", "material": "Taillight_Glow", "parts": ["BMW_E30_M3_BODY"], "where": { "red": 3.5 } }
+    ]
+  },
+  "cover": [
+    {
+      "picture": "BMW_E30_M3_RIM_baseColor",
+      "what": "the maker's roundel on the centre caps, with its bright edge",
+      "disc": [1686.5, 2291, 566],
+      "fill": "outside"
+    },
+    {
+      "picture": "BMW_E30_M3_RIM_metallicRoughness",
+      "what": "the gloss of the same roundel",
+      "disc": [1686.5, 2291, 566],
+      "fill": "outside"
+    },
+    {
+      "picture": "BMW_E30_M3_RIM_normal",
+      "what": "the same roundel, raised; the raised edge of the cap stays",
+      "disc": [1686.5, 2291, 558],
+      "fill": "flat"
+    }
+  ]
+}

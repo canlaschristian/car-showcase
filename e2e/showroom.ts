@@ -4,6 +4,12 @@ import { expect, Page } from '@playwright/test';
 export interface ShowroomState {
   place: { at: string; position?: number; slug?: string; view?: { code: string } } | null;
   arrived: boolean;
+  /** The state of the camera rig, as section 2.4 of PLAN.md names them. */
+  rig: string;
+  /** Where the camera is, in metres, to the millimetre. */
+  eye: number[] | null;
+  /** The height of the picture in degrees. */
+  lens: number;
   hallPosition: number;
   quality: string;
   /** Frames drawn since the start. */
@@ -11,7 +17,11 @@ export interface ShowroomState {
   memory: { geometries: number; textures: number };
   /** The model files in the picture, sorted. */
   models: string[];
-  /** The light wall behind each car: how its name came out, how brightly it glows from 0 to 1, its colour. */
+  /**
+   * The light wall behind each car: how its name came out, how brightly it glows from 0 to 1, its colour, where its
+   * name stands (its size, 1 as it was drawn, and how far it moved along the wall) and how much of the name the
+   * picture shows where no panel covers it, from 0 to 1.
+   */
   walls: {
     bay: string;
     text: string;
@@ -19,6 +29,8 @@ export interface ShowroomState {
     typeface: string;
     open: number;
     color: string;
+    name: { scale: number; offsetM: number };
+    nameSeen: number | null;
   }[];
   problems: string[];
 }
@@ -34,10 +46,11 @@ export async function arrival(page: Page): Promise<ShowroomState> {
 }
 
 /**
- * A wall fades up once its name is drawn, which waits for the typeface. So the hall comes to rest only when its
- * walls glow fully, and the detailed car of the level is there.
+ * A wall fades up once its name is drawn, which waits for the typeface. So the hall comes to rest only when the
+ * wall of every car glows fully, and the detailed model of each car is there for the level.
  */
 export async function hallAtRest(page: Page, models: string[]): Promise<ShowroomState> {
+  const cars = models.filter((file) => !file.startsWith('hall/')).length;
   await expect
     .poll(
       async () => {
@@ -46,8 +59,50 @@ export async function hallAtRest(page: Page, models: string[]): Promise<Showroom
       },
       { timeout: 30_000 },
     )
-    .toEqual([models, [1]]);
+    .toEqual([models, Array<number>(cars).fill(1)]);
   return (await showroom(page)) as ShowroomState;
+}
+
+/** What the engine showed in a frame: whether it stood at its place, and where the camera was. */
+export interface Frame {
+  arrived: boolean;
+  eye: number[] | null;
+}
+
+/**
+ * From now on writes down every frame of the page, and returns what it wrote. A frame of the page reads the state
+ * that the engine's last frame left.
+ */
+export async function recordFrames(page: Page): Promise<() => Promise<Frame[]>> {
+  await page.evaluate(() => {
+    const frames: Frame[] = [];
+    const record = () => {
+      const state = (window as { __showroom?: ShowroomState }).__showroom;
+      if (state) {
+        frames.push({ arrived: state.arrived, eye: state.eye });
+      }
+      requestAnimationFrame(record);
+    };
+    (window as { __frames?: Frame[] }).__frames = frames;
+    requestAnimationFrame(record);
+  });
+  return () => page.evaluate(() => (window as { __frames?: Frame[] }).__frames ?? []);
+}
+
+/** Waits until the engine draws no more frames: everything has loaded and stands still. */
+export async function atRest(page: Page): Promise<void> {
+  let last = -1;
+  await expect
+    .poll(
+      async () => {
+        const frames = (await showroom(page))?.frames ?? -1;
+        const resting = frames === last;
+        last = frames;
+        return resting;
+      },
+      { timeout: 30_000, intervals: [500] },
+    )
+    .toBe(true);
 }
 
 /** Collects what goes wrong on a page, so that a test can expect nothing. */

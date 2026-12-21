@@ -1,4 +1,4 @@
-import { CarDto, OptionEffectDto, OptionGroupDto } from './api/models';
+import { CarDto, CarViewDto, OptionEffectDto, OptionGroupDto } from './api/models';
 import { Catalogue } from './catalogue-repository';
 
 /** A paint colours the bodywork and the light wall behind the car, as in the seed data. */
@@ -47,9 +47,41 @@ const paint: OptionGroupDto = {
   ],
 };
 
+/** The five views of the seed files, in their order: the first is where a visitor arrives at a car. */
+export const VIEWS: CarViewDto[] = [
+  ['three-quarter', 'Three-quarter', 34, 5, 7.4, 1, 42],
+  ['front', 'Front', 70, 5, 6.4, 0.85, 42],
+  ['side', 'Side', 0, 4, 7, 1.1, 42],
+  ['rear', 'Rear', -60, 7, 6.8, 1, 42],
+  ['top', 'Top', 0, 80, 4.6, 0.4, 55],
+].map(([code, label, azimuthDeg, elevationDeg, distanceM, targetHeightM, fovDeg]) => ({
+  code: code as string,
+  label: label as string,
+  azimuthDeg: azimuthDeg as number,
+  elevationDeg: elevationDeg as number,
+  distanceM: distanceM as number,
+  targetHeightM: targetHeightM as number,
+  fovDeg: fovDeg as number,
+}));
+
 function car(slug: string, make: string, model: string, year: number, basePrice: number): CarDto {
   const sourceUrl = `https://www.example.com/${slug}`;
-  const power = { key: 'power', label: 'Power', number: 260, text: null, unit: 'PS', sourceUrl };
+  const figure = (key: string, label: string, number: number, unit: string) => ({
+    key,
+    label,
+    number,
+    text: null,
+    unit,
+    sourceUrl,
+  });
+  const power = figure('power', 'Power', 260, 'PS');
+  // The four figures of the info card, as the seed marks them.
+  const headline = [
+    power,
+    figure('zero-to-100', '0 to 100 km/h', 5.5, 's'),
+    figure('top-speed', 'Top speed', 250, 'km/h'),
+    figure('weight', 'Weight', 1140, 'kg'),
+  ];
   return {
     card: {
       slug,
@@ -61,14 +93,13 @@ function car(slug: string, make: string, model: string, year: number, basePrice:
       blurb: `A few words about the ${model}.`,
       basePrice,
       assetFolder: `cars/${slug}/v1`,
-      headline: [power],
+      headline,
     },
     specs: [
       { key: 'engine', label: 'Engine', number: null, text: 'Flat six', unit: null, sourceUrl },
-      power,
-      { key: 'weight', label: 'Weight', number: 1140, text: null, unit: 'kg', sourceUrl },
+      ...headline,
     ],
-    views: [],
+    views: VIEWS,
     optionGroups: [paint],
   };
 }

@@ -1,74 +1,46 @@
 @if (car(); as car) {
   @let card = car.card;
-  <nav aria-label="Showroom"><a routerLink="/">All cars</a></nav>
-
-  <header>
-    <p class="year">{{ card.year }}{{ card.variant ? ' · ' + card.variant : '' }}</p>
-    <h1>
-      <span class="make">{{ card.make }}</span> {{ card.model }}
+  <section class="controls" appCovers aria-labelledby="configure-name">
+    <h1 id="configure-name" class="for-screen-readers">
+      Configure the {{ card.make }} {{ card.model }}
     </h1>
-    <p class="blurb">{{ card.blurb }}</p>
-    <p class="price">From {{ card.basePrice | price }}</p>
-    <p role="status">
-      {{ news() }}
-      @if (otherCommit(); as commit) {
-        They come from version {{ commit }} of the API.
+    <a class="back" [routerLink]="['/cars', card.slug]">Back to the car</a>
+    <div role="group" aria-label="Views">
+      @for (each of views(); track each.code) {
+        <button
+          type="button"
+          [attr.aria-pressed]="each.code === view()?.code"
+          (click)="choose(each.code)"
+        >
+          {{ each.label }}
+        </button>
       }
-    </p>
-  </header>
-
-  <section class="options" aria-labelledby="options">
-    <h2 id="options">Options</h2>
-    @for (group of car.optionGroups; track group.code) {
-      <h3>{{ group.label }}</h3>
-      <ul>
-        @for (option of group.options; track option.code) {
-          <li>
-            @if (option.swatchHex) {
-              <span class="swatch" [style.background-color]="option.swatchHex"></span>
-            }
-            {{ option.label }}
-            @if (option.isDefault) {
-              <span class="price">standard</span>
-            } @else if (option.price > 0) {
-              <span class="price">+ {{ option.price | price }}</span>
-            }
-          </li>
-        }
-      </ul>
-    }
+    </div>
+    <nav class="neighbours" aria-label="Neighbouring cars">
+      @if (neighbours().previous?.card; as previous) {
+        <a
+          rel="prev"
+          [routerLink]="['/cars', previous.slug, 'configure']"
+          [queryParams]="{ v: view()?.code }"
+        >
+          Previous car
+        </a>
+      } @else {
+        <span aria-disabled="true">Previous car</span>
+      }
+      @if (neighbours().next?.card; as next) {
+        <a
+          rel="next"
+          [routerLink]="['/cars', next.slug, 'configure']"
+          [queryParams]="{ v: view()?.code }"
+        >
+          Next car
+        </a>
+      } @else {
+        <span aria-disabled="true">Next car</span>
+      }
+    </nav>
   </section>
-
-  <section class="figures" aria-labelledby="figures">
-    <h2 id="figures">Figures</h2>
-    <dl>
-      @for (spec of car.specs; track spec.key) {
-        <div>
-          <dt>{{ spec.label }}</dt>
-          <dd>{{ spec | figure }}</dd>
-        </div>
-      }
-    </dl>
-    <p class="sources">
-      Source:
-      @for (source of sources(); track source.url; let last = $last) {
-        <a [href]="source.url">{{ source.name }}</a>{{ last ? '' : ', ' }}
-      }
-    </p>
-  </section>
-
-  <nav class="neighbours" aria-label="Neighbouring cars">
-    @if (neighbours().previous?.card; as previous) {
-      <a rel="prev" [routerLink]="['/cars', previous.slug, 'configure']">
-        <small>Previous car</small> {{ previous.make }} {{ previous.model }}
-      </a>
-    }
-    @if (neighbours().next?.card; as next) {
-      <a rel="next" [routerLink]="['/cars', next.slug, 'configure']">
-        <small>Next car</small> {{ next.make }} {{ next.model }}
-      </a>
-    }
-  </nav>
-} @else if (catalogue.state() === 'ready') {
+} @else if (ready()) {
   <app-not-found>This car is not in the showroom.</app-not-found>
 }

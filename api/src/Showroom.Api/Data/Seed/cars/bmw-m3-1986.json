@@ -9,7 +9,7 @@
   "basePrice": 92000,
   "bay": "Bay_02",
   "assetFolder": "bmw-m3-1986/v1",
-  "isPublished": false,
+  "isPublished": true,
   "specs": [
     { "key": "engine", "label": "Engine", "text": "2.3 inline four", "sourceUrl": "https://auto-data.net/en/bmw-m3-coupe-e30-2.3-200hp-30376" },
     { "key": "power", "label": "Power", "number": 200, "unit": "PS", "isHeadline": true, "sourceUrl": "https://auto-data.net/en/bmw-m3-coupe-e30-2.3-200hp-30376" },

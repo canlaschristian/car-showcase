@@ -254,6 +254,76 @@ describe('HallWalk', () => {
     });
   });
 
+  describe('for a visitor who asked for less motion', () => {
+    beforeEach(() => (walk.glides = false));
+
+    it('stays while the visitor scrolls, and then wants to be a whole position on, at least the next', () => {
+      walk.push(0.25);
+      const whileScrolling = track(walk, 100);
+
+      expect(whileScrolling.every((at) => at === 0)).toBe(true);
+      expect(walk.jump).toBeNull();
+      wait(walk, 100);
+      expect(walk.jump).toBe(1);
+      // The camera goes there behind a short fade, which the engine draws: the walk only says where to.
+      expect(walk.position).toBe(0);
+      expect(walk.moving).toBe(true);
+    });
+
+    it('goes as many whole positions on as the visitor scrolled', () => {
+      walk.push(1.6);
+      wait(walk, 200);
+
+      expect(walk.jump).toBe(2);
+    });
+
+    it('wants the next position at once after an arrow key', () => {
+      walk.step(1);
+
+      expect(walk.jump).toBe(1);
+    });
+
+    it('stands still once the camera is there', () => {
+      walk.step(1);
+      walk.cutTo(walk.jump!);
+
+      expect(walk.jump).toBeNull();
+      expect(walk.moving).toBe(false);
+    });
+
+    it('wants nothing beyond the first position', () => {
+      walk.push(-0.25);
+      wait(walk, 200);
+
+      expect(walk.jump).toBeNull();
+      expect(walk.moving).toBe(false);
+    });
+
+    it('keeps a scroll that came before the camera got to where it jumped', () => {
+      walk.step(1);
+      walk.push(0.25);
+
+      walk.landAt(1);
+      wait(walk, 200);
+
+      expect(walk.position).toBe(1);
+      expect(walk.jump).toBe(2);
+    });
+
+    it('glides no further when the visitor asks for less motion on the way, and wants to be where it headed', () => {
+      walk.glides = true;
+      walk.step(1);
+      wait(walk, 100);
+      const there = walk.position;
+
+      walk.glides = false;
+
+      expect(walk.advance(16)).toBe(false);
+      expect(walk.position).toBe(there);
+      expect(walk.jump).toBe(1);
+    });
+  });
+
   it('says whether a frame has moved the visitor', () => {
     walk.step(1);
 

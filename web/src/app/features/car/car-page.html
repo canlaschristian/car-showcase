@@ -1,0 +1,47 @@
+@if (car(); as car) {
+  @let card = car.card;
+  <article class="card" appCovers aria-labelledby="car-name">
+    <p class="year">{{ card.year }}{{ card.variant ? ' · ' + card.variant : '' }}</p>
+    <h1 id="car-name">
+      <span class="make">{{ card.make }}</span> {{ card.model }}
+    </h1>
+    @if (power(); as power) {
+      <p class="power">
+        <app-rolling-counter
+          [value]="power.number ?? 0"
+          [unit]="power.unit ?? ''"
+          [instant]="scene.moveStyle() === 'cut'"
+        />
+      </p>
+    }
+    <dl>
+      @for (figure of figures(); track figure.key) {
+        <div>
+          <dt>{{ figure.label }}</dt>
+          <dd>{{ figure | figure }}</dd>
+        </div>
+      }
+    </dl>
+    <a class="configure" [routerLink]="['/cars', card.slug, 'configure']">Configure</a>
+    <nav class="neighbours" aria-label="Neighbouring cars">
+      @if (neighbours().previous?.card; as previous) {
+        <a rel="prev" [routerLink]="['/cars', previous.slug]">
+          <small>Previous car</small> {{ previous.make }} {{ previous.model }}
+        </a>
+      } @else {
+        <span aria-disabled="true"><small>Previous car</small></span>
+      }
+      @if (neighbours().next?.card; as next) {
+        <a rel="next" [routerLink]="['/cars', next.slug]">
+          <small>Next car</small> {{ next.make }} {{ next.model }}
+        </a>
+      } @else {
+        <span aria-disabled="true"><small>Next car</small></span>
+      }
+    </nav>
+    <a class="back" routerLink="/hall">Back to the hall</a>
+  </article>
+  <app-hall-dial appCovers />
+} @else if (ready()) {
+  <app-not-found>This car is not in the showroom.</app-not-found>
+}

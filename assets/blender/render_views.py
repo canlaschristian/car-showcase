@@ -1,7 +1,8 @@
 """Renders the hall with Cycles and its real lamps from the four camera points of the website, as the website
 should show them: the same lens of 38°, the same exposure for the place, and the same tone mapping (Khronos PBR
 Neutral). compare-views.mjs then measures the website against these pictures, which checks the whole chain from
-the watts of a lamp to the screen. Run it by hand after bake.py:
+the watts of a lamp to the screen. Before a car the website's camera turns 16° towards it (section 2.4 of
+PLAN.md), so the points before the first and the last bay are turned so too. Run it by hand after bake.py:
 
     blender --background assets/source/hall/work.blend --python assets/blender/render_views.py [-- <names>]
 
@@ -20,6 +21,25 @@ VIEWS = ("Cam_Outside", "Cam_Doors", "Cam_Hall_Start", "Cam_Hall_End")
 SIZE = (640, 360)
 SAMPLES = 256
 LENS_DEG = 38  # HALL_LENS of the website, from the bottom of the picture to its top
+TURN_TO_CAR_DEG = 16  # TURN_TO_CAR_DEG of the website's hall-path.ts
+# The hall position of these points stands before the first bay and before the last.
+BEFORE_BAY = {"Cam_Hall_Start": 0, "Cam_Hall_End": -1}
+
+
+def turn_of(name):
+    """How far the website turns the camera at a point about the vertical, in radians: towards the bay that the
+    point stands before, to the right for a bay at the doorway's x or more, as hall.ts decides. A turn to the left
+    is positive, in Blender as on the website."""
+    if name not in BEFORE_BAY:
+        return 0.0
+    bays = sorted(
+        (thing for thing in bpy.data.objects if thing.name.startswith("Bay_") and thing.name[4:].isdigit()),
+        key=lambda bay: int(bay.name[4:]),
+    )
+    bay = bays[BEFORE_BAY[name]]
+    doors = bpy.data.objects["Cam_Doors"].matrix_world.translation
+    side = 1 if bay.matrix_world.translation.x >= doors.x else -1
+    return math.radians(-side * TURN_TO_CAR_DEG)
 
 
 def exposure_at(y, exposure):
@@ -83,11 +103,16 @@ def main():
     try:
         for name in wanted:
             point = bpy.data.objects[name]
-            camera.matrix_world = point.matrix_world @ along_y
+            at = point.matrix_world.translation
+            turn = Matrix.Translation(at) @ Matrix.Rotation(turn_of(name), 4, "Z") @ Matrix.Translation(-at)
+            camera.matrix_world = turn @ point.matrix_world @ along_y
             scene.view_settings.exposure = math.log2(exposure_at(point.matrix_world.translation.y, exposure))
             scene.render.filepath = os.path.join(folder, f"{name}.png")
             bpy.ops.render.render(write_still=True)
-            print(f"{name}: exposure {2 ** scene.view_settings.exposure:.2f}, written to {scene.render.filepath}")
+            print(
+                f"{name}: turned {math.degrees(turn_of(name)):.0f}°, exposure {2 ** scene.view_settings.exposure:.2f}, "
+                f"written to {scene.render.filepath}"
+            )
     finally:
         bpy.data.objects.remove(camera)
         bpy.data.cameras.remove(lens)

@@ -1,4 +1,5 @@
 import { Component, computed, inject } from '@angular/core';
+import { Router } from '@angular/router';
 import { Quality } from '../../showroom/contract';
 import { CarDto, CarViewDto, OptionDto } from '../data/api/models';
 import { CatalogueStore } from '../data/catalogue-store';
@@ -7,8 +8,9 @@ import { SceneStore } from '../data/scene-store';
 
 /**
  * The developer panel of "?perf" (section 3.6 of PLAN.md). It shows what the frames cost, switches the level,
- * jumps to every view of every car and to the point outside, tries the paints of each car and names on its light
- * wall, and fades the light walls. Milestone 6 adds the flight there and fits the car to the screen.
+ * opens every view of every car and the point outside, tries the paints of each car and names on its light wall,
+ * and fades the light walls. A view is an address like any other. The point outside has none until the opening of
+ * milestone 9, so that button alone moves the camera without one.
  */
 @Component({
   selector: 'app-perf-panel',
@@ -91,6 +93,9 @@ import { SceneStore } from '../data/scene-store';
       top: 1rem;
       right: 1rem;
       max-width: calc(100% - 2rem);
+      /* Each car adds its buttons, so on a small screen the panel scrolls instead of running off its edge. */
+      max-height: calc(100% - 2rem);
+      overflow-y: auto;
     }
 
     section {
@@ -145,6 +150,7 @@ import { SceneStore } from '../data/scene-store';
 export class PerfPanel {
   protected readonly scene = inject(SceneStore);
   private readonly catalogue = inject(CatalogueStore);
+  private readonly router = inject(Router);
 
   /** Medium follows in milestone 10, together with the rule that steps down by itself. */
   protected readonly levels: readonly { value: Quality; label: string }[] = [
@@ -175,12 +181,11 @@ export class PerfPanel {
   }
 
   protected show(slug: string, view: CarViewDto): void {
-    this.scene.destination.set({ at: 'car', slug, view });
+    void this.router.navigate(['/cars', slug, 'configure'], { queryParams: { v: view.code } });
   }
 
-  /** At a car the wheel does not move the visitor. This is the way back to where they left the hall. */
   protected backToHall(): void {
-    this.scene.destination.set({ at: 'hall', position: this.scene.hallPosition() });
+    void this.router.navigateByUrl('/hall');
   }
 
   /** The point 18 m before the doors, where the opening of milestone 9 starts. */

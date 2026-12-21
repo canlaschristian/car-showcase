@@ -1,7 +1,14 @@
-import { computed, Injectable, signal } from '@angular/core';
+import { computed, inject, Injectable, signal } from '@angular/core';
 import { Destination, EngineEvents, OptionEffect, Quality } from '../../showroom/contract';
+import { PREFERS_REDUCED_MOTION } from '../core/reduced-motion';
 
 export type Problem = EngineEvents['problem'];
+
+/** How much of the picture a panel takes, in CSS pixels from the right edge and from the bottom edge. */
+export interface Covered {
+  right: number;
+  bottom: number;
+}
 
 /** What the page knows about the 3D picture. SceneBridge keeps it up to date, components read it. */
 @Injectable({ providedIn: 'root' })
@@ -23,8 +30,14 @@ export class SceneStore {
   /** True from the first arrival on: the hall is loaded and on the screen. */
   readonly ready = signal(false);
 
-  /** 0 = doors, 1 = first bay, 2 = second bay. 1.5 lies halfway between them. */
+  /**
+   * Where the needle of the dial stands: 0 = doors, 1 = first bay, 2 = second bay, and 1.5 halfway between them.
+   * It goes with the camera, also on its way to a car.
+   */
   readonly hallPosition = signal(0);
+
+  /** Where the visitor last stood in the hall, as a hall position. The page of the hall returns there. */
+  readonly standingInHall = signal(0);
 
   /** The level that the engine is on. */
   readonly quality = signal<Quality | null>(null);
@@ -53,6 +66,24 @@ export class SceneStore {
 
   readonly problems = signal<readonly Problem[]>([]);
 
+  /** How the camera moves: it flies, or it cuts with a short fade for a visitor who asked for less motion. */
+  readonly moveStyle = computed<'fly' | 'cut'>(() => (this.reducedMotion() ? 'cut' : 'fly'));
+
+  /**
+   * How often a view button was pressed. A second press of the same view leaves the address as it is, and the
+   * router does nothing. Counted, it takes the camera back to the view as it was before the visitor turned it.
+   */
+  readonly viewPresses = signal(0);
+
+  /** The space that the panels of the page take over the picture: at each edge the most that one of them takes. */
+  readonly covered = computed<Covered>(() => {
+    const areas = [...this.panels().values()];
+    return {
+      right: Math.max(0, ...areas.map(({ right }) => right)),
+      bottom: Math.max(0, ...areas.map(({ bottom }) => bottom)),
+    };
+  });
+
   /** False when this browser cannot draw 3D. */
   readonly canDraw = signal(true);
 
@@ -61,6 +92,23 @@ export class SceneStore {
 
   /** A file did not load. The visitor can try again. */
   readonly failed = computed(() => this.problems().some(({ kind }) => kind === 'model-failed'));
+
+  private readonly reducedMotion = inject(PREFERS_REDUCED_MOTION);
+  private readonly panels = signal<ReadonlyMap<symbol, Covered>>(new Map());
+
+  /** A panel says how much of the picture it takes now. */
+  cover(panel: symbol, area: Covered): void {
+    this.panels.update((panels) => new Map(panels).set(panel, area));
+  }
+
+  /** A panel has gone. */
+  uncover(panel: symbol): void {
+    this.panels.update((panels) => {
+      const left = new Map(panels);
+      left.delete(panel);
+      return left;
+    });
+  }
 
   report(problem: Problem): void {
     this.problems.update((problems) => [...problems, problem]);
