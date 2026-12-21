@@ -49,7 +49,8 @@ async function looksLike(page: Page, expected: { paint: string; wall: string }, 
 
 /**
  * The page's words about its prices. While the browser readies the models without a graphics card, the page is
- * blocked for seconds at a time, longer on CI's processor, and nothing on it changes meanwhile. So a test waits longer.
+ * blocked for seconds at a time, longer on CI's processor, and nothing on it changes meanwhile. So a test waits
+ * longer.
  */
 const news = (page: Page) => page.getByRole('status');
 const late = { timeout: 20_000 };
