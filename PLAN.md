@@ -297,7 +297,7 @@ Feature components read stores and navigate. Components in `ui/` only have input
 | Light on the car | A picture of the hall in its baked light (an environment map), seen from 1.6 m above the floor of the car's bay. In it, the bay's two spotlights are discs 45 cm wide of the same strength, because a lens 12 cm wide covers too few of its pixels to be counted right. Milestone 5 adds the light wall's colour, and rebuilds the picture a few times while the colour changes on a computer, once on a phone. Steel, shades and glass mirror two pictures, the hall from `Probe_Hall` and the street from `Probe_Outside`: a face takes the picture of the box that its mirrored ray goes into first, fitted to that box, dimmed in the channels of the steel. Glass mirrors 4% where it is seen straight on and more at a glancing angle, as real glass does |
 | Car | One car at a time is the detailed one: the car you visit or, in the hall, the nearest one in view. It uses `hero`, or `lite` on phones. All others use `far`, which looks clean only from 10 m away. `hero` replaces `far` as soon as it is ready, best while the camera still moves, because then nobody notices |
 | Accent light | A thin glowing outline on the floor around the car, 4 cm wide and half a metre larger than the car. Made in code, material `Accent_Glow`, brightness 1: as bright as a white wall, which the exposure of 2 inside the hall doubles. At 2.6 the tone mapping turned amber and blue into pale tints of white |
-| Contact shadow | One soft dark texture under each car. From milestone 5, the browser also works out the light of the detailed car's two spotlights and its hanging lamp on the floor, so that the car casts their shadows there. No other real-time shadows |
+| Contact shadow | One soft dark texture under each car. From milestone 5, the browser also works out the light of the detailed car's two spotlights and its hanging lamp on the floor, so that the car casts their shadows there, and since milestone 6 the light of each car's own bay, so that every car casts them. No other real-time shadows |
 | Exposure, bloom and tone mapping | `postprocessing`, all in one pass. The exposure follows the camera: 8 outside and 2 inside, changing in stops from 6 m before the doors to the doorway. Bloom acts only above 2, so only lamps glow |
 
 **Settings that worked in the test:**
@@ -1250,7 +1250,7 @@ Milestone 3 built a hall after the video, and its tag `m3` keeps it. This milest
 **Accepted when**
 
 - *Next*, *Previous*, *Next* clicked quickly end at the right car in one smooth move.
-- A move between two views takes about 0.8 s and one between two cars 1 to 1.2 s. Each starts fast and lands softly, and the desktop draws no frame twice during it.
+- A move between two views takes about 0.8 s and one between two cars 1 to 1.2 s. Each starts fast and lands softly, and the desktop draws no frame twice during it. Milestone 9 does the same for a detailed model that comes during the move.
 - One press on the browser's Back button returns to the previous place, also after trying all five views.
 - In the hall both light walls are lit. At a car only its own is.
 - The camera never enters a car, a column, a wall or the ceiling, also while you drag. On an upright phone, all five views show the whole car.
@@ -1329,6 +1329,7 @@ Milestone 3 built a hall after the video, and its tag `m3` keeps it. This milest
 - [ ] Fit the front to the screen, as milestone 6 fits a car: on an upright phone the lens widens until the whole gate and both tall windows show. In milestone 4's pictures from the iPhone, the view from the street cuts off the sides of the front.
 - [ ] Put the opening on one timeline of about 7 seconds, as [the brief](docs/hall-brief.md#the-first-picture-and-the-opening) describes: the gate opens, the camera glides in, the dial appears, and last the five light walls light up one after another, each in the colour of its car's paint. The lamps are on from the start, and the exposure follows the camera, as it does since milestone 4. The glide starts fast and lands softly, as the moves of milestone 6 do. *Skip* is there from the first moment. Returning visitors start in the hall.
 - [ ] Plan the downloads: all `far` cars first, `hero` for the car you head to or come near, neighbours when idle. Cancel what is no longer needed.
+- [ ] Spread the work that a model brings over several frames: reading its file and sending its pictures and shaders to the graphics card while the camera moves, and working out its shadows and its light after the camera lands, one bay at a time. Moved here from milestone 6 on 21 December 2026: when the detailed models came during the first flight, the desktop showed 7 pictures twice on High while the camera flew, and the frame after landing took 61 ms on High and 45 ms on Low, which held the fading light walls and the counter.
 - [ ] Free the memory of cars you left two stops ago.
 
 **Accepted when**
@@ -1336,6 +1337,7 @@ Milestone 3 built a hall after the video, and its tag `m3` keeps it. This milest
 - Five cars are published, each within budget and fully credited.
 - *Skip* works at any moment. Switching to another browser tab during the opening and back breaks nothing.
 - The first view is still ≤ 4.5 MB, and the desktop shows no frame longer than 50 ms during the opening, and no frame twice.
+- A detailed model that comes during a move shows no picture twice on the desktop while the camera flies, and makes no frame longer than 16.7 ms after it lands.
 - Visiting all cars twice uses no more memory the second time.
 
 **Tests:** timeline at its start, after a skip and at its end; cancelled downloads; a browser tour of all five cars.
