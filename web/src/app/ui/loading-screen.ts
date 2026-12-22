@@ -24,10 +24,15 @@ import { Component, computed, input } from '@angular/core';
       width: min(20rem, 70vw);
     }
 
+    /* Its corners and its shadow are hardly seen. They let the graphics card prepare the shader for a rounded box with
+       an inner shadow while the hall loads. The chosen view in the configurator is such a box, and its first picture
+       would hold the way there for about 20 ms (docs/performance.md). */
     .bar {
       width: 100%;
       height: 2px;
+      border-radius: 1px;
       background: rgb(from var(--lines) r g b / 50%);
+      box-shadow: inset 0 -1px 0 rgb(from var(--lines) r g b / 50%);
     }
 
     .arrived {
@@ -42,9 +47,11 @@ import { Component, computed, input } from '@angular/core';
       width: 15%;
     }
 
+    /* In the typeface of the device, because this text comes before that of the page. */
     p {
       margin: 0;
       color: var(--muted);
+      font-family: system-ui, sans-serif;
       font-size: 0.875rem;
       font-variant-numeric: tabular-nums;
       letter-spacing: 0.08em;

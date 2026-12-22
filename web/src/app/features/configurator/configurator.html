@@ -2,10 +2,10 @@
   @let card = car.card;
   <section #panel class="panel" appCovers aria-labelledby="configure-name">
     <header>
-      <p class="year">{{ card.year }}{{ card.variant ? ' · ' + card.variant : '' }}</p>
-      <h1 id="configure-name">
+      <p class="car-year">{{ card.year }}{{ card.variant ? ' · ' + card.variant : '' }}</p>
+      <h1 id="configure-name" class="car-name">
         <span class="for-screen-readers">Configure the </span>
-        <span class="make">{{ card.make }}</span> {{ card.model }}
+        <span class="car-make">{{ card.make }}</span> {{ card.model }}
       </h1>
       <p class="news" role="status">{{ news() }}</p>
     </header>
@@ -90,12 +90,12 @@
 
     <footer>
       <p class="total" aria-live="polite" aria-atomic="true">
-        <span>Total </span><strong>{{ total() | price }}</strong>
+        <span class="label">Total </span><strong>{{ total() | price }}</strong>
       </p>
       <!-- Not disabled, so that it keeps the focus after a press, but marked as having nothing to do. -->
       <button
         type="button"
-        class="reset"
+        class="button"
         [attr.aria-disabled]="standard() || null"
         (click)="reset()"
       >
@@ -110,6 +110,7 @@
       @for (each of views(); track each.code) {
         <button
           type="button"
+          class="button"
           [attr.aria-pressed]="each.code === view()?.code"
           (click)="choose(each.code)"
         >
@@ -123,6 +124,7 @@
       <a
         rel="prev"
         role="link"
+        class="button"
         [routerLink]="previous ? ['/cars', previous.slug, 'configure'] : null"
         [queryParams]="previous?.address"
         [attr.aria-disabled]="previous ? null : true"
@@ -134,6 +136,7 @@
       <a
         rel="next"
         role="link"
+        class="button"
         [routerLink]="next ? ['/cars', next.slug, 'configure'] : null"
         [queryParams]="next?.address"
         [attr.aria-disabled]="next ? null : true"

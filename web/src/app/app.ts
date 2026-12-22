@@ -18,7 +18,7 @@ import { SceneStore } from './data/scene-store';
       @if (catalogue.state() === 'failed') {
         <p role="alert">
           The cars did not load.
-          <button type="button" (click)="catalogue.reload()">Try again</button>
+          <button type="button" class="button" (click)="catalogue.reload()">Try again</button>
         </p>
       }
       <router-outlet />
@@ -76,13 +76,6 @@ import { SceneStore } from './data/scene-store';
 
     button {
       margin-left: 0.5rem;
-      padding: 0.5rem 1rem;
-      border: 1px solid var(--lines);
-      border-radius: 0.25rem;
-      background: var(--panel);
-      color: var(--text);
-      font: inherit;
-      cursor: pointer;
     }
 
     footer {
@@ -132,6 +125,38 @@ import { SceneStore } from './data/scene-store';
     :host(.over-hall) footer p {
       max-width: 110ch;
       margin: 0;
+    }
+
+    /* On a phone the text would need one more line, which pushes the page up. */
+    @media (max-width: 47.99rem) {
+      :host(.over-hall) footer {
+        font-stretch: 95%;
+      }
+    }
+
+    /* In one row, with the way to Credits at its right end: the lower it is, the more room the picture has. The
+       ground is dark behind all of the text, and fades out above it. */
+    @media (min-width: 40rem) {
+      :host(.over-hall) footer {
+        display: flex;
+        justify-content: space-between;
+        column-gap: 2rem;
+        padding: 1.5rem var(--edge) 0.75rem;
+        background: linear-gradient(
+          to top,
+          rgb(from var(--night) r g b / 85%),
+          rgb(from var(--night) r g b / 68%) calc(100% - 1.5rem),
+          transparent
+        );
+      }
+
+      :host(.over-hall) footer p {
+        max-width: none;
+      }
+
+      :host(.over-hall) footer p:last-child {
+        flex: none;
+      }
     }
   `,
 })
