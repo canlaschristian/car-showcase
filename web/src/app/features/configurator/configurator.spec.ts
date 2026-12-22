@@ -96,7 +96,7 @@ describe('Configurator', () => {
     expect(router.url).toBe('/cars/bmw-m3-1986/configure?v=three-quarter&o=paint-signal-red');
   });
 
-  it('shows only the buttons of the views until milestone 7, and marks the view that it shows', async () => {
+  it('shows a button for every view, and marks the view that it shows', async () => {
     await go('/cars/bmw-m3-1986/configure?v=side');
 
     expect(views().map(words)).toEqual(['Three-quarter', 'Front', 'Side', 'Rear', 'Top']);
@@ -267,24 +267,37 @@ describe('Configurator', () => {
       expect(text('.news')).toBe('These are the prices of today.');
     });
 
-    it('says while the API wakes up that the prices are those of the last update', async () => {
+    it('says in one short line which prices it shows, whatever the API does', async () => {
       await go('/cars/bmw-m3-1986/configure');
+      const states = ['waking', 'database-waking', 'unreachable', 'gave-up', 'used-up'] as const;
+      const lines = [text('.news')];
 
-      await answer('bmw-m3-1986', { state: 'waking' });
+      for (const state of states) {
+        await answer('bmw-m3-1986', { state });
+        lines.push(text('.news'));
+      }
 
-      expect(text('.news')).toBe(
-        'API and database are waking up, which can take a minute. Until then you see the prices of the last update.',
-      );
+      expect(lines).toEqual([
+        'Asking for the prices of today.',
+        'Prices of the last update. The API is waking up.',
+        'Prices of the last update. The database is waking up.',
+        'Prices of the last update. Trying to reach the API.',
+        'Prices of the last update. The API does not answer.',
+        'Prices of the last update. The database is off this month.',
+      ]);
     });
 
     it('names the version of the API only when it is not the one of the page', async () => {
       await go('/cars/bmw-m3-1986/configure');
 
       await answer('bmw-m3-1986', { state: 'here', car: bmw, apiCommit: '3ff66f4' });
-      expect(text('.news')).not.toContain('3ff66f4');
-
+      const same = text('.news');
       await answer('bmw-m3-1986', { state: 'here', car: bmw, apiCommit: 'd5b1c86' });
-      expect(text('.news')).toContain('d5b1c86');
+
+      expect([same, text('.news')]).toEqual([
+        'These are the prices of today.',
+        'Prices of today, from version d5b1c86 of the API.',
+      ]);
     });
 
     it('asks for the next car when the visitor goes there, and drops the old question', async () => {

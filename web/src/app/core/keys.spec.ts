@@ -64,6 +64,38 @@ describe('keyForThePage', () => {
     expect(controls.filter((html) => press(make(html)) !== false)).toEqual([]);
   });
 
+  it('takes the numbers and Escape from a radio button, which uses neither of them', () => {
+    const keys = ['1', '5', '9', 'Escape'];
+
+    const kept = keys.filter((key) => !press(make('<input data-target type="radio" />'), key));
+
+    expect(kept).toEqual([]);
+  });
+
+  it('leaves a radio button the keys that move between the options, and every other one', () => {
+    const keys = ['ArrowDown', 'ArrowLeft', 'Home', 'End', ' ', 'Enter', '0', 'a'];
+
+    const taken = keys.filter((key) => press(make('<input data-target type="radio" />'), key));
+
+    expect(taken).toEqual([]);
+  });
+
+  it('leaves the numbers and Escape to a field, a list, a slider and a menu', () => {
+    const controls = [
+      '<input data-target type="text" />',
+      '<input data-target type="number" />',
+      '<input data-target type="range" />',
+      '<textarea data-target></textarea>',
+      '<select data-target></select>',
+      '<div role="menu"><button data-target role="menuitem">Quality</button></div>',
+      '<div data-target role="radio" tabindex="0"></div>',
+    ];
+
+    for (const key of ['5', 'Escape']) {
+      expect(controls.filter((html) => press(make(html), key))).toEqual([]);
+    }
+  });
+
   it('leaves the arrows to a widget that moves the focus between its parts', () => {
     for (const role of ['toolbar', 'radiogroup', 'tablist', 'menubar', 'listbox', 'grid', 'tree']) {
       const inside = make(`<div role="${role}"><button data-target>Part</button></div>`);

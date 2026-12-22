@@ -7,12 +7,7 @@
         <span class="for-screen-readers">Configure the </span>
         <span class="make">{{ card.make }}</span> {{ card.model }}
       </h1>
-      <p class="news" role="status">
-        {{ news() }}
-        @if (otherCommit(); as commit) {
-          They come from version {{ commit }} of the API.
-        }
-      </p>
+      <p class="news" role="status">{{ news() }}</p>
     </header>
 
     <div class="choices">

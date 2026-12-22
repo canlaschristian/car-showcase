@@ -207,6 +207,26 @@ describe('The panel of the configurator', () => {
     expect(words(total())).toBe('Total $148,400');
   });
 
+  it('still takes the numbers of the views and Escape right after a choice, when an option has the focus', async () => {
+    await go(`${PORSCHE}?v=side`);
+    const paint = radio('Lagoon blue + $650')!;
+    paint.click();
+    await settled();
+    const press = async (key: string) => {
+      paint.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+      await settled();
+    };
+
+    await press('2');
+    expect(router.url).toBe(
+      `${PORSCHE}?v=front&o=${DEFAULTS.replace('signal-red', 'lagoon-blue')}`,
+    );
+    await press('ArrowRight');
+    expect(router.url).toContain('/cars/porsche-911-turbo-1975/configure?v=front');
+    await press('Escape');
+    expect(router.url).toBe('/cars/porsche-911-turbo-1975');
+  });
+
   it('leaves the arrow keys to the panel, where they move between options or scroll it', async () => {
     await go(`${PORSCHE}?v=side`);
     const before = router.url;
