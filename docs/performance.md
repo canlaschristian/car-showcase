@@ -253,6 +253,28 @@ With the models already there, High showed a picture twice up to three times in 
 
 When the detailed models come during the flight, both cars got theirs, so the frame after landing worked out the soft shadow and the lamp shadows of both bays: 61.1 ms on High and 44.5 ms on Low, during which the walls and the counter stood still. The move itself showed 7 pictures twice on High, in frames of up to 22.2 ms, and 1 on Low. Read again with every call to the graphics card timed, which slows the page a little, the frame after landing took 66 to 75 ms, and the frame in which the models appeared 22 ms: most of it went to sending the models' pictures to the graphics card, 12 to 16 ms in one frame, and to the first use of their shaders, 4 to 10 ms. Two frames of 11 ms before that came late while the model files arrived, with nothing drawn.
 
+### The first way to the configurator
+
+*Configure* leaves the camera where it is, so `measure-moves.mjs` skipped that click until milestone 7. While the panel appears, the car should stay as smooth as during a move: the visitor may be turning it, and its light wall may still be opening. Since `a9fe672` the script counts the late frames of the 1.2 s after such a click too. Each level runs in a fresh browser, as on a first visit.
+
+| Date | Commit | Screen | Level | Longest frame after the first *Configure* | Shown twice |
+|---|---|---|---|---|---|
+| 2026-12-22 | `fca1671` | 1920 × 1080, 179 Hz | High | 72.3 ms | 15 |
+| 2026-12-22 | `fca1671` | 1920 × 1080, 179 Hz | Low | 77.8 ms | 15 |
+| 2026-12-22 | `49ff2dd` | 1920 × 1080, 179 Hz | High | 16.6 ms | 2 |
+| 2026-12-22 | `49ff2dd` | 1920 × 1080, 179 Hz | Low | 11.1 ms | 1 |
+
+The cause was the one of milestone 6: the first time that a browser draws a new kind of box, the graphics card needs a shader for it, and the picture waits. Two kinds appear first in the panel, and `49ff2dd` avoids both:
+
+- **A rounded box with a ground and a border that lets it through**, as the colours to choose from had. With such borders put back, the click held a frame for 72 to 78 ms in 3 runs. So every rounded box with a ground has an opaque border, and a test of the look checks that on every page.
+- **A rounded box with a shadow**, as the mark of what is chosen has. Without another one before it, the click held a frame for 83 ms in 3 runs. So the bar of the loading screen is such a box, hardly to be seen, and the browser makes the shader while the hall loads.
+
+What is left is one frame of 11 to 17 ms, in which Angular builds the panel. That is inside the goal of section 3.6, and a screen of 60 Hz shows nothing twice.
+
+The same commits gave the page the typeface of the light walls, a shade in the panel and signs under the mouse. Every move stayed as it was: the longest frame is 5.7 to 5.8 ms on both levels, and none is shown twice.
+
+**The walls light up later than they could, on purpose.** The browser now has the typeface before it has the hall, so the walls began to light up while the hall's first pictures held it for about 0.9 s, and they stood at 94% when the visitor first saw them. The picture after the first landing suffered too: only 24 pictures had been drawn before it, not 184, and making the light again took the graphics thread 14.8 ms and not 8.6. Since `49ff2dd` a step of a fade counts 250 ms at most. The walls light up before the visitor's eyes again, and the light takes 8.3 to 8.7 ms.
+
 ## Light pictures
 
 Steel, shades, glass and the paint of a car mirror a picture of the hall in its light: a cube of six pictures 256 pixels wide, in half floats, with smaller copies down to 16 pixels for rough surfaces, about 4.2 MB on the graphics card. Until `41c013d` every car mirrored one such picture, made above the bay of the car that came last, so with two cars one of them mirrored the spotlights and the light wall of the other. Since then each bay keeps a picture of its own from its first car on, made once the camera stands, and every model in the bay mirrors it. With two cars the graphics card holds one picture more: 70 in all on High instead of 69, and 54 on Low instead of 53.
