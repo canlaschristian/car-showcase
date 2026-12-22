@@ -30,9 +30,12 @@ export type NoAnswer =
   { state: 'used-up' } | { state: 'gave-up' };
 
 const slowAfter = 2_000;
-/** From one question to the next. The API names the same time in Retry-After. */
+/** From one question to the next. */
 const askAgainAfter = 10_000;
-/** After an answer that took longer than that. Azure holds a question to a sleeping database for about 16 s. */
+/**
+ * After an answer that took longer than that. The API asks for ten seconds in Retry-After, which counts from its
+ * answer. But by then Azure has held the question for about 16 s, and the database may just have woken up.
+ */
 const leastPause = 1_000;
 const giveUpAfter = 3 * 60_000;
 

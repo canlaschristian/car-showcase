@@ -11,7 +11,7 @@ export function waitingWords(state: (Waiting | NoAnswer)['state']): string {
       return '';
     case 'waking':
     case 'database-waking':
-      return 'Waking the database, this can take a minute.';
+      return 'Waking the database, this can take two minutes.';
     case 'unreachable':
       return 'The API does not answer yet. Trying again.';
     case 'used-up':

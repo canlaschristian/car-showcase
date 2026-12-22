@@ -93,8 +93,8 @@ describe('The page of a short link', () => {
   });
 
   it.each([
-    [{ state: 'waking' }, 'Waking the database, this can take a minute.'],
-    [{ state: 'database-waking' }, 'Waking the database, this can take a minute.'],
+    [{ state: 'waking' }, 'Waking the database, this can take two minutes.'],
+    [{ state: 'database-waking' }, 'Waking the database, this can take two minutes.'],
     [{ state: 'unreachable' }, 'The API does not answer yet. Trying again.'],
   ] as [Opening, string][])('says what it waits for: %o', async (opening, expected) => {
     await catalogue();

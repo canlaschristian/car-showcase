@@ -242,7 +242,7 @@ describe('The panel of the configurator', () => {
 
       for (const state of ['waking', 'database-waking'] as const) {
         await answer({ state });
-        expect(says()).toBe('Waking the database, this can take a minute.');
+        expect(says()).toBe('Waking the database, this can take two minutes.');
       }
       expect(words(link())).toBe('The long link works now');
       expect(link().href).toBe(`${here}${BLUE}`);

@@ -149,7 +149,7 @@ test.describe('without the hall', () => {
 
     await save(page).click();
 
-    await expect(saved(page)).toContainText('Waking the database, this can take a minute.');
+    await expect(saved(page)).toContainText('Waking the database, this can take two minutes.');
     const long = saved(page).getByRole('link', { name: 'The long link works now' });
     const blue = `${porsche}?v=side&o=${withOptions('paint-lagoon-blue')}`;
     await expect(long).toHaveAttribute('href', `http://localhost:8787${blue}`);
@@ -178,7 +178,7 @@ test.describe('without the hall', () => {
     await page.goto(`/b/${shareCode}`);
 
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Opening a saved build');
-    await expect(page.getByText('Waking the database, this can take a minute.')).toBeVisible();
+    await expect(page.getByText('Waking the database, this can take two minutes.')).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Cars in the hall' })).toBeVisible();
     const { violations } = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
