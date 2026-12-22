@@ -245,12 +245,16 @@ const farOf = (folder: string) => `${folder}/far.glb`;
  */
 const MADE_BY_THE_ENGINE = new Set(['Light_Wall', 'Accent_Glow', 'Wheel_Slots']);
 
+/** The cursor over the canvas, in the words of CSS: an open hand, a closed one, a pointing finger, or the arrow. */
+type Hand = 'grab' | 'grabbing' | 'pointer' | '';
+
 /** The engine that draws the hall with Three.js. Angular sees only the eight methods of ShowroomEngine. */
 export class ThreeShowroom implements ShowroomEngine {
   private readonly events = new Emitter<EngineEvents>();
   private readonly scene = new Scene();
   /** The eye is 1.9 m above the floor (section 3.3 of PLAN.md). */
   private readonly camera = new PerspectiveCamera(HALL_LENS, 1, 0.1, 200);
+  private readonly canvas: HTMLCanvasElement;
   private readonly painter: Painter;
   private readonly loop: FrameLoop;
   private readonly deviceRatio: () => number;
@@ -294,6 +298,10 @@ export class ThreeShowroom implements ShowroomEngine {
   private covered = { wanted: { right: 0, bottom: 0 }, shown: { right: 0, bottom: 0 } };
   /** Whether the visitor holds the canvas: while they drag, the picture follows them, and heavy work waits. */
   private holding = false;
+  /** Where the mouse is over the canvas, in CSS pixels from its top left corner. Empty when it is elsewhere. */
+  private mouse: { x: number; y: number } | null = null;
+  /** The cursor that the canvas shows. */
+  private hand: Hand = '';
   /** A cut in progress: how long it has faded, and whether the camera has been moved. Empty without one. */
   private veil: { elapsedMs: number; cut: boolean } | null = null;
   /** How the camera moves: it flies, or it cuts with a short fade for a visitor who asked for less motion. */
@@ -358,6 +366,7 @@ export class ThreeShowroom implements ShowroomEngine {
   };
 
   constructor(canvas: HTMLCanvasElement, parts: Partial<ShowroomParts> = {}) {
+    this.canvas = canvas;
     this.level = parts.quality ?? 'high';
     this.kit = createStageKit(this.level);
     this.deviceRatio = parts.deviceRatio ?? (() => window.devicePixelRatio);
@@ -391,10 +400,15 @@ export class ThreeShowroom implements ShowroomEngine {
       click: (x, y) => this.pick(x, y),
       hold: (holding) => {
         this.holding = holding;
+        this.showHand();
         // What waited for the visitor to let go comes in the next frame.
         if (!holding) {
           this.settleNext();
         }
+      },
+      over: (point) => {
+        this.mouse = point;
+        this.showHand();
       },
     });
     this.hideState = exposeState(() => this.state());
@@ -1475,13 +1489,21 @@ export class ThreeShowroom implements ShowroomEngine {
     this.loop.invalidate();
   }
 
-  /**
-   * A click on a car in the hall, or on another car while the camera stands at one: the engine reports it, and the
-   * page decides where to go.
-   */
+  /** A click on a car: the engine reports it, and the page decides where to go. */
   private pick(x: number, y: number): void {
+    const slug = this.carAt(x, y);
+    if (slug) {
+      this.events.emit('clicked', { thing: 'car', slug });
+    }
+  }
+
+  /**
+   * The car at a point of the canvas, as the last picture showed it, in the hall and while the camera stands at a
+   * car. Empty where there is none, and in the configurator and on the way, where a click picks no car.
+   */
+  private carAt(x: number, y: number): string | null {
     if ((this.rig !== 'hall' && this.rig !== 'at-car') || !this.canvasSize) {
-      return;
+      return null;
     }
     const { width, height } = this.canvasSize;
     const ray = new Raycaster();
@@ -1496,9 +1518,32 @@ export class ThreeShowroom implements ShowroomEngine {
         nearest = { slug: car.slug, distance };
       }
     }
-    if (nearest) {
-      this.events.emit('clicked', { thing: 'car', slug: nearest.slug });
+    return nearest?.slug ?? null;
+  }
+
+  /** Shows what the mouse can do where it is. */
+  private showHand(): void {
+    const hand = this.handNow();
+    if (hand !== this.hand) {
+      this.hand = hand;
+      this.canvas.style.cursor = hand;
     }
+  }
+
+  /**
+   * The hand is open where a drag walks along the hall or turns the car, and closed while it does. It points at a
+   * car that a click opens, which is not the one where the camera stands. Everywhere else there is only the arrow.
+   */
+  private handNow(): Hand {
+    const drags = this.rig === 'hall' || this.rig === 'configuring';
+    if (drags && this.holding) {
+      return 'grabbing';
+    }
+    const car = this.mouse && this.carAt(this.mouse.x, this.mouse.y);
+    if (car && car !== this.atCar?.slug) {
+      return 'pointer';
+    }
+    return drags ? 'grab' : '';
   }
 
   /**
@@ -1646,6 +1691,8 @@ export class ThreeShowroom implements ShowroomEngine {
       this.flyOn(elapsedMs);
     }
     this.draw();
+    // The camera may have come to a place where the mouse can do something else, or have moved a car under it.
+    this.showHand();
     const second = this.meter?.add(elapsedMs);
     if (second) {
       this.events.emit('measured', { ...second, ...this.painter.cost() });

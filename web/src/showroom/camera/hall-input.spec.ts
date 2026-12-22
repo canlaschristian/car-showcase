@@ -12,6 +12,8 @@ describe('listenToVisitor', () => {
   let clicks: string[];
   /** Whether the visitor held the canvas, each time that changed. */
   let holds: boolean[];
+  /** Where the mouse was over the canvas, each time the visitor heard of it. */
+  let places: string[];
 
   /** One finger of several on a touch screen. Each has its own number; the first of a touch is the primary one. */
   const finger = (type: string, id: number, x: number, y: number, isPrimary = false, button = 0) =>
@@ -53,6 +55,7 @@ describe('listenToVisitor', () => {
     turning = false;
     clicks = [];
     holds = [];
+    places = [];
     stop = listenToVisitor(canvas, {
       push: (by) => heard.push(`push ${round(by)}`),
       step: (direction) => {
@@ -64,6 +67,7 @@ describe('listenToVisitor', () => {
       zoom: (by) => heard.push(`zoom ${round(by)}`),
       click: (x, y) => clicks.push(`click ${x} ${y}`),
       hold: (holding) => holds.push(holding),
+      over: (point) => places.push(point ? `${point.x} ${point.y}` : 'gone'),
     });
   });
 
@@ -280,6 +284,44 @@ describe('listenToVisitor', () => {
       pointer('pointercancel', 200, 150);
 
       expect(clicks).toEqual([]);
+    });
+  });
+
+  describe('the mouse over the canvas', () => {
+    beforeEach(() => {
+      canvas.getBoundingClientRect = () => new DOMRect(20, 10, 400, 300);
+    });
+
+    it('says where it is, from the corner of the canvas, and when it has left', () => {
+      pointer('pointermove', 220, 160);
+      pointer('pointermove', 230, 160);
+      pointer('pointerleave', 500, 160);
+
+      expect(places).toEqual(['200 150', '210 150', 'gone']);
+    });
+
+    it('says nothing of a finger, which has no cursor', () => {
+      for (const type of ['pointermove', 'pointerleave']) {
+        canvas.dispatchEvent(
+          new PointerEvent(type, {
+            pointerId: 2,
+            pointerType: 'touch',
+            clientX: 220,
+            clientY: 160,
+          }),
+        );
+      }
+
+      expect(places).toEqual([]);
+    });
+
+    it('says nothing any more once nobody listens', () => {
+      stop();
+
+      pointer('pointermove', 220, 160);
+      pointer('pointerleave', 500, 160);
+
+      expect(places).toEqual([]);
     });
   });
 

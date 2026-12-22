@@ -145,8 +145,14 @@ test.describe('the hall', () => {
       .poll(async () => (await showroom(page))?.place, { timeout: 15_000 })
       .toEqual({ at: 'hall', position: 1 });
 
-    // 12 m before the first car and turned towards it, the camera sees the car in the middle of the picture, low.
-    await page.mouse.click(320, 225);
+    // 12 m before the first car and turned towards it, the camera sees the car in the middle of the picture. Its name
+    // on the dial, a link of its own, lies lower.
+    const canvas = page.getByRole('img', { name: 'The hall of the showroom' });
+    await page.mouse.move(320, 20);
+    await expect(canvas).toHaveCSS('cursor', 'grab');
+    await page.mouse.move(320, 190);
+    await expect(canvas).toHaveCSS('cursor', 'pointer');
+    await page.mouse.click(320, 190);
 
     await expect(page).toHaveURL('/cars/porsche-911-turbo-1975');
   });
