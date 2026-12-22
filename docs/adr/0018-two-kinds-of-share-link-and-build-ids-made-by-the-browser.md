@@ -22,7 +22,7 @@ The database can keep such a price, but it is not always there. It sleeps after 
 ## Alternatives
 
 - **Only the long link.** It would need no table and no waiting. But it cannot keep the price of a day, and it grows with every group of options.
-- **Only the short link.** Every shared car would then wait up to two minutes for the API and the database, and every visitor who opens one would wake them.
+- **Only the short link.** Every shared car would then wait about two minutes for the API and the database, and every visitor who opens one would wake them.
 - **The server makes the id**, with `POST /api/v1/builds`. When the answer gets lost, the page cannot know whether the build was stored, and a second try stores it twice. A header with a key for each request, as payment services use it, solves that too, but needs a place to keep the keys. The id already is such a key.
 - **The id in the link** instead of a share code. It has 36 characters, and nobody can read it to somebody else.
 - **A code worked out from the build itself**, so that the same car always has the same link. But the price of the day belongs to the build, so the same car on another day has to be another build.
@@ -34,5 +34,5 @@ The database can keep such a price, but it is not always there. It sleeps after 
 - **An option code can never be used for something else** (rule 4 in `CLAUDE.md`), because links outside our control hold it. A long link with a code that the car does not have opens with the standard option of that group and says so.
 - **An option or a view that a saved build uses cannot leave its car, and the car cannot be deleted.** The database refuses the changed seed files as a whole, and the deploy stops before anything changes. So going back to a version that lacks one of them needs [a way of its own](../runbook.md#go-back-to-an-earlier-version). A car can be taken down, because its row stays: its saved builds then say that it is no longer in the showroom.
 - **Builds are never deleted.** One takes about 1.4 kB with its indexes, and one visitor can save ten a minute.
-- **A short link needs 83 to 105 seconds while the database sleeps** ([numbers](../performance.md#waking-up)). The visitor sees the hall meanwhile, and the long link needs none of that.
+- **A short link needs 99 to 124 seconds while the database sleeps** ([numbers](../performance.md#waking-up)). The visitor sees the hall meanwhile, and the long link needs none of that.
 - **When to think again:** when short links have to open at once, for which a copy of each build at Cloudflare could answer, when an option must leave a car that has saved builds, which needs a mark in the table instead of a deleted row, or when visitors want to see, rename or delete their builds, which needs accounts.

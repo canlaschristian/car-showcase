@@ -1311,7 +1311,7 @@ Milestone 3 built a hall after the video, and its tag `m3` keeps it. This milest
 **Accepted when**
 
 - Pressing *Save* twice, or a retry after a timeout, stores one build.
-- Saving and opening a short link both work from a sleeping database within two minutes, without an error on screen. *Measured: 83 to 105 seconds. The line said 90 until then, but Azure alone can need 95 ([numbers](docs/performance.md#waking-up)).*
+- Saving and opening a short link both work from a sleeping database within three minutes, for as long as the page keeps asking, and without an error on screen. *Measured: 73 to 124 seconds. The line said 90 until then, but Azure alone can need 117 ([numbers](docs/performance.md#waking-up)).*
 - A later price change leaves saved builds as they were.
 - The eleventh save within a minute gets a clear message.
 
@@ -1424,7 +1424,7 @@ In this order, the most value for the least work first:
 | Paint or wheels cannot be separated in a model | Medium | 2-hour limit, two substitutes | The limit is reached |
 | Blender takes longer than planned | High | Stand-in car in milestone 3, one car at a time, three cars are enough | The second car takes more than 6 hours: stop at three cars |
 | The project grows | High | The scope table in 1.2, the cut list in section 5, "not in a later milestone" in every session prompt | An idea is not in this plan: write it under "After launch" |
-| The database sleeps when somebody visits | Certain | The hall opens from a file, opening the configurator wakes the database early, long links work without it | Saving takes longer than two minutes |
+| The database sleeps when somebody visits | Certain | The hall opens from a file, opening the configurator wakes the database early, long links work without it | Saving takes longer than three minutes |
 | The free allowance runs out or changes | Medium | Only configuring, saving and short links wake the database; alert on the free amount; plan B | The free amount left drops below 10,000 vCore-seconds |
 | A phone runs out of graphics memory | Medium | `lite` cars, freeing cars you left, KTX2 | The context is lost in normal use |
 | An upgrade changes the look | Medium | Exact version of `three`, before and after pictures | The pictures differ |

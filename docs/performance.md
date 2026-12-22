@@ -334,11 +334,13 @@ Saving and short links need the database, which sleeps when nobody uses it, and 
 | 2026-12-23 | `2fdd72c` | Short link | 41 s | 49 s | 95 s | 105 s |
 | 2026-12-23 | `2fdd72c` | *Save* | 15 s | 28 s | 72 s | 83 s |
 | 2026-12-23 | `2fdd72c` | Short link | 15 s | 27 s | 89 s | 99 s |
+| 2026-12-23 | `229cdcc`, live site | *Save* | 15 s | 19 s | 59 s | 73 s |
+| 2026-12-23 | `229cdcc`, live site | Short link | 43 s | 47 s | 117 s | 124 s |
 
 The page of `2fdd72c` ran on this computer and asked the API online. No try showed an error, and each opened or stored the right build.
 
-- **Azure's part is the largest and changes most.** Fetching the image takes 7 to 9 s. The container is then created after 6 to 8 s in three of six starts, and after 31 to 33 s in the other three. Nothing in this repository explains the difference.
-- **The API needs 5 to 13 s for its first question**, because it compiles its code while it runs, on a quarter of a processor. Compiled ahead of time (`PublishReadyToRun`), its first answer took 1.8 s instead of 4.2 s on a quarter of this computer's processor, for an image of 126 MB instead of 118 MB. That is not used, because it saves a few seconds of about a hundred.
-- **The database needs 45 s** from the first question on, and 63 s in the last row. Azure holds each question for 15 to 16 s and then refuses it, also when the database has woken up meanwhile. So the page asks again a second later, and has its answer 9 to 12 s after the database is awake.
-- **All of them at their slowest** would make about 130 s. The page asks for three minutes before it gives up.
+- **Azure's part is the largest and changes most.** Fetching the image takes 5 to 9 s. The container is then created after 6 to 8 s in four of eight starts, and after 31 to 36 s in the other four. Nothing in this repository explains the difference.
+- **The API needs 4 to 13 s for its first question**, because it compiles its code while it runs, on a quarter of a processor. Compiled ahead of time (`PublishReadyToRun`), its first answer took 1.8 s instead of 4.2 s on a quarter of this computer's processor, for an image of 126 MB instead of 118 MB. That is not used, because it saves a few seconds of about a hundred.
+- **The database needs 40 to 46 s** from the first question on in four of the six rows, and 63 and 70 s in the other two. Azure holds each question for 13 to 16 s and then refuses it, often also when the database has woken up meanwhile. So the page asks again a second later, and has its answer 7 to 14 s after the database is awake.
+- **All of them at their slowest** would make about 140 s. The page asks for three minutes before it gives up.
 - **Most visitors wait less for *Save*:** opening the configurator already wakes both, so the time that somebody needs to choose a paint counts.
