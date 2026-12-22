@@ -48,6 +48,18 @@ test.describe('the Worker', () => {
     expect(response.headers()['cache-control']).toBe('public, max-age=31536000, immutable');
   });
 
+  test('lets browsers keep the typeface for a year, or a page would open in another one on every visit', async ({
+    page,
+  }) => {
+    const file = page.waitForResponse(/\/mona-sans-latin-wdth[^/]*\.woff2$/);
+    await page.goto('/credits');
+
+    const response = await file;
+    expect(response.headers()['cache-control']).toBe('public, max-age=31536000, immutable');
+    // The build names the file after its content, so a new version is another file.
+    expect(response.url()).toMatch(/-[A-Z0-9]{8}\.woff2$/);
+  });
+
   test('asks search engines to leave the API alone, because every call wakes the database', async ({
     request,
   }) => {

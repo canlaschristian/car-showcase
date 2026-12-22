@@ -1,3 +1,7 @@
 # A file in here never changes: a new version of a model gets a new folder.
 /models/*
   Cache-Control: public, max-age=31536000, immutable
+
+# The build puts the typeface here, and names its files after their content.
+/media/*
+  Cache-Control: public, max-age=31536000, immutable
