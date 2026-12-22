@@ -991,7 +991,8 @@ So never use refracting glass, lower the pixel ratio first, and switch off bloom
 - a car file has more than 12 textures,
 - a wheel carries a mesh or is scaled,
 - in `hero` or `lite`, the box around all parts of one material has moved by more than 2 cm compared with `export.glb` (checked on your machine, because the source files are not in git),
-- a published car has no credit, or its folder is missing a file.
+- a published car has no credit, or its folder is missing a file,
+- a rim on the website came from a car that is not published, because its author is credited only through that car (`rims.json`).
 
 The tests for this plan showed why. One version of the script put all four wheels in the wrong place. Another merged three materials into one, because their values happened to be equal. Neither gave an error.
 

@@ -107,6 +107,8 @@ const CREDIT = {
   changesMade: 'None.',
   retrievedOn: '2026-12-20',
 };
+/** The car that each rim came from, as rims.json holds it. */
+const RIMS = { cars: { 'made-up': 'made-up-car' } };
 
 /** A folder for everything the tests make. Removed after them. */
 let folder;
@@ -159,6 +161,7 @@ const check = async (where = {}) =>
     seed: where.seed ?? (await seed()),
     sources: where.sources ?? exports,
     budgets: where.budgets,
+    rims: where.rims ?? RIMS,
   });
 
 beforeAll(async () => {
@@ -361,6 +364,45 @@ describe('a car that breaks a rule', () => {
   });
 });
 
+/** The made-up car, and the made-up rim beside it. */
+async function rimToo() {
+  const all = await models();
+  await cp(join(folder, 'rims-built', 'rims'), join(fileURLToPath(all), 'rims'), {
+    recursive: true,
+  });
+  return all;
+}
+
+describe('the rim of a car, which other cars may wear', () => {
+  it('passes while the car that it came from is published, because that car has its credit', async () => {
+    const { problems } = await check({ models: await rimToo() });
+
+    expect(problems).toEqual([]);
+  });
+
+  it('fails when nothing says which car it came from', async () => {
+    const { problems } = await check({ models: await rimToo(), rims: { cars: {} } });
+
+    expect(problems).toEqual([
+      'rims/made-up/v1: rims.json does not say which car this rim came from.',
+    ]);
+  });
+
+  it('fails once its car is no longer published, because the Credits page then leaves out its author', async () => {
+    const donor = { ...CAR, slug: 'donor-car', assetFolder: 'donor-car/v1', isPublished: false };
+
+    const { problems } = await check({
+      models: await rimToo(),
+      seed: await seed({ cars: [CAR, donor], credits: [CREDIT, { ...CREDIT, car: 'donor-car' }] }),
+      rims: { cars: { 'made-up': 'donor-car' } },
+    });
+
+    expect(problems).toEqual([
+      'rims/made-up/v1: this rim came from donor-car, which is not published, so no page credits its author.',
+    ]);
+  });
+});
+
 describe('a published car', () => {
   /** The made-up car, which offers a rim of another car as well: the made-up rim. */
   const withRim = async () => ({
@@ -399,13 +441,7 @@ describe('a published car', () => {
   });
 
   it('passes with the rim that its option puts on, which keeps the budget of a rim', async () => {
-    const where = await withRim();
-    where.models = await models();
-    await cp(join(folder, 'rims-built', 'rims'), join(fileURLToPath(where.models), 'rims'), {
-      recursive: true,
-    });
-
-    const { problems, files } = await check(where);
+    const { problems, files } = await check({ ...(await withRim()), models: await rimToo() });
 
     expect(problems).toEqual([]);
     expect(files.map(({ file }) => file)).toContain('rims/made-up/v1/rim.glb');
