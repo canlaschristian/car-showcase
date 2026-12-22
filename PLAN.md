@@ -282,7 +282,7 @@ Feature components read stores and navigate. Components in `ui/` only have input
 | Muted text | `#9AA3AD` | 7.8:1 on Night, 7.2:1 on Panel |
 | Lines | `#5F6873` | Control borders, 3.3:1 on Panel |
 | Accent | `#FF7A3D` | What is chosen, main button, dial needle, last digit of the counter. 7.7:1 with Night |
-| Typeface | [Mona Sans](https://fontsource.org/fonts/mona-sans) variable, free (OFL) | One file holds all widths and weights: wide and heavy for car names, normal for text |
+| Typeface | [Mona Sans](https://fontsource.org/fonts/mona-sans) variable, free (OFL) | One file holds all widths and weights: wide and heavy for a car's name, its power and the total, normal for the rest |
 | Motion | Next car 1 to 1.2 s, view about 0.8 s, paint 0.6 s, light wall 1.1 s, opening 7 s | Every camera move starts fast and lands softly. No cuts, unless the visitor asks for reduced motion, and no frame drawn twice on the desktop |
 
 ### 2.4 The 3D engine

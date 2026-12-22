@@ -40,7 +40,7 @@ Made by `assets/pipeline/build-car.mjs`. The budgets are those of section 3.6.
 | 2026-12-20 | `porsche-911-turbo-1975/v1/lite.glb` | 1.05 MB | 81,563 | 19 | 2.4 MB, 85,000, 45 |
 | 2026-12-20 | `porsche-911-turbo-1975/v1/far.glb` | 0.33 MB | 31,055 | 13 | 0.6 MB, 32,000, 18 |
 
-Since milestone 5 the hall also loads one file of the typeface, for the names on the light walls: `mona-sans-latin-wdth-normal.woff2`, 98,124 bytes (0.10 MB) of the first view's 4.5 MB. Measured on 2026-12-20 in Chromium: the list of cars loads no font, and the hall loads only this file for a name in Latin letters. A frame costs the same as before, because the wall's picture keeps its size and is drawn once.
+Since milestone 5 the hall also loads one file of the typeface, for the names on the light walls: `mona-sans-latin-wdth-normal.woff2`, 98,124 bytes (0.10 MB) of the first view's 4.5 MB. Since milestone 7 it is the typeface of the whole page. Measured on 2026-12-22 in Chromium: each page loads this file and no other font, as long as its letters are Latin, and a browser keeps it for a year. A frame costs the same as before, because the wall's picture keeps its size and is drawn once.
 
 ## Frames
 
@@ -261,19 +261,19 @@ When the detailed models come during the flight, both cars got theirs, so the fr
 |---|---|---|---|---|---|
 | 2026-12-22 | `fca1671` | 1920 × 1080, 179 Hz | High | 72.3 ms | 15 |
 | 2026-12-22 | `fca1671` | 1920 × 1080, 179 Hz | Low | 77.8 ms | 15 |
-| 2026-12-22 | `49ff2dd` | 1920 × 1080, 179 Hz | High | 16.6 ms | 2 |
-| 2026-12-22 | `49ff2dd` | 1920 × 1080, 179 Hz | Low | 11.1 ms | 1 |
+| 2026-12-22 | `5a778bf` | 1920 × 1080, 179 Hz | High | 16.6 ms | 2 |
+| 2026-12-22 | `5a778bf` | 1920 × 1080, 179 Hz | Low | 22.2 ms | 3 |
 
-The cause was the one of milestone 6: the first time that a browser draws a new kind of box, the graphics card needs a shader for it, and the picture waits. Two kinds appear first in the panel, and `49ff2dd` avoids both:
+The cause was the one of milestone 6: the first time that a browser draws a new kind of box, the graphics card needs a shader for it, and the picture waits. Two kinds appear first in the panel, and the new look avoids both:
 
 - **A rounded box with a ground and a border that lets it through**, as the colours to choose from had. With such borders put back, the click held a frame for 72 to 78 ms in 3 runs. So every rounded box with a ground has an opaque border, and a test of the look checks that on every page.
 - **A rounded box with a shadow**, as the mark of what is chosen has. Without another one before it, the click held a frame for 83 ms in 3 runs. So the bar of the loading screen is such a box, hardly to be seen, and the browser makes the shader while the hall loads.
 
-What is left is one frame of 11 to 17 ms, in which Angular builds the panel. That is inside the goal of section 3.6, and a screen of 60 Hz shows nothing twice.
+What is left is one frame of 17 to 28 ms (9 fresh browsers), in which Angular builds the panel for the first time: 18 to 27 ms of work, 6 of them for the layout. So this one frame can miss the 16.7 ms of section 3.6, at a moment when the camera stands still. The second time it takes 6 to 11 ms. In a normal window a fresh Edge adds a pause of its own, about 85 ms at the first new title of its tab. It does so on an empty page too, so it is not counted here: `measure-moves.mjs` fills the screen, where no tab shows.
 
-The same commits gave the page the typeface of the light walls, a shade in the panel and signs under the mouse. Every move stayed as it was: the longest frame is 5.7 to 5.8 ms on both levels, and none is shown twice.
+The same commits gave the page the typeface of the light walls, a shade in the panel and signs under the mouse. Every move stayed as it was: on both levels none of its pictures is shown twice, and the longest frame is 5.8 ms, or 6.6 ms for a step along the hall.
 
-**The walls light up later than they could, on purpose.** The browser now has the typeface before it has the hall, so the walls began to light up while the hall's first pictures held it for about 0.9 s, and they stood at 94% when the visitor first saw them. The picture after the first landing suffered too: only 24 pictures had been drawn before it, not 184, and making the light again took the graphics thread 14.8 ms and not 8.6. Since `49ff2dd` a step of a fade counts 250 ms at most. The walls light up before the visitor's eyes again, and the light takes 8.3 to 8.7 ms.
+**The walls light up later than they could, on purpose.** The browser now has the typeface before it has the hall, so a wall's first picture is also the hall's first, and that one holds the browser for about 0.95 s, while the graphics card gets the shaders ready. The walls faded up during that wait and stood at 94% when the visitor first saw them. The picture after the first landing suffered too: only 24 pictures had been drawn before it, not 184, and making the light again took the graphics thread 14.8 ms and not 8.6. Since `08c58d1` the time of a new wall counts only once its first picture has been on the screen. The walls take their 1.1 s before the visitor's eyes again, and the light takes 8.5 to 9.2 ms. Between them, `49ff2dd` counted every step of a fade as 250 ms at most. That made each fade longer on a computer that needs a second for a picture, and GitHub's browser tests, which draw without a graphics card, ran out of time.
 
 ## Light pictures
 
