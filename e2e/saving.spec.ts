@@ -2,8 +2,8 @@ import { randomInt, randomUUID } from 'node:crypto';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, Page, test } from '@playwright/test';
 import {
+  asleep,
   errorsOf,
-  late,
   onLow,
   option,
   radio,
@@ -50,13 +50,6 @@ async function standsInDetail(page: Page, view: string): Promise<void> {
   await expect.poll(async () => (await showroom(page))?.models, { timeout: 60_000 }).toEqual(onLow);
 }
 
-/** The API's word that its database is asleep and wakes up. */
-const asleep = {
-  status: 503,
-  headers: { 'Content-Type': 'application/problem+json', 'Retry-After': '10' },
-  body: '{}',
-};
-
 test('a short link opens the saved car, options and view in a private window, at the price of that day', async ({
   page,
   browser,
@@ -71,7 +64,7 @@ test('a short link opens the saved car, options and view in a private window, at
 
   await save(page).click();
 
-  await expect(saved(page)).toContainText(`Saved on ${today()} at $150,750.`, late);
+  await expect(saved(page)).toContainText(`Saved on ${today()} at $150,750.`);
   await expect(shortLink(page)).toHaveText(/^localhost:8787\/b\/[0-9a-z]{8}$/);
   const link = await shortLink(page).getAttribute('href');
   expect(errors).toEqual([]);
@@ -95,7 +88,7 @@ test('a short link opens the saved car, options and view in a private window, at
     .toBe('#0b4f8a');
   // With the visitor's first change the prices are those of today again.
   await option(copy, 'Gloss').click();
-  await expect(news(copy)).toHaveText('These are the prices of today.', late);
+  await expect(news(copy)).toHaveText('These are the prices of today.');
   await expect(total(copy)).toHaveText('Total $148,650');
   expect(errorsThere).toEqual([]);
   await privately.close();
@@ -118,13 +111,13 @@ test.describe('without the hall', () => {
     await expect(saved(page)).toHaveText('');
     await option(page, 'Paper white').click();
     await option(page, 'Turbo').click();
-    const price = await total(page).textContent();
+    await expect(total(page)).toHaveText('Total $93,800');
     await save(page).click();
     await expect(shortLink(page)).toBeVisible();
     await page.goto((await shortLink(page).getAttribute('href'))!);
 
     await expect(page).toHaveURL(`${bmw}?v=side&o=${withOptions('paint-paper-white', 'rims-turbo')}`);
-    await expect(total(page)).toHaveText(price!);
+    await expect(total(page)).toHaveText('Total $93,800');
     // Read out and typed in capitals, with the full stop of the sentence that it stood in.
     await page.goto(link!.replace(/[0-9a-z]{8}$/, (code) => `${code.toUpperCase()}.`));
     await expect(page).toHaveURL(`${porsche}?v=side&o=${withOptions('paint-night-black')}`);
@@ -132,8 +125,13 @@ test.describe('without the hall', () => {
 
   test('when the first answer gets lost, the next try finds the build in the database', async ({ page }) => {
     const tries: { address: string; build: unknown; status: number }[] = [];
+    // The second try waits until the test has read the words about the first one.
+    const read = Promise.withResolvers<void>();
     await page.route(saving, async (route) => {
       const request = route.request();
+      if (tries.length) {
+        await read.promise;
+      }
       const response = await route.fetch();
       tries.push({ address: request.url(), build: request.postDataJSON(), status: response.status() });
       await (tries.length === 1 ? route.abort() : route.fulfill({ response }));
@@ -143,6 +141,7 @@ test.describe('without the hall', () => {
 
     await save(page).click();
     await expect(saved(page)).toContainText('The API does not answer yet. Trying again.');
+    read.resolve();
     await page.clock.runFor(10_000);
     await expect(saved(page)).toContainText(`Saved on ${today()} at $148,000.`);
 

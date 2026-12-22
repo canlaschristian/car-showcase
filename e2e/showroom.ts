@@ -164,8 +164,9 @@ export function errorsOf(page: Page): string[] {
   return errors;
 }
 
-/**
- * While the browser readies the models without a graphics card, the page is blocked for seconds at a time, longer on
- * CI's processor, and nothing on it changes meanwhile. So a test waits longer for the page's words.
- */
-export const late = { timeout: 20_000 };
+/** The API's word that its database is asleep and wakes up. */
+export const asleep = {
+  status: 503,
+  headers: { 'Content-Type': 'application/problem+json', 'Retry-After': '10' },
+  body: '{}',
+};

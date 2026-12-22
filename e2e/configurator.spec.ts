@@ -1,6 +1,18 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, Locator, Page, test } from '@playwright/test';
-import { errorsOf, late, option, radio, save, saved, showroom, standard, standsAt, total, withOptions } from './showroom';
+import {
+  asleep,
+  errorsOf,
+  option,
+  radio,
+  save,
+  saved,
+  showroom,
+  standard,
+  standsAt,
+  total,
+  withOptions,
+} from './showroom';
 
 // CI machines draw without a graphics card. A small picture on the Low level keeps that quick.
 test.use({ viewport: { width: 640, height: 360 } });
@@ -197,10 +209,10 @@ test('everything in the configurator works by keyboard, and a screen reader hear
 test('the configurator breaks none of the rules of accessibility that axe checks', async ({ page }) => {
   await page.goto(`${porsche}?quality=low&v=side`);
   await standsAt(page, side);
-  await expect(news(page)).toContainText('These are the prices of today.', late);
+  await expect(news(page)).toContainText('These are the prices of today.');
   // With all that it can show.
   await save(page).click();
-  await expect(saved(page)).toContainText('Saved on', late);
+  await expect(saved(page)).toContainText('Saved on');
 
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
@@ -237,7 +249,7 @@ test('a paint that the data adds shows in the panel and paints the car, without 
     await route.fulfill({ response, json: car });
   });
   await page.goto(`${porsche}?quality=low&v=side`);
-  await expect(news(page)).toContainText('These are the prices of today.', late);
+  await expect(news(page)).toContainText('These are the prices of today.');
 
   await option(page, 'Racing green').click();
 
@@ -268,7 +280,7 @@ test.describe('the prices of today', () => {
     await page.route('**/api/**', (route) => route.abort());
     await page.goto(`${porsche}?quality=low&v=side`);
 
-    await expect(news(page)).toHaveText('Prices of the last update. Trying to reach the API.', late);
+    await expect(news(page)).toHaveText('Prices of the last update. Trying to reach the API.');
     await expect(total(page)).toHaveText('Total $148,000');
     await option(page, 'Lagoon blue').click();
     await expect(total(page)).toHaveText('Total $148,650');
@@ -280,34 +292,29 @@ test.describe('the prices of today', () => {
     );
     await page.goto(`${porsche}?quality=low&v=side`);
 
-    await expect(news(page)).toHaveText('Prices of the last update. Trying to reach the API.', late);
+    await expect(news(page)).toHaveText('Prices of the last update. Trying to reach the API.');
     await expect(total(page)).toHaveText('Total $148,000');
   });
 
   test('the configurator says when API and database are waking up, and then shows the prices of today', async ({
     page,
   }) => {
-    let answerFirstCall: (() => void) | undefined;
-    await page.route(
-      `**/api/v1/cars/${slug}`,
-      async (route) => {
-        await new Promise<void>((answer) => (answerFirstCall = answer));
-        await route.fulfill({
-          status: 503,
-          headers: { 'Content-Type': 'application/problem+json', 'Retry-After': '10' },
-          body: '{}',
-        });
-      },
-      { times: 1 },
-    );
+    // Each of the two calls waits until the test has read the words before its answer.
+    const read = [Promise.withResolvers<void>(), Promise.withResolvers<void>()];
+    let calls = 0;
+    await page.route(`**/api/v1/cars/${slug}`, async (route) => {
+      const call = calls++;
+      await read[call]?.promise;
+      await (call === 0 ? route.fulfill(asleep) : route.continue());
+    });
 
     await page.goto(`${porsche}?quality=low&v=side`);
-    await expect(news(page)).toContainText('Asking');
-    // After 2 s without an answer.
-    await expect(news(page)).toHaveText('Prices of the last update. The API is waking up.', late);
-    answerFirstCall?.();
-    await expect(news(page)).toHaveText('Prices of the last update. The database is waking up.', late);
-    // The second call comes after the 10 s that the answer asked for, and reaches the API.
-    await expect(news(page)).toContainText('These are the prices of today.', { timeout: 30_000 });
+    // After 2 s without an answer. Until then it says "Asking", which e2e/look.spec.ts reads with a clock that stands.
+    await expect(news(page)).toHaveText('Prices of the last update. The API is waking up.');
+    read[0].resolve();
+    await expect(news(page)).toHaveText('Prices of the last update. The database is waking up.');
+    // The second call comes 10 s after the first one, and reaches the API.
+    read[1].resolve();
+    await expect(news(page)).toContainText('These are the prices of today.');
   });
 });

@@ -207,11 +207,22 @@ test.describe('the places', () => {
       'a narrow phone': { width: 344, height: 700 },
       'a small phone on its side': { width: 667, height: 375 },
     };
+    // The page's time stands still but for these moments to draw in. So its words stay while they are measured, also
+    // on a busy computer: "Asking" shows for two seconds only.
+    await page.clock.install({ time: '2026-11-03T11:30:00Z' });
+    await page.clock.pauseAt('2026-11-03T11:30:01Z');
+    const draw = () => page.clock.runFor(50);
     const places: Record<string, Record<string, number>> = {};
     const says = async (words: string) => {
-      await expect(page.locator('.news')).toHaveText(words);
+      const read = async () => {
+        await draw();
+        return page.locator('.news').allTextContents();
+      };
+      await expect.poll(read).toEqual([words]);
+      await page.evaluate(() => document.fonts.ready);
       for (const [size, viewport] of Object.entries(sizes)) {
         await page.setViewportSize(viewport);
+        await draw();
         const paints = await page.getByRole('group', { name: /^Paint/ }).boundingBox();
         places[size] = { ...places[size], [words]: paints!.y };
       }
@@ -220,7 +231,7 @@ test.describe('the places', () => {
     const opened = async (route: (route: Route) => unknown) => {
       await page.unroute(answer);
       await page.route(answer, route);
-      await open(page, `${car}/configure`);
+      await page.goto(`${car}/configure`);
     };
     const asleep = (headers: Record<string, string>) => (route: Route) =>
       route.fulfill({
@@ -228,7 +239,6 @@ test.describe('the places', () => {
         headers: { 'Content-Type': 'application/problem+json', ...headers },
         body: '{}',
       });
-    await page.clock.install();
 
     // No answer at all: after 2 s the API is waking up, and after three minutes the page gives up.
     await opened(() => undefined);

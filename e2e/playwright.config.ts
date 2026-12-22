@@ -31,6 +31,10 @@ export default defineConfig({
   // 32.6 s. In milestone 7 the longest test took 58 s on a usual machine, and 96 s on one that took 1.5 to 2.2
   // times as long for every test that draws. At 2.2 times it would have run out of 120 s.
   timeout: 180_000,
+  // The browsers draw on the processor and leave the API beside them little of it. With all 12 cores busy, answers
+  // that take milliseconds took 8 to 21 s on 23 December 2026, and readying the models blocks a page for seconds. So
+  // with Playwright's standard of 5 s a check fails by chance.
+  expect: { timeout: 30_000 },
   reporter: process.env['CI'] ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {
     ...devices['Desktop Chrome'],
