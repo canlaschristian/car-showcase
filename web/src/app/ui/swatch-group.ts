@@ -76,7 +76,7 @@ import { PricePipe } from './price-pipe';
 
     /* Square with small corners and an opaque border, as every control of the page. A large rounded border and one
        that lets the colour through each cost the graphics card a shader of its own the first time, and the second
-       held the first way to the configurator for 80 ms (docs/performance.md). */
+       held the first way to the configurator for 78 ms (docs/performance.md). */
     label {
       position: relative;
       width: 2.25rem;

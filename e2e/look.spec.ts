@@ -408,7 +408,7 @@ test.describe('the signs', () => {
   });
 
   // A rounded box with a ground and a border that lets it through is drawn with a shader of its own. The first one
-  // that a browser meets held the picture for 80 ms, in the middle of the way to a car (docs/performance.md).
+  // that a browser meets held the picture for 78 ms, in the middle of the way to a car (docs/performance.md).
   test('a rounded box with a ground has an opaque border', async ({ page }) => {
     for (const address of pages) {
       await open(page, address);

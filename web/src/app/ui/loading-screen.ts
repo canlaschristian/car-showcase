@@ -25,8 +25,8 @@ import { Component, computed, input } from '@angular/core';
     }
 
     /* Its corners and its shadow are hardly seen. They let the graphics card prepare the shader for a rounded box with
-       an inner shadow while the hall loads. The chosen view in the configurator is such a box, and its first picture
-       would hold the way there for about 20 ms (docs/performance.md). */
+       a shadow while the hall loads. The chosen options of the configurator are such boxes, and the first one held the
+       way there for 83 ms (docs/performance.md). */
     .bar {
       width: 100%;
       height: 2px;
