@@ -104,6 +104,12 @@ const LOOK_AHEAD_M = 30;
  * two thirds of the way, and it never jumps.
  */
 const COVER_MS = 120;
+/**
+ * The longest step of a wall that fades or a colour that glides, in milliseconds. The first pictures of the hall hold
+ * the browser for about a second, while the graphics card gets its shaders ready. Counted in full, that second would
+ * light the walls before anybody sees them.
+ */
+const LONGEST_STEP_MS = 250;
 /** Closer than this, in CSS pixels, the picture is where the panel wants it. */
 const COVER_NEAR_PX = 0.5;
 
@@ -884,9 +890,10 @@ export class ThreeShowroom implements ShowroomEngine {
    * as the level allows, and once more when everything has come to rest.
    */
   private change(elapsedMs: number): void {
-    this.glides.advance(elapsedMs);
+    const step = Math.min(elapsedMs, LONGEST_STEP_MS);
+    this.glides.advance(step);
     for (const [bay, { wall }] of this.walls) {
-      wall.advance(elapsedMs);
+      wall.advance(step);
       // Its light on the floor, the brick and the boards follows its colour, its look and its fade.
       this.stage?.hall.lightWall(wallPointOf(bay), wall.light, wall.radiance);
     }

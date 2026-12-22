@@ -1927,6 +1927,19 @@ describe('ThreeShowroom', () => {
         expect(clock.waiting).toBe(0);
       });
 
+      it('fades up before the eyes of the visitor, also when the first pictures hold the browser', async () => {
+        await engine.load([porsche]);
+        clock.tick();
+
+        // The graphics card gets its shaders ready, and the next picture comes almost a second later.
+        clock.tick(950);
+        const afterTheWait = walls()[0].open;
+        untilItRests();
+
+        expect(afterTheWait).toBeLessThan(0.2);
+        expect(walls()[0].open).toBe(1);
+      });
+
       it('lets the car and the steel mirror the wall once it has faded up', async () => {
         await engine.load([porsche]);
         untilItRests();
