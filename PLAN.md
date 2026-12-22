@@ -1,7 +1,7 @@
 # Longhall: a 3D car showroom in the browser
 
 Project plan and step-by-step build plan, written 17 December 2026.
-**Status:** [milestone 1](#milestone-1-a-page-an-api-and-a-database-online), [milestone 2](#milestone-2-the-catalogue), [milestone 3](#milestone-3-the-hall), [milestone 4](#milestone-4-a-hall-of-your-own), [milestone 5](#milestone-5-the-first-real-car-in-its-bay), [milestone 6](#milestone-6-camera-and-navigation) and [milestone 7](#milestone-7-the-configurator) are built and online. Next: [milestone 8](#milestone-8-save-and-share).
+**Status:** [milestone 1](#milestone-1-a-page-an-api-and-a-database-online), [milestone 2](#milestone-2-the-catalogue), [milestone 3](#milestone-3-the-hall), [milestone 4](#milestone-4-a-hall-of-your-own), [milestone 5](#milestone-5-the-first-real-car-in-its-bay), [milestone 6](#milestone-6-camera-and-navigation), [milestone 7](#milestone-7-the-configurator) and [milestone 8](#milestone-8-save-and-share) are built and online. Next: [milestone 9](#milestone-9-all-five-cars-and-the-opening).
 
 Longhall, at <https://longhall.dev>, is a dark hall you travel through in the browser. Five real cars stand in their own bays, each in front of a glowing wall with its name in huge letters. You stop at one, change its paint, wheels and lights, watch the price follow, and share the result with a link. Cars, options and prices come from an ASP.NET Core API with SQL Server.
 
@@ -13,7 +13,7 @@ The look follows [Bayline](https://github.com/alagappan567/bayline-showcase), th
 | [2. Architecture](#2-architecture) | Angular, the 3D engine, the API, the database, hosting |
 | [3. Asset pipeline](#3-asset-pipeline) | Getting a car from a download to the website |
 | [4. Patterns and decisions](#4-patterns-and-decisions) | Design patterns and the list of ADRs |
-| [5. Milestones](#5-milestones) | The work itself, in ten steps |
+| [5. Milestones](#5-milestones) | The work itself, in eleven steps |
 | [6. Risks](#6-risks) | What can go wrong and what to do about it |
 | [7. Showing it](#7-showing-it) | README, video and case study |
 
@@ -267,7 +267,7 @@ The canvas sits in the app shell, outside the router outlet, so it survives ever
 | Store | Holds | Works out |
 |---|---|---|
 | `CatalogueStore` | Bays, cars, options, specs, and whether they came from the file or the API | Previous and next car |
-| `BuildStore` | The current car. For every car of this visit, one chosen option per group | Price, list of effects, the choices for the address |
+| `BuildStore` | The current car. For every car of this visit, one chosen option per group and the last save. The build of a short link, until something changes | Price, list of effects, the choices for the address |
 | `SceneStore` | Destination with its view (from the address), load progress, travelling or arrived, position in the hall, quality level, problems | Whether the navigation is hidden |
 
 Feature components read stores and navigate. Components in `ui/` only have inputs and outputs. `SceneBridge` is the only class that talks to the engine.
@@ -486,7 +486,8 @@ Three rules keep this simple:
 ```ts
 // web/src/showroom/effects/handlers.ts
 export interface EffectHandler {
-  apply(effect: OptionEffect, parts: PartIndex): void;
+  /** Answers whether the target has what the effect changes. */
+  apply(effect: OptionEffect, targets: Targets, motion: Motion): boolean;
 }
 
 const HANDLERS = {
@@ -662,7 +663,7 @@ m.Entity<OptionEffect>().HasIndex(x => new { x.OptionId, x.TargetKind, x.TargetN
 | Part | Where | Cost | Limits that matter |
 |---|---|---|---|
 | Web app, models, catalogue file, forwarding of `/api` | Cloudflare Worker with static files | $0 | [25 MiB per file; static files are free and unlimited](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/); 100,000 Worker calls a day |
-| API | Azure Container Apps, East Asia, 0.25 vCPU, 0 to 1 instance | $0 within the [monthly grant](https://learn.microsoft.com/en-us/azure/container-apps/billing) | Sleeps when unused, and the first call then takes about 20 s. The newer Express type wakes faster but [does not accept personal Microsoft accounts](https://learn.microsoft.com/en-us/azure/container-apps/express-faq) |
+| API | Azure Container Apps, East Asia, 0.25 vCPU, 0 to 1 instance | $0 within the [monthly grant](https://learn.microsoft.com/en-us/azure/container-apps/billing) | Sleeps when unused, and the first call then takes 20 to 50 s. The newer Express type wakes faster but [does not accept personal Microsoft accounts](https://learn.microsoft.com/en-us/azure/container-apps/express-faq) |
 | Database | Azure SQL Database [free offer](https://learn.microsoft.com/en-us/azure/azure-sql/database/free-tier?view=azuresql) | $0 | Sleeps after 15 quiet minutes. The first connection then fails and waking takes up to a minute. 100,000 vCore-seconds a month |
 | API image | GitHub Container Registry | $0 | Public image, built by the .NET SDK, so you need no Docker on your machine |
 | Domain `longhall.dev` | Cloudflare Registrar | about $12 a year | Worth it: `workers.dev` addresses are often abused for phishing, so a company network may block them |
@@ -1004,12 +1005,12 @@ The tests for this plan showed why. One version of the script put all four wheel
 
 | Pattern | Where | What it solves here |
 |---|---|---|
-| Facade | `ShowroomEngine` | Angular sees nine methods instead of Three.js |
+| Facade | `ShowroomEngine` | Angular sees ten methods instead of Three.js |
 | State | Camera rig | Each state decides what input does and where it may lead. No pile of `isFlying` flags |
 | Strategy | Effect handlers | Each action is a small class that can be tested alone |
 | Simple factory | `createStageKit(level)` | Returns floor, bloom and car detail as one matching set per quality level. One function is enough here; a Factory Method would need a subclass per level |
 | Observer | Engine events, Angular signals | The engine reports what happened without knowing who listens |
-| Repository | `CatalogueRepository` in Angular | Hides whether catalogue data comes from the file or the API |
+| Repository | `CatalogueRepository` and `BuildRepository` in Angular | Hide whether catalogue data comes from the file or the API, and how often a save asks until the database is awake |
 | Null Object | `NullShowroom` | Tests and devices without WebGL need no special cases |
 | Adapter | `SceneBridge` | Turns signals into commands, and events into signals |
 
@@ -1056,7 +1057,7 @@ WebGPU is left out because the `postprocessing` library works only with `WebGLRe
 | 5 | The first real car in its bay | 25 | 19 | 70 | 14 | 7 | 5 |
 | 6 | Camera and navigation | 16 | 20 | 90 | 18 | 9 | 6 |
 | 7 | The configurator | 21 | 16 | 106 | 22 | 11 | 8 |
-| 8 | Save and share | 11 | | 117 | 24 | 12 | 8 |
+| 8 | Save and share | 11 | 11 | 117 | 24 | 12 | 8 |
 | 9 | All five cars and the opening | 17 | | 134 | 27 | 14 | 9 |
 | 10 | Speed, phones, accessibility | 18 | | 152 | 31 | 16 | 11 |
 | 11 | Launch | 11 | | 163 | 33 | 17 | 11 |
@@ -1300,17 +1301,17 @@ Milestone 3 built a hall after the video, and its tag `m3` keeps it. This milest
 
 **Tasks**
 
-- [ ] Add `Builds` and `BuildOptions`, `BuildRules` and the `PUT` endpoint ([section 2.7](#27-api)).
-- [ ] Generate share codes, and add `GET /api/v1/builds/by-code/{shareCode}` and the `/b/:code` route.
-- [ ] Handle the sleeping database: the API answers 503, but only after about 16 seconds ([section 2.7](#27-api)). So the panel says "Waking the database, this can take a minute" as soon as an answer takes longer than 2 seconds. It tries again every 10 seconds with the same id and the same build. Offer the long link meanwhile. A short link opened at such a moment shows the hall first, and the build when it arrives. If the free allowance is used up (SQL error 42119), retrying is pointless before the first of the month, so say that instead.
-- [ ] Show a saved build with the price of that day. If its car has been taken down, say so.
-- [ ] Limit saves to ten a minute per visitor, using the address the Worker passes on. Keep that address in memory only, never in the logs or the database.
-- [ ] Add the link preview to `index.html`: title, text and a 1200 × 630 picture. Preview services do not run JavaScript, so it must be in the page itself.
+- [x] Add `Builds` and `BuildOptions`, `BuildRules` and the `PUT` endpoint ([section 2.7](#27-api)).
+- [x] Generate share codes, and add `GET /api/v1/builds/by-code/{shareCode}` and the `/b/:code` route.
+- [x] Handle the sleeping database: the API answers 503, but only after about 16 seconds ([section 2.7](#27-api)). So the panel says "Waking the database, this can take two minutes" as soon as an answer takes longer than 2 seconds. It tries again every 10 seconds with the same id and the same build. Offer the long link meanwhile. A short link opened at such a moment shows the hall first, and the build when it arrives. If the free allowance is used up (SQL error 42119), retrying is pointless before the first of the month, so say that instead.
+- [x] Show a saved build with the price of that day. If its car has been taken down, say so.
+- [x] Limit saves to ten a minute per visitor, using the address the Worker passes on. Keep that address in memory only, never in the logs or the database.
+- [x] Add the link preview to `index.html`: title, text and a 1200 × 630 picture. Preview services do not run JavaScript, so it must be in the page itself.
 
 **Accepted when**
 
 - Pressing *Save* twice, or a retry after a timeout, stores one build.
-- Saving and opening a short link both work from a sleeping database within 90 seconds, without an error on screen.
+- Saving and opening a short link both work from a sleeping database within two minutes, without an error on screen. *Measured: 83 to 105 seconds. The line said 90 until then, but Azure alone can need 95 ([numbers](docs/performance.md#waking-up)).*
 - A later price change leaves saved builds as they were.
 - The eleventh save within a minute gets a clear message.
 
@@ -1409,6 +1410,7 @@ In this order, the most value for the least work first:
 5. **Doors, bonnet, interior camera:** name the parts `Part_…` and add views as rows.
 6. **Day and night, AR:** AR needs its own export of the configured car.
 7. **Cars driving in** during the opening, as in the video.
+8. **A copy of each saved build at Cloudflare**, so that a short link opens at once while the database sleeps. It needs a rule for a car that has been taken down.
 
 ---
 
@@ -1422,7 +1424,7 @@ In this order, the most value for the least work first:
 | Paint or wheels cannot be separated in a model | Medium | 2-hour limit, two substitutes | The limit is reached |
 | Blender takes longer than planned | High | Stand-in car in milestone 3, one car at a time, three cars are enough | The second car takes more than 6 hours: stop at three cars |
 | The project grows | High | The scope table in 1.2, the cut list in section 5, "not in a later milestone" in every session prompt | An idea is not in this plan: write it under "After launch" |
-| The database sleeps when somebody visits | Certain | The hall opens from a file, opening the configurator wakes the database early, long links work without it | Saving fails for more than 90 seconds |
+| The database sleeps when somebody visits | Certain | The hall opens from a file, opening the configurator wakes the database early, long links work without it | Saving takes longer than two minutes |
 | The free allowance runs out or changes | Medium | Only configuring, saving and short links wake the database; alert on the free amount; plan B | The free amount left drops below 10,000 vCore-seconds |
 | A phone runs out of graphics memory | Medium | `lite` cars, freeing cars you left, KTX2 | The context is lost in normal use |
 | An upgrade changes the look | Medium | Exact version of `three`, before and after pictures | The pictures differ |

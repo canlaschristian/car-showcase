@@ -265,6 +265,8 @@ When the detailed models come during the flight, both cars got theirs, so the fr
 | 2026-12-22 | `fca1671` | 1920 × 1080, 179 Hz | Low | 77.8 ms | 15 |
 | 2026-12-22 | `5a778bf` | 1920 × 1080, 179 Hz | High | 16.6 ms | 2 |
 | 2026-12-22 | `5a778bf` | 1920 × 1080, 179 Hz | Low | 22.2 ms | 3 |
+| 2026-12-22 | `665ea76`, live site | 1920 × 1080, 179 Hz | High | 16.7 ms | 2 |
+| 2026-12-22 | `665ea76`, live site | 1920 × 1080, 179 Hz | Low | 16.7 ms | 2 |
 
 The cause was the one of milestone 6: the first time that a browser draws a new kind of box, the graphics card needs a shader for it, and the picture waits. Two kinds appear first in the panel, and the new look avoids both:
 
@@ -290,7 +292,7 @@ The same commits gave the page the typeface of the light walls, a shade in the p
 
 *Save* holds no frame. The last two rows are the check that this way of measuring finds a frame that is held.
 
-It is no way to measure the first *Configure*: without a window that click held a frame for 89 to 128 ms in every fresh browser, with the page of milestone 7 (4 browsers) and with this one (6 browsers) alike, and for 11 ms the second time. `measure-moves.mjs` with its full screen gives that number.
+It is no way to measure the first *Configure*: without a window that click held a frame for 89 to 128 ms in every fresh browser, with the page of milestone 7 (4 browsers) and with this one (6 browsers) alike, and for 11 ms the second time. `measure-moves.mjs` with its full screen gives that number. On the live site after the first merge of milestone 8, at `665ea76`, it was 16.7 ms on both levels ([the table above](#the-first-way-to-the-configurator)), so the *Save* button and its words cost the first *Configure* nothing. The moves stayed as they were too: none shows a picture twice, and the longest frame is 5.8 ms.
 
 ## Light pictures
 
@@ -321,3 +323,22 @@ Milestone 7 wants the car to start changing within 100 ms of a click in the conf
 | 2026-12-22 | `5a778bf` | 1920 × 1080, 179 Hz | Low | 6 to 11 ms | 17 and 26 ms | 14 ms |
 
 Every choice reached the screen within the first two refreshes after the click, rims seen before as well. A colour glides to its new value in 0.6 s, slowly at first, so the paint reaches the next of the screen's 256 steps of a colour three to five refreshes after the click. The first rims of `dce6c1e` and `5a778bf` came from a server on this computer, as one file of 0.13 MB, so their time says little about a visitor's line. On the live site after the first merge of milestone 7, each level's fresh browser fetched that file from Cloudflare over this computer's line: the rims stood on the wheels 423 ms after the click on High and 201 ms after it on Low, well within the second that the plan allows. All other times stayed as they were. The new look, at `5a778bf`, did not change them either.
+
+## Waking up
+
+Saving and short links need the database, which sleeps when nobody uses it, and by then the API's container has gone to sleep too. `node e2e/measure-waking.mjs save|<share code> [site]` measures how long a visitor waits then, and says at its top how to see that both sleep. Each row began with a paused database and without a running container, in a fresh browser, and *Save* was pressed as soon as the configurator showed it. The first three times are from Azure: from the container's log, and from the moment when the database was resumed.
+
+| Date | Page | What | The API runs after | Its first question to the database after | The database is awake after | Done after |
+|---|---|---|---|---|---|---|
+| 2026-12-23 | `665ea76` | *Save* | 40 s | 45 s | 90 s | 102 s |
+| 2026-12-23 | `2fdd72c` | Short link | 41 s | 49 s | 95 s | 105 s |
+| 2026-12-23 | `2fdd72c` | *Save* | 15 s | 28 s | 72 s | 83 s |
+| 2026-12-23 | `2fdd72c` | Short link | 15 s | 27 s | 89 s | 99 s |
+
+The page of `2fdd72c` ran on this computer and asked the API online. No try showed an error, and each opened or stored the right build.
+
+- **Azure's part is the largest and changes most.** Fetching the image takes 7 to 9 s. The container is then created after 6 to 8 s in three of six starts, and after 31 to 33 s in the other three. Nothing in this repository explains the difference.
+- **The API needs 5 to 13 s for its first question**, because it compiles its code while it runs, on a quarter of a processor. Compiled ahead of time (`PublishReadyToRun`), its first answer took 1.8 s instead of 4.2 s on a quarter of this computer's processor, for an image of 126 MB instead of 118 MB. That is not used, because it saves a few seconds of about a hundred.
+- **The database needs 45 s** from the first question on, and 63 s in the last row. Azure holds each question for 15 to 16 s and then refuses it, also when the database has woken up meanwhile. So the page asks again a second later, and has its answer 9 to 12 s after the database is awake.
+- **All of them at their slowest** would make about 130 s. The page asks for three minutes before it gives up.
+- **Most visitors wait less for *Save*:** opening the configurator already wakes both, so the time that somebody needs to choose a paint counts.
