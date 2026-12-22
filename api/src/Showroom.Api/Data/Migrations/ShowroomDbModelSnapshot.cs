@@ -108,6 +108,86 @@ namespace Showroom.Api.Data.Migrations
                     b.ToTable("Bays");
                 });
 
+            modelBuilder.Entity("Showroom.Api.Data.Build", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("CameraCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<int>("CarId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(0)
+                        .HasColumnType("datetime2(0)")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<string>("ShareCode")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .IsUnicode(false)
+                        .HasColumnType("char(8)")
+                        .IsFixedLength()
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<decimal>("TotalPrice")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)");
+
+                    b.HasKey("Id");
+
+                    SqlServerKeyBuilderExtensions.IsClustered(b.HasKey("Id"), false);
+
+                    b.HasAlternateKey("Id", "CarId")
+                        .HasName("UQ_Builds_Id_Car");
+
+                    b.HasIndex("CreatedAtUtc")
+                        .HasDatabaseName("CX_Builds_CreatedAtUtc");
+
+                    SqlServerIndexBuilderExtensions.IsClustered(b.HasIndex("CreatedAtUtc"));
+
+                    b.HasIndex("ShareCode")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_Builds_ShareCode");
+
+                    b.HasIndex("CarId", "CameraCode");
+
+                    b.ToTable("Builds");
+                });
+
+            modelBuilder.Entity("Showroom.Api.Data.BuildOption", b =>
+                {
+                    b.Property<Guid>("BuildId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("OptionGroupId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CarId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("OptionId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("PriceAtSave")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)");
+
+                    b.HasKey("BuildId", "OptionGroupId");
+
+                    b.HasIndex("BuildId", "CarId");
+
+                    b.HasIndex("CarId", "OptionId", "OptionGroupId");
+
+                    b.ToTable("BuildOptions");
+                });
+
             modelBuilder.Entity("Showroom.Api.Data.CameraPreset", b =>
                 {
                     b.Property<int>("CarId")
@@ -490,6 +570,46 @@ namespace Showroom.Api.Data.Migrations
                     b.Navigation("Car");
                 });
 
+            modelBuilder.Entity("Showroom.Api.Data.Build", b =>
+                {
+                    b.HasOne("Showroom.Api.Data.Car", "Car")
+                        .WithMany()
+                        .HasForeignKey("CarId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_Builds_Cars");
+
+                    b.HasOne("Showroom.Api.Data.CameraPreset", null)
+                        .WithMany()
+                        .HasForeignKey("CarId", "CameraCode")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_Builds_CameraPresets");
+
+                    b.Navigation("Car");
+                });
+
+            modelBuilder.Entity("Showroom.Api.Data.BuildOption", b =>
+                {
+                    b.HasOne("Showroom.Api.Data.Build", null)
+                        .WithMany("Options")
+                        .HasForeignKey("BuildId", "CarId")
+                        .HasPrincipalKey("Id", "CarId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("FK_BuildOptions_Builds");
+
+                    b.HasOne("Showroom.Api.Data.CarOption", "Offer")
+                        .WithMany()
+                        .HasForeignKey("CarId", "OptionId", "OptionGroupId")
+                        .HasPrincipalKey("CarId", "OptionId", "OptionGroupId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_BuildOptions_CarOptions");
+
+                    b.Navigation("Offer");
+                });
+
             modelBuilder.Entity("Showroom.Api.Data.CameraPreset", b =>
                 {
                     b.HasOne("Showroom.Api.Data.Car", null)
@@ -560,6 +680,11 @@ namespace Showroom.Api.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("FK_OptionEffects_Options");
+                });
+
+            modelBuilder.Entity("Showroom.Api.Data.Build", b =>
+                {
+                    b.Navigation("Options");
                 });
 
             modelBuilder.Entity("Showroom.Api.Data.Car", b =>

@@ -28,6 +28,10 @@ public sealed class ShowroomDb(DbContextOptions<ShowroomDb> options) : DbContext
 
     public DbSet<AssetCredit> AssetCredits => Set<AssetCredit>();
 
+    public DbSet<Build> Builds => Set<Build>();
+
+    public DbSet<BuildOption> BuildOptions => Set<BuildOption>();
+
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         configurationBuilder.Properties<OptionControl>().HaveConversion<EnumAsWord<OptionControl>>();
@@ -174,6 +178,36 @@ public sealed class ShowroomDb(DbContextOptions<ShowroomDb> options) : DbContext
             credit.HasOne(x => x.Car).WithMany().HasForeignKey(x => x.CarId).HasConstraintName("FK_AssetCredits_Cars");
             credit.ToTable(table => table.HasCheckConstraint(
                 "CK_AssetCredits_Licence", "[LicenceCode] IN ('CC-BY-4.0','CC0-1.0','OFL-1.1','MIT')"));
+        });
+
+        modelBuilder.Entity<Build>(build =>
+        {
+            build.HasKey(x => x.Id).IsClustered(false); // ids from the browser come in no order, so the rows lie in the order of their time
+            build.HasAlternateKey(x => new { x.Id, x.CarId }).HasName("UQ_Builds_Id_Car"); // others point at "build of this car"
+            build.Property(x => x.Id).ValueGeneratedNever();
+            build.Property(x => x.ShareCode).HasMaxLength(8).IsFixedLength().IsUnicode(false).UseCollation("Latin1_General_100_BIN2");
+            build.Property(x => x.CameraCode).HasMaxLength(20).IsUnicode(false);
+            build.Property(x => x.TotalPrice).HasPrecision(12, 2);
+            build.Property(x => x.CreatedAtUtc).HasPrecision(0).HasDefaultValueSql("SYSUTCDATETIME()")
+                .HasConversion(time => time, time => DateTime.SpecifyKind(time, DateTimeKind.Utc)); // or the browser takes it for local time
+            build.HasIndex(x => x.ShareCode).IsUnique().HasDatabaseName("UQ_Builds_ShareCode");
+            build.HasIndex(x => x.CreatedAtUtc).IsClustered().HasDatabaseName("CX_Builds_CreatedAtUtc");
+            build.HasOne(x => x.Car).WithMany().HasForeignKey(x => x.CarId)
+                .OnDelete(DeleteBehavior.Restrict).HasConstraintName("FK_Builds_Cars");
+            build.HasOne<CameraPreset>().WithMany().HasForeignKey(x => new { x.CarId, x.CameraCode })
+                .OnDelete(DeleteBehavior.Restrict).HasConstraintName("FK_Builds_CameraPresets");
+        });
+
+        modelBuilder.Entity<BuildOption>(choice =>
+        {
+            choice.HasKey(x => new { x.BuildId, x.OptionGroupId }); // one choice per group
+            choice.Property(x => x.PriceAtSave).HasPrecision(10, 2);
+            choice.HasOne<Build>().WithMany(x => x.Options)
+                .HasForeignKey(x => new { x.BuildId, x.CarId }).HasPrincipalKey(x => new { x.Id, x.CarId })
+                .OnDelete(DeleteBehavior.Cascade).HasConstraintName("FK_BuildOptions_Builds");
+            choice.HasOne(x => x.Offer).WithMany()
+                .HasForeignKey(x => new { x.CarId, x.OptionId, x.OptionGroupId }).HasPrincipalKey(x => new { x.CarId, x.OptionId, x.OptionGroupId })
+                .OnDelete(DeleteBehavior.Restrict).HasConstraintName("FK_BuildOptions_CarOptions");
         });
     }
 }
