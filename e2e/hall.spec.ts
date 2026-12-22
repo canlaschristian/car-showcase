@@ -19,7 +19,7 @@ test.describe('the hall', () => {
     // The light model of each car comes first, and Low brings the lighter detailed one after it. A picture of
     // light that did not come would be a problem.
     await expect
-      .poll(async () => (await showroom(page))?.models, { timeout: 30_000 })
+      .poll(async () => (await showroom(page))?.models)
       .toEqual(onLow);
     expect((await showroom(page))?.problems).toEqual([]);
     await expect(page.getByRole('progressbar')).toHaveCount(0);
@@ -68,7 +68,7 @@ test.describe('the hall', () => {
     await page.keyboard.press('ArrowUp');
 
     await expect
-      .poll(async () => (await showroom(page))?.place, { timeout: 15_000 })
+      .poll(async () => (await showroom(page))?.place)
       .toEqual({ at: 'hall', position: 1 });
     expect((await showroom(page))?.hallPosition).toBe(1);
   });
@@ -83,12 +83,12 @@ test.describe('the hall', () => {
 
     await page.keyboard.press('ArrowUp');
     await expect
-      .poll(async () => (await showroom(page))?.place, { timeout: 15_000 })
+      .poll(async () => (await showroom(page))?.place)
       .toEqual({ at: 'hall', position: 1 });
     await page.mouse.move(320, 180);
     await page.mouse.wheel(0, 100);
     await expect
-      .poll(async () => (await showroom(page))?.place, { timeout: 15_000 })
+      .poll(async () => (await showroom(page))?.place)
       .toEqual({ at: 'hall', position: 2 });
 
     // The camera stood at the doors, at the first car and at the second: never anywhere between them.
@@ -130,7 +130,7 @@ test.describe('the hall', () => {
 
     // Three quarters of the way to the first car: the camera glides on to it.
     await expect
-      .poll(async () => (await showroom(page))?.place, { timeout: 15_000 })
+      .poll(async () => (await showroom(page))?.place)
       .toEqual({ at: 'hall', position: 1 });
   });
 
@@ -139,7 +139,7 @@ test.describe('the hall', () => {
     await arrival(page);
     await page.keyboard.press('ArrowUp');
     await expect
-      .poll(async () => (await showroom(page))?.place, { timeout: 15_000 })
+      .poll(async () => (await showroom(page))?.place)
       .toEqual({ at: 'hall', position: 1 });
 
     // 12 m before the first car and turned towards it, the camera sees the car in the middle of the picture. Its name
@@ -172,7 +172,7 @@ test.describe('the hall', () => {
 
     await expect(page.getByRole('alert')).toContainText('Part of the showroom did not load.');
     await expect
-      .poll(async () => (await showroom(page))?.models, { timeout: 30_000 })
+      .poll(async () => (await showroom(page))?.models)
       .toEqual([
         'bmw-m3-1986/v1/hero.glb',
         'hall/v3/hall.glb',
@@ -186,7 +186,7 @@ test.describe('the hall', () => {
     await page.getByRole('button', { name: 'Try again' }).click();
 
     await expect
-      .poll(async () => (await showroom(page))?.models, { timeout: 30_000 })
+      .poll(async () => (await showroom(page))?.models)
       .toEqual([
         'bmw-m3-1986/v1/hero.glb',
         'hall/v3/hall.glb',

@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   catchError,
+  defer,
   map,
   merge,
   Observable,
@@ -29,7 +30,13 @@ export type NoAnswer =
   { state: 'used-up' } | { state: 'gave-up' };
 
 const slowAfter = 2_000;
-const askAgainAfter = 10_000; // the same time that the API names in Retry-After
+/** From one question to the next. */
+const askAgainAfter = 10_000;
+/**
+ * After an answer that took longer than that. The API asks for ten seconds in Retry-After, which counts from its
+ * answer. But by then Azure has held the question for about 16 s, and the database may just have woken up.
+ */
+const leastPause = 1_000;
 const giveUpAfter = 3 * 60_000;
 
 const waiting = new Set<string>([
@@ -55,7 +62,11 @@ export function askUntilAnswered<Body, Answer extends { state: string }>(
   refusalOf: (error: HttpErrorResponse) => Answer | undefined,
 ): Observable<Answer | Waiting | NoAnswer> {
   type Known = Answer | Waiting | NoAnswer;
-  const answers = question.pipe(
+  let askedAt = 0;
+  const answers = defer(() => {
+    askedAt = performance.now();
+    return question;
+  }).pipe(
     map((answer): Known =>
       // Only the API itself sends its commit.
       answer.headers.has('X-Api-Commit') ? meaningOf(answer) : { state: 'unreachable' },
@@ -67,7 +78,9 @@ export function askUntilAnswered<Body, Answer extends { state: string }>(
           (sleepOf(error) ?? refusalOf(error))) || { state: 'unreachable' },
       ),
     ),
-    repeat({ delay: askAgainAfter }),
+    repeat({
+      delay: () => timer(Math.max(askedAt + askAgainAfter - performance.now(), leastPause)),
+    }),
     share(),
   );
 

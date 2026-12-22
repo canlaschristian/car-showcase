@@ -146,7 +146,7 @@ test('in the hall every light wall glows, and at a car only its own', async ({ p
   await arrival(page);
   const glow = async () =>
     (await showroom(page))?.walls.map(({ bay, open }) => [bay, Math.round(open * 100) / 100]);
-  await expect.poll(glow, { timeout: 30_000 }).toEqual([
+  await expect.poll(glow).toEqual([
     ['Bay_01', 1],
     ['Bay_02', 1],
   ]);
@@ -154,7 +154,7 @@ test('in the hall every light wall glows, and at a car only its own', async ({ p
   await dial(page).getByRole('link', { name: 'BMW M3' }).click();
   await standsAt(page, { at: 'car', slug: 'bmw-m3-1986' });
 
-  await expect.poll(glow, { timeout: 10_000 }).toEqual([
+  await expect.poll(glow).toEqual([
     ['Bay_01', 0],
     ['Bay_02', 1],
   ]);
@@ -188,7 +188,7 @@ test.describe('on an upright phone', () => {
     };
 
     // From three quarters the phone sees too little of the wall for the name as it was drawn.
-    await expect.poll(name, { timeout: 30_000 }).toMatchObject({ seen: 1, open: 1 });
+    await expect.poll(name).toMatchObject({ seen: 1, open: 1 });
     expect((await name())?.scale).toBeLessThan(1);
 
     // From the front it sees the far end of the wall, and the name moves there: more than a metre along the wall,

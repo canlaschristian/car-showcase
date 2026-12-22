@@ -2,16 +2,15 @@ import { randomInt, randomUUID } from 'node:crypto';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, Page, test } from '@playwright/test';
 import {
+  asleep,
   errorsOf,
-  late,
-  onLow,
   option,
   radio,
   save,
   saved,
   showroom,
   standard,
-  standsAt,
+  standsInDetail,
   total,
   withOptions,
 } from './showroom';
@@ -41,29 +40,13 @@ const news = (page: Page) => page.getByRole('status');
 const today = () =>
   new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date());
 
-/**
- * Waits until the Porsche stands there in this view, and until all detailed models have come. Readying them without
- * a graphics card blocks the page for up to 15 s at a time, and what the API answers meanwhile shows only after that.
- */
-async function standsInDetail(page: Page, view: string): Promise<void> {
-  await standsAt(page, { at: 'configure', slug, view: { code: view } });
-  await expect.poll(async () => (await showroom(page))?.models, { timeout: 60_000 }).toEqual(onLow);
-}
-
-/** The API's word that its database is asleep and wakes up. */
-const asleep = {
-  status: 503,
-  headers: { 'Content-Type': 'application/problem+json', 'Retry-After': '10' },
-  body: '{}',
-};
-
 test('a short link opens the saved car, options and view in a private window, at the price of that day', async ({
   page,
   browser,
 }) => {
   const errors = errorsOf(page);
   await page.goto(`${porsche}?quality=low&v=side`);
-  await standsInDetail(page, 'side');
+  await standsInDetail(page, { at: 'configure', slug, view: { code: 'side' } });
   await option(page, 'Lagoon blue').click();
   await option(page, 'Matte').click();
   await page.getByRole('button', { name: 'Rear' }).click();
@@ -71,7 +54,7 @@ test('a short link opens the saved car, options and view in a private window, at
 
   await save(page).click();
 
-  await expect(saved(page)).toContainText(`Saved on ${today()} at $150,750.`, late);
+  await expect(saved(page)).toContainText(`Saved on ${today()} at $150,750.`);
   await expect(shortLink(page)).toHaveText(/^localhost:8787\/b\/[0-9a-z]{8}$/);
   const link = await shortLink(page).getAttribute('href');
   expect(errors).toEqual([]);
@@ -82,7 +65,7 @@ test('a short link opens the saved car, options and view in a private window, at
   const errorsThere = errorsOf(copy);
   await copy.goto(`${link}?quality=low`);
 
-  await standsInDetail(copy, 'rear');
+  await standsInDetail(copy, { at: 'configure', slug, view: { code: 'rear' } });
   const chosen = withOptions('paint-lagoon-blue', 'finish-matte');
   await expect(copy).toHaveURL(`${porsche}?quality=low&v=rear&o=${chosen}`);
   await expect(radio(copy, 'Lagoon blue')).toBeChecked();
@@ -91,11 +74,11 @@ test('a short link opens the saved car, options and view in a private window, at
   await expect(copy.getByText('The saved build is open: Porsche 911 Turbo.')).toBeAttached(); // for screen readers
   await expect(total(copy)).toHaveText('Total $150,750');
   await expect
-    .poll(async () => (await showroom(copy))?.colors[slug]?.['Body_Paint'], { timeout: 30_000 })
+    .poll(async () => (await showroom(copy))?.colors[slug]?.['Body_Paint'])
     .toBe('#0b4f8a');
   // With the visitor's first change the prices are those of today again.
   await option(copy, 'Gloss').click();
-  await expect(news(copy)).toHaveText('These are the prices of today.', late);
+  await expect(news(copy)).toHaveText('These are the prices of today.');
   await expect(total(copy)).toHaveText('Total $148,650');
   expect(errorsThere).toEqual([]);
   await privately.close();
@@ -118,13 +101,13 @@ test.describe('without the hall', () => {
     await expect(saved(page)).toHaveText('');
     await option(page, 'Paper white').click();
     await option(page, 'Turbo').click();
-    const price = await total(page).textContent();
+    await expect(total(page)).toHaveText('Total $93,800');
     await save(page).click();
     await expect(shortLink(page)).toBeVisible();
     await page.goto((await shortLink(page).getAttribute('href'))!);
 
     await expect(page).toHaveURL(`${bmw}?v=side&o=${withOptions('paint-paper-white', 'rims-turbo')}`);
-    await expect(total(page)).toHaveText(price!);
+    await expect(total(page)).toHaveText('Total $93,800');
     // Read out and typed in capitals, with the full stop of the sentence that it stood in.
     await page.goto(link!.replace(/[0-9a-z]{8}$/, (code) => `${code.toUpperCase()}.`));
     await expect(page).toHaveURL(`${porsche}?v=side&o=${withOptions('paint-night-black')}`);
@@ -132,8 +115,13 @@ test.describe('without the hall', () => {
 
   test('when the first answer gets lost, the next try finds the build in the database', async ({ page }) => {
     const tries: { address: string; build: unknown; status: number }[] = [];
+    // The second try waits until the test has read the words about the first one.
+    const read = Promise.withResolvers<void>();
     await page.route(saving, async (route) => {
       const request = route.request();
+      if (tries.length) {
+        await read.promise;
+      }
       const response = await route.fetch();
       tries.push({ address: request.url(), build: request.postDataJSON(), status: response.status() });
       await (tries.length === 1 ? route.abort() : route.fulfill({ response }));
@@ -143,6 +131,7 @@ test.describe('without the hall', () => {
 
     await save(page).click();
     await expect(saved(page)).toContainText('The API does not answer yet. Trying again.');
+    read.resolve();
     await page.clock.runFor(10_000);
     await expect(saved(page)).toContainText(`Saved on ${today()} at $148,000.`);
 
@@ -160,7 +149,7 @@ test.describe('without the hall', () => {
 
     await save(page).click();
 
-    await expect(saved(page)).toContainText('Waking the database, this can take a minute.');
+    await expect(saved(page)).toContainText('Waking the database, this can take two minutes.');
     const long = saved(page).getByRole('link', { name: 'The long link works now' });
     const blue = `${porsche}?v=side&o=${withOptions('paint-lagoon-blue')}`;
     await expect(long).toHaveAttribute('href', `http://localhost:8787${blue}`);
@@ -189,7 +178,7 @@ test.describe('without the hall', () => {
     await page.goto(`/b/${shareCode}`);
 
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Opening a saved build');
-    await expect(page.getByText('Waking the database, this can take a minute.')).toBeVisible();
+    await expect(page.getByText('Waking the database, this can take two minutes.')).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Cars in the hall' })).toBeVisible();
     const { violations } = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
@@ -226,13 +215,14 @@ test.describe('without the hall', () => {
   test('the eleventh save within a minute gets a clear message', async ({ page, request }) => {
     const visitor = newVisitor();
     await page.setExtraHTTPHeaders(visitor);
-    // Ten times the same build: each counts, and the database holds it once.
+    await page.goto(`${porsche}?v=side`);
+    await expect(save(page)).toBeVisible();
+    // Ten times the same build: each counts, and the database holds it once. All at the same time and just before
+    // the eleventh, so that they fall into one minute on a busy computer too.
     const address = `/api/v1/builds/${randomUUID()}`;
     const data = { carSlug: slug, optionCodes: standard.split('.'), viewCode: 'front' };
-    for (let saves = 0; saves < 10; saves++) {
-      expect((await request.put(address, { headers: visitor, data })).ok()).toBe(true);
-    }
-    await page.goto(`${porsche}?v=side`);
+    const ten = Array.from({ length: 10 }, () => request.put(address, { headers: visitor, data }));
+    expect((await Promise.all(ten)).map((answer) => answer.ok())).toEqual(Array<boolean>(10).fill(true));
 
     await save(page).click();
 
