@@ -54,10 +54,10 @@ const listed = (words: readonly string[]) =>
 
 /**
  * The configurator of a car (section 1.1 of PLAN.md): a panel with a control for every group of options, the
- * specifications, a summary of the price and "Save", and a bar with the views and the neighbouring cars. The address holds
- * the view and every choice, as "?v=side&o=paint-lagoon-blue.finish-gloss…", and changing them adds no step to the
- * history (section 2.3). The car comes from the file at once, and the configurator asks the API for its prices of
- * today.
+ * specifications, a summary of the price and "Save", and a bar with the views and the neighbouring cars. The
+ * address holds the view and every choice, as "?v=side&o=paint-lagoon-blue.finish-gloss…", and changing them adds
+ * no step to the history (section 2.3). The car comes from the file at once, and the configurator asks the API for
+ * its prices of today.
  */
 @Component({
   selector: 'app-configurator',
