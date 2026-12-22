@@ -4,14 +4,13 @@ import { expect, Page, test } from '@playwright/test';
 import {
   asleep,
   errorsOf,
-  onLow,
   option,
   radio,
   save,
   saved,
   showroom,
   standard,
-  standsAt,
+  standsInDetail,
   total,
   withOptions,
 } from './showroom';
@@ -41,22 +40,13 @@ const news = (page: Page) => page.getByRole('status');
 const today = () =>
   new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date());
 
-/**
- * Waits until the Porsche stands there in this view, and until all detailed models have come. Readying them without
- * a graphics card blocks the page for up to 15 s at a time, and what the API answers meanwhile shows only after that.
- */
-async function standsInDetail(page: Page, view: string): Promise<void> {
-  await standsAt(page, { at: 'configure', slug, view: { code: view } });
-  await expect.poll(async () => (await showroom(page))?.models, { timeout: 60_000 }).toEqual(onLow);
-}
-
 test('a short link opens the saved car, options and view in a private window, at the price of that day', async ({
   page,
   browser,
 }) => {
   const errors = errorsOf(page);
   await page.goto(`${porsche}?quality=low&v=side`);
-  await standsInDetail(page, 'side');
+  await standsInDetail(page, { at: 'configure', slug, view: { code: 'side' } });
   await option(page, 'Lagoon blue').click();
   await option(page, 'Matte').click();
   await page.getByRole('button', { name: 'Rear' }).click();
@@ -75,7 +65,7 @@ test('a short link opens the saved car, options and view in a private window, at
   const errorsThere = errorsOf(copy);
   await copy.goto(`${link}?quality=low`);
 
-  await standsInDetail(copy, 'rear');
+  await standsInDetail(copy, { at: 'configure', slug, view: { code: 'rear' } });
   const chosen = withOptions('paint-lagoon-blue', 'finish-matte');
   await expect(copy).toHaveURL(`${porsche}?quality=low&v=rear&o=${chosen}`);
   await expect(radio(copy, 'Lagoon blue')).toBeChecked();
@@ -84,7 +74,7 @@ test('a short link opens the saved car, options and view in a private window, at
   await expect(copy.getByText('The saved build is open: Porsche 911 Turbo.')).toBeAttached(); // for screen readers
   await expect(total(copy)).toHaveText('Total $150,750');
   await expect
-    .poll(async () => (await showroom(copy))?.colors[slug]?.['Body_Paint'], { timeout: 30_000 })
+    .poll(async () => (await showroom(copy))?.colors[slug]?.['Body_Paint'])
     .toBe('#0b4f8a');
   // With the visitor's first change the prices are those of today again.
   await option(copy, 'Gloss').click();
@@ -225,13 +215,14 @@ test.describe('without the hall', () => {
   test('the eleventh save within a minute gets a clear message', async ({ page, request }) => {
     const visitor = newVisitor();
     await page.setExtraHTTPHeaders(visitor);
-    // Ten times the same build: each counts, and the database holds it once.
+    await page.goto(`${porsche}?v=side`);
+    await expect(save(page)).toBeVisible();
+    // Ten times the same build: each counts, and the database holds it once. All at the same time and just before
+    // the eleventh, so that they fall into one minute on a busy computer too.
     const address = `/api/v1/builds/${randomUUID()}`;
     const data = { carSlug: slug, optionCodes: standard.split('.'), viewCode: 'front' };
-    for (let saves = 0; saves < 10; saves++) {
-      expect((await request.put(address, { headers: visitor, data })).ok()).toBe(true);
-    }
-    await page.goto(`${porsche}?v=side`);
+    const ten = Array.from({ length: 10 }, () => request.put(address, { headers: visitor, data }));
+    expect((await Promise.all(ten)).map((answer) => answer.ok())).toEqual(Array<boolean>(10).fill(true));
 
     await save(page).click();
 

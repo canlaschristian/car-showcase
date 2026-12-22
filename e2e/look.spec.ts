@@ -208,9 +208,10 @@ test.describe('the places', () => {
       'a small phone on its side': { width: 667, height: 375 },
     };
     // The page's time stands still but for these moments to draw in. So its words stay while they are measured, also
-    // on a busy computer: "Asking" shows for two seconds only.
+    // on a busy computer: "Asking" shows for two seconds only. The clock runs until it is stopped, and cannot stop at
+    // a moment that is over, so that moment lies far ahead.
     await page.clock.install({ time: '2026-11-03T11:30:00Z' });
-    await page.clock.pauseAt('2026-11-03T11:30:01Z');
+    await page.clock.pauseAt('2026-11-03T12:00:00Z');
     const draw = () => page.clock.runFor(50);
     const places: Record<string, Record<string, number>> = {};
     const says = async (words: string) => {

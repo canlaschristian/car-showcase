@@ -14,7 +14,7 @@ const models = {
 async function fewMoreFrames(page: Page): Promise<void> {
   const before = (await showroom(page))?.frames ?? 0;
   await expect
-    .poll(async () => (await showroom(page))?.frames ?? 0, { timeout: 30_000 })
+    .poll(async () => (await showroom(page))?.frames ?? 0)
     .toBeGreaterThanOrEqual(before + 5);
 }
 
@@ -56,7 +56,7 @@ test.describe('the ?perf panel', () => {
     await page.goto('/hall?perf&quality=low');
     await arrival(page);
     await expect
-      .poll(async () => (await showroom(page))?.models, { timeout: 30_000 })
+      .poll(async () => (await showroom(page))?.models)
       .toEqual(models.low);
     // The count starts after a first round, so that whatever the first visit to High leaves on the graphics
     // card for both levels is not counted as memory that was not given back.
@@ -86,7 +86,7 @@ test.describe('the ?perf panel', () => {
       .click();
 
     await expect
-      .poll(async () => (await showroom(page))?.walls.map(({ text }) => text), { timeout: 15_000 })
+      .poll(async () => (await showroom(page))?.walls.map(({ text }) => text))
       .toEqual(['WWWWWWWWWWWWWWWW', 'M3']);
     const [wall] = (await showroom(page))?.walls ?? [];
     expect(wall.nameShare).toBeGreaterThan(0.75);
@@ -101,9 +101,9 @@ test.describe('the ?perf panel', () => {
     const brightness = async () => (await showroom(page))?.walls.map(({ open }) => open);
 
     await walls.getByRole('button', { name: 'Fade down' }).click();
-    await expect.poll(brightness, { timeout: 15_000 }).toEqual([0, 0]);
+    await expect.poll(brightness).toEqual([0, 0]);
     await walls.getByRole('button', { name: 'Fade up' }).click();
-    await expect.poll(brightness, { timeout: 15_000 }).toEqual([1, 1]);
+    await expect.poll(brightness).toEqual([1, 1]);
   });
 
   test('shows what the frames of the last second cost', async ({ page }) => {
@@ -112,9 +112,7 @@ test.describe('the ?perf panel', () => {
     const panel = page.getByRole('region', { name: 'Performance' });
 
     const value = (name: string) => panel.locator('dt', { hasText: name }).locator('+ dd');
-    await expect(value('Frame')).toHaveText(/^\d+\.\d ms, slowest \d+\.\d ms$/, {
-      timeout: 30_000,
-    });
+    await expect(value('Frame')).toHaveText(/^\d+\.\d ms, slowest \d+\.\d ms$/);
     await expect(value('Draw calls')).toHaveText(/^[1-9][\d,]*$/);
     await expect(value('Triangles')).toHaveText(/^[1-9][\d,]*$/);
   });
@@ -129,13 +127,10 @@ test.describe('the ?perf panel', () => {
       .click();
     await expect(page).toHaveURL(`/cars/porsche-911-turbo-1975/configure?v=front&o=${standard}`);
     await expect
-      .poll(
-        async () => {
-          const state = await showroom(page);
-          return { place: state?.place, arrived: state?.arrived };
-        },
-        { timeout: 15_000 },
-      )
+      .poll(async () => {
+        const state = await showroom(page);
+        return { place: state?.place, arrived: state?.arrived };
+      })
       .toMatchObject({
         place: { at: 'configure', slug: 'porsche-911-turbo-1975', view: { code: 'front' } },
         arrived: true,
@@ -145,7 +140,7 @@ test.describe('the ?perf panel', () => {
 
     await expect(page).toHaveURL('/hall');
     await expect
-      .poll(async () => (await showroom(page))?.place, { timeout: 15_000 })
+      .poll(async () => (await showroom(page))?.place)
       .toEqual({ at: 'hall', position: 0 });
   });
 

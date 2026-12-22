@@ -76,25 +76,32 @@ export const showroom = (page: Page): Promise<ShowroomState | undefined> =>
 
 /** The 3D part is tested through its state and not through pictures. So a test waits here, and then asks. */
 export async function arrival(page: Page): Promise<ShowroomState> {
-  await expect.poll(async () => (await showroom(page))?.arrived, { timeout: 30_000 }).toBe(true);
+  await expect.poll(async () => (await showroom(page))?.arrived).toBe(true);
   return (await showroom(page)) as ShowroomState;
 }
 
 /** Waits until the camera stands at a place like this one. */
 export async function standsAt(page: Page, place: object): Promise<void> {
   await expect
-    .poll(
-      async () => {
-        const state = await showroom(page);
-        return { place: state?.place, arrived: state?.arrived };
-      },
-      { timeout: 30_000 },
-    )
+    .poll(async () => {
+      const state = await showroom(page);
+      return { place: state?.place, arrived: state?.arrived };
+    })
     .toMatchObject({ place, arrived: true });
 }
 
 /** The model files in the picture on Low, once the lighter detailed model of each car has come. */
 export const onLow = ['bmw-m3-1986/v1/lite.glb', 'hall/v3/hall.glb', 'porsche-911-turbo-1975/v1/lite.glb'];
+
+/**
+ * Waits until the camera stands at a place like this one, and until all detailed models have come on Low. Readying
+ * them without a graphics card blocks the page for up to 15 s at a time, and what the API answers meanwhile shows
+ * only after that.
+ */
+export async function standsInDetail(page: Page, place: object): Promise<void> {
+  await standsAt(page, place);
+  await expect.poll(async () => (await showroom(page))?.models, { timeout: 60_000 }).toEqual(onLow);
+}
 
 /**
  * A wall fades up once its name is drawn, which waits for the typeface. So the hall comes to rest only when the
@@ -103,13 +110,10 @@ export const onLow = ['bmw-m3-1986/v1/lite.glb', 'hall/v3/hall.glb', 'porsche-91
 export async function hallAtRest(page: Page, models: string[]): Promise<ShowroomState> {
   const cars = models.filter((file) => !file.startsWith('hall/')).length;
   await expect
-    .poll(
-      async () => {
-        const state = await showroom(page);
-        return [state?.models, state?.walls.map(({ open }) => open)];
-      },
-      { timeout: 30_000 },
-    )
+    .poll(async () => {
+      const state = await showroom(page);
+      return [state?.models, state?.walls.map(({ open }) => open)];
+    })
     .toEqual([models, Array<number>(cars).fill(1)]);
   return (await showroom(page)) as ShowroomState;
 }
@@ -122,7 +126,7 @@ export interface Frame {
 
 /**
  * From now on writes down every frame of the page, and returns what it wrote. A frame of the page reads the state
- * that the engine's last frame left.
+ * that the engine's last frame left, so it waits for one more frame before it returns.
  */
 export async function recordFrames(page: Page): Promise<() => Promise<Frame[]>> {
   await page.evaluate(() => {
@@ -137,7 +141,11 @@ export async function recordFrames(page: Page): Promise<() => Promise<Frame[]>> 
     (window as { __frames?: Frame[] }).__frames = frames;
     requestAnimationFrame(record);
   });
-  return () => page.evaluate(() => (window as { __frames?: Frame[] }).__frames ?? []);
+  return () =>
+    page.evaluate(async () => {
+      await new Promise(requestAnimationFrame);
+      return (window as { __frames?: Frame[] }).__frames ?? [];
+    });
 }
 
 /** Waits until the engine draws no more frames: everything has loaded and stands still. */
@@ -151,7 +159,7 @@ export async function atRest(page: Page): Promise<void> {
         last = frames;
         return resting;
       },
-      { timeout: 30_000, intervals: [500] },
+      { intervals: [500] },
     )
     .toBe(true);
 }

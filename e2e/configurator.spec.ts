@@ -10,6 +10,7 @@ import {
   showroom,
   standard,
   standsAt,
+  standsInDetail,
   total,
   withOptions,
 } from './showroom';
@@ -39,7 +40,7 @@ async function looks(page: Page, car = slug): Promise<{ paint?: string; wall?: s
  * after the camera arrives, while it gets the car's shaders ready without a graphics card.
  */
 async function looksLike(page: Page, expected: { paint: string; wall: string }, car = slug): Promise<void> {
-  await expect.poll(() => looks(page, car), { timeout: 30_000 }).toEqual(expected);
+  await expect.poll(() => looks(page, car)).toEqual(expected);
 }
 
 /** The page's words about its prices. */
@@ -101,7 +102,7 @@ test('a copied address opens the same car, options and view in a private window'
   await looksLike(copy, { paint: '#0b4f8a', wall: '#1e78d2' });
   // The rims of the option stand on all four wheels.
   await expect
-    .poll(async () => (await showroom(copy))?.models, { timeout: 30_000 })
+    .poll(async () => (await showroom(copy))?.models)
     .toContain('rims/mesh/v1/rim.glb');
   await privately.close();
 });
@@ -147,7 +148,7 @@ test('going to the next car and back keeps the choices of both', async ({ page }
     `/cars/${bmw}/configure?v=side&o=${withOptions('paint-paper-white')}`,
   );
   await expect
-    .poll(async () => [await looks(page), await looks(page, bmw)], { timeout: 30_000 })
+    .poll(async () => [await looks(page), await looks(page, bmw)])
     .toEqual([
       { paint: '#0b4f8a', wall: '#1e78d2' },
       { paint: '#e9ebee', wall: '#f0b400' },
@@ -208,7 +209,7 @@ test('everything in the configurator works by keyboard, and a screen reader hear
 
 test('the configurator breaks none of the rules of accessibility that axe checks', async ({ page }) => {
   await page.goto(`${porsche}?quality=low&v=side`);
-  await standsAt(page, side);
+  await standsInDetail(page, side);
   await expect(news(page)).toContainText('These are the prices of today.');
   // With all that it can show.
   await save(page).click();
