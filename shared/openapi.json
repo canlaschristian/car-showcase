@@ -93,6 +93,149 @@
         }
       }
     },
+    "/api/v1/builds/{id}": {
+      "put": {
+        "tags": [
+          "Builds"
+        ],
+        "summary": "Saves a car with its options at the prices of today. The caller makes the id, so sending it twice saves it once",
+        "operationId": "saveBuild",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveBuildRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuildDto"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuildDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/builds/by-code/{shareCode}": {
+      "get": {
+        "tags": [
+          "Builds"
+        ],
+        "summary": "The saved build behind a short link, with the prices of the day it was saved",
+        "operationId": "getBuild",
+        "parameters": [
+          {
+            "name": "shareCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuildDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/credits": {
       "get": {
         "tags": [
@@ -171,6 +314,71 @@
           },
           "car": {
             "$ref": "#/components/schemas/CarCardDto"
+          }
+        }
+      },
+      "BuildDto": {
+        "required": [
+          "shareCode",
+          "carSlug",
+          "viewCode",
+          "lines",
+          "basePrice",
+          "totalPrice",
+          "savedAtUtc"
+        ],
+        "type": "object",
+        "properties": {
+          "shareCode": {
+            "type": "string"
+          },
+          "carSlug": {
+            "type": "string"
+          },
+          "viewCode": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BuildLineDto"
+            }
+          },
+          "basePrice": {
+            "type": "number",
+            "format": "double"
+          },
+          "totalPrice": {
+            "type": "number",
+            "format": "double"
+          },
+          "savedAtUtc": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "BuildLineDto": {
+        "required": [
+          "groupCode",
+          "optionCode",
+          "label",
+          "price"
+        ],
+        "type": "object",
+        "properties": {
+          "groupCode": {
+            "type": "string"
+          },
+          "optionCode": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "price": {
+            "type": "number",
+            "format": "double"
           }
         }
       },
@@ -356,6 +564,51 @@
           "number"
         ]
       },
+      "HttpValidationProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "errors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
       "OptionControl": {
         "enum": [
           "swatch",
@@ -511,6 +764,28 @@
           }
         }
       },
+      "SaveBuildRequest": {
+        "required": [
+          "carSlug",
+          "optionCodes",
+          "viewCode"
+        ],
+        "type": "object",
+        "properties": {
+          "carSlug": {
+            "type": "string"
+          },
+          "optionCodes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "viewCode": {
+            "type": "string"
+          }
+        }
+      },
       "ShowroomDto": {
         "required": [
           "bays"
@@ -599,6 +874,9 @@
   "tags": [
     {
       "name": "Catalogue"
+    },
+    {
+      "name": "Builds"
     },
     {
       "name": "Status"

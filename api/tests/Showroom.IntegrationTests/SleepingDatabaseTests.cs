@@ -48,6 +48,38 @@ public sealed class SleepingDatabaseTests(TestDatabase database) : IClassFixture
         (await TitleAsync(answer)).ShouldBe("The free database has used up this month's allowance.");
     }
 
+    [Fact]
+    public async Task A_build_that_was_sent_while_it_wakes_up_is_saved_by_the_same_request_later()
+    {
+        var address = $"/api/v1/builds/{Guid.NewGuid()}";
+        var build = new { carSlug = "bmw-m3-1986", optionCodes = new[] { "paint-signal-red" }, viewCode = "side" };
+        using var page = app.CreateClient();
+
+        app.Connection.Error = WakingUp;
+        var asleep = await page.PutAsJsonAsync(address, build, Cancel);
+
+        app.Connection.Error = null;
+        var awake = await page.PutAsJsonAsync(address, build, Cancel);
+        var link = awake.Headers.Location;
+
+        app.Connection.Error = WakingUp;
+        var asleepAgain = await page.GetAsync(link, Cancel);
+
+        app.Connection.Error = AllowanceUsedUp;
+        var usedUp = await page.PutAsJsonAsync(address, build, Cancel);
+
+        foreach (var answer in new[] { asleep, asleepAgain })
+        {
+            answer.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
+            (answer.Headers.RetryAfter?.Delta).ShouldBe(TimeSpan.FromSeconds(10));
+            (await TitleAsync(answer)).ShouldBe("The database is waking up.");
+        }
+
+        awake.StatusCode.ShouldBe(HttpStatusCode.Created);
+        usedUp.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
+        usedUp.Headers.RetryAfter.ShouldBeNull();
+    }
+
     [Theory]
     [InlineData("Development")]
     [InlineData("Production")]

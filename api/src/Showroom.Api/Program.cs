@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Showroom.Api.Builds;
 using Showroom.Api.Catalogue;
 using Showroom.Api.Credits;
 using Showroom.Api.Data;
@@ -13,6 +14,9 @@ builder.Services.AddShowroomDb();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<DatabaseAsleepHandler>();
 builder.Services.AddCachedAnswers();
+builder.Services.AddValidation(); // for the request types of this project, by the attributes on them
+builder.Services.AddSaveLimit();
+builder.Services.AddSingleton<NewShareCode>(ShareCode.New);
 builder.Services.ConfigureHttpJsonOptions(json =>
 {
     json.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.KebabCaseLower)); // the words of contract.ts
@@ -36,9 +40,11 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseCommitHeader();
+app.UseRateLimiter();
 app.UseOutputCache();
 
 app.MapCatalogueEndpoints();
+app.MapBuildEndpoints();
 app.MapCreditEndpoints();
 app.MapStatusEndpoints();
 app.MapApiReference();

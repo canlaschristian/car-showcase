@@ -16,15 +16,17 @@ public class OpenApiTests
     }
 
     [Theory]
-    [InlineData("/api/v1/status", "getStatus", "200")]
-    [InlineData("/api/v1/showroom", "getShowroom", "200", "304", "503")]
-    [InlineData("/api/v1/cars/{slug}", "getCar", "200", "304", "404", "503")]
-    [InlineData("/api/v1/credits", "getCredits", "200", "304", "503")]
-    public async Task Every_endpoint_has_a_name_and_says_what_it_can_answer(string path, string name, params string[] answers)
+    [InlineData("get", "/api/v1/status", "getStatus", "200")]
+    [InlineData("get", "/api/v1/showroom", "getShowroom", "200", "304", "503")]
+    [InlineData("get", "/api/v1/cars/{slug}", "getCar", "200", "304", "404", "503")]
+    [InlineData("get", "/api/v1/credits", "getCredits", "200", "304", "503")]
+    [InlineData("put", "/api/v1/builds/{id}", "saveBuild", "200", "201", "400", "409", "429", "503")]
+    [InlineData("get", "/api/v1/builds/by-code/{shareCode}", "getBuild", "200", "404", "503")]
+    public async Task Every_endpoint_has_a_name_and_says_what_it_can_answer(string method, string path, string name, params string[] answers)
     {
         var document = await GetDocumentAsync();
 
-        var endpoint = document["paths"]![path]!["get"]!;
+        var endpoint = document["paths"]![path]![method]!;
         endpoint["operationId"]!.GetValue<string>().ShouldBe(name); // the generated client names its function like this
         endpoint["summary"].ShouldNotBeNull();
         endpoint["responses"]!.AsObject().Select(response => response.Key).ShouldBe(answers, ignoreOrder: true);

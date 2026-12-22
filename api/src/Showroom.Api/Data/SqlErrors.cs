@@ -25,6 +25,9 @@ public static class SqlErrors
 
     public static bool IsAllowanceUsedUp(Exception exception) => NumberOf(exception) == AllowanceUsedUp;
 
+    /// <summary>The row would repeat a key or a value that has to be unique.</summary>
+    public static bool IsDuplicate(Exception exception) => NumberOf(exception) is 2601 or 2627;
+
     public static bool PassesByItself(Exception exception) => NumberOf(exception) is { } number && Passing.Contains(number);
 
     public static int? NumberOf(Exception exception) => Find(exception)?.Number;
