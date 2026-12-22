@@ -267,5 +267,7 @@ Milestone 7 wants the car to start changing within 100 ms of a click in the conf
 |---|---|---|---|---|---|---|
 | 2026-12-22 | `dce6c1e` | 1920 × 1080, 179 Hz | High | 6 to 11 ms | 18 and 24 ms | 12 ms |
 | 2026-12-22 | `dce6c1e` | 1920 × 1080, 179 Hz | Low | 6 to 12 ms | 18 and 28 ms | 16 ms |
+| 2026-12-22 | `03fbbc9`, live site | 1920 × 1080, 179 Hz | High | 6 to 11 ms | 22 and 26 ms | 423 ms |
+| 2026-12-22 | `03fbbc9`, live site | 1920 × 1080, 179 Hz | Low | 6 to 11 ms | 18 and 24 ms | 201 ms |
 
-Every choice reached the screen within the first two refreshes after the click, rims seen before as well. A colour glides to its new value in 0.6 s, slowly at first, so the paint reaches the next of the screen's 256 steps of a colour three to five refreshes after the click. The first rims came from a server on this computer, as one file of 0.13 MB, so their time says little about a visitor's line: they are measured on the live site after the merge.
+Every choice reached the screen within the first two refreshes after the click, rims seen before as well. A colour glides to its new value in 0.6 s, slowly at first, so the paint reaches the next of the screen's 256 steps of a colour three to five refreshes after the click. The first rims of `dce6c1e` came from a server on this computer, as one file of 0.13 MB, so their time says little about a visitor's line. On the live site after the first merge of milestone 7, each level's fresh browser fetched that file from Cloudflare over this computer's line: the rims stood on the wheels 423 ms after the click on High and 201 ms after it on Low, well within the second that the plan allows. All other times stayed as they were.
