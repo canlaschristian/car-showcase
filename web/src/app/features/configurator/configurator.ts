@@ -6,7 +6,6 @@ import {
   ElementRef,
   inject,
   input,
-  signal,
   untracked,
   viewChild,
 } from '@angular/core';
@@ -18,18 +17,19 @@ import { Covers } from '../../core/covers';
 import { CAR_STEPS, keyForThePage } from '../../core/keys';
 import { NotFound } from '../../core/not-found';
 import { CarDto } from '../../data/api/models';
-import { UnknownCode } from '../../data/build-link';
 import { BuildStore } from '../../data/build-store';
 import { LatestCar } from '../../data/catalogue-repository';
 import { CatalogueStore } from '../../data/catalogue-store';
 import { PAGE_COMMIT } from '../../data/page-commit';
 import { SceneStore } from '../../data/scene-store';
 import { viewOf } from '../../data/views';
+import { dayOf } from '../../ui/day';
 import { FigurePipe } from '../../ui/figure-pipe';
 import { PricePipe } from '../../ui/price-pipe';
 import { SegmentedControl } from '../../ui/segmented-control';
 import { SwatchGroup } from '../../ui/swatch-group';
 import { Toggle } from '../../ui/toggle';
+import { SaveStatus } from './save-status';
 
 const lastUpdate = 'Prices of the last update.';
 
@@ -54,10 +54,10 @@ const listed = (words: readonly string[]) =>
 
 /**
  * The configurator of a car (section 1.1 of PLAN.md): a panel with a control for every group of options, the
- * specifications and a summary of the price, and a bar with the views and the neighbouring cars. The address holds
- * the view and every choice, as "?v=side&o=paint-lagoon-blue.finish-gloss…", and changing them adds no step to the
- * history (section 2.3). The car comes from the file at once, and the configurator asks the API for its prices of
- * today.
+ * specifications, a summary of the price and "Save", and a bar with the views and the neighbouring cars. The
+ * address holds the view and every choice, as "?v=side&o=paint-lagoon-blue.finish-gloss…", and changing them adds
+ * no step to the history (section 2.3). The car comes from the file at once, and the configurator asks the API for
+ * its prices of today.
  */
 @Component({
   selector: 'app-configurator',
@@ -70,6 +70,7 @@ const listed = (words: readonly string[]) =>
     Toggle,
     PricePipe,
     FigurePipe,
+    SaveStatus,
   ],
   templateUrl: './configurator.html',
   styleUrl: './configurator.css',
@@ -107,6 +108,10 @@ export class Configurator {
   );
   /** A deploy or a roll back can change only the page or only the API. Then the line names the API's version. */
   protected readonly news = computed(() => {
+    const saved = this.build.saved();
+    if (saved) {
+      return `Saved on ${dayOf(saved.savedAtUtc)}, at the price of that day.`;
+    }
     const latest = this.latest();
     return latest.state === 'here' && latest.apiCommit !== this.pageCommit
       ? `Prices of today, from version ${latest.apiCommit} of the API.`
@@ -136,12 +141,18 @@ export class Configurator {
     () => new Map(this.build.choices().map(({ group, option }) => [group.code, option.code])),
   );
   /** One line for each group of options, with the option that the car shows and its price. */
-  protected readonly summary = this.build.choices;
+  protected readonly summary = this.build.lines;
+  protected readonly basePrice = this.build.basePrice;
   protected readonly total = this.build.price;
   /** Whether every group shows its standard option. */
   protected readonly standard = computed(() =>
     this.build.choices().every(({ option }) => option.isDefault),
   );
+  /** Whether the panel says already that this very build is saved, or on its way. */
+  protected readonly nothingToSave = computed(() => {
+    const view = this.view()?.code;
+    return view === undefined || this.build.hasSaved(view);
+  });
   /** Figures can come from several pages, but mostly they share one. */
   protected readonly sources = computed(() => {
     const addresses = new Set(this.car()?.specs.map(({ sourceUrl }) => sourceUrl));
@@ -152,14 +163,12 @@ export class Configurator {
   });
   private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
 
-  /** The codes of the last address from outside that the car does not offer. */
-  private readonly unknown = signal<readonly UnknownCode[]>([]);
-  /** The address that this page wrote last. Reading it back is no news. */
-  private written?: { slug: string; o: string };
+  /** The address that the store has read last. The API's answer changes the car, and not the address. */
+  private address?: { slug: string; o: string | undefined };
 
   /** Says which codes of a shared address the car does not offer, and what it shows instead. */
   protected readonly notice = computed(() => {
-    const unknown = this.unknown();
+    const unknown = this.build.unknown();
     const card = this.car()?.card;
     if (unknown.length === 0 || !card) {
       return '';
@@ -229,6 +238,13 @@ export class Configurator {
     this.write(this.view()?.code, this.build.link());
   }
 
+  protected save(): void {
+    const view = this.view()?.code;
+    if (view !== undefined) {
+      this.build.save(view);
+    }
+  }
+
   /**
    * The keys 1 to 5 show the views, the arrows open the neighbouring car, and Escape goes back to the car. In the
    * panel the arrows stay with the browser: they move between the options of a group, or scroll the panel.
@@ -269,12 +285,13 @@ export class Configurator {
     view: string | undefined,
   ): void {
     if (!car) {
+      this.address = undefined;
       this.build.close();
       return;
     }
-    const unknown = this.build.open(slug, o);
-    if (this.written?.slug !== slug || this.written.o !== o) {
-      this.unknown.set(unknown);
+    if (this.address?.slug !== slug || this.address.o !== o) {
+      this.address = { slug, o };
+      this.build.open(slug, o);
     }
     const link = this.build.link();
     if (o !== link || v !== view) {
@@ -284,7 +301,6 @@ export class Configurator {
 
   /** Changes view and choices in the address, without a new step in the history. Other parameters stay. */
   private write(v: string | undefined, o: string): void {
-    this.written = { slug: this.slug(), o };
     const others = Object.entries(this.route.snapshot.queryParams).filter(
       ([name]) => name !== 'v' && name !== 'o',
     );

@@ -1,24 +1,60 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
-import { OptionEffectDto } from './api/models';
-import { linkOf, readLink, UnknownCode } from './build-link';
+import { Observable, Subscription } from 'rxjs';
+import { BuildDto, OptionEffectDto } from './api/models';
+import { isWaiting } from './ask-until-answered';
+import { codesOf, linkOf, readLink, UnknownCode, withChoice } from './build-link';
+import { BuildRepository, Opening, Saving } from './build-repository';
 import { CatalogueStore } from './catalogue-store';
 import { Choice, choicesOf, priceOf } from './choices';
+
+/** A build that the visitor has saved, or is saving. */
+export interface Save {
+  /** Its choices, as an address holds them. */
+  codes: string;
+  /** The view that its link opens. */
+  view: string;
+  /** What is known about it now. */
+  now: Saving;
+}
+
+/** One line of the summary: what a group of options adds to the base price. */
+export interface Line {
+  /** The code of the group. */
+  code: string;
+  group: string;
+  option: string;
+  price: number;
+}
 
 /**
  * What the visitor builds (section 2.3 of PLAN.md): the car in the configurator, and for every car of this visit
  * one chosen option per group. It works out the price, the effects that the engine shows, and the choices for the
  * address. The address is where a choice is kept: the configurator opens the store with it, and writes a choice
- * back into it.
+ * back into it. "Save" also keeps a build in the database, behind a short link.
  */
 @Injectable({ providedIn: 'root' })
 export class BuildStore {
   private readonly catalogue = inject(CatalogueStore);
+  private readonly builds = inject(BuildRepository);
 
-  /** The code of the chosen option, by the code of its group, for each car of this visit. */
-  private readonly chosen = signal<ReadonlyMap<string, Readonly<Record<string, string>>>>(
-    new Map(),
-  );
+  /**
+   * What the visitor asked for on each car of this visit, as codes of an address: those of its link, and what they
+   * chose since. A code that the car does not offer stays among them, because the API can know an option that the
+   * file does not have.
+   */
+  private readonly asked = signal<ReadonlyMap<string, string>>(new Map());
   private readonly current = signal<string | null>(null);
+
+  /** The build of the short link that this visit opened last, until the visitor changes something about it. */
+  private readonly opened = signal<BuildDto | null>(null);
+  /** The save of each car that the visitor has started last, until they close it. */
+  private readonly saves = signal<ReadonlyMap<string, Save>>(new Map());
+  /** What each of them waits for. Another save of the same car ends it. */
+  private readonly sending = new Map<string, Subscription>();
+  /** The ids of the builds that this visit has sent. One build keeps its id, so the database holds it once. */
+  private readonly ids = new Map<string, string>();
+  /** The builds of this visit that are in the database for sure. */
+  private readonly stored = new Map<string, BuildDto>();
 
   /** The car in the configurator. Empty on every other page. */
   readonly slug = this.current.asReadonly();
@@ -29,16 +65,58 @@ export class BuildStore {
     return slug ? this.catalogue.find(slug) : undefined;
   });
 
+  /** What was asked for, as the car offers it now. */
+  private readonly found = computed(() => {
+    const car = this.car();
+    return car ? readLink(car, this.asked().get(car.card.slug)) : { chosen: {}, unknown: [] };
+  });
+
   /** One option for each group of the car: the chosen one, or the default. */
   readonly choices = computed<readonly Choice[]>(() => {
     const car = this.car();
-    return car ? choicesOf(car, this.chosen().get(car.card.slug)) : [];
+    return car ? choicesOf(car, this.found().chosen) : [];
   });
+
+  /** The codes that the visitor asked for and the car does not offer. Their groups show their default. */
+  readonly unknown = computed<readonly UnknownCode[]>(() => this.found().unknown);
+
+  /** The saved build that the car shows, with the prices of its day. Empty when the prices are those of the car. */
+  readonly saved = computed(() => {
+    const opened = this.opened();
+    return opened?.carSlug === this.current() ? opened : null;
+  });
+
+  /**
+   * What the choices add to the base price. A saved build keeps the lines of its day, also for an option that has
+   * left the car since, so that they still make up its total.
+   */
+  readonly lines = computed<readonly Line[]>(() => {
+    const saved = this.saved();
+    if (!saved) {
+      return this.choices().map(({ group, option }) => ({
+        code: group.code,
+        group: group.label,
+        option: option.label,
+        price: option.price,
+      }));
+    }
+    const groups = this.car()?.optionGroups ?? [];
+    return saved.lines.map(({ groupCode, label, price }) => ({
+      code: groupCode,
+      group: groups.find(({ code }) => code === groupCode)?.label ?? groupCode,
+      option: label,
+      price,
+    }));
+  });
+
+  readonly basePrice = computed(
+    () => this.saved()?.basePrice ?? this.car()?.card.basePrice ?? null,
+  );
 
   /** Its base price with the price of every option that it shows. Empty without a car. */
   readonly price = computed(() => {
     const car = this.car();
-    return car ? priceOf(car, this.chosen().get(car.card.slug)) : null;
+    return car ? (this.saved()?.totalPrice ?? priceOf(car, this.found().chosen)) : null;
   });
 
   /** What the engine shows on the car. */
@@ -49,27 +127,47 @@ export class BuildStore {
   /** The choices for the address, "paint-lagoon-blue.finish-gloss…". Empty without a car. */
   readonly link = computed(() => linkOf(this.choices()));
 
+  /** The build of this car that the visitor has saved last. Empty before that, and once they have closed it. */
+  readonly saving = computed(() => this.saves().get(this.current() ?? '') ?? null);
+
+  /** Whether the visitor has chosen another option since. */
+  readonly changedSinceSave = computed(() => {
+    const save = this.saving();
+    return save !== null && save.codes !== this.link();
+  });
+
   /**
-   * Opens a car with the choices of its address, or with those of this visit when the address has none.
-   *
-   * @returns The codes of the address that the car does not offer. Their groups show their default.
+   * Opens a car with the choices of its address, or with those of this visit when the address has none. An address
+   * that says what the car shows already is this page's own, and asks for nothing new.
    */
-  open(slug: string, codes: string | undefined): UnknownCode[] {
+  open(slug: string, codes: string | undefined): void {
     this.current.set(slug);
-    const car = this.catalogue.find(slug);
-    if (!car || codes === undefined) {
-      return [];
+    const known = codes === this.asked().get(slug) || codes === this.linkFor(slug);
+    if (codes !== undefined && !known) {
+      this.ask(slug, codes);
     }
-    const { chosen, unknown } = readLink(car, codes);
-    this.remember(slug, chosen);
-    return unknown;
+  }
+
+  /** Asks for the saved build of a short link, which wakes the database. */
+  find(shareCode: string): Observable<Opening> {
+    return this.builds.open(shareCode);
+  }
+
+  /** Lets its car open with the choices and the prices of a saved build. */
+  openSaved(build: BuildDto): void {
+    const { carSlug, viewCode } = build;
+    const codes = codesOf(build);
+    this.ask(carSlug, codes);
+    this.opened.set(build);
+    this.stored.set(keyOf(carSlug, codes, viewCode), build);
   }
 
   /** Chooses an option of a group of the car in the configurator. */
   choose(group: string, option: string): void {
-    const slug = this.current();
-    if (slug) {
-      this.remember(slug, { ...this.chosen().get(slug), [group]: option });
+    const car = this.car();
+    if (car) {
+      const { slug } = car.card;
+      this.ask(slug, withChoice(car, this.asked().get(slug), group, option));
     }
   }
 
@@ -77,7 +175,64 @@ export class BuildStore {
   reset(): void {
     const slug = this.current();
     if (slug) {
-      this.remember(slug, {});
+      this.ask(slug, '');
+    }
+  }
+
+  /**
+   * Whether there is nothing to save, because what the car shows in this view is saved already, or on its way. The
+   * view counts, because the link opens in it.
+   */
+  hasSaved(view: string): boolean {
+    const save = this.saving();
+    return (
+      save?.view === view &&
+      !this.changedSinceSave() &&
+      (save.now.state === 'saved' || isWaiting(save.now))
+    );
+  }
+
+  /**
+   * Saves what the car shows in this view, and tries again until the database is awake, whatever the visitor changes
+   * meanwhile. A build that this visit has sent before keeps its id, and one that is stored for sure is not sent.
+   */
+  save(view: string): void {
+    const slug = this.current();
+    if (!slug || !this.car() || this.hasSaved(view)) {
+      return;
+    }
+    const codes = this.link();
+    const key = keyOf(slug, codes, view);
+    const tell = (now: Saving) =>
+      this.saves.update((all) => new Map(all).set(slug, { codes, view, now }));
+    this.sending.get(slug)?.unsubscribe();
+    const stored = this.stored.get(key);
+    if (stored) {
+      tell({ state: 'saved', build: stored });
+      return;
+    }
+    this.endSavedPrices(slug);
+    const id = this.ids.get(key) ?? crypto.randomUUID();
+    this.ids.set(key, id);
+    const optionCodes = this.choices().map(({ option }) => option.code);
+    const answers = this.builds.save(id, { carSlug: slug, optionCodes, viewCode: view });
+    this.sending.set(
+      slug,
+      answers.subscribe((now) => {
+        if (now.state === 'saved') {
+          this.stored.set(key, now.build);
+        }
+        tell(now);
+      }),
+    );
+  }
+
+  /** The visitor does not want to hear about the save of this car any more. */
+  closeSave(): void {
+    const slug = this.current();
+    if (slug) {
+      this.sending.get(slug)?.unsubscribe();
+      this.saves.update((all) => new Map([...all].filter(([car]) => car !== slug)));
     }
   }
 
@@ -89,10 +244,26 @@ export class BuildStore {
   /** The choices of another car for its address: those of this visit, or its defaults. Empty for no car. */
   linkFor(slug: string): string {
     const car = this.catalogue.find(slug);
-    return car ? linkOf(choicesOf(car, this.chosen().get(slug))) : '';
+    return car ? linkOf(choicesOf(car, readLink(car, this.asked().get(slug)).chosen)) : '';
   }
 
-  private remember(slug: string, chosen: Readonly<Record<string, string>>): void {
-    this.chosen.update((all) => new Map(all).set(slug, chosen));
+  private ask(slug: string, codes: string): void {
+    this.asked.update((all) => new Map(all).set(slug, codes));
+    this.endSavedPrices(slug);
+  }
+
+  /**
+   * From now on the car costs what it costs today: the visitor has changed it, or saves it anew. Saved at these
+   * prices it is another build, also when the visitor goes back to the options of the one that was opened.
+   */
+  private endSavedPrices(slug: string): void {
+    const opened = this.opened();
+    if (opened?.carSlug === slug) {
+      this.opened.set(null);
+      this.stored.delete(keyOf(slug, codesOf(opened), opened.viewCode));
+    }
   }
 }
+
+/** One key for each build: another view is another build. */
+const keyOf = (slug: string, codes: string, view: string) => `${slug} ${view} ${codes}`;

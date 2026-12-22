@@ -1,4 +1,4 @@
-import { CarDto, OptionGroupDto } from './api/models';
+import { BuildDto, CarDto, OptionGroupDto } from './api/models';
 import { Choice } from './choices';
 
 /** Between two codes in the address. Codes hold letters, digits and hyphens only. */
@@ -17,6 +17,11 @@ export interface UnknownCode {
  */
 export function linkOf(choices: readonly Choice[]): string {
   return choices.map(({ option }) => option.code).join(BETWEEN);
+}
+
+/** The choices of a saved build for the address, also those that the car does not offer any more. */
+export function codesOf(build: BuildDto): string {
+  return build.lines.map(({ optionCode }) => optionCode).join(BETWEEN);
 }
 
 /**
@@ -45,4 +50,21 @@ export function readLink(
     }
   }
   return { chosen, unknown };
+}
+
+/**
+ * The codes of an address with another option in one group. It stands in front of the others, so that it counts also
+ * when the car gets an option that the address asked for and that it did not have until then.
+ */
+export function withChoice(
+  car: CarDto,
+  codes: string | undefined,
+  group: string,
+  option: string,
+): string {
+  const options = car.optionGroups.find(({ code }) => code === group)?.options ?? [];
+  const others = (codes ?? '')
+    .split(BETWEEN)
+    .filter((code) => code && !options.some((each) => each.code === code));
+  return [option, ...others].join(BETWEEN);
 }

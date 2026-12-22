@@ -1,4 +1,5 @@
 import { expect, Locator, Page, Route, test } from '@playwright/test';
+import { save, saved } from './showroom';
 
 /**
  * The rules of the page's look (section 2.3 of PLAN.md). They are checked in a browser, because only a browser works
@@ -7,10 +8,13 @@ import { expect, Locator, Page, Route, test } from '@playwright/test';
  */
 test.beforeEach(async ({ page }) => {
   await page.route('**/models/**', (route) => route.abort());
+  await saves(page, 'saved');
 });
 
 const car = '/cars/porsche-911-turbo-1975';
-const pages = ['/hall', car, `${car}/configure`, '/credits', '/cars/nothing'];
+/** Its page waits for the build, because in these tests nobody answers. */
+const shortLink = '/b/7kq2m9xt';
+const pages = ['/hall', car, `${car}/configure`, shortLink, '/credits', '/cars/nothing'];
 /** What a browser leaves the page on a small laptop, and on an iPhone 14 held upright. */
 const laptop = { width: 1366, height: 650 };
 const phone = { width: 390, height: 664 };
@@ -23,6 +27,49 @@ async function open(page: Page, address: string): Promise<void> {
   await page.goto(address);
   await expect(page.getByRole('heading', { level: 1 })).toBeAttached();
   await page.evaluate(() => document.fonts.ready);
+}
+
+/** Opens a page with all that it can show: the configurator after "Save", with the short link. */
+async function openWhole(page: Page, address: string): Promise<void> {
+  await open(page, address);
+  if (address.endsWith('/configure')) {
+    await save(page).click();
+    await expect(saved(page)).toContainText('Saved on 3 November 2026 at $148,000.');
+  }
+}
+
+/**
+ * What the API says to "Save" from now on. The answers are made up, so that these tests put nothing into the
+ * database and use up none of the ten saves a minute.
+ */
+async function saves(page: Page, answer: 'saved' | 'refused'): Promise<void> {
+  const builds = '**/api/v1/builds/**';
+  await page.unroute(builds);
+  await page.route(builds, async (route) => {
+    if (route.request().method() !== 'PUT') {
+      return; // no answer to a short link
+    }
+    await (answer === 'saved'
+      ? route.fulfill({
+          status: 201,
+          headers: { 'X-Api-Commit': 'd5b1c86' },
+          json: {
+            shareCode: '7kq2m9xt',
+            carSlug: 'porsche-911-turbo-1975',
+            viewCode: 'three-quarter',
+            lines: [],
+            basePrice: 148_000,
+            totalPrice: 148_000,
+            savedAtUtc: '2026-11-03T11:30:00Z',
+          },
+        })
+      : route.fulfill({
+          status: 400,
+          contentType: 'application/problem+json',
+          // The longest words that this line can show.
+          json: { errors: { optionCodes: ["The 911 Turbo does not offer the option 'paint-lagoon-blue'."] } },
+        }));
+  });
 }
 
 test.describe('the type', () => {
@@ -46,7 +93,7 @@ test.describe('the type', () => {
     test(`is that of the light walls and never smaller than 12 px, on a ${name}`, async ({ page }) => {
       await page.setViewportSize(viewport);
       for (const address of pages) {
-        await open(page, address);
+        await openWhole(page, address);
 
         const seen = await texts(page);
 
@@ -136,6 +183,18 @@ test.describe('the places', () => {
     await open(page, car);
 
     expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(600);
+  });
+
+  test('a short link that waits for its build has the dial where the hall has it', async ({ page }) => {
+    for (const viewport of [laptop, phone, { width: 640, height: 360 }]) {
+      await page.setViewportSize(viewport);
+      await open(page, '/hall');
+      const inTheHall = await page.locator('app-dial').boundingBox();
+
+      await open(page, shortLink);
+
+      expect(await page.locator('app-dial').boundingBox(), `${viewport.width} px wide`).toEqual(inTheHall);
+    }
   });
 
   // The line about the prices changes while the API wakes up. A second row of it would push the options down, away
@@ -237,17 +296,44 @@ test.describe('the places', () => {
     });
   }
 
+  // "Save" makes the line about the build appear, and its words change while the visitor waits for the database.
+  test('the options and "Save" keep their place, whatever the page says about a saved build', async ({ page }) => {
+    const sizes = { laptop, 'an iPad held upright': { width: 768, height: 954 }, phone };
+    await page.context().grantPermissions(['clipboard-write']);
+    for (const [size, viewport] of Object.entries(sizes)) {
+      await page.setViewportSize(viewport);
+      await open(page, `${car}/configure`);
+      const places = async () => [
+        await page.getByRole('group', { name: /^Paint/ }).boundingBox(),
+        await save(page).boundingBox(),
+      ];
+      const before = await places();
+
+      await saves(page, 'refused');
+      await save(page).click();
+      await expect(saved(page)).toContainText('This build cannot be saved.');
+      expect(await places(), size).toEqual(before);
+
+      await saves(page, 'saved');
+      await save(page).click();
+      const copy = page.getByRole('button', { name: 'Copy the link' });
+      const close = page.getByRole('button', { name: 'Close' });
+      const closed = await close.boundingBox();
+      await copy.click();
+      await expect(saved(page)).toContainText('Copied');
+      expect(await places(), size).toEqual(before);
+      expect(await close.boundingBox(), size).toEqual(closed);
+    }
+  });
+
   // 360 px is what most Android phones give a page, and 320 px what an iPhone 14 gives it at a zoom of 120%. The low
   // one is a small iPhone with the bars of its browser, and the last two lie on their side.
   test('in the configurator nothing leaves its box on a narrow phone, and the paints can be seen', async ({ page }) => {
     const whole = [phone, { width: 360, height: 640 }, { width: 344, height: 700 }];
     const low = [{ width: 375, height: 548 }, { width: 320, height: 568 }];
     const onTheirSide = [{ width: 640, height: 360 }, { width: 568, height: 320 }];
-    for (const viewport of [...whole, ...low, ...onTheirSide]) {
-      await page.setViewportSize(viewport);
-      await open(page, `${car}/configure`);
-
-      const wrong = await page.evaluate(() => {
+    const leaving = () =>
+      page.evaluate(() => {
         const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
         const [panel, end, bar] = [box('.panel'), box('.panel > footer'), box('.controls')];
         const found: string[] = [];
@@ -270,7 +356,31 @@ test.describe('the places', () => {
           check(`"${part.textContent!.trim()}" leaves the end of the panel`, part.getBoundingClientRect(), end);
         }
         check('the end of the panel leaves the panel', end, panel);
-        check('the bar leaves the window', bar, new DOMRect(0, 0, innerWidth, innerHeight));
+        const window = new DOMRect(0, 0, innerWidth, innerHeight);
+        check('the bar leaves the window', bar, window);
+        // A small screen shows a saved build over the picture, because its list of options has no room to give away.
+        const saved = box('app-save-status');
+        if (saved.height > 0) {
+          check('the saved build leaves the window', saved, window);
+          for (const part of document.querySelectorAll('app-save-status :is(p, a, button)')) {
+            check(`"${part.textContent!.trim()}" leaves the saved build`, part.getBoundingClientRect(), saved);
+          }
+          // As on the live site, whose address is shorter than that of these tests.
+          const link = document.querySelector('app-save-status a')!;
+          link.textContent = link.textContent!.replace(/^localhost:\d+/, 'longhall.dev');
+          const letters = document.createRange();
+          letters.selectNodeContents(link);
+          const rows = new Set([...letters.getClientRects()].map(({ top }) => Math.round(top))).size;
+          if (rows !== 1) found.push(`"${link.textContent}" takes ${rows} rows`);
+          for (const [name, other] of Object.entries({ panel, bar })) {
+            const apart =
+              saved.right <= other.left ||
+              saved.left >= other.right ||
+              saved.bottom <= other.top ||
+              saved.top >= other.bottom;
+            if (!apart) found.push(`the saved build lies on the ${name}`);
+          }
+        }
         // Upright the panel lies between the car and the bar, and is as high as they and the legal text allow.
         if (innerHeight > innerWidth) {
           if (panel.bottom > bar.top) found.push('the panel lies on the bar');
@@ -279,8 +389,18 @@ test.describe('the places', () => {
         return found;
       });
 
+    for (const viewport of [...whole, ...low, ...onTheirSide]) {
       const size = `${viewport.width} × ${viewport.height}`;
-      expect(wrong, size).toEqual([]);
+      await page.setViewportSize(viewport);
+      await open(page, `${car}/configure`);
+      expect(await leaving(), size).toEqual([]);
+      for (const answer of ['refused', 'saved'] as const) {
+        await saves(page, answer);
+        await save(page).click();
+        const words = { refused: 'This build cannot be saved.', saved: 'Saved on 3 November 2026' }[answer];
+        await expect(saved(page)).toContainText(words);
+        expect(await leaving(), `${size}, ${answer}`).toEqual([]);
+      }
       // In a low window the legal text goes below the edge, and not what the visitor came for.
       const scrolls = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
       if (!low.includes(viewport)) expect(scrolls, `${size} scrolls`).toBe(0);
@@ -307,7 +427,7 @@ test.describe('the signs', () => {
   test("the keyboard's ring is white, lies outside the orange mark of a choice, and is never cut", async ({
     page,
   }) => {
-    await open(page, `${car}/configure`);
+    await openWhole(page, `${car}/configure`);
 
     /** The ring around what has the focus: for an option that is the label around its radio button. */
     const ring = () =>
@@ -378,12 +498,18 @@ test.describe('the signs', () => {
       'a dark colour': option(page, 'Night black'),
       'a finish': option(page, 'Metallic'),
       'a switch that is on': page.getByRole('switch', { name: 'Headlights' }),
-      'the source of the figures': page.getByRole('link', { name: 'auto-data.net' }),
       'Standard options': page.getByRole('button', { name: 'Standard options' }),
+      'the source of the figures': page.getByRole('link', { name: 'auto-data.net' }),
+      Save: save(page),
       'a view': views(page).getByRole('button', { name: 'Front' }),
       'the chosen view': views(page).getByRole('button', { name: 'Three-quarter' }),
       'Next car': page.getByRole('link', { name: 'Next car' }),
       'Back to the car': page.getByRole('link', { name: 'Back to the car' }),
+    }),
+    [`${car}/configure`]: (page) => ({
+      'the short link': saved(page).getByRole('link'),
+      Copy: page.getByRole('button', { name: 'Copy the link' }),
+      Close: page.getByRole('button', { name: 'Close' }),
     }),
     '/credits': (page) => ({
       'Back to the hall': page.getByRole('link', { name: 'Back to the hall' }),
@@ -397,6 +523,7 @@ test.describe('the signs', () => {
       'the chosen colour': option(page, 'Signal red'),
       'the chosen finish': option(page, 'Gloss'),
       'Standard options': page.getByRole('button', { name: 'Standard options' }),
+      'a build that is saved': save(page),
       'no car before the first': page.getByRole('link', { name: 'Previous car' }),
     }),
   };
@@ -425,11 +552,11 @@ test.describe('the signs', () => {
 
   test('what a click changes shows that under the mouse, and nothing else does', async ({ page }) => {
     for (const [address, controls] of Object.entries(reacts)) {
-      await open(page, address);
+      await openWhole(page, address);
       expect(await changing(page, controls(page)), address).toEqual(Object.keys(controls(page)));
     }
     for (const [address, controls] of Object.entries(staysStill)) {
-      await open(page, address);
+      await openWhole(page, address);
       expect(await changing(page, controls(page)), address).toEqual([]);
     }
   });
@@ -449,7 +576,7 @@ test.describe('the signs', () => {
   // these tests, does not. So the page says how thick each line is.
   test('the line under a link is thin, whatever the typeface asks for', async ({ page }) => {
     for (const address of pages) {
-      await open(page, address);
+      await openWhole(page, address);
 
       const lines = await page.locator('a').evaluateAll((links) =>
         links
@@ -468,9 +595,10 @@ test.describe('the signs', () => {
     const context = await browser.newContext({ viewport: phone, hasTouch: true, isMobile: true });
     const page = await context.newPage();
     await page.route('**/models/**', (route) => route.abort());
+    await saves(page, 'saved');
 
     for (const [address, controls] of Object.entries(reacts)) {
-      await open(page, address);
+      await openWhole(page, address);
       expect(await changing(page, controls(page)), address).toEqual([]);
     }
     await context.close();
@@ -480,7 +608,7 @@ test.describe('the signs', () => {
   // that a browser meets held the picture for 78 ms, at the first "Configure" (docs/performance.md).
   test('a rounded box with a ground has an opaque border', async ({ page }) => {
     for (const address of pages) {
-      await open(page, address);
+      await openWhole(page, address);
 
       const costly = await page.evaluate(() => {
         /** "rgba(1, 2, 3, 0.5)" and "color(srgb 1 1 1 / 0.5)" are half there. Without a last number a colour is whole. */

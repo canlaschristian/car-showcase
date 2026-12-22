@@ -2,10 +2,11 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { NEVER, of } from 'rxjs';
+import { NEVER, of, Subject } from 'rxjs';
 import { routes } from '../../app.routes';
 import { PREFERS_REDUCED_MOTION } from '../../core/reduced-motion';
-import { CarDto, OptionDto } from '../../data/api/models';
+import { BuildDto, CarDto, OptionDto, SaveBuildRequest } from '../../data/api/models';
+import { BuildRepository, Saving } from '../../data/build-repository';
 import { BuildStore } from '../../data/build-store';
 import { Catalogue, CatalogueRepository } from '../../data/catalogue-repository';
 import { PAGE_COMMIT } from '../../data/page-commit';
@@ -19,15 +20,28 @@ describe('The panel of the configurator', () => {
   let harness: RouterTestingHarness;
   let router: Router;
   let build: BuildStore;
+  /** What the page sent to the database, and the answers that a test gives. */
+  let sent: { id: string; build: SaveBuildRequest; answer: Subject<Saving> }[];
 
   /** Opens an address with the cars of the seed files, or with these. The API does not answer. */
   const go = async (address: string, catalogue: Catalogue = SEED_CATALOGUE) => {
+    sent = [];
     TestBed.configureTestingModule({
       providers: [
         provideRouter(routes, withComponentInputBinding()),
         {
           provide: CatalogueRepository,
           useValue: { load: () => of(catalogue), latest: () => NEVER },
+        },
+        {
+          provide: BuildRepository,
+          useValue: {
+            save: (id: string, build: SaveBuildRequest) => {
+              const answer = new Subject<Saving>();
+              sent.push({ id, build, answer });
+              return answer;
+            },
+          },
         },
         { provide: PAGE_COMMIT, useValue: '3ff66f4' },
         { provide: PREFERS_REDUCED_MOTION, useValue: signal(false) },
@@ -169,6 +183,209 @@ describe('The panel of the configurator', () => {
       'Weight 1,140 kg',
     ]);
     expect(words(page().querySelector('.sources'))).toBe('Source: auto-data.net');
+  });
+
+  describe('saving', () => {
+    const BLUE = DEFAULTS.replace('signal-red', 'lagoon-blue');
+    /** The blue Porsche from its side, as the database holds it. */
+    const saved: BuildDto = {
+      shareCode: '7kq2m9xt',
+      carSlug: 'porsche-911-turbo-1975',
+      viewCode: 'side',
+      lines: BLUE.split('.').map((optionCode) => ({
+        groupCode: optionCode.slice(0, optionCode.indexOf('-')),
+        optionCode,
+        label: optionCode === 'paint-lagoon-blue' ? 'Lagoon blue' : optionCode,
+        price: optionCode === 'paint-lagoon-blue' ? 600 : 0,
+      })),
+      basePrice: 140_000,
+      totalPrice: 140_600,
+      savedAtUtc: '2026-11-03T11:30:00Z',
+    };
+    const save = () => button('Save');
+    const press = async (element: HTMLElement) => {
+      element.click();
+      await settled();
+    };
+    /** The last word about the build that was sent last. */
+    const answer = async (saving: Saving) => {
+      sent.at(-1)!.answer.next(saving);
+      await settled();
+    };
+    const says = () => words(page().querySelector('app-save-status [aria-live]'));
+    const link = () => page().querySelector<HTMLAnchorElement>('app-save-status a')!;
+    const here = `${location.origin}${PORSCHE}?v=side&o=`;
+
+    it('sends the car with its options and its view, and shows the short link', async () => {
+      await go(`${PORSCHE}?v=side&o=paint-lagoon-blue`);
+      expect(says()).toBe('');
+      expect(link()).toBeNull();
+
+      await press(save());
+
+      expect(sent.map((each) => each.build)).toEqual([
+        { carSlug: 'porsche-911-turbo-1975', optionCodes: BLUE.split('.'), viewCode: 'side' },
+      ]);
+      await answer({ state: 'asking' });
+      expect(says()).toBe('Saving your build.');
+
+      await answer({ state: 'saved', build: saved });
+
+      expect(says()).toBe('Saved on 3 November 2026 at $140,600.');
+      expect(words(link())).toBe(`${location.host}/b/7kq2m9xt`);
+      expect(link().href).toBe(`${location.origin}/b/7kq2m9xt`);
+    });
+
+    it('says what it waits for, and offers the long link meanwhile', async () => {
+      await go(`${PORSCHE}?v=side&o=paint-lagoon-blue`);
+      await press(save());
+
+      for (const state of ['waking', 'database-waking'] as const) {
+        await answer({ state });
+        expect(says()).toBe('Waking the database, this can take a minute.');
+      }
+      expect(words(link())).toBe('The long link works now');
+      expect(link().href).toBe(`${here}${BLUE}`);
+
+      await answer({ state: 'unreachable' });
+      expect(says()).toBe('The API does not answer yet. Trying again.');
+    });
+
+    it.each([
+      [{ state: 'limit' }, 'Ten saves a minute is the limit. Save it again in a minute.'],
+      [{ state: 'gave-up' }, 'The API does not answer. Press Save to try again.'],
+      [
+        { state: 'refused', why: "The 911 Turbo does not offer the option 'rims-mesh'." },
+        "This build cannot be saved. The 911 Turbo does not offer the option 'rims-mesh'.",
+      ],
+      [
+        { state: 'used-up' },
+        'The database is off until 1 January, because its free month is used up.',
+      ],
+    ] as [Saving, string][])(
+      'says why it did not save, and still offers the long link: %o',
+      async (last, expected) => {
+        vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-31T20:00:00Z') });
+        await go(`${PORSCHE}?v=side&o=paint-lagoon-blue`);
+        await press(save());
+
+        await answer(last);
+
+        expect(says()).toBe(expected);
+        expect(link().href).toBe(`${here}${BLUE}`);
+        // The same button tries again.
+        expect(save().getAttribute('aria-disabled')).toBeNull();
+        vi.useRealTimers();
+      },
+    );
+
+    it('has nothing to save until the visitor changes an option or the view', async () => {
+      await go(`${PORSCHE}?v=side&o=paint-lagoon-blue`);
+      const idle = () => save().getAttribute('aria-disabled');
+      expect(idle()).toBeNull();
+
+      await press(save());
+      await answer({ state: 'waking' });
+      expect(idle()).toBe('true');
+      await press(save());
+      await answer({ state: 'saved', build: saved });
+      expect(idle()).toBe('true');
+      await press(save());
+      expect(sent).toHaveLength(1);
+      // A keyboard keeps its place.
+      expect(save().disabled).toBe(false);
+
+      await press(button('Front'));
+      expect(idle()).toBeNull();
+      await press(button('Side'));
+      expect(idle()).toBe('true');
+      await press(radio('Night black')!);
+      expect(idle()).toBeNull();
+    });
+
+    it('says that the link does not hold what the visitor changed since', async () => {
+      await go(`${PORSCHE}?v=side&o=paint-lagoon-blue`);
+      await press(save());
+      await answer({ state: 'waking' });
+
+      await press(radio('Matte + $2,100')!);
+      expect(link().href).toBe(`${here}${BLUE.replace('gloss', 'matte')}`);
+      await answer({ state: 'saved', build: saved });
+
+      expect(says()).toBe('Saved before your changes, at $140,600.');
+      expect(link().href).toBe(`${location.origin}/b/7kq2m9xt`);
+    });
+
+    it('goes away when the visitor closes it, and comes back with the button', async () => {
+      await go(`${PORSCHE}?v=side&o=paint-lagoon-blue`);
+      await press(save());
+      await answer({ state: 'saved', build: saved });
+
+      await press(page().querySelector<HTMLElement>('app-save-status button[aria-label=Close]')!);
+
+      expect(says()).toBe('');
+      expect(link()).toBeNull();
+      // The button that had the focus is gone, and a keyboard goes on from here.
+      expect(document.activeElement).toBe(save());
+
+      await press(save());
+
+      expect(says()).toBe('Saved on 3 November 2026 at $140,600.');
+      expect(sent).toHaveLength(1);
+    });
+
+    describe('its button to copy', () => {
+      const clipboard = (writeText: (text: string) => Promise<void>) =>
+        vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+      afterEach(() => vi.unstubAllGlobals());
+
+      it('puts the link on the clipboard, and says so until there is another link', async () => {
+        const copied: string[] = [];
+        clipboard(async (text) => void copied.push(text));
+        await go(`${PORSCHE}?v=side&o=paint-lagoon-blue`);
+        await press(save());
+        await answer({ state: 'waking' });
+
+        await press(button('Copy'));
+
+        expect(words(button('Cop'))).toBe('Copied');
+        await answer({ state: 'saved', build: saved });
+        expect(words(button('Cop'))).toBe('Copy the link');
+        await press(button('Copy'));
+        expect(copied).toEqual([`${here}${BLUE}`, `${location.origin}/b/7kq2m9xt`]);
+      });
+
+      it('says how to copy it by hand when the browser does not allow it', async () => {
+        clipboard(() => Promise.reject(new DOMException('No', 'NotAllowedError')));
+        await go(`${PORSCHE}?v=side&o=paint-lagoon-blue`);
+        await press(save());
+        await answer({ state: 'saved', build: saved });
+
+        await press(button('Copy'));
+
+        expect(says()).toBe('Your browser refused to copy. Hold the link or right-click it.');
+      });
+    });
+
+    it('shows a saved build with the prices of its day until the visitor changes something', async () => {
+      await go('/hall');
+      build.openSaved(saved);
+      await harness.navigateByUrl(`${PORSCHE}?v=side&o=${BLUE}`);
+      await settled();
+      const summary = () => all('.summary dl > div').slice(0, 2).map(row);
+
+      expect(words(page().querySelector('.news'))).toBe(
+        'Saved on 3 November 2026, at the price of that day.',
+      );
+      expect(summary()).toEqual(['Base price $140,000', 'Paint Lagoon blue + $600']);
+      expect(words(total())).toBe('Total $140,600');
+
+      await press(radio('Matte + $2,100')!);
+
+      expect(words(page().querySelector('.news'))).toBe('Asking for the prices of today.');
+      expect(summary()).toEqual(['Base price $148,000', 'Paint Lagoon blue + $650']);
+      expect(words(total())).toBe('Total $150,750');
+    });
   });
 
   it('takes a paint that the seed file adds, without a change of the code', async () => {

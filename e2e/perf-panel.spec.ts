@@ -1,5 +1,5 @@
 import { expect, Page, test } from '@playwright/test';
-import { arrival, errorsOf, hallAtRest, showroom, standard } from './showroom';
+import { arrival, errorsOf, hallAtRest, onLow, showroom, standard } from './showroom';
 
 // CI machines draw without a graphics card. A small picture keeps that quick.
 test.use({ viewport: { width: 640, height: 360 } });
@@ -7,7 +7,7 @@ test.use({ viewport: { width: 640, height: 360 } });
 /** The model files in the picture on each level. */
 const models = {
   high: ['bmw-m3-1986/v1/hero.glb', 'hall/v3/hall.glb', 'porsche-911-turbo-1975/v1/hero.glb'],
-  low: ['bmw-m3-1986/v1/lite.glb', 'hall/v3/hall.glb', 'porsche-911-turbo-1975/v1/lite.glb'],
+  low: onLow,
 };
 
 /** With ?perf the engine draws frame after frame. A few more, and everything new is on the graphics card. */

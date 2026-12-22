@@ -6,12 +6,14 @@ import { EffectHandler, Targets } from './handlers';
  * No option of the seed data uses it yet.
  */
 export class VisibilityHandler implements EffectHandler {
-  apply({ targetName, number }: OptionEffect, targets: Targets): void {
+  apply({ targetName, number }: OptionEffect, targets: Targets): boolean {
     if (number === null || !targets.objects) {
-      return;
+      return false;
     }
-    for (const part of targets.objects(targetName)) {
+    const parts = targets.objects(targetName);
+    for (const part of parts) {
       part.visible = number !== 0;
     }
+    return parts.length > 0;
   }
 }

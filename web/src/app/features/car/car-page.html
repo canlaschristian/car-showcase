@@ -22,7 +22,7 @@
         </div>
       }
     </dl>
-    <a class="configure" [routerLink]="['/cars', card.slug, 'configure']">Configure</a>
+    <a class="button main configure" [routerLink]="['/cars', card.slug, 'configure']">Configure</a>
     <nav class="neighbours" aria-label="Neighbouring cars">
       @if (neighbours().previous?.card; as previous) {
         <a rel="prev" class="button" [routerLink]="['/cars', previous.slug]">

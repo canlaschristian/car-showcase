@@ -6,6 +6,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { of, Subject } from 'rxjs';
 import { routes } from '../../app.routes';
 import { PREFERS_REDUCED_MOTION } from '../../core/reduced-motion';
+import { CarDto, OptionDto } from '../../data/api/models';
 import { BuildStore } from '../../data/build-store';
 import { catalogue } from '../../data/catalogue.testing';
 import { CatalogueRepository, LatestCar } from '../../data/catalogue-repository';
@@ -58,6 +59,12 @@ describe('Configurator', () => {
     await harness.fixture.whenStable();
   };
   const text = (selector: string) => words(page().querySelector(selector));
+  /** The BMW with other paints than in the file. */
+  const paints = bmw.optionGroups[0].options;
+  const withPaints = (options: OptionDto[]): CarDto => ({
+    ...bmw,
+    optionGroups: [{ ...bmw.optionGroups[0], options }],
+  });
   /** The option that the car shows in the group of its paint. */
   const paint = () =>
     TestBed.inject(BuildStore)
@@ -215,6 +222,37 @@ describe('Configurator', () => {
 
       expect(text('.notice')).toBe(
         'This link asks for paint-gold, which the M3 does not have. Paint shows Signal red, its standard option.',
+      );
+    });
+
+    it('shows an option that only the API knows once it has answered, and takes the notice back', async () => {
+      await go('/cars/bmw-m3-1986/configure?v=side&o=paint-gold');
+
+      await answer('bmw-m3-1986', {
+        state: 'here',
+        car: withPaints([...paints, { ...paints[0], code: 'paint-gold', isDefault: false }]),
+        apiCommit: 'd5b1c86',
+      });
+
+      expect(paint()).toBe('paint-gold');
+      expect(router.url).toBe('/cars/bmw-m3-1986/configure?v=side&o=paint-gold');
+      expect(page().querySelector('.notice')).toBeNull();
+    });
+
+    it('says so when the API has withdrawn an option of the address that this page has written', async () => {
+      // Without a view: the page adds one to the address, before the API has answered.
+      await go('/cars/bmw-m3-1986/configure?o=paint-lagoon-blue');
+
+      await answer('bmw-m3-1986', {
+        state: 'here',
+        car: withPaints([paints[0]]),
+        apiCommit: 'd5b1c86',
+      });
+
+      expect(paint()).toBe('paint-signal-red');
+      expect(router.url).toBe('/cars/bmw-m3-1986/configure?v=three-quarter&o=paint-signal-red');
+      expect(text('.notice')).toBe(
+        'This link asks for paint-lagoon-blue, which the M3 does not have. Paint shows Signal red, its standard option.',
       );
     });
 

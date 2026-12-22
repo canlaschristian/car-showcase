@@ -96,6 +96,15 @@ a {
   cursor: pointer;
 }
 
+/* What a page is for: "Configure" at a car, and "Save" in its configurator. The border has the colour of the ground,
+   so that the mouse can turn it white without moving anything. */
+.button.main {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--night);
+  font-weight: 700;
+}
+
 .button[aria-pressed='true'] {
   border-color: var(--accent);
   box-shadow: inset 0 -2px 0 var(--accent);
@@ -120,6 +129,11 @@ a {
 
   .button:not([aria-disabled='true'], [aria-pressed='true']):hover {
     border-color: var(--text);
+  }
+
+  .button.main:not([aria-disabled='true']):hover {
+    background: color-mix(in srgb, var(--accent), white 15%);
+    color: var(--night);
   }
 }
 

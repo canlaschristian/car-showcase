@@ -1812,6 +1812,32 @@ describe('ThreeShowroom', () => {
         expect(heard).toEqual(['problem missing-target Caliper_Paint in stand-in/v1/hero.glb']);
       });
 
+      it('reports an effect that can change nothing on a part, on the wall or on the accent light, once', async () => {
+        listen('problem', ({ kind, detail }) => `${kind} ${detail}`);
+        const effects: OptionEffect[] = [
+          // No model of a car takes the picture of an option yet.
+          { ...red, action: 'texture', color: null, assetPath: 'liveries/dots/v1.webp' },
+          { ...red, action: 'number', property: 'stripes', color: null, number: 3 },
+          {
+            ...colour('#FFFFFF', 'Light_Wall', 'wall'),
+            action: 'number',
+            property: 'height',
+            number: 3,
+          },
+          { ...colour('#FFFFFF', 'Accent_Glow', 'light'), action: 'number', property: 'width' },
+        ];
+
+        await engine.load([{ ...porsche, effects }]);
+        engine.applyEffects(porsche.slug, effects);
+
+        expect([...heard].sort()).toEqual([
+          'problem missing-target Accent_Glow.width in the hall',
+          'problem missing-target Body_Paint.stripes in stand-in/v1/hero.glb',
+          'problem missing-target Body_Paint.texture in stand-in/v1/hero.glb',
+          'problem missing-target Light_Wall.height in the hall',
+        ]);
+      });
+
       it('looks in the file for nothing that it makes itself: the light wall, the accent light, the wheel slots', async () => {
         listen('problem', ({ kind, detail }) => `${kind} ${detail}`);
         const rims: OptionEffect = {

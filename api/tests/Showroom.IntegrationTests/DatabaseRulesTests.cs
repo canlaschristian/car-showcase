@@ -22,8 +22,10 @@ public class DatabaseRulesTests(TestDatabase database) : IClassFixture<TestDatab
         INSERT OptionGroups (Code, Label, Control, SortOrder) VALUES ('paint', 'Paint', 'swatch', 1), ('finish', 'Finish', 'segmented', 2);
         DECLARE @paint int = (SELECT Id FROM OptionGroups WHERE Code = 'paint'), @finish int = (SELECT Id FROM OptionGroups WHERE Code = 'finish');
 
-        INSERT Options (OptionGroupId, Code, Label, SwatchHex) VALUES (@paint, 'paint-signal-red', 'Signal red', '#B5121B'), (@paint, 'paint-night-black', 'Night black', '#0B0B0D');
+        INSERT Options (OptionGroupId, Code, Label, SwatchHex) VALUES
+            (@paint, 'paint-signal-red', 'Signal red', '#B5121B'), (@paint, 'paint-night-black', 'Night black', '#0B0B0D'), (@finish, 'finish-gloss', 'Gloss', NULL);
         DECLARE @red int = (SELECT Id FROM Options WHERE Code = 'paint-signal-red'), @black int = (SELECT Id FROM Options WHERE Code = 'paint-night-black');
+        DECLARE @gloss int = (SELECT Id FROM Options WHERE Code = 'finish-gloss');
 
         INSERT CarOptions (CarId, OptionId, OptionGroupId, Price, IsDefault, SortOrder) VALUES (@porsche, @red, @paint, 0, 1, 1), (@porsche, @black, @paint, 0, 0, 2);
         INSERT CarSpecs (CarId, SpecKey, Label, NumberValue, Unit, SortOrder, SourceUrl) VALUES (@porsche, 'power', 'Power', 260, 'PS', 1, 'https://example.com/911');
@@ -35,6 +37,14 @@ public class DatabaseRulesTests(TestDatabase database) : IClassFixture<TestDatab
     private const string Spec = "INSERT CarSpecs (CarId, SpecKey, Label, NumberValue, TextValue, SortOrder, SourceUrl) VALUES ";
     private const string View = "INSERT CameraPresets (CarId, Code, Label, AzimuthDeg, ElevationDeg, DistanceM, TargetHeightM, FovDeg, SortOrder) VALUES ";
     private const string Credit = "INSERT AssetCredits (CarId, Title, AuthorName, SourceUrl, LicenceCode, LicenceUrl, ChangesMade, RetrievedOn) VALUES ";
+    private const string Choice = "INSERT BuildOptions (BuildId, CarId, OptionGroupId, OptionId, PriceAtSave) VALUES ";
+
+    private const string Offer = "INSERT CarOptions (CarId, OptionId, OptionGroupId, Price, IsDefault, SortOrder) VALUES (@bmw, @red, @paint, 0, 1, 1); ";
+
+    /// <summary>A saved Porsche in red, seen from the side.</summary>
+    private const string Saved = "DECLARE @build uniqueidentifier = NEWID(); "
+        + "INSERT Builds (Id, ShareCode, CarId, CameraCode, TotalPrice) VALUES (@build, '7kq2m9xt', @porsche, 'side', 148000); "
+        + Choice + "(@build, @porsche, @paint, @red, 0); ";
 
     [Theory]
     // Cars
@@ -72,6 +82,14 @@ public class DatabaseRulesTests(TestDatabase database) : IClassFixture<TestDatab
     [InlineData("the same change twice in one option", Effect + "(@red, 'material', 'Body_Paint', 'color', NULL, '#B5121B', NULL, NULL), (@red, 'material', 'Body_Paint', 'color', NULL, '#0B0B0D', NULL, NULL)", "UQ_OptionEffects")]
     // Credits
     [InlineData("a licence that does not allow our use", Credit + "(@bmw, 'BMW M3', 'Somebody', 'https://example.com', 'CC-BY-NC-4.0', 'https://example.com', 'None', '2026-12-17')", "CK_AssetCredits_Licence")]
+    // Saved builds
+    [InlineData("a view that this car does not have", Saved + "UPDATE Builds SET CameraCode = 'underneath'", "FK_Builds_CameraPresets")]
+    [InlineData("two paints in one build", Saved + Choice + "(@build, @porsche, @paint, @black, 0)", "PK_BuildOptions")]
+    [InlineData("an option that this car does not offer", Saved + "UPDATE BuildOptions SET OptionGroupId = @finish, OptionId = @gloss", "FK_BuildOptions_CarOptions")]
+    [InlineData("a choice for another car than the build's", Saved + Offer + "UPDATE BuildOptions SET CarId = @bmw", "FK_BuildOptions_Builds")]
+    [InlineData("two builds behind one short link", Saved + "INSERT Builds (Id, ShareCode, CarId, CameraCode, TotalPrice) VALUES (NEWID(), '7kq2m9xt', @porsche, 'side', 148000)", "UQ_Builds_ShareCode")]
+    [InlineData("that an option goes which a build still uses", Saved + "DELETE CarOptions WHERE OptionId = @red", "FK_BuildOptions_CarOptions")]
+    [InlineData("that a view goes which a build still uses", Saved + "DELETE CameraPresets", "FK_Builds_CameraPresets")]
     public async Task The_database_refuses(string what, string write, string rule)
     {
         var error = await Should.ThrowAsync<SqlException>(() => WriteAsync(write), what);
@@ -85,13 +103,16 @@ public class DatabaseRulesTests(TestDatabase database) : IClassFixture<TestDatab
     [InlineData("a specification with a text", Spec + "(@porsche, 'engine', 'Engine', NULL, 'Flat six', 2, 'https://example.com')")]
     [InlineData("the same view for another car", View + "(@bmw, 'side', 'Side', 0, 4, 7, 1.1, 42, 1)")]
     [InlineData("another default paint", "UPDATE CarOptions SET IsDefault = 0; UPDATE CarOptions SET IsDefault = 1 WHERE OptionId = @black")]
-    [InlineData("a default paint for another car", "INSERT CarOptions (CarId, OptionId, OptionGroupId, Price, IsDefault, SortOrder) VALUES (@bmw, @red, @paint, 0, 1, 1)")]
+    [InlineData("a default paint for another car", Offer)]
     [InlineData("every kind of effect", Effect + """
         (@red, 'material', 'Body_Paint', 'color', NULL, '#B5121B', NULL, NULL), (@red, 'wall', 'Light_Wall', 'color', NULL, '#d8232d', NULL, NULL),
         (@red, 'material', 'Body_Paint', 'number', 'clearcoat', NULL, 0, NULL), (@red, 'material', 'Body_Paint', 'number', 'roughness', NULL, 0.62, NULL),
         (@red, 'light', 'Headlight_Glow', 'intensity', NULL, NULL, 0, NULL), (@red, 'node', 'Part_Rear_Wing', 'visibility', NULL, NULL, 1, NULL),
         (@red, 'slot', 'Wheel_Slots', 'model-swap', NULL, NULL, NULL, 'self'), (@red, 'material', 'Plate', 'texture', NULL, NULL, NULL, 'plates/v1.webp')
         """)]
+    [InlineData("a saved build", Saved)]
+    [InlineData("another price for an option that a build uses", Saved + "UPDATE CarOptions SET Price = 900 WHERE OptionId = @red")]
+    [InlineData("a car that is taken down, but was saved", Saved + "UPDATE Cars SET IsPublished = 0, BayId = NULL WHERE Id = @porsche")]
     [InlineData("a licence that allows our use", Credit + "(NULL, 'Mona Sans', 'GitHub', 'https://example.com', 'OFL-1.1', 'https://example.com', 'None', '2026-12-17')")]
     public async Task The_database_accepts(string what, string write)
     {

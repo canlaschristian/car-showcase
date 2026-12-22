@@ -19,25 +19,29 @@ export class NumberHandler implements EffectHandler {
     { targetKind, targetName, property, number }: OptionEffect,
     targets: Targets,
     motion: Motion,
-  ): void {
+  ): boolean {
     if (property === null || number === null) {
-      return;
+      return false;
     }
     if (targetKind === 'wall') {
-      if (property === 'mode') {
-        targets.wall?.look(number, motion);
+      if (property !== 'mode' || !targets.wall) {
+        return false;
       }
-      return;
+      targets.wall.look(number, motion);
+      return true;
     }
     if (targetKind !== 'material') {
-      return;
+      return false;
     }
+    let found = false;
     for (const material of targets.materials(targetName)) {
       const now = (material as Material & Record<string, unknown>)[property];
       if (typeof now === 'number') {
         const least = now > 0 ? (LEAST_ABOVE_ZERO[property] ?? 0) : 0;
         motion.number(material, property, Math.max(number, least));
+        found = true;
       }
     }
+    return found;
   }
 }

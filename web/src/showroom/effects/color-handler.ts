@@ -10,14 +10,16 @@ import { EffectHandler, Targets } from './handlers';
  * 0.6 s.
  */
 export class ColorHandler implements EffectHandler {
-  apply(effect: OptionEffect, targets: Targets, motion: Motion): void {
+  apply(effect: OptionEffect, targets: Targets, motion: Motion): boolean {
     if (effect.color === null) {
-      return;
+      return false;
     }
     const to = new Color(effect.color);
-    for (const color of colorsOf(effect, targets)) {
+    const colors = colorsOf(effect, targets);
+    for (const color of colors) {
       motion.color(color, to);
     }
+    return colors.length > 0;
   }
 }
 

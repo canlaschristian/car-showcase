@@ -1,0 +1,7 @@
+{
+  "about": "The car that each rim under web/public/models/rims/ came from. The Credits page names the author of a rim only through this car, so check-models.mjs fails when a rim is not listed here or when its car is not published.",
+  "cars": {
+    "mesh": "bmw-m3-1986",
+    "turbo": "porsche-911-turbo-1975"
+  }
+}

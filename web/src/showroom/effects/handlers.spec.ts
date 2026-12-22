@@ -276,6 +276,56 @@ describe('ModelSwapHandler', () => {
   });
 });
 
+describe('the answer of a handler', () => {
+  const { parts } = carWithLamps();
+  /** Everything that an effect can change. */
+  const whole: Targets = {
+    materials: (name) => parts.materials(name),
+    objects: (name) => parts.objects(name),
+    wall: { color: new Color(), look: () => undefined },
+    accent: { color: new Color(), glow: { intensity: 1 } },
+    wheels: { fit: () => undefined },
+    pictures: { lay: () => undefined },
+  };
+  /** The light model of a car: one shape, which has neither wheels nor pictures of options. */
+  const light: Targets = { materials: (name) => parts.materials(name) };
+  const wing = { number: 1 };
+  const blue = { color: '#0B4F8A' };
+  const livery = { assetPath: 'liveries/dots/v1.webp' };
+
+  it.each([
+    [effect('color', 'material', 'Body_Paint', blue), whole],
+    [effect('color', 'wall', 'Light_Wall', blue), whole],
+    [effect('color', 'light', 'Accent_Glow', blue), whole],
+    [effect('intensity', 'light', 'Headlight_Glow', { number: 6 }), whole],
+    [effect('intensity', 'light', 'Accent_Glow', { number: 1 }), whole],
+    [effect('number', 'material', 'Body_Paint', { property: 'roughness', number: 0.6 }), whole],
+    [effect('number', 'wall', 'Light_Wall', { property: 'mode', number: 2 }), whole],
+    [effect('visibility', 'node', 'Mirror_L', wing), whole],
+    [effect('texture', 'material', 'Body_Paint', livery), whole],
+    [effect('model-swap', 'slot', 'Wheel_Slots', { assetPath: 'self' }), whole],
+  ])('is yes when it found what the effect changes: $action of $targetName', (row, targets) => {
+    expect(handlerFor(row.action).apply(row, targets, atOnce)).toBe(true);
+  });
+
+  it.each([
+    [effect('color', 'material', 'Caliper_Paint', blue), whole],
+    [effect('color', 'light', 'Headlight_Glow', blue), whole], // a lamp glows in its own colour
+    [effect('color', 'wall', 'Light_Wall', blue), light],
+    [effect('intensity', 'light', 'Fog_Glow', { number: 6 }), whole],
+    [effect('intensity', 'light', 'Accent_Glow', { number: 1 }), light],
+    [effect('number', 'material', 'Body_Paint', { property: 'name', number: 1 }), whole],
+    [effect('number', 'wall', 'Light_Wall', { property: 'stripes', number: 2 }), whole],
+    [effect('visibility', 'node', 'Part_Rear_Wing', wing), whole],
+    [effect('texture', 'material', 'Body_Paint', livery), light],
+    [effect('texture', 'material', 'Caliper_Paint', livery), whole],
+    [effect('model-swap', 'slot', 'Wheel_Slots', { assetPath: 'self' }), light],
+    [effect('model-swap', 'slot', 'Roof_Slots', { assetPath: 'self' }), whole],
+  ])('is no when there is nothing to change: $action of $targetName', (row, targets) => {
+    expect(handlerFor(row.action).apply(row, targets, atOnce)).toBe(false);
+  });
+});
+
 describe('handlerFor', () => {
   it('has a handler for every action of section 2.6 of PLAN.md', () => {
     const actions: EffectAction[] = [

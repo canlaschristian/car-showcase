@@ -277,6 +277,21 @@ The same commits gave the page the typeface of the light walls, a shade in the p
 
 **The walls light up later than they could, on purpose.** The browser now has the typeface before it has the hall, so a wall's first picture is also the hall's first, and that one holds the browser for about 0.95 s, while the graphics card gets the shaders ready. The walls faded up during that wait and stood at 94% when the visitor first saw them. The picture after the first landing suffered too: only 24 pictures had been drawn before it, not 184, and making the light again took the graphics thread 14.8 ms and not 8.6. Since `08c58d1` the time of a new wall counts only once its first picture has been on the screen. The walls take their 1.1 s before the visitor's eyes again, and the light takes 8.5 to 9.2 ms. Between them, `49ff2dd` counted every step of a fade as 250 ms at most. That made each fade longer on a computer that needs a second for a picture, and GitHub's browser tests, which draw without a graphics card, ran out of time.
 
+### Save
+
+*Save* adds words, a link and buttons to the panel, and on a small screen a card over the picture. So the question of the first *Configure* comes up again: does the graphics card need a new shader while the car turns? This was measured in Edge without a window, which draws on the graphics card too when it is started with `--use-angle=d3d11`, on High, each row in a fresh browser: the 2.5 s after the first *Save*, and the 1.2 s after *Close* and after a second *Save*.
+
+| Date | Commit | Picture | What was clicked | Longest frame |
+|---|---|---|---|---|
+| 2026-12-22 | `403c398` | 1920 × 1080, 179 Hz | *Save*, *Close*, *Save* | 5.7 ms, 5.7 ms, 5.9 ms |
+| 2026-12-22 | `403c398` | 390 × 664, 179 Hz | *Save*, *Close*, *Save* | 5.7 ms each |
+| 2026-12-22 | `403c398` | 1920 × 1080, 179 Hz | Nothing, but a rounded box with a see-through border appears | 133.3 ms |
+| 2026-12-22 | `403c398` | 390 × 664, 179 Hz | Nothing, but a rounded box with a see-through border appears | 72.3 ms |
+
+*Save* holds no frame. The last two rows are the check that this way of measuring finds a frame that is held.
+
+It is no way to measure the first *Configure*: without a window that click held a frame for 89 to 128 ms in every fresh browser, with the page of milestone 7 (4 browsers) and with this one (6 browsers) alike, and for 11 ms the second time. `measure-moves.mjs` with its full screen gives that number.
+
 ## Light pictures
 
 Steel, shades, glass and the paint of a car mirror a picture of the hall in its light: a cube of six pictures 256 pixels wide, in half floats, with smaller copies down to 16 pixels for rough surfaces, about 4.2 MB on the graphics card. Until `41c013d` every car mirrored one such picture, made above the bay of the car that came last, so with two cars one of them mirrored the spotlights and the light wall of the other. Since then each bay keeps a picture of its own from its first car on, made once the camera stands, and every model in the bay mirrors it. With two cars the graphics card holds one picture more: 70 in all on High instead of 69, and 54 on Low instead of 53.

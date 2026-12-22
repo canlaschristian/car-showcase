@@ -65,6 +65,20 @@ public class SeedDataTests
 
     [Theory]
     [MemberData(nameof(Cars))]
+    public void A_switch_offers_on_first_and_then_off_for_free(string slug)
+    {
+        // The page takes the first option for "on", and shows no price for the second one (toggle.ts).
+        foreach (var group in Files.OptionGroups.Where(group => group.Control == OptionControl.Toggle))
+        {
+            var offers = Car(slug).Options.Where(option => GroupOf[option.Code] == group.Code).ToList();
+
+            offers.Select(option => option.Code).ShouldBe([$"{group.Code}-on", $"{group.Code}-off"]);
+            offers[1].Price.ShouldBe(0, group.Code);
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(Cars))]
     public void A_car_has_all_five_views(string slug)
     {
         Car(slug).Views.Select(view => view.Code).ShouldBe(["three-quarter", "front", "side", "rear", "top"], ignoreOrder: true);

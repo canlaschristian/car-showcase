@@ -2,10 +2,10 @@
 //
 //   node assets/pipeline/check-models.mjs
 //
-// It reads every car and rim under web/public/models/, the seed files of the API and budgets.json. It fails when a
-// file is over its budget or holds more than 12 pictures, when hero or lite lacks a name that the website looks
-// for or has a wheel that carries a mesh or is scaled, and when a published car has no credit, lacks a file or
-// offers a rim whose file is missing.
+// It reads every car and rim under web/public/models/, the seed files of the API, budgets.json and rims.json. It
+// fails when a file is over its budget or holds more than 12 pictures, when hero or lite lacks a name that the
+// website looks for or has a wheel that carries a mesh or is scaled, when a published car has no credit, lacks a
+// file or offers a rim whose file is missing, and when a rim came from a car that is not published.
 // Where Blender's export of a car lies in assets/source/, which is not in git and so only on the machine where the
 // car was made, it also fails when the parts of one material in hero or lite have moved by more than 2 cm.
 // The hall has a budget of its own in assets/blender/hall.json, which hall-file.spec.mjs checks.
@@ -174,8 +174,8 @@ const count = (number) => number.toLocaleString('en-US');
 /**
  * Checks the models of the website.
  *
- * @param {{ models?: URL, seed?: URL, sources?: URL, budgets?: object }} [where] Other folders and another budget,
- *   for tests.
+ * @param {{ models?: URL, seed?: URL, sources?: URL, budgets?: object, rims?: object }} [where] Other folders,
+ *   another budget and other rims, for tests.
  * @returns {Promise<{ problems: string[], files: object[], notCompared: string[] }>} What breaks a rule, one line
  *   each; the numbers of every file; and the car folders that could not be compared with Blender's export.
  */
@@ -185,6 +185,7 @@ export async function checkModels(where = {}) {
     seed = new URL('api/src/Showroom.Api/Data/Seed/', repository),
     sources = new URL('assets/source/', repository),
     budgets = await json(new URL('budgets.json', import.meta.url)),
+    rims = await json(new URL('rims.json', import.meta.url)),
   } = where;
   await MeshoptDecoder.ready;
   const { cars, effects, credits } = await readSeed(seed);
@@ -204,6 +205,17 @@ export async function checkModels(where = {}) {
         `${folder}: holds ${names.join(', ')}, but is no folder of a version, such as v1.`,
       );
       continue;
+    }
+    // Rule 6: the Credits page names the author of a rim through the car that it came from.
+    if (name.startsWith('rims/')) {
+      const donor = rims.cars[name.slice('rims/'.length)];
+      if (!donor) {
+        problems.push(`${folder}: rims.json does not say which car this rim came from.`);
+      } else if (!cars.some((car) => car.slug === donor && car.isPublished)) {
+        problems.push(
+          `${folder}: this rim came from ${donor}, which is not published, so no page credits its author.`,
+        );
+      }
     }
     const usedBy = cars.filter((car) => car.assetFolder === folder);
     const source = new URL(`${name}/export.glb`, sources);
