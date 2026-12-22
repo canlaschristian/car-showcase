@@ -16,6 +16,14 @@ public static class ShareCode
 
     public static string New() => RandomNumberGenerator.GetString(Characters, Length);
 
-    /// <summary>Whether it is worth a look into the database.</summary>
-    public static bool IsPossible(string text) => text.Length == Length && text.All(Characters.Contains);
+    /// <summary>
+    /// The code that somebody typed or copied, maybe in capitals or with the full stop of a sentence. Null for what can be
+    /// none, which is not worth a look into the database.
+    /// </summary>
+    public static string? Read(string text)
+    {
+        var code = string.Concat(text.Where(char.IsAsciiLetterOrDigit)).ToLowerInvariant();
+
+        return code.Length == Length && code.All(Characters.Contains) ? code : null;
+    }
 }

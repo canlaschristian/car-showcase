@@ -125,7 +125,8 @@ test.describe('without the hall', () => {
 
     await expect(page).toHaveURL(`${bmw}?v=side&o=${withOptions('paint-paper-white', 'rims-turbo')}`);
     await expect(total(page)).toHaveText(price!);
-    await page.goto(link!);
+    // Read out and typed in capitals, with the full stop of the sentence that it stood in.
+    await page.goto(link!.replace(/[0-9a-z]{8}$/, (code) => `${code.toUpperCase()}.`));
     await expect(page).toHaveURL(`${porsche}?v=side&o=${withOptions('paint-night-black')}`);
   });
 

@@ -32,7 +32,7 @@ public sealed class BuildTests(TestDatabase database) : IClassFixture<TestDataba
         answer.StatusCode.ShouldBe(HttpStatusCode.Created);
         var build = await JsonOf(answer);
         var code = build["shareCode"]!.GetValue<string>();
-        ShareCode.IsPossible(code).ShouldBeTrue(code);
+        ShareCode.Read(code).ShouldBe(code);
         (answer.Headers.Location?.ToString()).ShouldBe($"/api/v1/builds/by-code/{code}");
         build["savedAtUtc"]!.GetValue<string>().ShouldEndWith("Z"); // or the browser takes it for its own time
         build["savedAtUtc"]!.GetValue<DateTime>().ShouldBe(DateTime.UtcNow, TimeSpan.FromMinutes(1));
@@ -203,6 +203,18 @@ public sealed class BuildTests(TestDatabase database) : IClassFixture<TestDataba
     }
 
     [Fact]
+    public async Task A_code_opens_its_build_also_in_capitals_and_with_the_full_stop_of_a_sentence()
+    {
+        var saved = await SaveAsync(BluePorsche);
+        var code = (await JsonOf(saved))["shareCode"]!.GetValue<string>();
+
+        var opened = await app.CreateClient().GetAsync($"/api/v1/builds/by-code/{code.ToUpperInvariant()}.", Cancel);
+
+        opened.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await JsonOf(opened))["shareCode"]!.GetValue<string>().ShouldBe(code);
+    }
+
+    [Fact]
     public async Task A_later_price_change_leaves_a_saved_build_as_it_was()
     {
         var saved = await SaveAsync(BluePorsche);
@@ -241,7 +253,7 @@ public sealed class BuildTests(TestDatabase database) : IClassFixture<TestDataba
 
     [Theory]
     [InlineData("zzzzzzzz", true)] // could be one
-    [InlineData("7KQ2M9XT", false)]
+    [InlineData("7kq2m9x0", false)] // no code has a zero
     [InlineData("short", false)]
     [InlineData("far-too-long-for-a-code", false)]
     public async Task An_unknown_code_is_not_found(string code, bool looksItUp)

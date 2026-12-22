@@ -75,7 +75,7 @@ public static class BuildEndpoints
     }
 
     private static async Task<Results<Ok<BuildDto>, NotFound>> GetAsync(string shareCode, ShowroomDb db, CancellationToken cancellationToken) =>
-        ShareCode.IsPossible(shareCode) && await FindAsync(db, build => build.ShareCode == shareCode, cancellationToken) is { } build
+        ShareCode.Read(shareCode) is { } code && await FindAsync(db, build => build.ShareCode == code, cancellationToken) is { } build
             ? TypedResults.Ok(DtoOf(build))
             : TypedResults.NotFound();
 
