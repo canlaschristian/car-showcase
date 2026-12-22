@@ -1912,7 +1912,9 @@ describe('ThreeShowroom', () => {
 
       it('fades up in 1.1 s, while frames follow one another, and then rests', async () => {
         await engine.load([porsche]);
+        // The first picture of the wall, and the time that it is on the screen.
         clock.tick();
+        clock.tick(16);
 
         // As the shader gets it: the state of the tests rounds it.
         const brightness: number[] = [];
@@ -1927,17 +1929,32 @@ describe('ThreeShowroom', () => {
         expect(clock.waiting).toBe(0);
       });
 
-      it('fades up before the eyes of the visitor, also when the first pictures hold the browser', async () => {
+      it('fades up before the eyes of the visitor, also when its first picture holds the browser', async () => {
         await engine.load([porsche]);
         clock.tick();
 
         // The graphics card gets its shaders ready, and the next picture comes almost a second later.
         clock.tick(950);
-        const afterTheWait = walls()[0].open;
+        expect(walls()[0].open).toBe(0);
+
+        // From here on every moment counts, however many pictures the computer draws in it.
+        clock.tick(550);
+        expect(walls()[0].open).toBeCloseTo(0.5, 2);
+        clock.tick(550);
+        expect(walls()[0].open).toBe(1);
+      });
+
+      it('fades and takes a new colour as quickly on a computer that needs a second for each picture', async () => {
+        await engine.load([red]);
         untilItRests();
 
-        expect(afterTheWait).toBeLessThan(0.2);
-        expect(walls()[0].open).toBe(1);
+        engine.setLightWalls(false);
+        engine.applyEffects(porsche.slug, [wallColour('#F0B400')]);
+        clock.tick();
+        clock.tick(1000);
+        expect(walls().map(({ color }) => color)).toEqual(['#f0b400']);
+        clock.tick(1000);
+        expect(walls().map(({ open }) => open)).toEqual([0]);
       });
 
       it('lets the car and the steel mirror the wall once it has faded up', async () => {

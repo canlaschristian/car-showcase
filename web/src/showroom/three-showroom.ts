@@ -105,11 +105,11 @@ const LOOK_AHEAD_M = 30;
  */
 const COVER_MS = 120;
 /**
- * The longest step of a wall that fades or a colour that glides, in milliseconds. The first pictures of the hall hold
- * the browser for about a second, while the graphics card gets its shaders ready. Counted in full, that second would
- * light the walls before anybody sees them.
+ * So many pictures pass before the time of a new light wall counts: its first one, and the next, which learns how long
+ * the first was on the screen. The first can hold the browser for about a second, while the graphics card gets the
+ * shaders of the hall ready. Counted, that second would light the wall before anybody sees it.
  */
-const LONGEST_STEP_MS = 250;
+const PICTURES_BEFORE_A_WALL_FADES = 2;
 /** Closer than this, in CSS pixels, the picture is where the panel wants it. */
 const COVER_NEAR_PX = 0.5;
 
@@ -328,8 +328,11 @@ export class ThreeShowroom implements ShowroomEngine {
   private readonly chosen = new Map<string, readonly OptionEffect[]>();
   /** Colours on their way to what the visitor chose. */
   private readonly glides = new Glides();
-  /** The light wall behind each car, by the name of its bay, and the name of the car that it shows. */
-  private readonly walls = new Map<string, { wall: LightWall; text: string }>();
+  /**
+   * The light wall behind each car, by the name of its bay, with the name of the car that it shows and the number of
+   * pictures that still pass before its time counts.
+   */
+  private readonly walls = new Map<string, { wall: LightWall; text: string; waits: number }>();
   /** The accent light on the floor around each car, by the name of its bay. */
   private readonly accents = new Map<string, AccentLight>();
   /**
@@ -741,7 +744,11 @@ export class ThreeShowroom implements ShowroomEngine {
       const wall = new LightWall(spec, pattern);
       this.dressWall(wall, effects, atOnce);
       point.add(wall.mesh);
-      this.walls.set(car.anchor, { wall, text: car.wallText });
+      this.walls.set(car.anchor, {
+        wall,
+        text: car.wallText,
+        waits: PICTURES_BEFORE_A_WALL_FADES,
+      });
       // A wall that comes late glows as the others do. That of the car the camera flies to opens when it arrives.
       if (this.wallGlows(car.anchor, false)) {
         wall.fade('up');
@@ -890,10 +897,14 @@ export class ThreeShowroom implements ShowroomEngine {
    * as the level allows, and once more when everything has come to rest.
    */
   private change(elapsedMs: number): void {
-    const step = Math.min(elapsedMs, LONGEST_STEP_MS);
-    this.glides.advance(step);
-    for (const [bay, { wall }] of this.walls) {
-      wall.advance(step);
+    this.glides.advance(elapsedMs);
+    for (const [bay, standing] of this.walls) {
+      const { wall } = standing;
+      if (standing.waits > 0) {
+        standing.waits--;
+      } else {
+        wall.advance(elapsedMs);
+      }
       // Its light on the floor, the brick and the boards follows its colour, its look and its fade.
       this.stage?.hall.lightWall(wallPointOf(bay), wall.light, wall.radiance);
     }
