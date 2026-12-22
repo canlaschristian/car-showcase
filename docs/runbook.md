@@ -79,7 +79,27 @@ Do this before a merge that changes a file in `Data/Migrations` or `Data/Seed` o
    Remove-Item Env:ConnectionStrings__Showroom
    ```
 
-On your machine you may do everything. The deploy may only read, write and change tables (`db_datareader`, `db_datawriter`, `db_ddladmin`). A migration that needs more passes here and fails online.
+On your machine you may do everything. The deploy may only read, write and change tables (`db_datareader`, `db_datawriter`, `db_ddladmin`), so a migration that needs more passes here and fails online. Rehearse a new migration with the deploy's rights too, before you remove `$live`, in a second copy that only the version on `main` has filled:
+
+```powershell
+$rights = Join-Path $env:TEMP 'longhall-rights'
+New-Item -ItemType Directory -Force $rights | Out-Null
+@'
+CREATE USER deploy_like WITHOUT LOGIN;
+ALTER ROLE db_datareader ADD MEMBER deploy_like;
+ALTER ROLE db_datawriter ADD MEMBER deploy_like;
+ALTER ROLE db_ddladmin ADD MEMBER deploy_like;
+EXECUTE AS USER = 'deploy_like';
+GO
+'@ | Out-File -Encoding utf8 $rights/1-as-the-deploy.sql
+dotnet ef migrations script AddCatalogue TheNewOne --project api/src/Showroom.Api --output $rights/2-the-migration.sql
+sqlcmd -S localhost -E -C -Q "CREATE DATABASE Longhall_Rights"
+$env:ConnectionStrings__Showroom = 'Server=localhost;Database=Longhall_Rights;Integrated Security=true;TrustServerCertificate=true;Encrypt=false'
+dotnet run --project $live/api/src/Showroom.Api --no-launch-profile -- --migrate
+sqlcmd -S localhost -E -C -d Longhall_Rights -b -I -i "$rights/1-as-the-deploy.sql,$rights/2-the-migration.sql"
+```
+
+The last line names each right that is missing, for example "CREATE TABLE permission denied". Without such a line the rights are enough. Then delete the copy `Longhall_Rights` as in step 3, and the folder `$rights`.
 
 ## Change the secret between Worker and API
 
