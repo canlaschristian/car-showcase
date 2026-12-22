@@ -123,6 +123,30 @@ describe('CatalogueRepository', () => {
       expect(states()).toEqual(['asking', 'database-waking', 'database-waking', 'here']);
     });
 
+    it('counts these ten seconds from question to question, not from the answer', () => {
+      pass(4 * second);
+      problem(503, { 'Retry-After': '10' });
+
+      pass(5.9 * second);
+      http.expectNone(address);
+      pass(0.1 * second);
+      answer();
+
+      expect(states().at(-1)).toBe('here');
+    });
+
+    it('asks again after a second when the API has held the question for longer than that', () => {
+      pass(16 * second); // as long as Azure holds the sign-in to a sleeping database
+      problem(503, { 'Retry-After': '10' });
+
+      pass(0.9 * second);
+      http.expectNone(address);
+      pass(0.1 * second);
+      answer();
+
+      expect(states()).toEqual(['asking', 'waking', 'database-waking', 'here']);
+    });
+
     it.each([
       ['the month of the free database is used up', 503, 'used-up'],
       ['the car is not published any more', 404, 'gone'],
