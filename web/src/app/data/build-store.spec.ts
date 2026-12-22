@@ -344,6 +344,29 @@ describe('BuildStore', () => {
       expect(state()).toBe('saved');
     });
 
+    it('goes on with the save of one car while the visitor saves another', () => {
+      build.save('side');
+      const porsche = request();
+      porsche.flush({}, asleep);
+      build.open(BMW, undefined);
+      build.save('front');
+      const bmw = store(request(), 'bbbbbbbb');
+
+      vi.advanceTimersByTime(10 * second);
+
+      const again = request();
+      expect(idOf(again)).toBe(idOf(porsche));
+      const blue = store(again, 'aaaaaaaa');
+      // Each car tells of its own save.
+      expect(build.saving()?.now).toEqual({ state: 'saved', build: bmw });
+      build.open(PORSCHE, undefined);
+      expect(build.saving()?.now).toEqual({ state: 'saved', build: blue });
+      build.closeSave();
+      expect(build.saving()).toBeNull();
+      build.open(BMW, undefined);
+      expect(build.saving()?.now).toEqual({ state: 'saved', build: bmw });
+    });
+
     it('stops when the visitor closes what it says', () => {
       build.save('side');
       request().flush({}, asleep);
@@ -473,6 +496,20 @@ describe('BuildStore', () => {
       http.expectNone(({ method }) => method === 'PUT');
       expect(build.saving()?.now).toEqual({ state: 'saved', build: saved });
       expect(build.price()).toBe(140_600);
+    });
+
+    it('is another build at the prices of today, once the visitor has changed it and gone back', () => {
+      build.openSaved(saved);
+      build.open(PORSCHE, codes);
+      build.choose('paint', 'paint-night-black');
+      build.choose('paint', 'paint-lagoon-blue');
+      expect(build.price()).toBe(148_650);
+
+      build.save('side');
+
+      const { request } = http.expectOne(({ method }) => method === 'PUT');
+      expect(request.body.optionCodes).toEqual(codes.split('.'));
+      expect(build.saving()?.now).toEqual({ state: 'asking' });
     });
 
     it('has the prices of today once the visitor saves it anew, from another side', () => {

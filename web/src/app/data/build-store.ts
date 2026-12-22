@@ -9,7 +9,6 @@ import { Choice, choicesOf, priceOf } from './choices';
 
 /** A build that the visitor has saved, or is saving. */
 export interface Save {
-  slug: string;
   /** Its choices, as an address holds them. */
   codes: string;
   /** The view that its link opens. */
@@ -48,8 +47,10 @@ export class BuildStore {
 
   /** The build of the short link that this visit opened last, until the visitor changes something about it. */
   private readonly opened = signal<BuildDto | null>(null);
-  private readonly lastSave = signal<Save | null>(null);
-  private sending?: Subscription;
+  /** The save of each car that the visitor has started last, until they close it. */
+  private readonly saves = signal<ReadonlyMap<string, Save>>(new Map());
+  /** What each of them waits for. Another save of the same car ends it. */
+  private readonly sending = new Map<string, Subscription>();
   /** The ids of the builds that this visit has sent. One build keeps its id, so the database holds it once. */
   private readonly ids = new Map<string, string>();
   /** The builds of this visit that are in the database for sure. */
@@ -127,10 +128,7 @@ export class BuildStore {
   readonly link = computed(() => linkOf(this.choices()));
 
   /** The build of this car that the visitor has saved last. Empty before that, and once they have closed it. */
-  readonly saving = computed(() => {
-    const save = this.lastSave();
-    return save?.slug === this.current() ? save : null;
-  });
+  readonly saving = computed(() => this.saves().get(this.current() ?? '') ?? null);
 
   /** Whether the visitor has chosen another option since. */
   readonly changedSinceSave = computed(() => {
@@ -200,8 +198,9 @@ export class BuildStore {
     }
     const codes = this.link();
     const key = keyOf(slug, codes, view);
-    const tell = (now: Saving) => this.lastSave.set({ slug, codes, view, now });
-    this.sending?.unsubscribe();
+    const tell = (now: Saving) =>
+      this.saves.update((all) => new Map(all).set(slug, { codes, view, now }));
+    this.sending.get(slug)?.unsubscribe();
     const stored = this.stored.get(key);
     if (stored) {
       tell({ state: 'saved', build: stored });
@@ -211,20 +210,25 @@ export class BuildStore {
     const id = this.ids.get(key) ?? crypto.randomUUID();
     this.ids.set(key, id);
     const optionCodes = this.choices().map(({ option }) => option.code);
-    this.sending = this.builds
-      .save(id, { carSlug: slug, optionCodes, viewCode: view })
-      .subscribe((now) => {
+    const answers = this.builds.save(id, { carSlug: slug, optionCodes, viewCode: view });
+    this.sending.set(
+      slug,
+      answers.subscribe((now) => {
         if (now.state === 'saved') {
           this.stored.set(key, now.build);
         }
         tell(now);
-      });
+      }),
+    );
   }
 
-  /** The visitor does not want to hear about the save any more. */
+  /** The visitor does not want to hear about the save of this car any more. */
   closeSave(): void {
-    this.sending?.unsubscribe();
-    this.lastSave.set(null);
+    const slug = this.current();
+    if (slug) {
+      this.sending.get(slug)?.unsubscribe();
+      this.saves.update((all) => new Map([...all].filter(([car]) => car !== slug)));
+    }
   }
 
   /** The visitor left the configurator. Their choices stay for this visit. */
@@ -243,10 +247,15 @@ export class BuildStore {
     this.endSavedPrices(slug);
   }
 
-  /** From now on the car costs what it costs today: the visitor has changed it, or saves it anew. */
+  /**
+   * From now on the car costs what it costs today: the visitor has changed it, or saves it anew. Saved at these
+   * prices it is another build, also when the visitor goes back to the options of the one that was opened.
+   */
   private endSavedPrices(slug: string): void {
-    if (this.opened()?.carSlug === slug) {
+    const opened = this.opened();
+    if (opened?.carSlug === slug) {
       this.opened.set(null);
+      this.stored.delete(keyOf(slug, codesOf(opened), opened.viewCode));
     }
   }
 }
