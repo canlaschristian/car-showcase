@@ -2,7 +2,7 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { BuildDto, OptionEffectDto } from './api/models';
 import { isWaiting } from './ask-until-answered';
-import { joined, linkOf, readLink, UnknownCode, withChoice } from './build-link';
+import { codesOf, linkOf, readLink, UnknownCode, withChoice } from './build-link';
 import { BuildRepository, Saving } from './build-repository';
 import { CatalogueStore } from './catalogue-store';
 import { Choice, choicesOf, priceOf } from './choices';
@@ -128,8 +128,8 @@ export class BuildStore {
 
   /** Lets its car open with the choices and the prices of a saved build. */
   openSaved(build: BuildDto): void {
-    const { carSlug, viewCode, lines } = build;
-    const codes = joined(lines.map(({ optionCode }) => optionCode));
+    const { carSlug, viewCode } = build;
+    const codes = codesOf(build);
     this.ask(carSlug, codes);
     this.opened.set(build);
     this.stored.set(keyOf(carSlug, codes, viewCode), build);

@@ -1,0 +1,127 @@
+import {
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  inject,
+  input,
+  signal,
+  untracked,
+} from '@angular/core';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { Router } from '@angular/router';
+import { switchMap } from 'rxjs';
+import { HallDial } from '../../core/hall-dial';
+import { NotFound } from '../../core/not-found';
+import { waitingWords } from '../../core/waiting-words';
+import { BuildDto } from '../../data/api/models';
+import { codesOf } from '../../data/build-link';
+import { BuildRepository, Opening } from '../../data/build-repository';
+import { BuildStore } from '../../data/build-store';
+import { CatalogueStore } from '../../data/catalogue-store';
+import { SceneStore } from '../../data/scene-store';
+
+/**
+ * The page of a short link, "/b/7kq2m9xt". It shows the hall while it asks the database for the saved build, which
+ * may have to wake up first, and then opens the configurator with it, under the long address.
+ */
+@Component({
+  selector: 'app-saved-build',
+  imports: [HallDial, NotFound],
+  template: `
+    @if (missing(); as missing) {
+      <app-not-found>{{ missing }}</app-not-found>
+    } @else {
+      <section aria-labelledby="saved-build">
+        <h1 id="saved-build">
+          {{ stopped() ? 'This build cannot be opened now' : 'Opening a saved build' }}
+        </h1>
+        <p aria-live="polite">{{ words() }}</p>
+        @if (opening().state === 'gave-up') {
+          <button type="button" class="button" (click)="tryAgain()">Try again</button>
+        }
+      </section>
+      <app-hall-dial />
+    }
+  `,
+  styleUrl: './saved-build.css',
+})
+export class SavedBuild {
+  private readonly builds = inject(BuildRepository);
+  private readonly build = inject(BuildStore);
+  private readonly catalogue = inject(CatalogueStore);
+  private readonly scene = inject(SceneStore);
+  private readonly router = inject(Router);
+
+  /** The share code, from the address. */
+  readonly code = input.required<string>();
+
+  private readonly tries = signal(0);
+  private readonly question = computed(() => ({ code: this.code(), tries: this.tries() }));
+  protected readonly opening = toSignal<Opening, Opening>(
+    toObservable(this.question).pipe(switchMap(({ code }) => this.builds.open(code))),
+    { initialValue: { state: 'asking' } },
+  );
+
+  protected readonly stopped = computed(() =>
+    ['used-up', 'gave-up'].includes(this.opening().state),
+  );
+
+  protected readonly words = computed(() => {
+    const { state } = this.opening();
+    switch (state) {
+      case 'here':
+      case 'unknown':
+        return '';
+      case 'asking':
+        return 'Looking it up.';
+      case 'used-up':
+        return `${waitingWords(state)} The link works again then.`;
+      default:
+        return waitingWords(state);
+    }
+  });
+
+  /** Why the link leads nowhere. Empty while it may lead somewhere. */
+  protected readonly missing = computed(() => {
+    const opening = this.opening();
+    if (opening.state === 'unknown') {
+      return 'There is no saved build behind this link.';
+    }
+    const gone =
+      opening.state === 'here' &&
+      this.catalogue.state() === 'ready' &&
+      !this.catalogue.find(opening.build.carSlug);
+    return gone ? 'The car of this saved build is no longer in the showroom.' : '';
+  });
+
+  constructor() {
+    effect(() => {
+      const nothing = this.missing() !== '';
+      this.scene.destination.set(
+        nothing ? null : { at: 'hall', position: untracked(this.scene.standingInHall) },
+      );
+    });
+    effect(() => {
+      const opening = this.opening();
+      if (opening.state === 'here' && this.catalogue.state() === 'ready' && !this.missing()) {
+        untracked(() => this.show(opening.build));
+      }
+    });
+    inject(DestroyRef).onDestroy(() => this.scene.destination.set(null));
+  }
+
+  protected tryAgain(): void {
+    this.tries.update((tries) => tries + 1);
+  }
+
+  /** Opens the configurator. The long address takes the place of the short one, so Back leads out of both. */
+  private show(build: BuildDto): void {
+    this.build.openSaved(build);
+    void this.router.navigate(['/cars', build.carSlug, 'configure'], {
+      queryParams: { v: build.viewCode, o: codesOf(build) },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  }
+}

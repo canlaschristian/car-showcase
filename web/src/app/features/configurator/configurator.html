@@ -45,6 +45,16 @@
         }
       }
 
+      <!-- Not disabled, so that it keeps the focus after a press, but marked as having nothing to do. -->
+      <button
+        type="button"
+        class="button standard"
+        [attr.aria-disabled]="standard() || null"
+        (click)="reset()"
+      >
+        Standard options
+      </button>
+
       <section class="figures" aria-labelledby="figures">
         <h2 id="figures">Specifications</h2>
         <dl>
@@ -68,7 +78,7 @@
         <dl>
           <div>
             <dt>Base price</dt>
-            <dd>{{ card.basePrice | price }}</dd>
+            <dd>{{ basePrice() | price }}</dd>
           </div>
           @for (line of summary(); track line.group.code) {
             <div>
@@ -76,8 +86,8 @@
                 {{ line.group.label }} <span class="option">{{ line.option.label }}</span>
               </dt>
               <dd>
-                @if (line.option.price > 0) {
-                  + {{ line.option.price | price }}
+                @if (line.price > 0) {
+                  + {{ line.price | price }}
                 } @else {
                   included
                 }
@@ -89,17 +99,18 @@
     </div>
 
     <footer>
+      <app-save-status [view]="view()?.code" (closed)="saveButton.focus()" />
       <p class="total" aria-live="polite" aria-atomic="true">
         <span class="label">Total </span><strong>{{ total() | price }}</strong>
       </p>
-      <!-- Not disabled, so that it keeps the focus after a press, but marked as having nothing to do. -->
       <button
+        #saveButton
         type="button"
-        class="button"
-        [attr.aria-disabled]="standard() || null"
-        (click)="reset()"
+        class="button main"
+        [attr.aria-disabled]="nothingToSave() || null"
+        (click)="save()"
       >
-        Standard options
+        Save
       </button>
     </footer>
   </section>

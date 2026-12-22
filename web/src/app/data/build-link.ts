@@ -1,4 +1,4 @@
-import { CarDto, OptionGroupDto } from './api/models';
+import { BuildDto, CarDto, OptionGroupDto } from './api/models';
 import { Choice } from './choices';
 
 /** Between two codes in the address. Codes hold letters, digits and hyphens only. */
@@ -16,12 +16,12 @@ export interface UnknownCode {
  * change, because links hold them (rule 4).
  */
 export function linkOf(choices: readonly Choice[]): string {
-  return joined(choices.map(({ option }) => option.code));
+  return choices.map(({ option }) => option.code).join(BETWEEN);
 }
 
-/** Codes of options as an address holds them. */
-export function joined(codes: readonly string[]): string {
-  return codes.join(BETWEEN);
+/** The choices of a saved build for the address, also those that the car does not offer any more. */
+export function codesOf(build: BuildDto): string {
+  return build.lines.map(({ optionCode }) => optionCode).join(BETWEEN);
 }
 
 /**

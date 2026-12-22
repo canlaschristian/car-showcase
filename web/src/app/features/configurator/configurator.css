@@ -124,6 +124,11 @@ dt {
   scroll-padding-block: 1rem 5rem;
 }
 
+/* It ends the options, as wide as its words. */
+.standard {
+  justify-self: start;
+}
+
 /* Two switches belong together, as the two lights of a car do. */
 app-toggle + app-toggle {
   margin-top: -0.75rem;
@@ -194,9 +199,10 @@ dd {
 .panel > footer {
   position: relative;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
+  column-gap: 0.5rem;
   padding: 0.75rem 1.25rem;
   border-top: 1px solid rgb(from var(--lines) r g b / 40%);
 }
@@ -213,6 +219,11 @@ dd {
   background: linear-gradient(to top, rgb(from var(--night) r g b / 85%), transparent);
   content: '';
   pointer-events: none;
+}
+
+/* A row of its own above the total. Until the visitor saves, it is empty and takes no room. */
+app-save-status {
+  flex: 0 0 100%;
 }
 
 .total {

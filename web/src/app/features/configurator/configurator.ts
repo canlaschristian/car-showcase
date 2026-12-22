@@ -23,11 +23,13 @@ import { CatalogueStore } from '../../data/catalogue-store';
 import { PAGE_COMMIT } from '../../data/page-commit';
 import { SceneStore } from '../../data/scene-store';
 import { viewOf } from '../../data/views';
+import { dayOf } from '../../ui/day';
 import { FigurePipe } from '../../ui/figure-pipe';
 import { PricePipe } from '../../ui/price-pipe';
 import { SegmentedControl } from '../../ui/segmented-control';
 import { SwatchGroup } from '../../ui/swatch-group';
 import { Toggle } from '../../ui/toggle';
+import { SaveStatus } from './save-status';
 
 const lastUpdate = 'Prices of the last update.';
 
@@ -52,7 +54,7 @@ const listed = (words: readonly string[]) =>
 
 /**
  * The configurator of a car (section 1.1 of PLAN.md): a panel with a control for every group of options, the
- * specifications and a summary of the price, and a bar with the views and the neighbouring cars. The address holds
+ * specifications, a summary of the price and "Save", and a bar with the views and the neighbouring cars. The address holds
  * the view and every choice, as "?v=side&o=paint-lagoon-blue.finish-gloss…", and changing them adds no step to the
  * history (section 2.3). The car comes from the file at once, and the configurator asks the API for its prices of
  * today.
@@ -68,6 +70,7 @@ const listed = (words: readonly string[]) =>
     Toggle,
     PricePipe,
     FigurePipe,
+    SaveStatus,
   ],
   templateUrl: './configurator.html',
   styleUrl: './configurator.css',
@@ -105,6 +108,10 @@ export class Configurator {
   );
   /** A deploy or a roll back can change only the page or only the API. Then the line names the API's version. */
   protected readonly news = computed(() => {
+    const saved = this.build.saved();
+    if (saved) {
+      return `Saved on ${dayOf(saved.savedAtUtc)}, at the price of that day.`;
+    }
     const latest = this.latest();
     return latest.state === 'here' && latest.apiCommit !== this.pageCommit
       ? `Prices of today, from version ${latest.apiCommit} of the API.`
@@ -134,12 +141,18 @@ export class Configurator {
     () => new Map(this.build.choices().map(({ group, option }) => [group.code, option.code])),
   );
   /** One line for each group of options, with the option that the car shows and its price. */
-  protected readonly summary = this.build.choices;
+  protected readonly summary = this.build.lines;
+  protected readonly basePrice = this.build.basePrice;
   protected readonly total = this.build.price;
   /** Whether every group shows its standard option. */
   protected readonly standard = computed(() =>
     this.build.choices().every(({ option }) => option.isDefault),
   );
+  /** Whether the panel says already that this very build is saved, or on its way. */
+  protected readonly nothingToSave = computed(() => {
+    const view = this.view()?.code;
+    return view === undefined || this.build.hasSaved(view);
+  });
   /** Figures can come from several pages, but mostly they share one. */
   protected readonly sources = computed(() => {
     const addresses = new Set(this.car()?.specs.map(({ sourceUrl }) => sourceUrl));
@@ -223,6 +236,13 @@ export class Configurator {
     }
     this.build.reset();
     this.write(this.view()?.code, this.build.link());
+  }
+
+  protected save(): void {
+    const view = this.view()?.code;
+    if (view !== undefined) {
+      this.build.save(view);
+    }
   }
 
   /**
