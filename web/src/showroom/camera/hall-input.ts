@@ -33,7 +33,7 @@ export interface Visitor {
   /** The visitor holds the canvas, with a button or a finger, or has let go of it. */
   hold(holding: boolean): void;
   /**
-   * The mouse moved over the canvas, to this point in CSS pixels from its top left corner, or has left it. A finger
+   * The mouse is over the canvas now, at this point in CSS pixels from its top left corner, or has left it. A finger
    * has no cursor, so nobody hears of it.
    */
   over(point: { x: number; y: number } | null): void;
@@ -168,6 +168,8 @@ export function listenToVisitor(canvas: HTMLCanvasElement, visitor: Visitor): ()
   canvas.addEventListener('wheel', wheel, { passive: false });
   canvas.addEventListener('pointerdown', down);
   canvas.addEventListener('pointermove', move);
+  // A mouse at rest comes over the canvas too, when what lay on top of it goes away.
+  canvas.addEventListener('pointerenter', over);
   canvas.addEventListener('pointerleave', over);
   canvas.addEventListener('pointerup', release);
   canvas.addEventListener('pointercancel', release);
@@ -178,6 +180,7 @@ export function listenToVisitor(canvas: HTMLCanvasElement, visitor: Visitor): ()
     canvas.removeEventListener('wheel', wheel);
     canvas.removeEventListener('pointerdown', down);
     canvas.removeEventListener('pointermove', move);
+    canvas.removeEventListener('pointerenter', over);
     canvas.removeEventListener('pointerleave', over);
     canvas.removeEventListener('pointerup', release);
     canvas.removeEventListener('pointercancel', release);

@@ -300,8 +300,15 @@ describe('listenToVisitor', () => {
       expect(places).toEqual(['200 150', '210 150', 'gone']);
     });
 
+    it('says where a mouse at rest is when what lay over the canvas goes away', () => {
+      // "Back to the hall" takes its card with it, and nobody moved the mouse.
+      pointer('pointerenter', 220, 160);
+
+      expect(places).toEqual(['200 150']);
+    });
+
     it('says nothing of a finger, which has no cursor', () => {
-      for (const type of ['pointermove', 'pointerleave']) {
+      for (const type of ['pointerenter', 'pointermove', 'pointerleave']) {
         canvas.dispatchEvent(
           new PointerEvent(type, {
             pointerId: 2,
@@ -318,6 +325,7 @@ describe('listenToVisitor', () => {
     it('says nothing any more once nobody listens', () => {
       stop();
 
+      pointer('pointerenter', 210, 160);
       pointer('pointermove', 220, 160);
       pointer('pointerleave', 500, 160);
 
