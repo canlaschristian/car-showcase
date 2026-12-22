@@ -74,6 +74,8 @@ body {
  */
 a {
   color: inherit;
+  /* The typeface asks for a line of a third of its height, and Firefox would draw it. */
+  text-decoration-thickness: 1px;
   text-underline-offset: 0.2em;
 }
 

@@ -104,8 +104,7 @@ dt {
   }
 }
 
-/* Only this part scrolls, so that the views, the cars and the total stay at hand. What the keyboard reaches stops
-   clear of its edges: one row of options, its ring and the shade have room below it. */
+/* Only this part scrolls, so that the views, the cars and the total stay at hand. */
 .choices {
   display: grid;
   flex: 1;
@@ -115,9 +114,14 @@ dt {
   padding: 1rem 1.25rem 1.5rem;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scroll-padding-block: 1rem 5rem;
   scrollbar-color: rgb(from var(--lines) r g b / 80%) transparent;
   scrollbar-width: thin;
+}
+
+/* What the keyboard reaches stops clear of the edges: one row of options, its ring and the shade have room below it.
+   Only the keyboard, because a click gives the focus too, and the list would move away from under the mouse. */
+.choices:has(:focus-visible) {
+  scroll-padding-block: 1rem 5rem;
 }
 
 /* Two switches belong together, as the two lights of a car do. */
@@ -285,6 +289,9 @@ dd {
   .choices {
     gap: 1rem;
     padding: 0.75rem 1rem;
+  }
+
+  .choices:has(:focus-visible) {
     scroll-padding-block: 1rem 3.5rem;
   }
 

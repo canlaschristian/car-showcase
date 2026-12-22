@@ -59,6 +59,17 @@ test.describe('the type', () => {
     });
   }
 
+  test('is wide in the name of a car, its power and the total', async ({ page }) => {
+    const name = page.getByRole('heading', { level: 1 });
+    await open(page, car);
+    await expect(name).toHaveCSS('font-stretch', '125%');
+    await expect(page.locator('app-rolling-counter .wheels')).toHaveCSS('font-stretch', '125%');
+
+    await open(page, `${car}/configure`);
+    await expect(name).toHaveCSS('font-stretch', '125%');
+    await expect(page.locator('.total strong')).toHaveCSS('font-stretch', '125%');
+  });
+
   test('shows whole digits in the rolling number, also with the text spacing that a reader may ask for', async ({
     page,
   }) => {
@@ -186,6 +197,45 @@ test.describe('the places', () => {
       expect(found, size).toEqual(Object.fromEntries(Object.keys(found).map((words) => [words, first])));
     }
   });
+
+  // A click gives the option the focus as well, and the browser may scroll what gets the focus clear of the edges of
+  // the list. Then another option lies under the mouse, and a double-click chooses that one too.
+  for (const [press, device] of Object.entries({
+    'a click': { viewport: laptop },
+    'a tap on a phone': { viewport: phone, hasTouch: true, isMobile: true },
+  })) {
+    test.describe(press, () => {
+      test.use(device);
+
+      test('on an option leaves the list where it is', async ({ page, hasTouch }) => {
+        await open(page, `${car}/configure`);
+
+        const moved: string[] = [];
+        for (const option of await page.locator('.choices label').all()) {
+          for (const edge of ['top', 'bottom'] as const) {
+            // The option lies whole at an edge of the list, and nothing has the focus.
+            const before = await option.evaluate((element, edge) => {
+              (document.activeElement as HTMLElement).blur();
+              const list = element.closest('.choices')!;
+              list.scrollTop += element.getBoundingClientRect()[edge] - list.getBoundingClientRect()[edge];
+              return list.scrollTop;
+            }, edge);
+            const box = (await option.boundingBox())!;
+            const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+            await (hasTouch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
+            await expect(option.getByRole('radio')).toBeChecked();
+            const after = await option.evaluate((element) => element.closest('.choices')!.scrollTop);
+            if (after !== before) {
+              const name = (await option.textContent())!.replace(/\s+/g, ' ').trim();
+              moved.push(`"${name}" at the ${edge}, by ${after - before} px`);
+            }
+          }
+        }
+
+        expect(moved).toEqual([]);
+      });
+    });
+  }
 
   // 360 px is what most Android phones give a page, and 320 px what an iPhone 14 gives it at a zoom of 120%. The low
   // one is a small iPhone with the bars of its browser, and the last two lie on their side.
@@ -395,6 +445,25 @@ test.describe('the signs', () => {
     await expect(headlights.locator('.track')).toHaveCSS('border-color', orange);
   });
 
+  // The typeface asks for a line a third as high as its letters. Firefox draws it like that, and Chromium, which runs
+  // these tests, does not. So the page says how thick each line is.
+  test('the line under a link is thin, whatever the typeface asks for', async ({ page }) => {
+    for (const address of pages) {
+      await open(page, address);
+
+      const lines = await page.locator('a').evaluateAll((links) =>
+        links
+          .map((link) => getComputedStyle(link))
+          .filter(({ textDecorationLine }) => textDecorationLine === 'underline')
+          .map(({ textDecorationThickness }) => textDecorationThickness),
+      );
+
+      expect([...new Set(lines)], address).toEqual(['1px']);
+    }
+  });
+
+  // After a tap the browser goes on treating what was touched as if a mouse lay over it. The mouse makes that state
+  // here without setting the control off.
   test('on a touch screen a tap leaves no sign of a mouse behind', async ({ browser }) => {
     const context = await browser.newContext({ viewport: phone, hasTouch: true, isMobile: true });
     const page = await context.newPage();
@@ -408,7 +477,7 @@ test.describe('the signs', () => {
   });
 
   // A rounded box with a ground and a border that lets it through is drawn with a shader of its own. The first one
-  // that a browser meets held the picture for 78 ms, in the middle of the way to a car (docs/performance.md).
+  // that a browser meets held the picture for 78 ms, at the first "Configure" (docs/performance.md).
   test('a rounded box with a ground has an opaque border', async ({ page }) => {
     for (const address of pages) {
       await open(page, address);
