@@ -6,9 +6,11 @@ import { EffectHandler, Targets } from './handlers';
  * car's own. The wheels of the model fetch the file, and fit it to the size of the car's own rims.
  */
 export class ModelSwapHandler implements EffectHandler {
-  apply({ assetPath }: OptionEffect, targets: Targets): void {
-    if (assetPath !== null) {
-      targets.wheels?.fit(assetPath);
+  apply({ targetName, assetPath }: OptionEffect, targets: Targets): boolean {
+    if (targetName !== 'Wheel_Slots' || assetPath === null || !targets.wheels) {
+      return false;
     }
+    targets.wheels.fit(assetPath);
+    return true;
   }
 }

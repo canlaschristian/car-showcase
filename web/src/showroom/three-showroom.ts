@@ -232,8 +232,6 @@ interface CarModel extends Model {
   wheels: WheelSlots | null;
   /** What its options change: its parts, and its wheels. */
   targets: Targets;
-  /** The names that the options of its car looked for in vain. Each is reported once. */
-  missing: Set<string>;
 }
 
 /** What stands in a bay: the light model of its car, and the detailed one, which takes its place once it came. */
@@ -242,14 +240,12 @@ interface BayModels {
   detailed: CarModel | null;
 }
 
+/** What an effect changes, for a report: "Body_Paint.roughness", or "Body_Paint.texture". */
+const settingOf = ({ targetName, property, action }: OptionEffect) =>
+  `${targetName}.${property ?? action}`;
+
 /** The file of the light model in the folder of a car. */
 const farOf = (folder: string) => `${folder}/far.glb`;
-
-/**
- * What an option may change that is not in the file of a car, because the engine makes it (section 2.6 of
- * PLAN.md): the light wall behind the car, the accent light around it, and the rims on its four wheels.
- */
-const MADE_BY_THE_ENGINE = new Set(['Light_Wall', 'Accent_Glow', 'Wheel_Slots']);
 
 /** The cursor over the canvas, in the words of CSS: an open hand, a closed one, a pointing finger, or the arrow. */
 type Hand = 'grab' | 'grabbing' | 'pointer' | '';
@@ -365,6 +361,8 @@ export class ThreeShowroom implements ShowroomEngine {
   private endMoving: (() => void) | null = null;
   private frames = 0;
   private readonly problems: string[] = [];
+  /** What the options looked for in vain. */
+  private readonly missing = new Set<string>();
   private disposed = false;
   /** Where the wheels of a detailed model get the rims of other cars. Nothing comes once the page has closed. */
   private readonly rims: RimSupply = {
@@ -842,21 +840,29 @@ export class ThreeShowroom implements ShowroomEngine {
 
   /**
    * Changes a model as the options of its car say (section 2.6 of PLAN.md). What the detailed model lacks is
-   * reported, once: the light model may lack wheels and parts of its own, because it is one shape.
+   * reported: the light model may lack wheels and parts of its own, because it is one shape.
    */
   private dress(model: CarModel, effects: readonly OptionEffect[], motion: Motion): void {
     for (const effect of effects) {
-      const name = effect.targetName;
-      if (effect.targetKind === 'wall') {
-        // The light wall stands in the bay and not in the model: dressWall changes it.
+      const { targetKind, targetName } = effect;
+      if (targetKind === 'wall' || targetName === 'Accent_Glow') {
+        // They stand in the bay and not in the model: dressWall and dressAccent change them.
         continue;
       }
-      if (MADE_BY_THE_ENGINE.has(name) || model.parts.has(effect.targetKind, name)) {
-        handlerFor(effect.action).apply(effect, model.targets, motion);
-      } else if (model.detailed && !model.missing.has(name)) {
-        model.missing.add(name);
-        this.report('missing-target', `${name} in ${model.file}`);
+      const found = handlerFor(effect.action).apply(effect, model.targets, motion);
+      if (!found && model.detailed) {
+        const there = model.parts.has(targetKind, targetName);
+        this.reportMissing(there ? settingOf(effect) : targetName, model.file);
       }
+    }
+  }
+
+  /** Reports what an option looks for in vain, once for each place. The other options still work. */
+  private reportMissing(target: string, place: string): void {
+    const detail = `${target} in ${place}`;
+    if (!this.missing.has(detail)) {
+      this.missing.add(detail);
+      this.report('missing-target', detail);
     }
   }
 
@@ -864,8 +870,11 @@ export class ThreeShowroom implements ShowroomEngine {
   private dressAccent(accent: AccentLight, effects: readonly OptionEffect[], motion: Motion): void {
     const targets: Targets = { materials: () => [], accent };
     for (const effect of effects) {
-      if (effect.targetKind === 'light') {
-        handlerFor(effect.action).apply(effect, targets, motion);
+      if (
+        effect.targetName === 'Accent_Glow' &&
+        !handlerFor(effect.action).apply(effect, targets, motion)
+      ) {
+        this.reportMissing(settingOf(effect), 'the hall');
       }
     }
   }
@@ -874,8 +883,11 @@ export class ThreeShowroom implements ShowroomEngine {
   private dressWall(wall: LightWall, effects: readonly OptionEffect[], motion: Motion): void {
     const targets: Targets = { materials: () => [], wall };
     for (const effect of effects) {
-      if (effect.targetKind === 'wall') {
-        handlerFor(effect.action).apply(effect, targets, motion);
+      if (
+        effect.targetKind === 'wall' &&
+        !handlerFor(effect.action).apply(effect, targets, motion)
+      ) {
+        this.reportMissing(settingOf(effect), 'the hall');
       }
     }
   }
@@ -991,7 +1003,6 @@ export class ThreeShowroom implements ShowroomEngine {
         objects: (name) => parts.objects(name),
         wheels,
       },
-      missing: new Set(),
     };
   }
 

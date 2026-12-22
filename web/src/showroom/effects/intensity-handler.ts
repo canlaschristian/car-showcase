@@ -18,30 +18,36 @@ const LAMPS: Readonly<Record<string, string>> = {
  * Above 2 a lamp glows on the level High, through the bloom. A visitor sees it fade over 0.6 s.
  */
 export class IntensityHandler implements EffectHandler {
-  apply({ targetKind, targetName, number }: OptionEffect, targets: Targets, motion: Motion): void {
+  apply(
+    { targetKind, targetName, number }: OptionEffect,
+    targets: Targets,
+    motion: Motion,
+  ): boolean {
     if (targetKind !== 'light' || number === null) {
-      return;
+      return false;
     }
     if (targetName === 'Accent_Glow') {
       if (targets.accent) {
         motion.number(targets.accent.glow, 'intensity', number);
       }
-      return;
+      return !!targets.accent;
     }
-    for (const material of targets.materials(targetName)) {
-      if (material instanceof MeshStandardMaterial) {
-        const colour = LAMPS[targetName];
-        if (colour) {
-          material.emissive.set(colour);
-          if (material.emissiveMap) {
-            material.emissiveMap = null;
-            // A lamp that was drawn before gets the shader without the picture. The engine dresses a model before
-            // it gets the model ready, so this costs nothing there.
-            material.needsUpdate = true;
-          }
+    const lamps = targets
+      .materials(targetName)
+      .filter((material) => material instanceof MeshStandardMaterial);
+    for (const lamp of lamps) {
+      const colour = LAMPS[targetName];
+      if (colour) {
+        lamp.emissive.set(colour);
+        if (lamp.emissiveMap) {
+          lamp.emissiveMap = null;
+          // A lamp that was drawn before gets the shader without the picture. The engine dresses a model before it
+          // gets the model ready, so this costs nothing there.
+          lamp.needsUpdate = true;
         }
-        motion.number(material, 'emissiveIntensity', number);
       }
+      motion.number(lamp, 'emissiveIntensity', number);
     }
+    return lamps.length > 0;
   }
 }

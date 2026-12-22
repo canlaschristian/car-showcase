@@ -6,12 +6,14 @@ import { EffectHandler, Targets } from './handlers';
  * picture has come. No option of the seed data uses it yet.
  */
 export class TextureHandler implements EffectHandler {
-  apply({ targetName, assetPath }: OptionEffect, targets: Targets): void {
+  apply({ targetName, assetPath }: OptionEffect, targets: Targets): boolean {
     if (assetPath === null || !targets.pictures) {
-      return;
+      return false;
     }
-    for (const material of targets.materials(targetName)) {
+    const materials = targets.materials(targetName);
+    for (const material of materials) {
       targets.pictures.lay(material, 'map', assetPath);
     }
+    return materials.length > 0;
   }
 }

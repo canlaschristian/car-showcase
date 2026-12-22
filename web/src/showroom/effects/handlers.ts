@@ -60,8 +60,9 @@ export interface EffectHandler {
   /**
    * @param targets One detail level of the car, its light wall, or its accent light.
    * @param motion At once for a car that has just come, and gliding when the visitor chooses.
+   * @returns Whether the target has what the effect changes. An effect without that is a mistake in the data.
    */
-  apply(effect: OptionEffect, targets: Targets, motion: Motion): void;
+  apply(effect: OptionEffect, targets: Targets, motion: Motion): boolean;
 }
 
 /** One handler per action. Leaving one out is a compile error. */
