@@ -80,10 +80,10 @@
             <dt>Base price</dt>
             <dd>{{ basePrice() | price }}</dd>
           </div>
-          @for (line of summary(); track line.group.code) {
+          @for (line of summary(); track line.code) {
             <div>
               <dt>
-                {{ line.group.label }} <span class="option">{{ line.option.label }}</span>
+                {{ line.group }} <span class="option">{{ line.option }}</span>
               </dt>
               <dd>
                 @if (line.price > 0) {
@@ -98,8 +98,9 @@
       </section>
     </div>
 
+    <app-save-status [view]="view()?.code" (closed)="saveButton.focus()" />
+
     <footer>
-      <app-save-status [view]="view()?.code" (closed)="saveButton.focus()" />
       <p class="total" aria-live="polite" aria-atomic="true">
         <span class="label">Total </span><strong>{{ total() | price }}</strong>
       </p>

@@ -195,7 +195,7 @@ describe('The panel of the configurator', () => {
       lines: BLUE.split('.').map((optionCode) => ({
         groupCode: optionCode.slice(0, optionCode.indexOf('-')),
         optionCode,
-        label: optionCode,
+        label: optionCode === 'paint-lagoon-blue' ? 'Lagoon blue' : optionCode,
         price: optionCode === 'paint-lagoon-blue' ? 600 : 0,
       })),
       basePrice: 140_000,

@@ -45,7 +45,7 @@ function wordsOf({ now }: Save, changed: boolean): string {
     @if (link(); as link) {
       <div class="link">
         <a [href]="link.address" target="_blank">{{ link.words }}</a>
-        <button type="button" class="button" (click)="copy(link.address)">
+        <button type="button" class="button copy" (click)="copy(link.address)">
           @if (copied()) {
             Copied
           } @else {
@@ -56,29 +56,8 @@ function wordsOf({ now }: Save, changed: boolean): string {
       </div>
     }
   `,
-  styles: `
-    p {
-      margin: 0;
-      font-size: 0.875rem;
-      line-height: 1.4;
-    }
-
-    .link {
-      display: flex;
-      align-items: center;
-      gap: 0.375rem;
-      margin: 0.375rem 0 0.75rem;
-      padding-bottom: 0.75rem;
-      border-bottom: 1px solid rgb(from var(--lines) r g b / 40%);
-    }
-
-    a {
-      flex: 1;
-      min-width: 0;
-      font-size: 0.875rem;
-      overflow-wrap: anywhere;
-    }
-  `,
+  styleUrl: './save-status.css',
+  host: { '[class.open]': 'link() !== null' },
 })
 export class SaveStatus {
   protected readonly build = inject(BuildStore);

@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, Locator, Page, test } from '@playwright/test';
-import { errorsOf, showroom, standard, standsAt } from './showroom';
+import { errorsOf, late, option, radio, save, saved, showroom, standard, standsAt, total, withOptions } from './showroom';
 
 // CI machines draw without a graphics card. A small picture on the Low level keeps that quick.
 test.use({ viewport: { width: 640, height: 360 } });
@@ -12,23 +12,6 @@ const porsche = `/cars/${slug}/configure`;
 const side = { at: 'configure', slug, view: { code: 'side' } };
 /** The bay of each car, as the seed files place them. */
 const bays: Record<string, string> = { [slug]: 'Bay_01', [bmw]: 'Bay_02' };
-
-/** "paint-lagoon-blue" belongs to the group "paint". */
-const groupOf = (code: string) => code.slice(0, code.indexOf('-'));
-/** The standard options with these in place of their group's, in the order of the address. */
-const withOptions = (...codes: string[]) =>
-  standard
-    .split('.')
-    .map((code) => codes.find((other) => groupOf(other) === groupOf(code)) ?? code)
-    .join('.');
-
-/** The radio button of an option, by its name without its price: "Lagoon blue" is "Lagoon blue + $650". */
-const radio = (page: Page, name: string) =>
-  page.getByRole('radio', { name: new RegExp(`^${name}( \\+ \\$[\\d,]+)?$`) });
-/** What a mouse clicks to choose an option: the label around its radio button, which only a screen reader sees. */
-const option = (page: Page, name: string) => page.locator('label', { has: radio(page, name) });
-/** The total, which a screen reader reads out each time it changes. */
-const total = (page: Page) => page.locator('[aria-live="polite"]', { hasText: 'Total' });
 
 /** The colour of a car's paint and of its light wall, as the engine shows them. A colour glides there in 0.6 s. */
 async function looks(page: Page, car = slug): Promise<{ paint?: string; wall?: string }> {
@@ -47,13 +30,8 @@ async function looksLike(page: Page, expected: { paint: string; wall: string }, 
   await expect.poll(() => looks(page, car), { timeout: 30_000 }).toEqual(expected);
 }
 
-/**
- * The page's words about its prices. While the browser readies the models without a graphics card, the page is
- * blocked for seconds at a time, longer on CI's processor, and nothing on it changes meanwhile. So a test waits
- * longer.
- */
+/** The page's words about its prices. */
 const news = (page: Page) => page.getByRole('status');
-const late = { timeout: 20_000 };
 
 /** Presses Tab until the target has the focus, as someone without a mouse does. */
 async function tabTo(page: Page, target: Locator): Promise<void> {
@@ -220,6 +198,9 @@ test('the configurator breaks none of the rules of accessibility that axe checks
   await page.goto(`${porsche}?quality=low&v=side`);
   await standsAt(page, side);
   await expect(news(page)).toContainText('These are the prices of today.', late);
+  // With all that it can show.
+  await save(page).click();
+  await expect(saved(page)).toContainText('Saved on', late);
 
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])

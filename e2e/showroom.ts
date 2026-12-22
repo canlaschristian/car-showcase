@@ -4,6 +4,27 @@ import { expect, Page } from '@playwright/test';
 export const standard =
   'paint-signal-red.finish-gloss.rims-original.caliper-black.headlights-on.taillights-on.accent-white.wall-match';
 
+/** "paint-lagoon-blue" belongs to the group "paint". */
+const groupOf = (code: string) => code.slice(0, code.indexOf('-'));
+/** The standard options with these in place of their group's, in the order of the address. */
+export const withOptions = (...codes: string[]) =>
+  standard
+    .split('.')
+    .map((code) => codes.find((other) => groupOf(other) === groupOf(code)) ?? code)
+    .join('.');
+
+/** The radio button of an option, by its name without its price: "Lagoon blue" is "Lagoon blue + $650". */
+export const radio = (page: Page, name: string) =>
+  page.getByRole('radio', { name: new RegExp(`^${name}( \\+ \\$[\\d,]+)?$`) });
+/** What a mouse clicks to choose an option: the label around its radio button, which only a screen reader sees. */
+export const option = (page: Page, name: string) => page.locator('label', { has: radio(page, name) });
+/** The total, which a screen reader reads out each time it changes. */
+export const total = (page: Page) => page.locator('[aria-live="polite"]', { hasText: 'Total' });
+
+export const save = (page: Page) => page.getByRole('button', { name: 'Save', exact: true });
+/** What the page says about the saved build, with its link. */
+export const saved = (page: Page) => page.locator('app-save-status');
+
 /** What the 3D engine tells about itself as window.__showroom (section 2.10 of PLAN.md). */
 export interface ShowroomState {
   place: { at: string; position?: number; slug?: string; view?: { code: string } } | null;
@@ -139,3 +160,9 @@ export function errorsOf(page: Page): string[] {
   page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
   return errors;
 }
+
+/**
+ * While the browser readies the models without a graphics card, the page is blocked for seconds at a time, longer on
+ * CI's processor, and nothing on it changes meanwhile. So a test waits longer for the page's words.
+ */
+export const late = { timeout: 20_000 };

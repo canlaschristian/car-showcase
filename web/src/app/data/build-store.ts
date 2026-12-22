@@ -18,6 +18,15 @@ export interface Save {
   now: Saving;
 }
 
+/** One line of the summary: what a group of options adds to the base price. */
+export interface Line {
+  /** The code of the group. */
+  code: string;
+  group: string;
+  option: string;
+  price: number;
+}
+
 /**
  * What the visitor builds (section 2.3 of PLAN.md): the car in the configurator, and for every car of this visit
  * one chosen option per group. It works out the price, the effects that the engine shows, and the choices for the
@@ -76,13 +85,28 @@ export class BuildStore {
     return opened?.carSlug === this.current() ? opened : null;
   });
 
-  /** Its choices with their prices. */
-  readonly lines = computed(() =>
-    this.choices().map(({ group, option }) => {
-      const line = this.saved()?.lines.find(({ optionCode }) => optionCode === option.code);
-      return { group, option, price: line?.price ?? option.price };
-    }),
-  );
+  /**
+   * What the choices add to the base price. A saved build keeps the lines of its day, also for an option that has
+   * left the car since, so that they still make up its total.
+   */
+  readonly lines = computed<readonly Line[]>(() => {
+    const saved = this.saved();
+    if (!saved) {
+      return this.choices().map(({ group, option }) => ({
+        code: group.code,
+        group: group.label,
+        option: option.label,
+        price: option.price,
+      }));
+    }
+    const groups = this.car()?.optionGroups ?? [];
+    return saved.lines.map(({ groupCode, label, price }) => ({
+      code: groupCode,
+      group: groups.find(({ code }) => code === groupCode)?.label ?? groupCode,
+      option: label,
+      price,
+    }));
+  });
 
   readonly basePrice = computed(
     () => this.saved()?.basePrice ?? this.car()?.card.basePrice ?? null,
@@ -183,6 +207,7 @@ export class BuildStore {
       tell({ state: 'saved', build: stored });
       return;
     }
+    this.endSavedPrices(slug);
     const id = this.ids.get(key) ?? crypto.randomUUID();
     this.ids.set(key, id);
     const optionCodes = this.choices().map(({ option }) => option.code);
@@ -215,6 +240,11 @@ export class BuildStore {
 
   private ask(slug: string, codes: string): void {
     this.asked.update((all) => new Map(all).set(slug, codes));
+    this.endSavedPrices(slug);
+  }
+
+  /** From now on the car costs what it costs today: the visitor has changed it, or saves it anew. */
+  private endSavedPrices(slug: string): void {
     if (this.opened()?.carSlug === slug) {
       this.opened.set(null);
     }

@@ -388,7 +388,7 @@ describe('BuildStore', () => {
       savedAtUtc: '2026-11-03T09:00:00Z',
     };
     const codes = saved.lines.map(({ optionCode }) => optionCode).join('.');
-    const paint = () => build.lines().find(({ group }) => group.code === 'paint')?.price;
+    const paint = () => build.lines().find(({ code }) => code === 'paint')?.price;
 
     it('shows the prices of its day until the visitor changes something', () => {
       build.openSaved(saved);
@@ -405,13 +405,36 @@ describe('BuildStore', () => {
     });
 
     it('shows them also when the car has other options now, and to the page that writes its address again', () => {
-      const sunroof = { ...saved, lines: [...saved.lines, line('sunroof', 'sunroof-open', 0)] };
-      build.openSaved(sunroof);
-      build.open(PORSCHE, `${codes}.sunroof-open`);
+      const [, ...others] = saved.lines;
+      build.openSaved({
+        ...saved,
+        lines: [
+          { ...line('paint', 'paint-racing-green', 700), label: 'Racing green' },
+          ...others,
+          { ...line('sunroof', 'sunroof-open', 900), label: 'Open' },
+        ],
+        totalPrice: 141_600,
+      });
+      build.open(PORSCHE, `${codes.replace('lagoon-blue', 'racing-green')}.sunroof-open`);
       build.open(PORSCHE, build.link());
 
-      expect(build.price()).toBe(140_600);
-      expect(unknown()).toEqual(['sunroof-open in undefined']);
+      expect(unknown()).toEqual(['paint-racing-green in paint', 'sunroof-open in undefined']);
+      // The lines make up the total, although the car shows its standard paint and has no sunroof.
+      const lines = build.lines();
+      expect(lines[0]).toEqual({
+        code: 'paint',
+        group: 'Paint',
+        option: 'Racing green',
+        price: 700,
+      });
+      expect(lines.at(-1)).toEqual({
+        code: 'sunroof',
+        group: 'sunroof',
+        option: 'Open',
+        price: 900,
+      });
+      expect(build.basePrice()! + lines.reduce((sum, { price }) => sum + price, 0)).toBe(141_600);
+      expect(build.price()).toBe(141_600);
     });
 
     it.each([
@@ -433,6 +456,11 @@ describe('BuildStore', () => {
 
       expect(build.price()).toBe(92_000);
       expect(build.saved()).toBeNull();
+      // Saving that car leaves the saved one as it is.
+      build.save('side');
+      http.expectOne(({ method }) => method === 'PUT');
+      build.open(PORSCHE, undefined);
+      expect(build.price()).toBe(140_600);
     });
 
     it('has a link already, which the button only shows', () => {
@@ -445,6 +473,17 @@ describe('BuildStore', () => {
       http.expectNone(({ method }) => method === 'PUT');
       expect(build.saving()?.now).toEqual({ state: 'saved', build: saved });
       expect(build.price()).toBe(140_600);
+    });
+
+    it('has the prices of today once the visitor saves it anew, from another side', () => {
+      build.openSaved(saved);
+      build.open(PORSCHE, codes);
+
+      build.save('front');
+
+      http.expectOne(({ method }) => method === 'PUT');
+      expect(build.saved()).toBeNull();
+      expect(build.price()).toBe(148_650);
     });
   });
 
