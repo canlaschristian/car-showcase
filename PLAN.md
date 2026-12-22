@@ -1,9 +1,9 @@
 # Longhall: a 3D car showroom in the browser
 
 Project plan and step-by-step build plan, written 17 December 2026.
-**Status:** [milestone 1](#milestone-1-a-page-an-api-and-a-database-online), [milestone 2](#milestone-2-the-catalogue), [milestone 3](#milestone-3-the-hall), [milestone 4](#milestone-4-a-hall-of-your-own), [milestone 5](#milestone-5-the-first-real-car-in-its-bay) and [milestone 6](#milestone-6-camera-and-navigation) are built and online. Next: [milestone 7](#milestone-7-the-configurator).
+**Status:** [milestone 1](#milestone-1-a-page-an-api-and-a-database-online), [milestone 2](#milestone-2-the-catalogue), [milestone 3](#milestone-3-the-hall), [milestone 4](#milestone-4-a-hall-of-your-own), [milestone 5](#milestone-5-the-first-real-car-in-its-bay), [milestone 6](#milestone-6-camera-and-navigation) and [milestone 7](#milestone-7-the-configurator) are built and online. Next: [milestone 8](#milestone-8-save-and-share).
 
-Longhall (a working name: check that it is free before you buy a domain) is a dark hall you travel through in the browser. Five real cars stand in their own bays, each in front of a glowing wall with its name in huge letters. You stop at one, change its paint, wheels and lights, watch the price follow, and share the result with a link. Cars, options and prices come from an ASP.NET Core API with SQL Server.
+Longhall, at <https://longhall.dev>, is a dark hall you travel through in the browser. Five real cars stand in their own bays, each in front of a glowing wall with its name in huge letters. You stop at one, change its paint, wheels and lights, watch the price follow, and share the result with a link. Cars, options and prices come from an ASP.NET Core API with SQL Server.
 
 The look follows [Bayline](https://github.com/alagappan567/bayline-showcase), the site in the reference video. Its repository has no licence, so this project borrows ideas and techniques, never its code, text, name or pictures, and credits it on the About page. From milestone 4 on, the hall is your own design instead, made from scratch and chosen from generated designs: its room, floor, walls and front.
 
@@ -267,8 +267,8 @@ The canvas sits in the app shell, outside the router outlet, so it survives ever
 | Store | Holds | Works out |
 |---|---|---|
 | `CatalogueStore` | Bays, cars, options, specs, and whether they came from the file or the API | Previous and next car |
-| `BuildStore` | The current car and view. For every car of this visit, one chosen option per group | Price, list of effects, share link |
-| `SceneStore` | Destination (from the address), load progress, travelling or arrived, position in the hall, quality level, problems | Whether the navigation is hidden |
+| `BuildStore` | The current car. For every car of this visit, one chosen option per group | Price, list of effects, the choices for the address |
+| `SceneStore` | Destination with its view (from the address), load progress, travelling or arrived, position in the hall, quality level, problems | Whether the navigation is hidden |
 
 Feature components read stores and navigate. Components in `ui/` only have inputs and outputs. `SceneBridge` is the only class that talks to the engine.
 
@@ -665,7 +665,7 @@ m.Entity<OptionEffect>().HasIndex(x => new { x.OptionId, x.TargetKind, x.TargetN
 | API | Azure Container Apps, East Asia, 0.25 vCPU, 0 to 1 instance | $0 within the [monthly grant](https://learn.microsoft.com/en-us/azure/container-apps/billing) | Sleeps when unused, and the first call then takes about 20 s. The newer Express type wakes faster but [does not accept personal Microsoft accounts](https://learn.microsoft.com/en-us/azure/container-apps/express-faq) |
 | Database | Azure SQL Database [free offer](https://learn.microsoft.com/en-us/azure/azure-sql/database/free-tier?view=azuresql) | $0 | Sleeps after 15 quiet minutes. The first connection then fails and waking takes up to a minute. 100,000 vCore-seconds a month |
 | API image | GitHub Container Registry | $0 | Public image, built by the .NET SDK, so you need no Docker on your machine |
-| Domain | Any registrar | $10 to $12 a year | Worth it: `workers.dev` addresses are often abused for phishing, so a company network may block them |
+| Domain `longhall.dev` | Cloudflare Registrar | about $12 a year | Worth it: `workers.dev` addresses are often abused for phishing, so a company network may block them |
 
 - **Let the database sleep.** One wake-up uses about 1,000 of the 100,000 free vCore-seconds, so there are about 100 a month. No health check or scheduled call may touch it. Develop against your local SQL Server: a query window left open on the cloud database uses up the month in 40 hours.
 - After 30 days Azure switches everything off unless you have moved to pay-as-you-go, which has no spending cap. Set two alerts: *Free amount remaining* below 10,000 on the database on day one, and a budget of $1 as soon as Azure accepts it, because a new subscription [may need up to 48 hours](https://learn.microsoft.com/en-us/azure/cost-management-billing/costs/tutorial-acm-create-budgets). The budget alone would not tell you that the free database is about to stop.
@@ -1054,11 +1054,11 @@ WebGPU is left out because the `postprocessing` library works only with `WebGLRe
 | 4 | A hall of your own | 16 | 16 | 51 | 11 | 6 | 4 |
 | 5 | The first real car in its bay | 25 | 19 | 70 | 14 | 7 | 5 |
 | 6 | Camera and navigation | 16 | 20 | 90 | 18 | 9 | 6 |
-| 7 | The configurator | 21 | | 111 | 23 | 12 | 8 |
-| 8 | Save and share | 11 | | 122 | 25 | 13 | 9 |
-| 9 | All five cars and the opening | 17 | | 139 | 28 | 14 | 10 |
-| 10 | Speed, phones, accessibility | 18 | | 157 | 32 | 16 | 11 |
-| 11 | Launch | 11 | | 168 | 34 | 17 | 12 |
+| 7 | The configurator | 21 | 16 | 106 | 22 | 11 | 8 |
+| 8 | Save and share | 11 | | 117 | 24 | 12 | 8 |
+| 9 | All five cars and the opening | 17 | | 134 | 27 | 14 | 9 |
+| 10 | Speed, phones, accessibility | 18 | | 152 | 31 | 16 | 11 |
+| 11 | Launch | 11 | | 163 | 33 | 17 | 11 |
 
 These are your hours: deciding, reviewing, accounts, Blender, testing on devices. The time Claude Code needs to write the code is small next to them and is not counted. They are estimates, so compare them with the hours you really spent after milestones 2 and 5, and adjust the rest. Milestone 4 took 3 hours from milestone 9: the front and the street are built, and there are no blades to open. Milestone 5 loses its blades too, but gains the light of the light walls on the room and on the floor near the car, so it keeps its 25. After milestone 5, milestones 1 to 5 had taken 70 of the 105 hours planned. Milestones 2, 4 and 5, where you decided, prepared a car in Blender and reviewed pictures as the rest asks of you, took 50 of 60. So milestones 6 to 11 keep 80% of their hours, 99 of 124, and *Total* counts the real hours of the milestones that are done. Milestone 6 timed the BMW: at your request Claude ran its stages in Blender, in 1 min 48 s, after about 45 minutes of work on its recipe and on the script, and you looked at the pictures. So the three cars of milestone 9 no longer cost you 3 to 5 hours each, and milestone 9 drops from 22 to 17 hours.
 
@@ -1267,17 +1267,17 @@ Milestone 3 built a hall after the video, and its tag `m3` keeps it. This milest
 
 **Tasks**
 
-- [ ] Build `BuildStore`: one choice per group, price, effects, reset. Connect it in `SceneBridge`.
-- [ ] Write the other five effect handlers.
-- [ ] Make the paint glide, with the light wall, its light on the room and the light on the car following.
-- [ ] **You:** put the rims of the Porsche and the BMW into files of their own ([section 3.4](#34-from-download-to-website)).
-- [ ] Load these files with the `model-swap` handler and show them on all four wheels.
-- [ ] Connect calipers, headlights, tail lights, accent light and the three wall modes.
-- [ ] Build the panel: swatches with the paint's name, segmented controls, toggles, specifications, and a summary with the base price, every chosen option with its price, and the total. Shift the picture so the car stays centred beside the panel.
-- [ ] Write every choice into the address, next to the view, and read them back.
-- [ ] Ask the API for the car when the configurator opens. If it does not answer, keep working from the file.
-- [ ] **You:** spend one session with Claude on looks alone: spacing, type, hover, focus.
-- [ ] **You:** buy a domain, add it to your Cloudflare account and connect it to the Worker, so that the links you send from now on stay valid.
+- [x] Build `BuildStore`: one choice per group, price, effects, reset. Connect it in `SceneBridge`.
+- [x] Write the other five effect handlers.
+- [x] Make the paint glide, with the light wall, its light on the room and the light on the car following.
+- [x] **You:** put the rims of the Porsche and the BMW into files of their own ([section 3.4](#34-from-download-to-website)).
+- [x] Load these files with the `model-swap` handler and show them on all four wheels.
+- [x] Connect calipers, headlights, tail lights, accent light and the three wall modes.
+- [x] Build the panel: swatches with the paint's name, segmented controls, toggles, specifications, and a summary with the base price, every chosen option with its price, and the total. Shift the picture so the car stays centred beside the panel.
+- [x] Write every choice into the address, next to the view, and read them back.
+- [x] Ask the API for the car when the configurator opens. If it does not answer, keep working from the file.
+- [x] **You:** spend one session with Claude on looks alone: spacing, type, hover, focus.
+- [x] **You:** buy a domain, add it to your Cloudflare account and connect it to the Worker, so that the links you send from now on stay valid.
 
 **Accepted when**
 
@@ -1331,6 +1331,7 @@ Milestone 3 built a hall after the video, and its tag `m3` keeps it. This milest
 - [ ] Plan the downloads: all `far` cars first, `hero` for the car you head to or come near, neighbours when idle. Cancel what is no longer needed.
 - [ ] Spread the work that a model brings over several frames: reading its file and sending its pictures and shaders to the graphics card while the camera moves, and working out its shadows and its light after the camera lands, one bay at a time. Moved here from milestone 6 on 21 December 2026: when the detailed models came during the first flight, the desktop showed 7 pictures twice on High while the camera flew, and the frame after landing took 61 ms on High and 45 ms on Low, which held the fading light walls and the counter.
 - [ ] Free the memory of cars you left two stops ago.
+- [ ] Make the dial fit five names. Side by side they need 476 px at the smallest letters, and the dial of an iPhone 14 is 358 px wide. So below 48rem show, for example, only the name of the car ahead.
 
 **Accepted when**
 
@@ -1358,6 +1359,7 @@ Milestone 3 built a hall after the video, and its tag `m3` keeps it. This milest
 - [ ] Survive a lost graphics context, which phones do under memory pressure: restore at a lower level, or explain and offer a reload.
 - [ ] Without WebGL 2, show one still picture per car with the full panel, prices and specifications. Take the pictures in the app itself (three-quarter view, default paint), and say on the page that they do not follow the choices.
 - [ ] Give the canvas a text description that follows the visitor. **You:** check with a screen reader (NVDA is free), at 200% zoom and with reduced motion.
+- [ ] Finish the look where milestone 7 left it: larger titles on the Credits page and on the page for an unknown address, with a button to the hall there; every control visible in the high contrast mode of Windows; a way to switch the number keys 1 to 5 off (WCAG 2.1.4); no scrolling sideways in the panel of a tablet with a reader's text spacing (WCAG 1.4.12); the inactive neighbour on the page of a car within reach of the keyboard, as in the configurator; and *Try again* within reach on an upright phone, where it lies behind the card when the hall does not load.
 - [ ] Load the engine only when needed. Add security headers. The content security policy must allow `'wasm-unsafe-eval'` for the Meshopt decoder and `blob:` for images and connections, or no model loads.
 
 **Accepted when**
