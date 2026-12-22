@@ -114,10 +114,17 @@ import { SceneStore } from './data/scene-store';
       pointer-events: auto;
     }
 
+    /* The lower it is, the more room the picture has. The ground is dark behind all of the text, and fades out
+       above it. */
     :host(.over-hall) footer {
       margin: 0 calc(-1 * var(--edge)) calc(-1 * var(--edge));
-      padding: 3rem var(--edge) 1rem;
-      background: linear-gradient(to top, rgb(from var(--night) r g b / 85%), transparent);
+      padding: 1.5rem var(--edge) 0.75rem;
+      background: linear-gradient(
+        to top,
+        rgb(from var(--night) r g b / 85%),
+        rgb(from var(--night) r g b / 68%) calc(100% - 1.5rem),
+        transparent
+      );
       font-size: 0.75rem;
       line-height: 1.5;
     }
@@ -134,20 +141,12 @@ import { SceneStore } from './data/scene-store';
       }
     }
 
-    /* In one row, with the way to Credits at its right end: the lower it is, the more room the picture has. The
-       ground is dark behind all of the text, and fades out above it. */
+    /* In one row, with the way to Credits at its right end. */
     @media (min-width: 40rem) {
       :host(.over-hall) footer {
         display: flex;
         justify-content: space-between;
         column-gap: 2rem;
-        padding: 1.5rem var(--edge) 0.75rem;
-        background: linear-gradient(
-          to top,
-          rgb(from var(--night) r g b / 85%),
-          rgb(from var(--night) r g b / 68%) calc(100% - 1.5rem),
-          transparent
-        );
       }
 
       :host(.over-hall) footer p {

@@ -134,6 +134,7 @@ test.describe('the places', () => {
       laptop,
       'an iPad held upright': { width: 768, height: 954 },
       'a small phone': { width: 375, height: 667 },
+      'a narrow phone': { width: 344, height: 700 },
       'a small phone on its side': { width: 667, height: 375 },
     };
     const places: Record<string, Record<string, number>> = {};
@@ -183,6 +184,56 @@ test.describe('the places', () => {
     for (const [size, found] of Object.entries(places)) {
       const [first] = Object.values(found);
       expect(found, size).toEqual(Object.fromEntries(Object.keys(found).map((words) => [words, first])));
+    }
+  });
+
+  // 360 px is what most Android phones give a page, and 320 px what an iPhone 14 gives it at a zoom of 120%. The low
+  // one is a small iPhone with the bars of its browser, and the last two lie on their side.
+  test('in the configurator nothing leaves its box on a narrow phone, and the paints can be seen', async ({ page }) => {
+    const whole = [phone, { width: 360, height: 640 }, { width: 344, height: 700 }];
+    const low = [{ width: 375, height: 548 }, { width: 320, height: 568 }];
+    const onTheirSide = [{ width: 640, height: 360 }, { width: 568, height: 320 }];
+    for (const viewport of [...whole, ...low, ...onTheirSide]) {
+      await page.setViewportSize(viewport);
+      await open(page, `${car}/configure`);
+
+      const wrong = await page.evaluate(() => {
+        const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+        const [panel, end, bar] = [box('.panel'), box('.panel > footer'), box('.controls')];
+        const found: string[] = [];
+        /** Within half a pixel, because the browser rounds. */
+        const check = (words: string, inner: DOMRect, outer: DOMRect) => {
+          const over = {
+            left: outer.left - inner.left,
+            right: inner.right - outer.right,
+            top: outer.top - inner.top,
+            bottom: inner.bottom - outer.bottom,
+          };
+          for (const [side, by] of Object.entries(over)) {
+            if (by > 0.5) found.push(`${words}, by ${Math.round(by)} px at the ${side}`);
+          }
+        };
+        for (const control of document.querySelectorAll('.controls :is(a, button)')) {
+          check(`"${control.textContent!.trim()}" leaves the bar`, control.getBoundingClientRect(), bar);
+        }
+        for (const part of document.querySelectorAll('.panel > footer > *')) {
+          check(`"${part.textContent!.trim()}" leaves the end of the panel`, part.getBoundingClientRect(), end);
+        }
+        check('the end of the panel leaves the panel', end, panel);
+        check('the bar leaves the window', bar, new DOMRect(0, 0, innerWidth, innerHeight));
+        // Upright the panel lies between the car and the bar, and is as high as they and the legal text allow.
+        if (innerHeight > innerWidth) {
+          if (panel.bottom > bar.top) found.push('the panel lies on the bar');
+          check('the first paint leaves the list', box('.choices label'), box('.choices'));
+        }
+        return found;
+      });
+
+      const size = `${viewport.width} × ${viewport.height}`;
+      expect(wrong, size).toEqual([]);
+      // In a low window the legal text goes below the edge, and not what the visitor came for.
+      const scrolls = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+      if (!low.includes(viewport)) expect(scrolls, `${size} scrolls`).toBe(0);
     }
   });
 
