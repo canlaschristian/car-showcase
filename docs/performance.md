@@ -12,7 +12,7 @@ The heaviest view is the front of the first car with the whole hall behind it: a
 
 ## How to measure
 
-1. Open the hall with `?perf` at the end of the address, for example <https://longhall.canlaschristian.workers.dev/hall?perf>. Add `&quality=low` to start on Low. A panel at the top right shows what the frames of the last second cost. With `?perf` the hall is drawn frame after frame, also when nothing moves, so that there is something to measure.
+1. Open the hall with `?perf` at the end of the address, for example <https://longhall.dev/hall?perf>. Add `&quality=low` to start on Low. A panel at the top right shows what the frames of the last second cost. With `?perf` the hall is drawn frame after frame, also when nothing moves, so that there is something to measure.
 2. On a computer, make the window fill the screen (F11) and leave the mouse still.
 3. Wait five seconds in the doorway, and write down the four values. Then choose **Front** under the car and do the same there.
 4. Switch the level in the panel, and measure both places again.
@@ -40,7 +40,7 @@ Made by `assets/pipeline/build-car.mjs`. The budgets are those of section 3.6.
 | 2026-12-20 | `porsche-911-turbo-1975/v1/lite.glb` | 1.05 MB | 81,563 | 19 | 2.4 MB, 85,000, 45 |
 | 2026-12-20 | `porsche-911-turbo-1975/v1/far.glb` | 0.33 MB | 31,055 | 13 | 0.6 MB, 32,000, 18 |
 
-Since milestone 5 the hall also loads one file of the typeface, for the names on the light walls: `mona-sans-latin-wdth-normal.woff2`, 98,124 bytes (0.10 MB) of the first view's 4.5 MB. Measured on 2026-12-20 in Chromium: the list of cars loads no font, and the hall loads only this file for a name in Latin letters. A frame costs the same as before, because the wall's picture keeps its size and is drawn once.
+Since milestone 5 the hall also loads one file of the typeface, for the names on the light walls: `mona-sans-latin-wdth-normal.woff2`, 98,124 bytes (0.10 MB) of the first view's 4.5 MB. Since milestone 7 it is the typeface of the whole page. Measured on 2026-12-22 in Chromium: each page loads this file and no other font, as long as its letters are Latin, and a browser keeps it for a year. A frame costs the same as before, because the wall's picture keeps its size and is drawn once.
 
 ## Frames
 
@@ -152,6 +152,13 @@ Since milestone 5 the hall also loads one file of the typeface, for the names on
 | 2026-12-22 | `dce6c1e` | Desktop, AMD Radeon RX 9060 XT, Edge | 1920 × 1080, 179 Hz | Low | Doorway | 5.6 / 5.7 ms | 0.4 ms | 69 | 178,986 |
 | 2026-12-22 | `dce6c1e` | Desktop, AMD Radeon RX 9060 XT, Edge | 1920 × 1080, 179 Hz | Low | Front | 5.6 / 5.7 to 5.8 ms | 0.3 to 2.1 ms | 54 | 161,880 |
 | 2026-12-22 | `dce6c1e` | Desktop, AMD Radeon RX 9060 XT, Edge | 1920 × 1080, 179 Hz | Low | Top | 5.6 / 5.7 ms | 0.3 to 2.6 ms | 42 | 97,161 |
+| 2026-12-22 | `03fbbc9` | iPhone 14, Brave, Low Power Mode off, battery 24% | Upright, 60 Hz | High | Doorway | 17.0 / 21.0 ms | | 84 | 284,737 |
+| 2026-12-22 | `03fbbc9` | iPhone 14, Brave, Low Power Mode off, battery 23% | Upright, 60 Hz | High | Front of the BMW | 17.0 / 60.0 ms | | 53 | 129,898 |
+| 2026-12-22 | `03fbbc9` | iPhone 14, Brave, Low Power Mode off, battery 22% | Upright, 60 Hz | High | Top of the BMW | 17.0 / 24.0 ms | | 53 | 129,898 |
+| 2026-12-22 | `03fbbc9` | iPhone 14, Brave, Low Power Mode off, battery 22% | Upright, 60 Hz | High | Front of the BMW | 17.0 / 21.0 ms | | 53 | 129,898 |
+| 2026-12-22 | `03fbbc9` | iPhone 14, Brave, Low Power Mode off, battery 22% | Upright, 60 Hz | Low | Front of the BMW | 17.0 / 22.0 ms | | 38 | 95,233 |
+| 2026-12-22 | `03fbbc9` | iPhone 14, Brave, Low Power Mode off, battery 22% | Upright, 60 Hz | Low | Top of the BMW | 17.0 / 17.0 ms | | 38 | 95,233 |
+| 2026-12-22 | `03fbbc9` | iPhone 14, Brave, Low Power Mode off, battery 22% | Upright, 60 Hz | Low | Doorway | 17.0 / 17.0 ms | | 69 | 178,986 |
 
 The 180 Hz lines were read through the browser extension, once a second for five seconds at each place. Their frame times stayed the same in all five seconds, and their graphics time is the middle of the five readings.
 
@@ -180,6 +187,8 @@ The iPhone lines of `e18b7eb` were read on the live site after the first merge o
 Edge on this computer, at the size of an upright iPhone 14, draws the same draw calls and triangles at all six places, and shows how little a frame asks of the engine: 0.4 to 0.6 ms of work on the main thread and 0.1 to 1.2 ms on the graphics card. Apart from the panel's timer of the graphics card, which the phone lacks, no frame sends a picture or a buffer to the graphics card or asks it for anything. With "reduce motion" on, which may still have been on from the check before the first set, the engine draws the same frames in the same time. Next to milestone 5, the doorway and the street draw 22 to 25 more draw calls and 82,000 to 132,000 more triangles, which are the BMW and its bay, and the iPhone still draws 60. The front view on Low is the BMW's in both sets, and on High in the second set as well. The Porsche's front view draws fewer draw calls and triangles than the doorway, which drew 60.
 
 **Milestone 7.** The lines of `e7222f0` and `dce6c1e` compare `main` at the end of milestone 6 with the configurator of milestone 7: the panel of options, the handlers of their effects, the lamps that glow in their own colour and the three looks of the light wall. Both were production builds served on this computer, read three times each and in turn, each level in a fresh Edge, with no other program using the graphics card: its 3D engine was 0.2 to 0.3% busy before. *Front* and *Top* are views in the configurator, where the panel now takes the right of the picture and the car is framed beside it. So the front view shows less of the hall: 8 draw calls and 17,000 to 22,000 triangles fewer. Every frame took 5.6 to 5.8 ms at 179 Hz, so no picture was shown twice. The graphics card's times are the range of the three readings, because they jumped from one browser start to the next for both commits. A closer look at the doorway on High, ten readings a second apart in two fresh browsers for each commit, gave 1.0 ms all twenty times for `dce6c1e` and 1.2 to 1.9 ms for `e7222f0`: the other way round from the runs before. So the configurator costs no work on the graphics card that these readings can show. While nothing changes it costs none at all, because the engine draws a frame only when something moves or glides.
+
+The iPhone lines of `03fbbc9` were read on the live site after the first merge of milestone 7, from the panel on the phone's own screen, upright at 100% page zoom, with Low Power Mode off and the phone not charging, from 08:26 to 08:36 while the battery fell from 24 to 22%. *Front* and *Top* are the BMW's views in the configurator, where the options lie below the picture on an upright phone. The iPhone drew 60 frames a second at every place and on both levels. Each place drew exactly the draw calls and triangles of milestone 6: the doorway 84 and 284,737 on High and 69 and 178,986 on Low, the BMW's front view 53 and 129,898 on High and 38 and 95,233 on Low, and its top view the same as its front. So on an upright phone the configurator adds nothing to the picture. The slowest frame took 17 to 24 ms, except once: right after the configurator opened at the BMW's front on High, one frame took 60 ms, and four minutes later the same place gave 21 ms. With `?perf` the engine draws frame after frame, and the battery fell by about 1% a minute. Milestone 3 found 30 frames a second with the battery at 5 to 10%; at 22 to 24% the phone held 60.
 
 ## Moves
 
@@ -244,6 +253,28 @@ With the models already there, High showed a picture twice up to three times in 
 
 When the detailed models come during the flight, both cars got theirs, so the frame after landing worked out the soft shadow and the lamp shadows of both bays: 61.1 ms on High and 44.5 ms on Low, during which the walls and the counter stood still. The move itself showed 7 pictures twice on High, in frames of up to 22.2 ms, and 1 on Low. Read again with every call to the graphics card timed, which slows the page a little, the frame after landing took 66 to 75 ms, and the frame in which the models appeared 22 ms: most of it went to sending the models' pictures to the graphics card, 12 to 16 ms in one frame, and to the first use of their shaders, 4 to 10 ms. Two frames of 11 ms before that came late while the model files arrived, with nothing drawn.
 
+### The first way to the configurator
+
+*Configure* leaves the camera where it is, so `measure-moves.mjs` skipped that click until milestone 7. While the panel appears, the car should stay as smooth as during a move: the visitor may be turning it, and its light wall may still be opening. Since `a9fe672` the script counts the late frames of the 1.2 s after such a click too. Each level runs in a fresh browser, as on a first visit.
+
+| Date | Commit | Screen | Level | Longest frame after the first *Configure* | Shown twice |
+|---|---|---|---|---|---|
+| 2026-12-22 | `fca1671` | 1920 × 1080, 179 Hz | High | 72.3 ms | 15 |
+| 2026-12-22 | `fca1671` | 1920 × 1080, 179 Hz | Low | 77.8 ms | 15 |
+| 2026-12-22 | `5a778bf` | 1920 × 1080, 179 Hz | High | 16.6 ms | 2 |
+| 2026-12-22 | `5a778bf` | 1920 × 1080, 179 Hz | Low | 22.2 ms | 3 |
+
+The cause was the one of milestone 6: the first time that a browser draws a new kind of box, the graphics card needs a shader for it, and the picture waits. Two kinds appear first in the panel, and the new look avoids both:
+
+- **A rounded box with a ground and a border that lets it through**, as the colours to choose from had. With such borders put back, the click held a frame for 72 to 78 ms in 3 runs. So every rounded box with a ground has an opaque border, and a test of the look checks that on every page.
+- **A rounded box with a shadow**, as the mark of what is chosen has. Without another one before it, the click held a frame for 83 ms in 3 runs. So the bar of the loading screen is such a box, hardly to be seen, and the browser makes the shader while the hall loads.
+
+What is left is one frame of 17 to 28 ms (9 fresh browsers), in which Angular builds the panel for the first time: 18 to 27 ms of work, 6 of them for the layout. So this one frame can miss the 16.7 ms of section 3.6, at a moment when the camera stands still. The second time it takes 6 to 11 ms. In a normal window a fresh Edge adds a pause of its own, about 85 ms at the first new title of its tab. It does so on an empty page too, so it is not counted here: `measure-moves.mjs` fills the screen, where no tab shows.
+
+The same commits gave the page the typeface of the light walls, a shade in the panel and signs under the mouse. Every move stayed as it was: on both levels none of its pictures is shown twice, and the longest frame is 5.8 ms, or 6.6 ms for a step along the hall.
+
+**The walls light up later than they could, on purpose.** The browser now has the typeface before it has the hall, so a wall's first picture is also the hall's first, and that one holds the browser for about 0.95 s, while the graphics card gets the shaders ready. The walls faded up during that wait and stood at 94% when the visitor first saw them. The picture after the first landing suffered too: only 24 pictures had been drawn before it, not 184, and making the light again took the graphics thread 14.8 ms and not 8.6. Since `08c58d1` the time of a new wall counts only once its first picture has been on the screen. The walls take their 1.1 s before the visitor's eyes again, and the light takes 8.5 to 9.2 ms. Between them, `49ff2dd` counted every step of a fade as 250 ms at most. That made each fade longer on a computer that needs a second for a picture, and GitHub's browser tests, which draw without a graphics card, ran out of time.
+
 ## Light pictures
 
 Steel, shades, glass and the paint of a car mirror a picture of the hall in its light: a cube of six pictures 256 pixels wide, in half floats, with smaller copies down to 16 pixels for rough surfaces, about 4.2 MB on the graphics card. Until `41c013d` every car mirrored one such picture, made above the bay of the car that came last, so with two cars one of them mirrored the spotlights and the light wall of the other. Since then each bay keeps a picture of its own from its first car on, made once the camera stands, and every model in the bay mirrors it. With two cars the graphics card holds one picture more: 70 in all on High instead of 69, and 54 on Low instead of 53.
@@ -267,5 +298,7 @@ Milestone 7 wants the car to start changing within 100 ms of a click in the conf
 |---|---|---|---|---|---|---|
 | 2026-12-22 | `dce6c1e` | 1920 × 1080, 179 Hz | High | 6 to 11 ms | 18 and 24 ms | 12 ms |
 | 2026-12-22 | `dce6c1e` | 1920 × 1080, 179 Hz | Low | 6 to 12 ms | 18 and 28 ms | 16 ms |
+| 2026-12-22 | `03fbbc9`, live site | 1920 × 1080, 179 Hz | High | 6 to 11 ms | 22 and 26 ms | 423 ms |
+| 2026-12-22 | `03fbbc9`, live site | 1920 × 1080, 179 Hz | Low | 6 to 11 ms | 18 and 24 ms | 201 ms |
 
-Every choice reached the screen within the first two refreshes after the click, rims seen before as well. A colour glides to its new value in 0.6 s, slowly at first, so the paint reaches the next of the screen's 256 steps of a colour three to five refreshes after the click. The first rims came from a server on this computer, as one file of 0.13 MB, so their time says little about a visitor's line: they are measured on the live site after the merge.
+Every choice reached the screen within the first two refreshes after the click, rims seen before as well. A colour glides to its new value in 0.6 s, slowly at first, so the paint reaches the next of the screen's 256 steps of a colour three to five refreshes after the click. The first rims of `dce6c1e` came from a server on this computer, as one file of 0.13 MB, so their time says little about a visitor's line. On the live site after the first merge of milestone 7, each level's fresh browser fetched that file from Cloudflare over this computer's line: the rims stood on the wheels 423 ms after the click on High and 201 ms after it on Low, well within the second that the plan allows. All other times stayed as they were.

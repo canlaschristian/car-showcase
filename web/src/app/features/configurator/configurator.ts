@@ -31,18 +31,20 @@ import { SegmentedControl } from '../../ui/segmented-control';
 import { SwatchGroup } from '../../ui/swatch-group';
 import { Toggle } from '../../ui/toggle';
 
-const untilThen = 'Until then you see the prices of the last update.';
-const instead = 'You see the prices of the last update.';
+const lastUpdate = 'Prices of the last update.';
 
-/** What the configurator says about its prices while it asks the API for the car. */
+/**
+ * What the configurator says about its prices while it asks the API for the car. Each fits on one line of the panel:
+ * a second line would push the options down, away from the mouse that aims at one.
+ */
 const NEWS: Record<LatestCar['state'], string> = {
   asking: 'Asking for the prices of today.',
-  waking: `API and database are waking up, which can take a minute. ${untilThen}`,
-  'database-waking': `The API is awake, its database is still waking up. ${untilThen}`,
-  unreachable: `The API cannot be reached. Trying again. ${untilThen}`,
+  waking: `${lastUpdate} The API is waking up.`,
+  'database-waking': `${lastUpdate} The database is waking up.`,
+  unreachable: `${lastUpdate} Trying to reach the API.`,
   here: 'These are the prices of today.',
-  'used-up': `The free database has used up this month’s time. ${instead}`,
-  'gave-up': `The API did not answer. ${instead}`,
+  'used-up': `${lastUpdate} The database is off this month.`,
+  'gave-up': `${lastUpdate} The API does not answer.`,
   gone: '',
 };
 
@@ -103,13 +105,12 @@ export class Configurator {
   protected readonly car = computed(() =>
     this.latest().state === 'gone' ? undefined : this.known(),
   );
-  protected readonly news = computed(() => NEWS[this.latest().state]);
-  /** A deploy or a roll back can change only one of the two. Then both have to be visible. */
-  protected readonly otherCommit = computed(() => {
+  /** A deploy or a roll back can change only the page or only the API. Then the line names the API's version. */
+  protected readonly news = computed(() => {
     const latest = this.latest();
     return latest.state === 'here' && latest.apiCommit !== this.pageCommit
-      ? latest.apiCommit
-      : null;
+      ? `Prices of today, from version ${latest.apiCommit} of the API.`
+      : NEWS[latest.state];
   });
 
   protected readonly neighbours = computed(() => this.catalogue.neighbours(this.slug()));

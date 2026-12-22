@@ -4,7 +4,9 @@
  * move it gives how long the picture changed, how much of the way the camera went in the first and in the last
  * fifth of that time, and how often the screen showed a picture twice: for each of its refreshes the engine must
  * draw a new picture, and in time. It counts the same for the 1.2 s after the camera has landed, in which the light
- * walls still fade and the counter on the card still rolls, so that a frame that comes late there holds them.
+ * walls still fade and the counter on the card still rolls, so that a frame that comes late there holds them. Where
+ * the camera stays, as between a car's page and its configurator, it counts the late frames of the 1.2 s after the
+ * click: the page changes then, and what it draws for the first time can hold the picture.
  *
  *   node e2e/measure-moves.mjs [site] [high|low] [--late]
  *
@@ -26,6 +28,8 @@ const levels = level ? [level] : ["high", "low"];
 const LATE_MS = 300;
 /** How long after landing the light walls and the counter on the card still move. */
 const AFTER_LANDING_MS = 1200;
+/** How long after a click that leaves the camera where it is the page still changes. */
+const AFTER_CLICK_MS = 1200;
 
 const VIEWS = "app-configurator [role=group] button";
 
@@ -102,13 +106,29 @@ async function rest(page, quietMs = 1000) {
 const middle = (values) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
 const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
+/** The longest of these frames, and how often the screen showed a picture twice in them. */
+function lateFrames(frames, refresh, since, words) {
+  const found = { longest: 0, twice: 0, gaps: [] };
+  for (let k = 1; k < frames.length; k++) {
+    const gap = frames[k].t - frames[k - 1].t;
+    found.longest = Math.max(found.longest, gap);
+    const missed = Math.max(0, Math.round(gap / refresh) - 1);
+    found.twice += missed;
+    if (missed > 0) {
+      found.gaps.push(`${gap.toFixed(1)} ms at ${(frames[k - 1].t - since).toFixed(0)} ms after ${words}`);
+    }
+  }
+  return found;
+}
+
 /** What one move did, from the frames between its start and the start of the next. */
 function analyse(frames, from, to, refresh) {
   const before = frames.filter((frame) => frame.t < from).at(-1);
   const run = frames.filter((frame) => frame.t >= from && frame.t < to);
   const first = run.findIndex((frame) => distance(frame.eye, before.eye) > 0);
   if (first < 0) {
-    return null;
+    const after = run.filter((frame) => frame.t <= from + AFTER_CLICK_MS);
+    return { stayed: lateFrames([before, ...after], refresh, from, "the click") };
   }
   const left = run.findIndex((frame) => !frame.arrived);
   const arrival = left < 0 ? -1 : run.findIndex((frame, k) => k > left && frame.arrived);
@@ -140,19 +160,13 @@ function analyse(frames, from, to, refresh) {
     way.push(way[k - 1] + distance(shown[k].eye, shown[k - 1].eye));
   }
   // After landing the camera stands, but the light walls fade and the counter rolls: a late frame holds them.
-  const landing = { longest: 0, twice: 0, gaps: [] };
-  if (arrival >= 0) {
-    const landed = run[arrival].t;
-    for (let k = arrival + 1; k < run.length && run[k].t <= landed + AFTER_LANDING_MS; k++) {
-      const gap = run[k].t - run[k - 1].t;
-      landing.longest = Math.max(landing.longest, gap);
-      const missed = Math.max(0, Math.round(gap / refresh) - 1);
-      landing.twice += missed;
-      if (missed > 0) {
-        landing.gaps.push(`${gap.toFixed(1)} ms at ${(run[k - 1].t - landed).toFixed(0)} ms after landing`);
-      }
-    }
-  }
+  const landed = run[arrival]?.t ?? Infinity;
+  const landing = lateFrames(
+    run.filter((frame) => frame.t >= landed && frame.t <= landed + AFTER_LANDING_MS),
+    refresh,
+    landed,
+    "landing",
+  );
   const total = way.at(-1);
   /** The share of the way that the camera had gone at a share of the time. */
   const wayAt = (share) => {
@@ -246,8 +260,13 @@ for (const level of levels) {
   let allLandingTwice = 0;
   marks.forEach((mark, k) => {
     const result = analyse(frames, mark.t, marks[k + 1]?.t ?? Infinity, refresh);
-    if (!result) {
-      console.log(`  ${mark.name.padEnd(32)}  did not move`);
+    if (result.stayed) {
+      const { longest, twice, gaps } = result.stayed;
+      console.log(
+        `  ${mark.name.padEnd(32)}  the camera stayed; in the 1.2 s after the click the longest frame ` +
+          `${longest.toFixed(1)} ms, ${twice} pictures shown twice`,
+      );
+      gaps.forEach((gap) => console.log(`      a frame of ${gap}`));
       return;
     }
     allTwice += result.twice + result.notDrawn;

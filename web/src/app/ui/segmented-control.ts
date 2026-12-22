@@ -11,7 +11,7 @@ import { PricePipe } from './price-pipe';
   imports: [PricePipe],
   template: `
     <fieldset>
-      <legend>{{ label() }}</legend>
+      <legend class="label">{{ label() }}</legend>
       <div class="segments">
         @for (option of options(); track option.code) {
           <label>
@@ -43,8 +43,6 @@ import { PricePipe } from './price-pipe';
     legend {
       margin: 0 0 0.5rem;
       padding: 0;
-      color: var(--muted);
-      font-size: 0.8125rem;
     }
 
     .segments {
@@ -58,12 +56,13 @@ import { PricePipe } from './price-pipe';
     label {
       position: relative;
       display: grid;
+      box-sizing: border-box;
       align-content: center;
       justify-items: center;
       gap: 0.125rem;
-      min-height: 2.5rem;
-      padding: 0.375rem 0.25rem;
-      font-size: 0.8125rem;
+      min-height: 2.75rem;
+      padding: 0.25rem 0.5rem;
+      font-size: 0.875rem;
       line-height: 1.2;
       text-align: center;
       cursor: pointer;
@@ -78,14 +77,29 @@ import { PricePipe } from './price-pipe';
       box-shadow: inset 0 -2px 0 var(--accent);
     }
 
+    /* Outside the mark, so that both are seen, and above the option beside it. */
     label:has(:focus-visible) {
-      outline: 2px solid var(--accent);
-      outline-offset: -2px;
+      z-index: 1;
+      outline: 2px solid var(--text);
+      outline-offset: 2px;
     }
 
     .price {
       color: var(--muted);
-      font-size: 0.6875rem;
+      font-size: 0.75rem;
+    }
+
+    @media (hover: hover) {
+      label:not(:has(:checked)):hover {
+        background: var(--raised);
+      }
+    }
+
+    /* Beside the picture there is room for each name on one line. */
+    @media (min-width: 48rem) {
+      .segments {
+        grid-auto-columns: minmax(max-content, 1fr);
+      }
     }
   `,
 })

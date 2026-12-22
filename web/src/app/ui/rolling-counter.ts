@@ -29,14 +29,15 @@ import { Component, computed, effect, input, signal, untracked } from '@angular/
     :host {
       display: inline-flex;
       align-items: baseline;
-      gap: 0.3em;
-      font-variant-numeric: tabular-nums;
+      gap: 0.375rem;
     }
 
     .wheels {
       display: inline-flex;
     }
 
+    /* Every wheel holds all ten digits, so each is as wide as the widest of them, and none is cut. The typeface has
+       digits of one width too, but their nought has a slash. */
     .wheel {
       display: inline-block;
       height: 1em;
@@ -47,6 +48,13 @@ import { Component, computed, effect, input, signal, untracked } from '@angular/
     .strip {
       display: flex;
       flex-direction: column;
+    }
+
+    /* One em high whatever the line height, because the strip turns by ems. */
+    .strip > span {
+      display: grid;
+      height: 1em;
+      place-content: center;
     }
 
     /* Starts fast and lands softly, as the camera does. */
@@ -60,8 +68,9 @@ import { Component, computed, effect, input, signal, untracked } from '@angular/
 
     .unit {
       color: var(--muted);
-      font-size: 0.45em;
-      letter-spacing: 0.08em;
+      font-size: 1rem;
+      font-stretch: 100%;
+      font-weight: 500;
     }
   `,
 })

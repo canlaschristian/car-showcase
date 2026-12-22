@@ -1,0 +1,503 @@
+import { expect, Locator, Page, Route, test } from '@playwright/test';
+
+/**
+ * The rules of the page's look (section 2.3 of PLAN.md). They are checked in a browser, because only a browser works
+ * out sizes, places and colours. None of them needs the hall, so its models are kept away, and the tests are quick
+ * without a graphics card too.
+ */
+test.beforeEach(async ({ page }) => {
+  await page.route('**/models/**', (route) => route.abort());
+});
+
+const car = '/cars/porsche-911-turbo-1975';
+const pages = ['/hall', car, `${car}/configure`, '/credits', '/cars/nothing'];
+/** What a browser leaves the page on a small laptop, and on an iPhone 14 held upright. */
+const laptop = { width: 1366, height: 650 };
+const phone = { width: 390, height: 664 };
+
+const white = 'rgb(236, 238, 241)';
+const orange = 'rgb(255, 122, 61)';
+
+/** Opens a page and waits for its heading and its typeface. */
+async function open(page: Page, address: string): Promise<void> {
+  await page.goto(address);
+  await expect(page.getByRole('heading', { level: 1 })).toBeAttached();
+  await page.evaluate(() => document.fonts.ready);
+}
+
+test.describe('the type', () => {
+  /** Every text that a visitor can see, with its size and typeface. The loading screen comes before the typeface. */
+  const texts = (page: Page) =>
+    page.evaluate(() => {
+      const found: { words: string; size: number; typeface: string }[] = [];
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) {
+        const words = walker.currentNode.textContent?.trim();
+        const element = walker.currentNode.parentElement;
+        if (words && element?.checkVisibility() && !element.closest('.for-screen-readers, app-loading-screen')) {
+          const { fontSize, fontFamily } = getComputedStyle(element);
+          found.push({ words, size: parseFloat(fontSize), typeface: fontFamily.split(',')[0].replaceAll('"', '') });
+        }
+      }
+      return found;
+    });
+
+  for (const [name, viewport] of Object.entries({ laptop, phone })) {
+    test(`is that of the light walls and never smaller than 12 px, on a ${name}`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      for (const address of pages) {
+        await open(page, address);
+
+        const seen = await texts(page);
+
+        expect(seen.length, address).toBeGreaterThan(3);
+        expect(seen.filter(({ size }) => size < 12), address).toEqual([]);
+        expect([...new Set(seen.map(({ typeface }) => typeface))], address).toEqual(['Mona Sans Variable']);
+        const loaded = () => page.evaluate(() => document.fonts.check("14px 'Mona Sans Variable'"));
+        expect(await loaded(), address).toBe(true);
+      }
+    });
+  }
+
+  test('is wide in the name of a car, its power and the total', async ({ page }) => {
+    const name = page.getByRole('heading', { level: 1 });
+    await open(page, car);
+    await expect(name).toHaveCSS('font-stretch', '125%');
+    await expect(page.locator('app-rolling-counter .wheels')).toHaveCSS('font-stretch', '125%');
+
+    await open(page, `${car}/configure`);
+    await expect(name).toHaveCSS('font-stretch', '125%');
+    await expect(page.locator('.total strong')).toHaveCSS('font-stretch', '125%');
+  });
+
+  test('shows whole digits in the rolling number, also with the text spacing that a reader may ask for', async ({
+    page,
+  }) => {
+    await open(page, car);
+    // What WCAG 1.4.12 lets a reader set, without anything getting lost.
+    await page.addStyleTag({
+      content: '* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important }',
+    });
+
+    /** What each wheel shows: the digit in its window, and how far it reaches out of the window. */
+    const wheels = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll('app-rolling-counter .wheel')].map((wheel) => {
+          const window = wheel.getBoundingClientRect();
+          const middle = (window.top + window.bottom) / 2;
+          const digits = [...wheel.querySelectorAll('.strip > span')].map((span) => {
+            const letters = document.createRange();
+            letters.selectNodeContents(span);
+            return { digit: span.textContent?.trim(), box: letters.getBoundingClientRect() };
+          });
+          const [nearest] = digits
+            .map(({ digit, box }) => ({ digit, box, off: Math.abs((box.top + box.bottom) / 2 - middle) }))
+            .sort((one, other) => one.off - other.off);
+          return {
+            digit: nearest.digit,
+            inTheMiddle: nearest.off < 1.5,
+            cut: Math.max(0, window.left - nearest.box.left, nearest.box.right - window.right) > 0.5,
+            width: Math.round(window.width),
+          };
+        }),
+      );
+
+    // The number rolls for about a second.
+    await expect
+      .poll(async () => (await wheels()).map(({ digit, inTheMiddle, cut }) => ({ digit, inTheMiddle, cut })))
+      .toEqual(['2', '6', '0'].map((digit) => ({ digit, inTheMiddle: true, cut: false })));
+    // Wheels of one width, with the normal digits of the typeface: its digits of one width have a slashed nought.
+    expect(new Set((await wheels()).map(({ width }) => width)).size).toBe(1);
+    await expect(page.locator('app-rolling-counter')).toHaveCSS('font-variant-numeric', 'normal');
+  });
+});
+
+test.describe('the places', () => {
+  test.use({ viewport: laptop });
+
+  const place = async (target: Locator) => ({
+    box: await target.boundingBox(),
+    size: await target.evaluate((element) => getComputedStyle(element).fontSize),
+  });
+
+  test('"Configure" leaves the name of the car where it stands, in the same size', async ({ page }) => {
+    await open(page, car);
+    const before = await place(page.getByRole('heading', { level: 1, name: 'Porsche 911 Turbo' }));
+
+    await page.getByRole('link', { name: 'Configure' }).click();
+
+    const name = page.getByRole('heading', { level: 1, name: 'Configure the Porsche 911 Turbo' });
+    await expect(name).toBeVisible();
+    expect(await place(name)).toEqual(before);
+  });
+
+  test('the page of a car needs no scrolling, also in a low window', async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 600 });
+    await open(page, car);
+
+    expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(600);
+  });
+
+  // The line about the prices changes while the API wakes up. A second row of it would push the options down, away
+  // from the mouse that aims at one.
+  test('the options keep their place, whatever the line about the prices says', async ({ page }) => {
+    const sizes = {
+      laptop,
+      'an iPad held upright': { width: 768, height: 954 },
+      'a small phone': { width: 375, height: 667 },
+      'a narrow phone': { width: 344, height: 700 },
+      'a small phone on its side': { width: 667, height: 375 },
+    };
+    const places: Record<string, Record<string, number>> = {};
+    const says = async (words: string) => {
+      await expect(page.locator('.news')).toHaveText(words);
+      for (const [size, viewport] of Object.entries(sizes)) {
+        await page.setViewportSize(viewport);
+        const paints = await page.getByRole('group', { name: /^Paint/ }).boundingBox();
+        places[size] = { ...places[size], [words]: paints!.y };
+      }
+    };
+    const answer = '**/api/v1/cars/*';
+    const opened = async (route: (route: Route) => unknown) => {
+      await page.unroute(answer);
+      await page.route(answer, route);
+      await open(page, `${car}/configure`);
+    };
+    const asleep = (headers: Record<string, string>) => (route: Route) =>
+      route.fulfill({
+        status: 503,
+        headers: { 'Content-Type': 'application/problem+json', ...headers },
+        body: '{}',
+      });
+    await page.clock.install();
+
+    // No answer at all: after 2 s the API is waking up, and after three minutes the page gives up.
+    await opened(() => undefined);
+    await says('Asking for the prices of today.');
+    await page.clock.runFor(2_000);
+    await says('Prices of the last update. The API is waking up.');
+    await page.clock.runFor(180_000);
+    await says('Prices of the last update. The API does not answer.');
+    await opened(asleep({ 'Retry-After': '10' }));
+    await says('Prices of the last update. The database is waking up.');
+    await opened(asleep({}));
+    await says('Prices of the last update. The database is off this month.');
+    await opened((route) => route.abort());
+    await says('Prices of the last update. Trying to reach the API.');
+    await opened(async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({ response, headers: { ...response.headers(), 'x-api-commit': 'd5b1c86' } });
+    });
+    await says('Prices of today, from version d5b1c86 of the API.');
+    await opened((route) => route.continue());
+    await says('These are the prices of today.');
+
+    for (const [size, found] of Object.entries(places)) {
+      const [first] = Object.values(found);
+      expect(found, size).toEqual(Object.fromEntries(Object.keys(found).map((words) => [words, first])));
+    }
+  });
+
+  // A click gives the option the focus as well, and the browser may scroll what gets the focus clear of the edges of
+  // the list. Then another option lies under the mouse, and a double-click chooses that one too.
+  for (const [press, device] of Object.entries({
+    'a click': { viewport: laptop },
+    'a tap on a phone': { viewport: phone, hasTouch: true, isMobile: true },
+  })) {
+    test.describe(press, () => {
+      test.use(device);
+
+      test('on an option leaves the list where it is', async ({ page, hasTouch }) => {
+        await open(page, `${car}/configure`);
+
+        const moved: string[] = [];
+        for (const option of await page.locator('.choices label').all()) {
+          for (const edge of ['top', 'bottom'] as const) {
+            // The option lies whole at an edge of the list, and nothing has the focus.
+            const before = await option.evaluate((element, edge) => {
+              (document.activeElement as HTMLElement).blur();
+              const list = element.closest('.choices')!;
+              list.scrollTop += element.getBoundingClientRect()[edge] - list.getBoundingClientRect()[edge];
+              return list.scrollTop;
+            }, edge);
+            const box = (await option.boundingBox())!;
+            const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+            await (hasTouch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
+            await expect(option.getByRole('radio')).toBeChecked();
+            const after = await option.evaluate((element) => element.closest('.choices')!.scrollTop);
+            if (after !== before) {
+              const name = (await option.textContent())!.replace(/\s+/g, ' ').trim();
+              moved.push(`"${name}" at the ${edge}, by ${after - before} px`);
+            }
+          }
+        }
+
+        expect(moved).toEqual([]);
+      });
+    });
+  }
+
+  // 360 px is what most Android phones give a page, and 320 px what an iPhone 14 gives it at a zoom of 120%. The low
+  // one is a small iPhone with the bars of its browser, and the last two lie on their side.
+  test('in the configurator nothing leaves its box on a narrow phone, and the paints can be seen', async ({ page }) => {
+    const whole = [phone, { width: 360, height: 640 }, { width: 344, height: 700 }];
+    const low = [{ width: 375, height: 548 }, { width: 320, height: 568 }];
+    const onTheirSide = [{ width: 640, height: 360 }, { width: 568, height: 320 }];
+    for (const viewport of [...whole, ...low, ...onTheirSide]) {
+      await page.setViewportSize(viewport);
+      await open(page, `${car}/configure`);
+
+      const wrong = await page.evaluate(() => {
+        const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+        const [panel, end, bar] = [box('.panel'), box('.panel > footer'), box('.controls')];
+        const found: string[] = [];
+        /** Within half a pixel, because the browser rounds. */
+        const check = (words: string, inner: DOMRect, outer: DOMRect) => {
+          const over = {
+            left: outer.left - inner.left,
+            right: inner.right - outer.right,
+            top: outer.top - inner.top,
+            bottom: inner.bottom - outer.bottom,
+          };
+          for (const [side, by] of Object.entries(over)) {
+            if (by > 0.5) found.push(`${words}, by ${Math.round(by)} px at the ${side}`);
+          }
+        };
+        for (const control of document.querySelectorAll('.controls :is(a, button)')) {
+          check(`"${control.textContent!.trim()}" leaves the bar`, control.getBoundingClientRect(), bar);
+        }
+        for (const part of document.querySelectorAll('.panel > footer > *')) {
+          check(`"${part.textContent!.trim()}" leaves the end of the panel`, part.getBoundingClientRect(), end);
+        }
+        check('the end of the panel leaves the panel', end, panel);
+        check('the bar leaves the window', bar, new DOMRect(0, 0, innerWidth, innerHeight));
+        // Upright the panel lies between the car and the bar, and is as high as they and the legal text allow.
+        if (innerHeight > innerWidth) {
+          if (panel.bottom > bar.top) found.push('the panel lies on the bar');
+          check('the first paint leaves the list', box('.choices label'), box('.choices'));
+        }
+        return found;
+      });
+
+      const size = `${viewport.width} × ${viewport.height}`;
+      expect(wrong, size).toEqual([]);
+      // In a low window the legal text goes below the edge, and not what the visitor came for.
+      const scrolls = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+      if (!low.includes(viewport)) expect(scrolls, `${size} scrolls`).toBe(0);
+    }
+  });
+
+  test('the legal text over the picture takes one line, with Credits at its right end', async ({ page }) => {
+    await open(page, '/hall');
+    const footer = page.getByRole('contentinfo');
+    const lines = (target: Locator) =>
+      target.evaluate((element) => Math.round(element.getBoundingClientRect().height / 18));
+
+    expect(await lines(footer.getByText('Longhall is a non-commercial portfolio project.'))).toBe(1);
+    const credits = await footer.getByText(/^Credits · Commit/).boundingBox();
+    // The frame of the page keeps 40 px free at its edges.
+    expect(Math.round(credits!.x + credits!.width)).toBe(laptop.width - 40);
+    expect(await lines(footer)).toBeLessThanOrEqual(3);
+  });
+});
+
+test.describe('the signs', () => {
+  test.use({ viewport: laptop });
+
+  test("the keyboard's ring is white, lies outside the orange mark of a choice, and is never cut", async ({
+    page,
+  }) => {
+    await open(page, `${car}/configure`);
+
+    /** The ring around what has the focus: for an option that is the label around its radio button. */
+    const ring = () =>
+      page.evaluate(() => {
+        const focused = document.activeElement;
+        const shown = focused?.closest('label') ?? focused;
+        if (!focused || !shown || focused === document.body) {
+          return null;
+        }
+        const { outlineColor, outlineStyle, outlineWidth, outlineOffset, boxShadow } = getComputedStyle(shown);
+        const reach = parseFloat(outlineWidth) + parseFloat(outlineOffset);
+        const box = shown.getBoundingClientRect();
+        const list = shown.closest('.choices')?.getBoundingClientRect();
+        const [top, bottom] = list ? [list.top, list.bottom] : [0, innerHeight];
+        // How far the mark of a chosen colour reaches out of it: "… 0px 0px 0px 4px". Other marks lie inside.
+        const marks = [...boxShadow.matchAll(/ 0px 0px 0px (\d+)px(?! inset)/g)].map(([, spread]) => Number(spread));
+        return {
+          what: shown.textContent?.replace(/\s+/g, ' ').trim(),
+          ring: `${outlineWidth} ${outlineStyle} ${outlineColor}`,
+          gap: parseFloat(outlineOffset) - Math.max(0, ...marks) >= 2,
+          whole:
+            box.top - reach >= top &&
+            box.bottom + reach <= bottom &&
+            box.left - reach >= 0 &&
+            box.right + reach <= innerWidth,
+        };
+      });
+    const walk = async (key: string) => {
+      const stops = [];
+      for (let presses = 0; presses < 40; presses++) {
+        await page.keyboard.press(key);
+        const stop = await ring();
+        if (!stop) {
+          break;
+        }
+        stops.push(stop);
+      }
+      return stops;
+    };
+
+    // Down through the panel, the bar and the legal text, and back up again.
+    const stops = [...(await walk('Tab')), ...(await walk('Shift+Tab'))];
+
+    expect(stops.length).toBeGreaterThan(30);
+    expect(stops.filter(({ ring }) => ring !== `2px solid ${white}`)).toEqual([]);
+    expect(stops.filter(({ gap }) => !gap)).toEqual([]);
+    expect(stops.filter(({ whole }) => !whole)).toEqual([]);
+  });
+
+  /** An option as the mouse finds it: the label around its radio button. */
+  const option = (page: Page, name: string) =>
+    page.locator('label', { has: page.getByRole('radio', { name: new RegExp(`^${name}( \\+ \\$[\\d,]+)?$`) }) });
+  const views = (page: Page) => page.getByRole('group', { name: 'Views' });
+  const inFooter = (page: Page, name: string) => page.getByRole('contentinfo').getByRole('link', { name });
+
+  /** What a click changes, by page. */
+  const reacts: Record<string, (page: Page) => Record<string, Locator>> = {
+    [car]: (page) => ({
+      Configure: page.getByRole('link', { name: 'Configure' }),
+      'Next car': page.getByRole('link', { name: 'Next car BMW M3' }),
+      'Back to the hall': page.getByRole('link', { name: 'Back to the hall' }),
+      'a name on the dial': page.locator('app-dial').getByRole('link', { name: 'BMW M3' }),
+      Credits: inFooter(page, 'Credits'),
+    }),
+    // Lagoon blue, so that "Standard options" has something to do.
+    [`${car}/configure?o=paint-lagoon-blue`]: (page) => ({
+      'a colour': option(page, 'Paper white'),
+      'a dark colour': option(page, 'Night black'),
+      'a finish': option(page, 'Metallic'),
+      'a switch that is on': page.getByRole('switch', { name: 'Headlights' }),
+      'the source of the figures': page.getByRole('link', { name: 'auto-data.net' }),
+      'Standard options': page.getByRole('button', { name: 'Standard options' }),
+      'a view': views(page).getByRole('button', { name: 'Front' }),
+      'the chosen view': views(page).getByRole('button', { name: 'Three-quarter' }),
+      'Next car': page.getByRole('link', { name: 'Next car' }),
+      'Back to the car': page.getByRole('link', { name: 'Back to the car' }),
+    }),
+    '/credits': (page) => ({
+      'Back to the hall': page.getByRole('link', { name: 'Back to the hall' }),
+      'a source': page.getByRole('link', { name: 'sketchfab.com' }).first(),
+    }),
+  };
+  /** What a click would leave as it is. */
+  const staysStill: Record<string, (page: Page) => Record<string, Locator>> = {
+    [car]: (page) => ({ 'no car before the first': page.locator('.neighbours').getByText('Previous car') }),
+    [`${car}/configure`]: (page) => ({
+      'the chosen colour': option(page, 'Signal red'),
+      'the chosen finish': option(page, 'Gloss'),
+      'Standard options': page.getByRole('button', { name: 'Standard options' }),
+      'no car before the first': page.getByRole('link', { name: 'Previous car' }),
+    }),
+  };
+
+  /** How a control and its parts look, as far as a mouse can change it. */
+  const look = (target: Locator) =>
+    target.evaluate((element) =>
+      [element, ...element.querySelectorAll('*')].map((part) => {
+        const { borderColor, backgroundColor, boxShadow, color, textDecoration } = getComputedStyle(part);
+        return [borderColor, backgroundColor, boxShadow, color, textDecoration].join(' | ');
+      }),
+    );
+  /** The names of the controls whose look changes when the mouse comes over them. */
+  async function changing(page: Page, controls: Record<string, Locator>): Promise<string[]> {
+    const names: string[] = [];
+    for (const [name, control] of Object.entries(controls)) {
+      await page.mouse.move(1, 1);
+      const before = await look(control);
+      await control.hover();
+      if ((await look(control)).join() !== before.join()) {
+        names.push(name);
+      }
+    }
+    return names;
+  }
+
+  test('what a click changes shows that under the mouse, and nothing else does', async ({ page }) => {
+    for (const [address, controls] of Object.entries(reacts)) {
+      await open(page, address);
+      expect(await changing(page, controls(page)), address).toEqual(Object.keys(controls(page)));
+    }
+    for (const [address, controls] of Object.entries(staysStill)) {
+      await open(page, address);
+      expect(await changing(page, controls(page)), address).toEqual([]);
+    }
+  });
+
+  test('what is chosen stays orange under the mouse', async ({ page }) => {
+    await open(page, `${car}/configure`);
+
+    const view = views(page).getByRole('button', { name: 'Three-quarter' });
+    await view.hover();
+    await expect(view).toHaveCSS('border-color', orange);
+    const headlights = page.getByRole('switch', { name: 'Headlights' });
+    await headlights.hover();
+    await expect(headlights.locator('.track')).toHaveCSS('border-color', orange);
+  });
+
+  // The typeface asks for a line a third as high as its letters. Firefox draws it like that, and Chromium, which runs
+  // these tests, does not. So the page says how thick each line is.
+  test('the line under a link is thin, whatever the typeface asks for', async ({ page }) => {
+    for (const address of pages) {
+      await open(page, address);
+
+      const lines = await page.locator('a').evaluateAll((links) =>
+        links
+          .map((link) => getComputedStyle(link))
+          .filter(({ textDecorationLine }) => textDecorationLine === 'underline')
+          .map(({ textDecorationThickness }) => textDecorationThickness),
+      );
+
+      expect([...new Set(lines)], address).toEqual(['1px']);
+    }
+  });
+
+  // After a tap the browser goes on treating what was touched as if a mouse lay over it. The mouse makes that state
+  // here without setting the control off.
+  test('on a touch screen a tap leaves no sign of a mouse behind', async ({ browser }) => {
+    const context = await browser.newContext({ viewport: phone, hasTouch: true, isMobile: true });
+    const page = await context.newPage();
+    await page.route('**/models/**', (route) => route.abort());
+
+    for (const [address, controls] of Object.entries(reacts)) {
+      await open(page, address);
+      expect(await changing(page, controls(page)), address).toEqual([]);
+    }
+    await context.close();
+  });
+
+  // A rounded box with a ground and a border that lets it through is drawn with a shader of its own. The first one
+  // that a browser meets held the picture for 78 ms, at the first "Configure" (docs/performance.md).
+  test('a rounded box with a ground has an opaque border', async ({ page }) => {
+    for (const address of pages) {
+      await open(page, address);
+
+      const costly = await page.evaluate(() => {
+        /** "rgba(1, 2, 3, 0.5)" and "color(srgb 1 1 1 / 0.5)" are half there. Without a last number a colour is whole. */
+        const there = (color: string) => Number(/(?:\/|rgba\(.*,)\s*([\d.]+)\)$/.exec(color)?.[1] ?? 1);
+        return [...document.querySelectorAll('body *')]
+          .map((element) => ({ element, style: getComputedStyle(element) }))
+          .filter(
+            ({ style }) =>
+              parseFloat(style.borderTopLeftRadius) > 0 &&
+              parseFloat(style.borderTopWidth) > 0 &&
+              there(style.backgroundColor) > 0 &&
+              there(style.borderTopColor) < 1,
+          )
+          .map(({ element }) => element.outerHTML.slice(0, 100));
+      });
+
+      expect(costly, address).toEqual([]);
+    }
+  });
+});

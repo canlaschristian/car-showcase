@@ -216,3 +216,11 @@ Remove-Item $budget
 Azure then sends a one-time code to the address. Enter it within 30 minutes in the [Azure portal](https://portal.azure.com), in the action group `longhall-mail`. Until that is done, no alert for the database arrives.
 
 Azure's own test message does not work in a free account. To try the e-mails, create the database alert a second time, under another name and with the limit 100000. It writes within minutes, if the database was awake in the last hour. Then delete it.
+
+### 7. The domain
+
+`longhall.dev` is registered at Cloudflare, in the account of the Worker, since 22 December 2026. Cloudflare charges the registry's price and renews the domain by itself 30 days before it runs out, from the account's payment method, without refunds. When a renewal fails, it tries three more times, and after that the domain must be renewed by hand: under **Domains**, on the page *Manage domains*, **Manage** at `longhall.dev`, then **Registration** and **Renew/Extend Domain**.
+
+To connect the domain to the Worker, open **Workers & Pages**, then `longhall` and its tab **Domains**, and choose **Add Domain** and `longhall.dev`. Leave the subdomain empty, keep **Production** and choose **Add domain**. Cloudflare makes the DNS records and a certificate, and renews the certificate by itself. On 22 December 2026 the site answered at the new address within two minutes.
+
+No deploy changes this. `web/wrangler.jsonc` names no routes and no domains, and `wrangler deploy` touches them only when its file names some, and then replaces all of them. The deploy ends by checking both addresses, the Worker's own and `longhall.dev`. Browsers open a `.dev` address only over HTTPS, because the whole ending is on their HSTS preload list, so the domain needs no redirect from `http`. There is no `www.longhall.dev`: it would be a second domain of the same kind.

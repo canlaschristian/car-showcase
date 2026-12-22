@@ -28,16 +28,23 @@ const ARROW_ROLES = [
 ];
 const USES_ARROWS = ARROW_ROLES.map((role) => `[role='${role}']`).join(', ');
 
+/** The keys of the page that a radio button has no use for: the views, and the way back. */
+const NOT_FOR_RADIO_BUTTONS = /^([1-9]|Escape)$/;
+
 /**
  * Whether a key is the page's to take: not the browser's, which takes it with Alt, Ctrl or the command key (Alt and
  * the left arrow mean "back"), not a held key's, which would run from car to car, and not a control's that has the
- * focus and uses the key itself, such as a text field or a slider in the panel.
+ * focus and uses the key itself, such as a text field or a slider in the panel. An option of the panel is a radio
+ * button and keeps the focus after a click. It uses the arrows, but neither the numbers nor Escape.
  */
 export function keyForThePage(event: KeyboardEvent): boolean {
   if (event.defaultPrevented || event.repeat || event.altKey || event.ctrlKey || event.metaKey) {
     return false;
   }
   const target = event.target;
+  if (target instanceof HTMLInputElement && target.type === 'radio') {
+    return NOT_FOR_RADIO_BUTTONS.test(event.key);
+  }
   return !(
     target instanceof HTMLElement &&
     (target.isContentEditable ||

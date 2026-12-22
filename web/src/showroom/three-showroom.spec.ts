@@ -118,6 +118,8 @@ class CountingPainter implements Painter {
     this.painted++;
     this.scene = scene;
     this.camera = camera;
+    // As WebGLRenderer does with every picture. A click is looked up from where the last picture was seen.
+    camera.updateMatrixWorld();
     const shapes: string[] = [];
     scene.traverseVisible((thing) => {
       if (thing instanceof Mesh) shapes.push(thing.name);
@@ -1910,7 +1912,9 @@ describe('ThreeShowroom', () => {
 
       it('fades up in 1.1 s, while frames follow one another, and then rests', async () => {
         await engine.load([porsche]);
+        // The first picture of the wall, and the time that it is on the screen.
         clock.tick();
+        clock.tick(16);
 
         // As the shader gets it: the state of the tests rounds it.
         const brightness: number[] = [];
@@ -1923,6 +1927,34 @@ describe('ThreeShowroom', () => {
         expect(brightness[33]).toBeCloseTo(0.49, 2);
         expect(brightness.indexOf(1)).toBe(68);
         expect(clock.waiting).toBe(0);
+      });
+
+      it('fades up before the eyes of the visitor, also when its first picture holds the browser', async () => {
+        await engine.load([porsche]);
+        clock.tick();
+
+        // The graphics card gets its shaders ready, and the next picture comes almost a second later.
+        clock.tick(950);
+        expect(walls()[0].open).toBe(0);
+
+        // From here on every moment counts, however many pictures the computer draws in it.
+        clock.tick(550);
+        expect(walls()[0].open).toBeCloseTo(0.5, 2);
+        clock.tick(550);
+        expect(walls()[0].open).toBe(1);
+      });
+
+      it('fades and takes a new colour as quickly on a computer that needs a second for each picture', async () => {
+        await engine.load([red]);
+        untilItRests();
+
+        engine.setLightWalls(false);
+        engine.applyEffects(porsche.slug, [wallColour('#F0B400')]);
+        clock.tick();
+        clock.tick(1000);
+        expect(walls().map(({ color }) => color)).toEqual(['#f0b400']);
+        clock.tick(1000);
+        expect(walls().map(({ open }) => open)).toEqual([0]);
       });
 
       it('lets the car and the steel mirror the wall once it has faded up', async () => {
@@ -3403,16 +3435,110 @@ describe('ThreeShowroom', () => {
       });
     });
 
+    /** Where the last picture shows a point of the hall on the canvas. */
+    const onCanvas = (point: Vector3) => {
+      const [{ x, y }] = seen(point);
+      return { clientX: ((x + 1) / 2) * 1280, clientY: ((1 - y) / 2) * 720 };
+    };
+    const mouse = (type: string, at: { clientX: number; clientY: number }) =>
+      canvas.dispatchEvent(new PointerEvent(type, { pointerId: 1, isPrimary: true, ...at }));
+
+    describe('the hand of the mouse', () => {
+      const porscheCar = new Vector3(3.5, 0.6, -18);
+      const bmwCar = new Vector3(-3.5, 0.6, -28);
+      const floor = new Vector3(0, 0, -12);
+      /** The cursor, after the mouse did this at a point of the hall. */
+      const hand = (type: string, point: Vector3) => {
+        mouse(type, onCanvas(point));
+        return canvas.style.cursor;
+      };
+
+      beforeEach(() => {
+        canvas.setPointerCapture = () => undefined;
+      });
+
+      it('is open in the hall, closes while the visitor holds it, and points at a car that a click opens', () => {
+        engine.goTo({ at: 'hall', position: 1 });
+        untilItRests();
+
+        expect([
+          hand('pointermove', floor),
+          hand('pointerdown', floor),
+          hand('pointermove', porscheCar),
+          hand('pointerup', porscheCar),
+          hand('pointermove', bmwCar),
+          hand('pointermove', floor),
+        ]).toEqual(['grab', 'grabbing', 'grabbing', 'pointer', 'pointer', 'grab']);
+      });
+
+      it('points only at another car while the camera stands at one, where a drag moves nothing', () => {
+        engine.goTo(atPorsche(threeQuarter));
+        untilItRests();
+
+        expect([
+          hand('pointermove', porscheCar),
+          hand('pointermove', bmwCar),
+          hand('pointermove', floor),
+        ]).toEqual(['', 'pointer', '']);
+      });
+
+      it('opens and closes in the configurator, and points at no car', () => {
+        engine.goTo(configuring(threeQuarter));
+        untilItRests();
+
+        expect([
+          hand('pointermove', bmwCar),
+          hand('pointerdown', bmwCar),
+          hand('pointerup', bmwCar),
+        ]).toEqual(['grab', 'grabbing', 'grab']);
+      });
+
+      it('is gone while the camera is on its way, and comes back by itself', () => {
+        engine.goTo({ at: 'hall', position: 1 });
+        untilItRests();
+        const cursors = [hand('pointermove', floor)];
+
+        engine.goTo(configuring(threeQuarter));
+        clock.tick(16);
+        cursors.push(canvas.style.cursor);
+        untilItRests();
+        cursors.push(canvas.style.cursor);
+
+        expect(cursors).toEqual(['grab', '', 'grab']);
+      });
+
+      it('points at a car that comes under a mouse at rest', () => {
+        engine.goTo({ at: 'hall', position: 1 });
+        untilItRests();
+        const there = onCanvas(porscheCar);
+        engine.goTo({ at: 'hall', position: 0 });
+        untilItRests();
+        mouse('pointermove', there);
+        const cursors = [canvas.style.cursor];
+
+        // The wheel walks from the doorway to the first car.
+        canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: 400, cancelable: true }));
+        untilItRests();
+        cursors.push(canvas.style.cursor);
+
+        expect(cursors).toEqual(['grab', 'pointer']);
+      });
+
+      it('points at nothing once the mouse has left the picture', () => {
+        engine.goTo({ at: 'hall', position: 1 });
+        untilItRests();
+
+        expect([hand('pointermove', porscheCar), hand('pointerleave', porscheCar)]).toEqual([
+          'pointer',
+          'grab',
+        ]);
+      });
+    });
+
     describe('clicks', () => {
       const click = (point: Vector3) => {
-        const [onScreen] = seen(point);
-        const x = ((onScreen.x + 1) / 2) * 1280;
-        const y = ((1 - onScreen.y) / 2) * 720;
-        for (const type of ['pointerdown', 'pointerup']) {
-          canvas.dispatchEvent(
-            new PointerEvent(type, { pointerId: 1, isPrimary: true, clientX: x, clientY: y }),
-          );
-        }
+        mouse('pointerdown', onCanvas(point));
+        mouse('pointerup', onCanvas(point));
       };
 
       beforeEach(() =>

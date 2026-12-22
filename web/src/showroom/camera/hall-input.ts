@@ -32,6 +32,11 @@ export interface Visitor {
   click(x: number, y: number): void;
   /** The visitor holds the canvas, with a button or a finger, or has let go of it. */
   hold(holding: boolean): void;
+  /**
+   * The mouse is over the canvas now, at this point in CSS pixels from its top left corner, or has left it. A finger
+   * has no cursor, so nobody hears of it.
+   */
+  over(point: { x: number; y: number } | null): void;
 }
 
 /**
@@ -57,6 +62,11 @@ export function listenToVisitor(canvas: HTMLCanvasElement, visitor: Visitor): ()
       holding = pressed.size > 0;
       visitor.hold(holding);
     }
+  };
+  /** Where a pointer is on the canvas, from its top left corner. */
+  const placeOf = (event: PointerEvent) => {
+    const corner = canvas.getBoundingClientRect();
+    return { x: event.clientX - corner.left, y: event.clientY - corner.top };
   };
 
   const wheel = (event: WheelEvent) => {
@@ -93,7 +103,13 @@ export function listenToVisitor(canvas: HTMLCanvasElement, visitor: Visitor): ()
     canvas.setPointerCapture(event.pointerId);
     hold();
   };
+  const over = (event: PointerEvent) => {
+    if (event.pointerType !== 'touch') {
+      visitor.over(event.type === 'pointerleave' ? null : placeOf(event));
+    }
+  };
   const move = (event: PointerEvent) => {
+    over(event);
     if (pressed.has(event.pointerId)) {
       pressed.set(event.pointerId, { x: event.clientX, y: event.clientY });
     }
@@ -130,8 +146,8 @@ export function listenToVisitor(canvas: HTMLCanvasElement, visitor: Visitor): ()
     spread = null;
     if (clicked) {
       press = null;
-      const corner = canvas.getBoundingClientRect();
-      visitor.click(event.clientX - corner.left, event.clientY - corner.top);
+      const { x, y } = placeOf(event);
+      visitor.click(x, y);
     }
   };
   const key = (event: KeyboardEvent) => {
@@ -152,6 +168,9 @@ export function listenToVisitor(canvas: HTMLCanvasElement, visitor: Visitor): ()
   canvas.addEventListener('wheel', wheel, { passive: false });
   canvas.addEventListener('pointerdown', down);
   canvas.addEventListener('pointermove', move);
+  // A mouse at rest comes over the canvas too, when what lay on top of it goes away.
+  canvas.addEventListener('pointerenter', over);
+  canvas.addEventListener('pointerleave', over);
   canvas.addEventListener('pointerup', release);
   canvas.addEventListener('pointercancel', release);
   window.addEventListener('keydown', key);
@@ -161,6 +180,8 @@ export function listenToVisitor(canvas: HTMLCanvasElement, visitor: Visitor): ()
     canvas.removeEventListener('wheel', wheel);
     canvas.removeEventListener('pointerdown', down);
     canvas.removeEventListener('pointermove', move);
+    canvas.removeEventListener('pointerenter', over);
+    canvas.removeEventListener('pointerleave', over);
     canvas.removeEventListener('pointerup', release);
     canvas.removeEventListener('pointercancel', release);
     window.removeEventListener('keydown', key);

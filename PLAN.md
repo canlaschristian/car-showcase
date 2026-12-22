@@ -218,7 +218,7 @@ web/                        Angular workspace
     effects/                one handler per action
     camera/                 rig, states, views, paths
   public/models/            finished GLB files in versioned folders, kept in git
-  public/_headers           one-year cache for /models/
+  public/_headers           one-year cache for /models/ and the typeface
   public/catalogue/         catalogue file, made by the script in tools/, not in git
   public/stills/            one picture per car for devices without 3D
   tools/make-catalogue.mjs  saves the API's answers as the catalogue file
@@ -278,11 +278,11 @@ Feature components read stores and navigate. Components in `ui/` only have input
 |---|---|---|
 | Night | `#07080A` | Page and hall background |
 | Panel | `#111418` | Panel and dialogs |
-| Text | `#ECEEF1` | 17.2:1 on Night |
+| Text | `#ECEEF1` | 17.2:1 on Night. Also the keyboard's ring and the border under the mouse |
 | Muted text | `#9AA3AD` | 7.8:1 on Night, 7.2:1 on Panel |
 | Lines | `#5F6873` | Control borders, 3.3:1 on Panel |
-| Accent | `#FF7A3D` | Main button, focus ring, dial needle, last digit of the counter. 7.7:1 with Night |
-| Typeface | [Mona Sans](https://fontsource.org/fonts/mona-sans) variable, free (OFL) | One file holds all widths and weights: wide and heavy for car names, normal for text |
+| Accent | `#FF7A3D` | What is chosen, main button, dial needle, last digit of the counter. 7.7:1 with Night |
+| Typeface | [Mona Sans](https://fontsource.org/fonts/mona-sans) variable, free (OFL) | One file holds all widths and weights: wide and heavy for a car's name, its power and the total, normal for the rest |
 | Motion | Next car 1 to 1.2 s, view about 0.8 s, paint 0.6 s, light wall 1.1 s, opening 7 s | Every camera move starts fast and lands softly. No cuts, unless the visitor asks for reduced motion, and no frame drawn twice on the desktop |
 
 ### 2.4 The 3D engine
@@ -673,7 +673,7 @@ m.Entity<OptionEffect>().HasIndex(x => new { x.OptionId, x.TargetKind, x.TargetN
 
 **Serving large models fast**
 
-- Files under `/models/` sit in versioned folders and are cached for a year. The rule is in `web/public/_headers`: `/models/*` gets `Cache-Control: public, max-age=31536000, immutable`.
+- Files under `/models/` sit in versioned folders and are cached for a year. The rule is in `web/public/_headers`: `/models/*` gets `Cache-Control: public, max-age=31536000, immutable`. So does `/media/*`, where the build puts the typeface under a name that changes with its content.
 - The small `far` cars load first, nearest bay first. `hero` loads when you head for a car or come near it in the hall, its neighbours when the browser is idle.
 - Meshopt shrinks the files themselves, because Cloudflare does not compress GLB on the way.
 - A missing file must answer 404, or the loader fails with a confusing message. Cloudflare sends existing files without running the Worker and hands it every other path. The Worker forwards `/api/`, answers 404 for a path with a file extension, and returns the app for the rest: `env.ASSETS.fetch(new URL('/', request.url))`.

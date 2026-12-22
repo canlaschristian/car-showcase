@@ -26,7 +26,7 @@ import { PricePipe } from './price-pipe';
       display: flex;
       width: 100%;
       align-items: center;
-      gap: 0.75rem;
+      gap: 0.625rem;
       padding: 0.25rem 0;
       border: 0;
       background: none;
@@ -37,14 +37,9 @@ import { PricePipe } from './price-pipe';
       cursor: pointer;
     }
 
-    .label {
-      flex: 1;
-    }
-
-    .price,
     .state {
-      color: var(--muted);
-      font-size: 0.8125rem;
+      flex: 1;
+      font-weight: 500;
     }
 
     .track {
@@ -77,6 +72,19 @@ import { PricePipe } from './price-pipe';
     [aria-checked='true'] .track::after {
       background: var(--accent);
       transform: translateX(1rem);
+    }
+
+    /* On, it stays orange, and only its ground grows lighter. */
+    @media (hover: hover) {
+      button:hover .track {
+        border-color: var(--text);
+        background: var(--raised);
+      }
+
+      [aria-checked='true']:hover .track {
+        border-color: var(--accent);
+        background: rgb(from var(--accent) r g b / 36%);
+      }
     }
 
     @media (prefers-reduced-motion: reduce) {

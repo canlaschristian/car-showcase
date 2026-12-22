@@ -31,11 +31,14 @@ export interface DialStop {
     </nav>
   `,
   styles: `
+    /* It lies on the picture without a ground of its own, so its line is lighter than those of the panels. */
     nav {
+      --line: rgb(from var(--text) r g b / 60%);
+
       position: relative;
       height: 3.25rem;
       margin: 0 4.5rem;
-      border-bottom: 1px solid var(--lines);
+      border-bottom: 1px solid var(--line);
     }
 
     ol {
@@ -58,22 +61,33 @@ export interface DialStop {
       width: 1px;
       height: 0.5rem;
       margin: 0.375rem auto 0;
-      background: var(--lines);
+      background: var(--line);
     }
 
     a {
       display: block;
       padding: 0.25rem 0.375rem;
-      color: var(--muted);
-      font-size: 0.6875rem;
-      letter-spacing: 0.08em;
-      text-decoration: none;
-      text-transform: uppercase;
+      font-size: 0.875rem;
+      font-weight: 600;
+      text-decoration-line: none;
+      text-underline-offset: 0.25em;
     }
 
-    a:hover,
     [aria-current='true'] {
-      color: var(--text);
+      font-weight: 800;
+    }
+
+    @media (hover: hover) {
+      a:hover {
+        text-decoration-line: underline;
+      }
+    }
+
+    /* On a phone two larger names would nearly touch. */
+    @media (max-width: 47.99rem) {
+      a {
+        font-size: 0.75rem;
+      }
     }
 
     .needle {

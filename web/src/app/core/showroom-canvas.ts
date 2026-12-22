@@ -47,13 +47,13 @@ const levels: readonly string[] = ['high', 'medium', 'low'] satisfies Quality[];
       @case ('failed') {
         <p role="alert">
           The hall did not load.
-          <button type="button" (click)="scene.tryAgain()">Try again</button>
+          <button type="button" class="button" (click)="scene.tryAgain()">Try again</button>
         </p>
       }
       @case ('part-failed') {
         <p role="alert" class="notice">
           Part of the showroom did not load.
-          <button type="button" (click)="scene.tryAgain()">Try again</button>
+          <button type="button" class="button" (click)="scene.tryAgain()">Try again</button>
         </p>
       }
       @case ('loading') {
@@ -109,13 +109,6 @@ const levels: readonly string[] = ['high', 'medium', 'low'] satisfies Quality[];
     button {
       display: block;
       margin: 1rem auto 0;
-      padding: 0.5rem 1rem;
-      border: 1px solid var(--lines);
-      border-radius: 0.25rem;
-      background: var(--panel);
-      color: var(--text);
-      font: inherit;
-      cursor: pointer;
     }
   `,
 })

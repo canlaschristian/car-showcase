@@ -105,6 +105,8 @@ import { SceneStore } from '../data/scene-store';
       border: 1px solid var(--lines);
       border-radius: 0.25rem;
       background: rgb(from var(--panel) r g b / 85%);
+      /* The page's own digits of one width have a nought with a slash. */
+      font-family: system-ui, sans-serif;
       font-size: 0.75rem;
       font-variant-numeric: tabular-nums;
     }

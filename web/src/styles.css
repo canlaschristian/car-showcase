@@ -1,3 +1,6 @@
+/* 'Mona Sans Variable', the typeface of the page, from 75% to 125% wide (OFL 1.1, assets/SOURCES.md). */
+@import '@fontsource-variable/mona-sans/wdth.css';
+
 /* The colours of section 2.3 of PLAN.md. The contrast values there are measured. */
 :root {
   color-scheme: dark;
@@ -8,13 +11,15 @@
   --muted: #9aa3ad;
   --lines: #5f6873;
   --accent: #ff7a3d;
+  /* The ground of what lies under the mouse. */
+  --raised: color-mix(in srgb, var(--panel), var(--text) 8%);
 }
 
 /*
  * The wide cut of Mona Sans as a family of its own, for the names on the light walls (section 2.4 of PLAN.md).
  * Safari has not released the canvas setting for wide type, so the canvas asks for this family: it offers only the
- * widest width, 125%, and every text in it is drawn that wide. The files are those of @fontsource-variable/mona-sans
- * (OFL 1.1, assets/SOURCES.md), one for each group of letters; a browser loads only those that a name needs.
+ * widest width, 125%, and every text in it is drawn that wide. The files are those of the family above, so a browser
+ * loads them only once: one for each group of letters, and only those that a text needs.
  */
 @font-face {
   font-family: 'Mona Sans Wide';
@@ -60,21 +65,105 @@ body {
   margin: 0;
   background: var(--night);
   color: var(--text);
-  font-family: system-ui, sans-serif;
+  font-family: 'Mona Sans Variable', system-ui, sans-serif;
 }
 
+/*
+ * The signs of the page. Orange is what is chosen, and white is where the visitor is: the keyboard's ring, and the
+ * border under the mouse. The mouse changes whatever a click would change, and nothing else.
+ */
 a {
   color: inherit;
+  /* The typeface asks for a line of a third of its height, and Firefox would draw it. */
+  text-decoration-thickness: 1px;
   text-underline-offset: 0.2em;
 }
 
-a:hover {
-  color: var(--accent);
+:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 3px;
 }
 
-:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 4px;
+.button {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--lines);
+  border-radius: 0.25rem;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.875rem;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.button[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+/* It has nothing to do now, such as at the ends of the hall, but keeps its place and the focus. */
+.button[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* Only a real mouse: on a touch screen the sign would stay where the last tap was. */
+@media (hover: hover) {
+  a:not([aria-disabled='true']):hover {
+    color: var(--text);
+    text-decoration-thickness: 2px;
+  }
+
+  .button:not([aria-disabled='true']):hover {
+    background: var(--raised);
+  }
+
+  .button:not([aria-disabled='true'], [aria-pressed='true']):hover {
+    border-color: var(--text);
+  }
+}
+
+/* The name of an option group or a figure, above or beside its value. */
+.label {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/*
+ * The name of a car on its card and in the configurator. It has the same place and size on both, so that "Configure"
+ * does not move it: the maker, with the year at the end of the same line, and the model below.
+ */
+.car-name {
+  margin: 0;
+  font-size: clamp(1.375rem, 2vw, 1.75rem);
+  font-stretch: 125%;
+  font-weight: 800;
+  line-height: 1.15;
+  /* Without some air the wide letters touch on a screen with one pixel per point. */
+  letter-spacing: 0.02em;
+}
+
+.car-make,
+.car-year {
+  font-size: 0.75rem;
+  font-stretch: 100%;
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: 0.06em;
+}
+
+.car-make {
+  display: block;
+  text-transform: uppercase;
+}
+
+.car-year {
+  float: right;
+  margin: 0;
+  color: var(--muted);
 }
 
 /* Not on the screen, but a screen reader reads it. */

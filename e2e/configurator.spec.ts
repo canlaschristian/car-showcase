@@ -188,6 +188,13 @@ test('everything in the configurator works by keyboard, and a screen reader hear
     `${porsche}?quality=low&v=side&o=${withOptions('paint-lagoon-blue', 'finish-metallic')}`,
   );
 
+  // An option has the focus now, and the numbers still show the views.
+  await page.keyboard.press('2');
+  await expect(page.getByRole('button', { name: 'Front' })).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('3');
+  await expect(page.getByRole('button', { name: 'Side' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(radio(page, 'Metallic')).toBeFocused();
+
   const headlights = page.getByRole('switch', { name: 'Headlights' });
   await tabTo(page, headlights);
   await page.keyboard.press('Space');
@@ -280,7 +287,7 @@ test.describe('the prices of today', () => {
     await page.route('**/api/**', (route) => route.abort());
     await page.goto(`${porsche}?quality=low&v=side`);
 
-    await expect(news(page)).toContainText('The API cannot be reached.', late);
+    await expect(news(page)).toHaveText('Prices of the last update. Trying to reach the API.', late);
     await expect(total(page)).toHaveText('Total $148,000');
     await option(page, 'Lagoon blue').click();
     await expect(total(page)).toHaveText('Total $148,650');
@@ -292,7 +299,7 @@ test.describe('the prices of today', () => {
     );
     await page.goto(`${porsche}?quality=low&v=side`);
 
-    await expect(news(page)).toContainText('The API cannot be reached.', late);
+    await expect(news(page)).toHaveText('Prices of the last update. Trying to reach the API.', late);
     await expect(total(page)).toHaveText('Total $148,000');
   });
 
@@ -316,9 +323,9 @@ test.describe('the prices of today', () => {
     await page.goto(`${porsche}?quality=low&v=side`);
     await expect(news(page)).toContainText('Asking');
     // After 2 s without an answer.
-    await expect(news(page)).toContainText('API and database are waking up', late);
+    await expect(news(page)).toHaveText('Prices of the last update. The API is waking up.', late);
     answerFirstCall?.();
-    await expect(news(page)).toContainText('its database is still waking up', late);
+    await expect(news(page)).toHaveText('Prices of the last update. The database is waking up.', late);
     // The second call comes after the 10 s that the answer asked for, and reaches the API.
     await expect(news(page)).toContainText('These are the prices of today.', { timeout: 30_000 });
   });

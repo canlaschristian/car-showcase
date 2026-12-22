@@ -13,7 +13,7 @@ import { PricePipe } from './price-pipe';
   template: `
     <fieldset>
       <legend>
-        {{ label() }}
+        <span class="label">{{ label() }}</span>
         @if (shown(); as shown) {
           <span class="shown">
             {{ shown.label }}
@@ -55,13 +55,12 @@ import { PricePipe } from './price-pipe';
     legend {
       margin: 0 0 0.5rem;
       padding: 0;
-      color: var(--muted);
-      font-size: 0.8125rem;
     }
 
     .shown {
-      margin-left: 0.5rem;
-      color: var(--text);
+      margin-left: 0.375rem;
+      font-size: 0.875rem;
+      font-weight: 500;
     }
 
     .price {
@@ -75,27 +74,38 @@ import { PricePipe } from './price-pipe';
       gap: 0.625rem;
     }
 
-    /* Square with small corners, as every control of the page: a large rounded border costs the graphics card a
-       shader of its own the first time. */
+    /* Square with small corners and an opaque border, as every control of the page. A large rounded border and one
+       that lets the colour through each cost the graphics card a shader of its own the first time, and the second
+       held the first way to the configurator for 78 ms (docs/performance.md). */
     label {
       position: relative;
       width: 2.25rem;
       height: 2.25rem;
       box-sizing: border-box;
-      border: 1px solid rgb(from var(--text) r g b / 35%);
+      border: 1px solid color-mix(in srgb, var(--panel), var(--text) 45%);
       border-radius: 0.25rem;
       cursor: pointer;
     }
 
+    /* The gap shows the mark on every colour. */
     label:has(:checked) {
       box-shadow:
         0 0 0 2px var(--panel),
         0 0 0 4px var(--accent);
     }
 
+    /* Outside the mark, so that both are seen. */
     label:has(:focus-visible) {
-      outline: 2px solid var(--accent);
+      outline: 2px solid var(--text);
       outline-offset: 6px;
+    }
+
+    @media (hover: hover) {
+      label:not(:has(:checked)):hover {
+        box-shadow:
+          0 0 0 2px var(--panel),
+          0 0 0 3px var(--text);
+      }
     }
   `,
 })

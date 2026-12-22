@@ -1,13 +1,6 @@
 .back {
   color: var(--muted);
   font-size: 0.875rem;
-  letter-spacing: 0.08em;
-  text-decoration: none;
-  text-transform: uppercase;
-}
-
-.back:hover {
-  color: var(--accent);
 }
 
 h1 {
@@ -59,8 +52,4 @@ dt {
 
 dd {
   margin: 0;
-}
-
-dd a {
-  color: var(--accent);
 }
