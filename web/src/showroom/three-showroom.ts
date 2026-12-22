@@ -250,7 +250,7 @@ const farOf = (folder: string) => `${folder}/far.glb`;
 /** The cursor over the canvas, in the words of CSS: an open hand, a closed one, a pointing finger, or the arrow. */
 type Hand = 'grab' | 'grabbing' | 'pointer' | '';
 
-/** The engine that draws the hall with Three.js. Angular sees only the eight methods of ShowroomEngine. */
+/** The engine that draws the hall with Three.js. Angular sees only the methods of ShowroomEngine. */
 export class ThreeShowroom implements ShowroomEngine {
   private readonly events = new Emitter<EngineEvents>();
   private readonly scene = new Scene();
