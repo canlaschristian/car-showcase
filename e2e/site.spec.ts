@@ -66,6 +66,49 @@ test.describe('the Worker', () => {
     expect(await (await request.get('/robots.txt')).text()).toContain('Disallow: /api/');
   });
 
+  test('gives every address a title, a text and a picture for chats, whose programs run no JavaScript', async ({
+    page,
+    request,
+  }) => {
+    await page.goto('/credits');
+    for (const address of ['/', '/b/7kq2m9xt', '/cars/bmw-m3-1986/configure?v=side']) {
+      const html = await (await request.get(address)).text();
+      const tags: Record<string, string> = await page.evaluate((html) => {
+        const { head } = new DOMParser().parseFromString(html, 'text/html');
+        const metas = [...head.querySelectorAll('meta[property^="og:"], meta[name^="twitter:"]')];
+        return Object.fromEntries(
+          metas.map((meta) => [meta.getAttribute('property') ?? meta.getAttribute('name'), meta.getAttribute('content')]),
+        );
+      }, html);
+
+      expect(tags, address).toEqual({
+        'og:type': 'website',
+        'og:site_name': 'Longhall',
+        'og:title': 'A car showroom in 3D',
+        'og:description':
+          'Walk through the hall, choose the paint, the rims and the lights of a car, and share what you built.',
+        'og:image': expect.stringMatching(/^https:\/\/longhall\.dev\/preview\/hall-v\d+\.jpg$/),
+        'og:image:type': 'image/jpeg',
+        'og:image:width': '1200',
+        'og:image:height': '630',
+        'og:image:alt': expect.stringContaining('hall'),
+        'twitter:card': 'summary_large_image',
+      });
+      const { pathname } = new URL(tags['og:image']);
+      const picture = await request.get(pathname);
+      expect(picture.headers()['content-type']).toBe('image/jpeg');
+      // Some chats show no picture above 300 kB.
+      expect((await picture.body()).length).toBeLessThan(300_000);
+      const size = await page.evaluate(async (source) => {
+        const image = new Image();
+        image.src = source;
+        await image.decode();
+        return [image.naturalWidth, image.naturalHeight];
+      }, pathname);
+      expect(size).toEqual([1200, 630]);
+    }
+  });
+
   test('passes on a call to the API, which reaches the database', async ({ request }) => {
     const response = await request.get('/api/v1/status');
 
