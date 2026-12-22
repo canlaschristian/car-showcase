@@ -12,7 +12,7 @@ The heaviest view is the front of the first car with the whole hall behind it: a
 
 ## How to measure
 
-1. Open the hall with `?perf` at the end of the address, for example <https://longhall.canlaschristian.workers.dev/hall?perf>. Add `&quality=low` to start on Low. A panel at the top right shows what the frames of the last second cost. With `?perf` the hall is drawn frame after frame, also when nothing moves, so that there is something to measure.
+1. Open the hall with `?perf` at the end of the address, for example <https://longhall.dev/hall?perf>. Add `&quality=low` to start on Low. A panel at the top right shows what the frames of the last second cost. With `?perf` the hall is drawn frame after frame, also when nothing moves, so that there is something to measure.
 2. On a computer, make the window fill the screen (F11) and leave the mouse still.
 3. Wait five seconds in the doorway, and write down the four values. Then choose **Front** under the car and do the same there.
 4. Switch the level in the panel, and measure both places again.

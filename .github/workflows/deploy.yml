@@ -136,3 +136,5 @@ jobs:
         run: |
           site=$(jq --raw-output 'select(.type == "deploy") | .targets[0]' "$WRANGLER_OUTPUT_FILE_PATH")
           node web/tools/check-live.mjs "$site" "$GITHUB_SHA" ${{ steps.database.outputs.changed == 'true' && '--database' || '' }}
+          # The address that visitors use. The dashboard connects it, so the deploy does not name it (runbook).
+          node web/tools/check-live.mjs https://longhall.dev "$GITHUB_SHA"
