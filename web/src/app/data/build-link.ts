@@ -16,7 +16,12 @@ export interface UnknownCode {
  * change, because links hold them (rule 4).
  */
 export function linkOf(choices: readonly Choice[]): string {
-  return choices.map(({ option }) => option.code).join(BETWEEN);
+  return joined(choices.map(({ option }) => option.code));
+}
+
+/** Codes of options as an address holds them. */
+export function joined(codes: readonly string[]): string {
+  return codes.join(BETWEEN);
 }
 
 /**

@@ -1,8 +1,12 @@
 import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+  TestRequest,
+} from '@angular/common/http/testing';
 import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { CarDto } from './api/models';
+import { BuildDto, CarDto } from './api/models';
 import { BuildStore } from './build-store';
 import { CatalogueStore } from './catalogue-store';
 import { SEED_CARS, SEED_CATALOGUE } from './seed.testing';
@@ -187,6 +191,261 @@ describe('BuildStore', () => {
     answer({ ...porsche, card: { ...porsche.card, basePrice: 150_000 } });
 
     expect(build.price()).toBe(151_800);
+  });
+
+  describe('saving', () => {
+    const second = 1000;
+    const problem = (status: number, headers: Record<string, string> = {}) => ({
+      status,
+      statusText: 'Error',
+      headers: { 'Content-Type': 'application/problem+json', ...headers },
+    });
+    const asleep = problem(503, { 'Retry-After': '10' });
+
+    /** The build that the page asks to save now. The test fails when there is none, or more than one. */
+    const request = () => http.expectOne(({ method }) => method === 'PUT');
+    const nothingSent = () => http.expectNone(({ method }) => method === 'PUT');
+    const idOf = ({ request: { url } }: TestRequest) => url.replace('/api/v1/builds/', '');
+    /** The database stores the build and answers with its link. */
+    const store = (sent: TestRequest, shareCode = '7kq2m9xt') => {
+      const { carSlug, viewCode, optionCodes } = sent.request.body;
+      const build: BuildDto = {
+        shareCode,
+        carSlug,
+        viewCode,
+        lines: (optionCodes as string[]).map((optionCode) => ({
+          groupCode: optionCode.slice(0, optionCode.indexOf('-')),
+          optionCode,
+          label: optionCode,
+          price: 0,
+        })),
+        basePrice: 148_000,
+        totalPrice: 148_650,
+        savedAtUtc: '2026-12-22T11:30:00Z',
+      };
+      sent.flush(build, { headers: { 'X-Api-Commit': '3ff66f4' } });
+      return build;
+    };
+    const state = () => build.saving()?.now.state;
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      build.open(PORSCHE, 'paint-lagoon-blue');
+    });
+    afterEach(() => vi.useRealTimers());
+
+    it('sends one option of every group and the view, and no price', () => {
+      expect(build.saving()).toBeNull();
+
+      build.save('side');
+
+      const sent = request();
+      expect(sent.request.body).toEqual({
+        carSlug: PORSCHE,
+        optionCodes: DEFAULTS.replace('signal-red', 'lagoon-blue').split('.'),
+        viewCode: 'side',
+      });
+      expect(idOf(sent)).toMatch(/^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/);
+      expect(state()).toBe('asking');
+
+      const stored = store(sent);
+
+      expect(build.saving()?.now).toEqual({ state: 'saved', build: stored });
+      expect(build.changedSinceSave()).toBe(false);
+    });
+
+    it('sends it once, however often the visitor presses the button', () => {
+      build.save('side');
+      build.save('side');
+      expect(build.hasSaved('side')).toBe(true);
+      store(request());
+
+      build.save('side');
+
+      nothingSent();
+      expect(build.hasSaved('side')).toBe(true);
+      // Another view is another build, because the link opens in its view.
+      expect(build.hasSaved('front')).toBe(false);
+    });
+
+    it('goes on with the same build while the visitor changes the car', () => {
+      build.save('side');
+      const first = request();
+      first.flush({}, asleep);
+      build.choose('paint', 'paint-night-black');
+
+      vi.advanceTimersByTime(10 * second);
+
+      const again = request();
+      expect(idOf(again)).toBe(idOf(first));
+      expect(again.request.body).toEqual(first.request.body);
+      store(again);
+      expect(state()).toBe('saved');
+      expect(build.changedSinceSave()).toBe(true);
+      expect(build.hasSaved('side')).toBe(false);
+    });
+
+    it('gives a changed build an id of its own, and lets the one before go', () => {
+      build.save('side');
+      const first = request();
+      first.flush({}, asleep);
+      build.choose('paint', 'paint-night-black');
+
+      build.save('side');
+
+      const changed = request();
+      expect(idOf(changed)).not.toBe(idOf(first));
+      expect(changed.request.body.optionCodes[0]).toBe('paint-night-black');
+      vi.advanceTimersByTime(10 * second);
+      nothingSent();
+      store(changed);
+      expect(build.changedSinceSave()).toBe(false);
+    });
+
+    it('keeps the id of a build that nobody answered for, because the database may hold it', () => {
+      build.save('side');
+      const id = idOf(http.match(({ method }) => method === 'PUT')[0]);
+      vi.advanceTimersByTime(180 * second);
+      expect(state()).toBe('gave-up');
+      expect(build.hasSaved('side')).toBe(false);
+
+      build.save('side');
+
+      const again = request();
+      expect(idOf(again)).toBe(id);
+      store(again);
+    });
+
+    it('shows the link of a build that it has saved before, without asking again', () => {
+      build.save('side');
+      const blue = store(request(), 'aaaaaaaa');
+      build.choose('paint', 'paint-night-black');
+      build.save('side');
+      store(request(), 'bbbbbbbb');
+      build.choose('paint', 'paint-lagoon-blue');
+
+      build.save('side');
+
+      nothingSent();
+      expect(build.saving()?.now).toEqual({ state: 'saved', build: blue });
+    });
+
+    it('keeps the link with its car, also while the visitor is at another one', () => {
+      build.save('side');
+      const sent = request();
+      build.close();
+      build.open(BMW, undefined);
+      expect(build.saving()).toBeNull();
+      expect(build.hasSaved('side')).toBe(false);
+
+      store(sent);
+      build.open(PORSCHE, undefined);
+
+      expect(state()).toBe('saved');
+    });
+
+    it('stops when the visitor closes what it says', () => {
+      build.save('side');
+      request().flush({}, asleep);
+
+      build.closeSave();
+
+      expect(build.saving()).toBeNull();
+      vi.advanceTimersByTime(60 * second);
+      nothingSent();
+    });
+
+    it('has nothing to save outside the configurator', () => {
+      build.close();
+
+      build.save('side');
+
+      nothingSent();
+      expect(build.saving()).toBeNull();
+    });
+  });
+
+  describe('a saved build', () => {
+    const line = (groupCode: string, optionCode: string, price: number) => ({
+      groupCode,
+      optionCode,
+      label: optionCode,
+      price,
+    });
+    /** Saved when the car and its paint cost less than in the seed files. */
+    const saved: BuildDto = {
+      shareCode: '7kq2m9xt',
+      carSlug: PORSCHE,
+      viewCode: 'side',
+      lines: [
+        line('paint', 'paint-lagoon-blue', 600),
+        ...DEFAULTS.split('.')
+          .slice(1)
+          .map((code) => line(code.slice(0, code.indexOf('-')), code, 0)),
+      ],
+      basePrice: 140_000,
+      totalPrice: 140_600,
+      savedAtUtc: '2026-11-03T09:00:00Z',
+    };
+    const codes = saved.lines.map(({ optionCode }) => optionCode).join('.');
+    const paint = () => build.lines().find(({ group }) => group.code === 'paint')?.price;
+
+    it('shows the prices of its day until the visitor changes something', () => {
+      build.openSaved(saved);
+      build.open(PORSCHE, codes);
+
+      expect(shown('paint')).toBe('paint-lagoon-blue');
+      expect([build.price(), build.basePrice(), paint()]).toEqual([140_600, 140_000, 600]);
+      expect(build.saved()).toEqual(saved);
+
+      build.choose('rims', 'rims-mesh');
+
+      expect([build.price(), build.basePrice(), paint()]).toEqual([150_450, 148_000, 650]);
+      expect(build.saved()).toBeNull();
+    });
+
+    it('shows them also when the car has other options now, and to the page that writes its address again', () => {
+      const sunroof = { ...saved, lines: [...saved.lines, line('sunroof', 'sunroof-open', 0)] };
+      build.openSaved(sunroof);
+      build.open(PORSCHE, `${codes}.sunroof-open`);
+      build.open(PORSCHE, build.link());
+
+      expect(build.price()).toBe(140_600);
+      expect(unknown()).toEqual(['sunroof-open in undefined']);
+    });
+
+    it.each([
+      ['goes back to the standard options', () => build.reset()],
+      ['opens another address of the car', () => build.open(PORSCHE, 'paint-night-black')],
+    ])('shows the prices of today once the visitor %s', (_, change) => {
+      build.openSaved(saved);
+      build.open(PORSCHE, codes);
+
+      change();
+
+      expect(build.basePrice()).toBe(148_000);
+    });
+
+    it('lends its prices to no other car', () => {
+      build.openSaved(saved);
+
+      build.open(BMW, undefined);
+
+      expect(build.price()).toBe(92_000);
+      expect(build.saved()).toBeNull();
+    });
+
+    it('has a link already, which the button only shows', () => {
+      build.openSaved(saved);
+      build.open(PORSCHE, codes);
+      expect(build.saving()).toBeNull();
+
+      build.save('side');
+
+      http.expectNone(({ method }) => method === 'PUT');
+      expect(build.saving()?.now).toEqual({ state: 'saved', build: saved });
+      expect(build.price()).toBe(140_600);
+    });
   });
 
   it('has no car, no price and no effects outside the configurator', () => {
