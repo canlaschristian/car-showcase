@@ -28,7 +28,7 @@ gh run rerun --job ((gh run view $run --json jobs | ConvertFrom-Json).jobs | Whe
 
 Going back also brings back the cars, options and prices of that version, because its deploy loads its own seed files. Tables and columns that a newer version added stay. Only the versions up to the tag `m1` have no seed files, and leave all rows as they are.
 
-Neither way works once a visitor has saved an option, a view or a car that only the newer version has. The older seed files would delete it, the database refuses that because a saved build uses it ([ADR 18](adr/0018-two-kinds-of-share-link-and-build-ids-made-by-the-browser.md)), and the deploy stops at *Bring the database up to date*. Nothing has changed online then, so the bad version is still there. Take it back without its `Data` folder:
+Neither way works once a visitor has saved an option, a view or a car that only the newer version has. The older seed files would delete it, the database refuses that because a saved build uses it ([ADR 18](adr/0018-two-kinds-of-share-link-and-build-ids-made-by-the-browser.md)), and the deploy stops at *Bring the database up to date*. Nothing has changed online then, so the bad version is still there. In that case take back everything of it but its `Data` folder:
 
 ```powershell
 $merge = git log --merges --format=%H -1 # the merge to take back, when it is the last one
@@ -38,7 +38,7 @@ git commit -m "Take the last version back, but keep its rows"
 git push
 ```
 
-The deploy finds the migrations and the seed files unchanged and leaves the database alone. The older page and API show the new rows as well. Tried in a copy of the repository on 22 December 2026: all tests of the API pass on such a mix of an older version and a newer `Data` folder. Keeping only its `Migrations` and `Seed` is not enough when the newer version also changed tables, because EF Core misses their classes and the tests stop the deploy.
+The deploy finds the migrations and the seed files unchanged and leaves the database alone. The older page and API show the new rows as well. Only an option with a kind of effect that the older page does not know needs more: keep its code in `web/src/showroom/effects/` too. Tried in a copy of the repository on 22 December 2026: all tests of the API pass on such a mix of an older version and a newer `Data` folder. Keeping only its `Migrations` and `Seed` is not enough when the newer version also changed tables, because EF Core misses their classes and the tests stop the deploy.
 
 ## Look into the database online
 
