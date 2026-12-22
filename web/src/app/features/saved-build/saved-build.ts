@@ -16,7 +16,7 @@ import { NotFound } from '../../core/not-found';
 import { waitingWords } from '../../core/waiting-words';
 import { BuildDto } from '../../data/api/models';
 import { codesOf } from '../../data/build-link';
-import { BuildRepository, Opening } from '../../data/build-repository';
+import { Opening } from '../../data/build-repository';
 import { BuildStore } from '../../data/build-store';
 import { CatalogueStore } from '../../data/catalogue-store';
 import { SceneStore } from '../../data/scene-store';
@@ -37,17 +37,26 @@ import { SceneStore } from '../../data/scene-store';
           {{ stopped() ? 'This build cannot be opened now' : 'Opening a saved build' }}
         </h1>
         <p aria-live="polite">{{ words() }}</p>
-        @if (opening().state === 'gave-up') {
-          <button type="button" class="button" (click)="tryAgain()">Try again</button>
+        @if (gaveUp() || tries() > 0) {
+          <!-- Not disabled, so that it keeps the focus after a press, but marked as having nothing to do. -->
+          <button
+            type="button"
+            class="button"
+            [attr.aria-disabled]="!gaveUp() || null"
+            (click)="tryAgain()"
+          >
+            Try again
+          </button>
         }
       </section>
       <app-hall-dial />
     }
+    <!-- It is always there, so that a screen reader also reads out that the wait has ended with nothing. -->
+    <p class="for-screen-readers" aria-live="polite">{{ missing() }}</p>
   `,
   styleUrl: './saved-build.css',
 })
 export class SavedBuild {
-  private readonly builds = inject(BuildRepository);
   private readonly build = inject(BuildStore);
   private readonly catalogue = inject(CatalogueStore);
   private readonly scene = inject(SceneStore);
@@ -56,16 +65,16 @@ export class SavedBuild {
   /** The share code, from the address. */
   readonly code = input.required<string>();
 
-  private readonly tries = signal(0);
+  /** How often the visitor has asked for another try. */
+  protected readonly tries = signal(0);
   private readonly question = computed(() => ({ code: this.code(), tries: this.tries() }));
   protected readonly opening = toSignal<Opening, Opening>(
-    toObservable(this.question).pipe(switchMap(({ code }) => this.builds.open(code))),
+    toObservable(this.question).pipe(switchMap(({ code }) => this.build.find(code))),
     { initialValue: { state: 'asking' } },
   );
 
-  protected readonly stopped = computed(() =>
-    ['used-up', 'gave-up'].includes(this.opening().state),
-  );
+  protected readonly gaveUp = computed(() => this.opening().state === 'gave-up');
+  protected readonly stopped = computed(() => this.gaveUp() || this.opening().state === 'used-up');
 
   protected readonly words = computed(() => {
     const { state } = this.opening();
@@ -112,7 +121,9 @@ export class SavedBuild {
   }
 
   protected tryAgain(): void {
-    this.tries.update((tries) => tries + 1);
+    if (this.gaveUp()) {
+      this.tries.update((tries) => tries + 1);
+    }
   }
 
   /** Opens the configurator. The long address takes the place of the short one, so Back leads out of both. */

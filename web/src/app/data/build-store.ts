@@ -1,9 +1,9 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
-import { Subscription } from 'rxjs';
+import { Observable, Subscription } from 'rxjs';
 import { BuildDto, OptionEffectDto } from './api/models';
 import { isWaiting } from './ask-until-answered';
 import { codesOf, linkOf, readLink, UnknownCode, withChoice } from './build-link';
-import { BuildRepository, Saving } from './build-repository';
+import { BuildRepository, Opening, Saving } from './build-repository';
 import { CatalogueStore } from './catalogue-store';
 import { Choice, choicesOf, priceOf } from './choices';
 
@@ -146,6 +146,11 @@ export class BuildStore {
     if (codes !== undefined && !known) {
       this.ask(slug, codes);
     }
+  }
+
+  /** Asks for the saved build of a short link, which wakes the database. */
+  find(shareCode: string): Observable<Opening> {
+    return this.builds.open(shareCode);
   }
 
   /** Lets its car open with the choices and the prices of a saved build. */

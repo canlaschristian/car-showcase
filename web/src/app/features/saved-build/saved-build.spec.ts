@@ -151,6 +151,18 @@ describe('The page of a short link', () => {
     expect(TestBed.inject(SceneStore).destination()).toBeNull();
   });
 
+  it('tells a screen reader that the link leads nowhere, in a line that was there before', async () => {
+    await catalogue();
+    const line = page().querySelector('.for-screen-readers[aria-live]')!;
+    expect(line.textContent).toBe('');
+
+    await answer({ state: 'unknown' });
+
+    // A line that came together with its words would not be read out.
+    expect(line.isConnected).toBe(true);
+    expect(line.textContent).toBe('There is no saved build behind this link.');
+  });
+
   it('says when the database is back, once its free month is used up', async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-31T20:00:00Z') });
     await catalogue();
@@ -170,12 +182,20 @@ describe('The page of a short link', () => {
     expect(words('h1')).toBe('This build cannot be opened now');
     expect(words('[aria-live]')).toBe('The API does not answer.');
 
-    page().querySelector('button')?.click();
+    const button = page().querySelector('button')!;
+    button.focus();
+    button.click();
     await settled();
 
     expect(questions).toHaveLength(2);
     await answer({ state: 'waking' });
     expect(words('h1')).toBe('Opening a saved build');
+    // It keeps its place and the focus, and has nothing to do meanwhile.
+    expect(document.activeElement).toBe(button);
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    button.click();
+    await settled();
+    expect(questions).toHaveLength(2);
   });
 
   it('stops asking when the visitor goes somewhere else', async () => {

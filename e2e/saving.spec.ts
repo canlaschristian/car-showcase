@@ -88,6 +88,7 @@ test('a short link opens the saved car, options and view in a private window, at
   await expect(radio(copy, 'Lagoon blue')).toBeChecked();
   await expect(radio(copy, 'Matte')).toBeChecked();
   await expect(news(copy)).toHaveText(`Saved on ${today()}, at the price of that day.`);
+  await expect(copy.getByText('The saved build is open: Porsche 911 Turbo.')).toBeAttached(); // for screen readers
   await expect(total(copy)).toHaveText('Total $150,750');
   await expect
     .poll(async () => (await showroom(copy))?.colors[slug]?.['Body_Paint'], { timeout: 30_000 })
