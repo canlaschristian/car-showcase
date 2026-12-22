@@ -6,7 +6,6 @@ import {
   ElementRef,
   inject,
   input,
-  signal,
   untracked,
   viewChild,
 } from '@angular/core';
@@ -18,7 +17,6 @@ import { Covers } from '../../core/covers';
 import { CAR_STEPS, keyForThePage } from '../../core/keys';
 import { NotFound } from '../../core/not-found';
 import { CarDto } from '../../data/api/models';
-import { UnknownCode } from '../../data/build-link';
 import { BuildStore } from '../../data/build-store';
 import { LatestCar } from '../../data/catalogue-repository';
 import { CatalogueStore } from '../../data/catalogue-store';
@@ -152,14 +150,12 @@ export class Configurator {
   });
   private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
 
-  /** The codes of the last address from outside that the car does not offer. */
-  private readonly unknown = signal<readonly UnknownCode[]>([]);
-  /** The address that this page wrote last. Reading it back is no news. */
-  private written?: { slug: string; o: string };
+  /** The address that the store has read last. The API's answer changes the car, and not the address. */
+  private address?: { slug: string; o: string | undefined };
 
   /** Says which codes of a shared address the car does not offer, and what it shows instead. */
   protected readonly notice = computed(() => {
-    const unknown = this.unknown();
+    const unknown = this.build.unknown();
     const card = this.car()?.card;
     if (unknown.length === 0 || !card) {
       return '';
@@ -269,12 +265,13 @@ export class Configurator {
     view: string | undefined,
   ): void {
     if (!car) {
+      this.address = undefined;
       this.build.close();
       return;
     }
-    const unknown = this.build.open(slug, o);
-    if (this.written?.slug !== slug || this.written.o !== o) {
-      this.unknown.set(unknown);
+    if (this.address?.slug !== slug || this.address.o !== o) {
+      this.address = { slug, o };
+      this.build.open(slug, o);
     }
     const link = this.build.link();
     if (o !== link || v !== view) {
@@ -284,7 +281,6 @@ export class Configurator {
 
   /** Changes view and choices in the address, without a new step in the history. Other parameters stay. */
   private write(v: string | undefined, o: string): void {
-    this.written = { slug: this.slug(), o };
     const others = Object.entries(this.route.snapshot.queryParams).filter(
       ([name]) => name !== 'v' && name !== 'o',
     );

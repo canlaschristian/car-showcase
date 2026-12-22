@@ -1,6 +1,6 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { OptionEffectDto } from './api/models';
-import { linkOf, readLink, UnknownCode } from './build-link';
+import { linkOf, readLink, UnknownCode, withChoice } from './build-link';
 import { CatalogueStore } from './catalogue-store';
 import { Choice, choicesOf, priceOf } from './choices';
 
@@ -14,10 +14,12 @@ import { Choice, choicesOf, priceOf } from './choices';
 export class BuildStore {
   private readonly catalogue = inject(CatalogueStore);
 
-  /** The code of the chosen option, by the code of its group, for each car of this visit. */
-  private readonly chosen = signal<ReadonlyMap<string, Readonly<Record<string, string>>>>(
-    new Map(),
-  );
+  /**
+   * What the visitor asked for on each car of this visit, as codes of an address: those of its link, and what they
+   * chose since. A code that the car does not offer stays among them, because the API can know an option that the
+   * file does not have.
+   */
+  private readonly asked = signal<ReadonlyMap<string, string>>(new Map());
   private readonly current = signal<string | null>(null);
 
   /** The car in the configurator. Empty on every other page. */
@@ -29,16 +31,25 @@ export class BuildStore {
     return slug ? this.catalogue.find(slug) : undefined;
   });
 
+  /** What was asked for, as the car offers it now. */
+  private readonly found = computed(() => {
+    const car = this.car();
+    return car ? readLink(car, this.asked().get(car.card.slug)) : { chosen: {}, unknown: [] };
+  });
+
   /** One option for each group of the car: the chosen one, or the default. */
   readonly choices = computed<readonly Choice[]>(() => {
     const car = this.car();
-    return car ? choicesOf(car, this.chosen().get(car.card.slug)) : [];
+    return car ? choicesOf(car, this.found().chosen) : [];
   });
+
+  /** The codes that the visitor asked for and the car does not offer. Their groups show their default. */
+  readonly unknown = computed<readonly UnknownCode[]>(() => this.found().unknown);
 
   /** Its base price with the price of every option that it shows. Empty without a car. */
   readonly price = computed(() => {
     const car = this.car();
-    return car ? priceOf(car, this.chosen().get(car.card.slug)) : null;
+    return car ? priceOf(car, this.found().chosen) : null;
   });
 
   /** What the engine shows on the car. */
@@ -50,26 +61,22 @@ export class BuildStore {
   readonly link = computed(() => linkOf(this.choices()));
 
   /**
-   * Opens a car with the choices of its address, or with those of this visit when the address has none.
-   *
-   * @returns The codes of the address that the car does not offer. Their groups show their default.
+   * Opens a car with the choices of its address, or with those of this visit when the address has none. An address
+   * that says what the car shows already is this page's own, and asks for nothing new.
    */
-  open(slug: string, codes: string | undefined): UnknownCode[] {
+  open(slug: string, codes: string | undefined): void {
     this.current.set(slug);
-    const car = this.catalogue.find(slug);
-    if (!car || codes === undefined) {
-      return [];
+    if (codes !== undefined && codes !== this.linkFor(slug)) {
+      this.ask(slug, codes);
     }
-    const { chosen, unknown } = readLink(car, codes);
-    this.remember(slug, chosen);
-    return unknown;
   }
 
   /** Chooses an option of a group of the car in the configurator. */
   choose(group: string, option: string): void {
-    const slug = this.current();
-    if (slug) {
-      this.remember(slug, { ...this.chosen().get(slug), [group]: option });
+    const car = this.car();
+    if (car) {
+      const { slug } = car.card;
+      this.ask(slug, withChoice(car, this.asked().get(slug), group, option));
     }
   }
 
@@ -77,7 +84,7 @@ export class BuildStore {
   reset(): void {
     const slug = this.current();
     if (slug) {
-      this.remember(slug, {});
+      this.ask(slug, '');
     }
   }
 
@@ -89,10 +96,10 @@ export class BuildStore {
   /** The choices of another car for its address: those of this visit, or its defaults. Empty for no car. */
   linkFor(slug: string): string {
     const car = this.catalogue.find(slug);
-    return car ? linkOf(choicesOf(car, this.chosen().get(slug))) : '';
+    return car ? linkOf(choicesOf(car, readLink(car, this.asked().get(slug)).chosen)) : '';
   }
 
-  private remember(slug: string, chosen: Readonly<Record<string, string>>): void {
-    this.chosen.update((all) => new Map(all).set(slug, chosen));
+  private ask(slug: string, codes: string): void {
+    this.asked.update((all) => new Map(all).set(slug, codes));
   }
 }

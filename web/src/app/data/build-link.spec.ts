@@ -1,4 +1,4 @@
-import { linkOf, readLink } from './build-link';
+import { linkOf, readLink, withChoice } from './build-link';
 import { choicesOf } from './choices';
 import { SEED_CARS } from './seed.testing';
 
@@ -61,5 +61,17 @@ describe('the choices in the address', () => {
     expect(readLink(porsche, 'paint-lagoon-blue.paint-night-black').chosen).toEqual({
       paint: 'paint-lagoon-blue',
     });
+  });
+
+  it('puts a choice in the place of the other options of its group, in front of what the car does not have', () => {
+    const once = withChoice(
+      porsche,
+      'finish-matte.paint-lagoon-blue.paint-gold',
+      'paint',
+      'paint-night-black',
+    );
+
+    expect(once).toBe('paint-night-black.finish-matte.paint-gold');
+    expect(withChoice(porsche, undefined, 'rims', 'rims-mesh')).toBe('rims-mesh');
   });
 });
