@@ -93,6 +93,9 @@ export async function standsAt(page: Page, place: object): Promise<void> {
     .toMatchObject({ place, arrived: true });
 }
 
+/** The model files in the picture on Low, once the lighter detailed model of each car has come. */
+export const onLow = ['bmw-m3-1986/v1/lite.glb', 'hall/v3/hall.glb', 'porsche-911-turbo-1975/v1/lite.glb'];
+
 /**
  * A wall fades up once its name is drawn, which waits for the typeface. So the hall comes to rest only when the
  * wall of every car glows fully, and the detailed model of each car is there for the level.

@@ -1,11 +1,8 @@
 import { expect, test } from '@playwright/test';
-import { arrival, errorsOf, hallAtRest, recordFrames, showroom } from './showroom';
+import { arrival, errorsOf, hallAtRest, onLow, recordFrames, showroom } from './showroom';
 
 // CI machines draw without a graphics card. A small picture on the Low level keeps that quick.
 test.use({ viewport: { width: 640, height: 360 } });
-
-/** The model files in the picture on Low, once the lighter detailed model of each car has come. */
-const onLow = ['bmw-m3-1986/v1/lite.glb', 'hall/v3/hall.glb', 'porsche-911-turbo-1975/v1/lite.glb'];
 
 test.describe('the hall', () => {
   test('is drawn with both cars, and the engine reports that it arrived there', async ({

@@ -1,7 +1,20 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, Page, test } from '@playwright/test';
-import { errorsOf, late, option, radio, save, saved, showroom, standard, standsAt, total, withOptions } from './showroom';
+import {
+  errorsOf,
+  late,
+  onLow,
+  option,
+  radio,
+  save,
+  saved,
+  showroom,
+  standard,
+  standsAt,
+  total,
+  withOptions,
+} from './showroom';
 
 // CI machines draw without a graphics card. A small picture on the Low level keeps that quick.
 test.use({ viewport: { width: 640, height: 360 } });
@@ -28,6 +41,15 @@ const news = (page: Page) => page.getByRole('status');
 const today = () =>
   new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date());
 
+/**
+ * Waits until the Porsche stands there in this view, and until all detailed models have come. Readying them without
+ * a graphics card blocks the page for up to 15 s at a time, and what the API answers meanwhile shows only after that.
+ */
+async function standsInDetail(page: Page, view: string): Promise<void> {
+  await standsAt(page, { at: 'configure', slug, view: { code: view } });
+  await expect.poll(async () => (await showroom(page))?.models, { timeout: 60_000 }).toEqual(onLow);
+}
+
 /** The API's word that its database is asleep and wakes up. */
 const asleep = {
   status: 503,
@@ -41,6 +63,7 @@ test('a short link opens the saved car, options and view in a private window, at
 }) => {
   const errors = errorsOf(page);
   await page.goto(`${porsche}?quality=low&v=side`);
+  await standsInDetail(page, 'side');
   await option(page, 'Lagoon blue').click();
   await option(page, 'Matte').click();
   await page.getByRole('button', { name: 'Rear' }).click();
@@ -59,7 +82,7 @@ test('a short link opens the saved car, options and view in a private window, at
   const errorsThere = errorsOf(copy);
   await copy.goto(`${link}?quality=low`);
 
-  await standsAt(copy, { at: 'configure', slug, view: { code: 'rear' } });
+  await standsInDetail(copy, 'rear');
   const chosen = withOptions('paint-lagoon-blue', 'finish-matte');
   await expect(copy).toHaveURL(`${porsche}?quality=low&v=rear&o=${chosen}`);
   await expect(radio(copy, 'Lagoon blue')).toBeChecked();
