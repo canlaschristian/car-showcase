@@ -37,6 +37,8 @@ export interface DialStop {
       --line: rgb(from var(--text) r g b / 60%);
 
       position: relative;
+      /* The name of the car ahead lies over its neighbours here, and not over a panel on the page. */
+      isolation: isolate;
       height: 3.25rem;
       /* Half the longest name fits beside the last tick. */
       margin: 0 5.75rem;
