@@ -21,6 +21,10 @@ const results: BenchResults = {
     triangles: { value: 375_546, where: 'Street' },
     graphicsMs: { value: 0.94, where: '911 TURBO, Front' },
   },
+  slowest: [
+    { ms: 133.3, where: '911 TURBO', afterMs: 17 },
+    { ms: 16.74, where: '911 TURBO, Front', afterMs: 1240 },
+  ],
   gaveUp: [],
 };
 
@@ -41,6 +45,8 @@ describe('benchReport', () => {
       'Most draw calls: 143 (Street).',
       'Most triangles: 375,546 (Street).',
       'Longest on the graphics card: 0.9 ms (911 TURBO, Front).',
+      'Slowest frames, with the time since the tour set off for the stop: ' +
+        '133.3 ms (911 TURBO, 0.0 s), 16.7 ms (911 TURBO, Front, 1.2 s).',
     ]);
   });
 

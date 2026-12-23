@@ -12,6 +12,8 @@ const LONGEST_MS = 30_000;
 const COVERED_FRAMES = 2;
 /** A frame that takes so many times the median missed its turn: the screen showed the picture before it once more. */
 const LATE = 1.5;
+/** So many of the slowest frames are named one by one. */
+const NAMED = 5;
 
 /** A place that the ?bench tour goes to. */
 export interface Stop {
@@ -72,6 +74,13 @@ export interface Most {
   where: string;
 }
 
+/** A slow frame, and how long after setting off for its stop it began. What a page costs that opens comes at once. */
+export interface SlowFrame {
+  ms: number;
+  where: string;
+  afterMs: number;
+}
+
 export interface BenchResults {
   all: FrameTimes;
   /** Each part of the tour, in its order. */
@@ -79,6 +88,8 @@ export interface BenchResults {
   /** The frames in which a detailed model was on its way. Empty when all of them had come before. */
   loading: FrameTimes | null;
   most: { drawCalls: Most | null; triangles: Most | null; graphicsMs: Most | null };
+  /** The slowest first. */
+  slowest: readonly SlowFrame[];
   /** The stops where something did not come in time. */
   gaveUp: readonly string[];
 }
@@ -105,7 +116,7 @@ export class BenchRun {
   private covered = COVERED_FRAMES;
   /** How long it has been at this stop, with the way there, and how long nothing has moved or come there. */
   private here = { ms: 0, quietMs: 0 };
-  private readonly frames: { part: string; ms: number; loading: boolean }[] = [];
+  private readonly frames: (SlowFrame & { part: string; loading: boolean })[] = [];
   private readonly gaveUp: string[] = [];
   private readonly most: BenchResults['most'] = {
     drawCalls: null,
@@ -141,7 +152,8 @@ export class BenchRun {
       this.covered -= there ? 1 : 0;
       return null;
     }
-    this.frames.push({ part: stop.part, ms, loading });
+    const { part, name: where } = stop;
+    this.frames.push({ part, where, afterMs: this.here.ms, ms, loading });
     this.here.ms += ms;
     this.here.quietMs = there && !loading ? this.here.quietMs + ms : 0;
     const quiet = this.here.quietMs >= STAY_MS;
@@ -182,6 +194,10 @@ export class BenchRun {
       parts,
       loading: loading.length > 0 ? timesOf(loading, lateMs) : null,
       most: { ...this.most },
+      slowest: [...this.frames]
+        .sort((one, other) => other.ms - one.ms)
+        .slice(0, NAMED)
+        .map(({ ms, where, afterMs }) => ({ ms, where, afterMs })),
       gaveUp: [...this.gaveUp],
     };
   }

@@ -25,6 +25,7 @@ The heaviest view is the front of the first car with the whole hall behind it: a
 - **worst**: the slowest frame.
 - **late**: how many frames took one and a half times the median or longer. The screen showed the picture before them once more.
 - **While a car loads**: only the frames in which a detailed model was on its way or was drawn for the first time.
+- **Slowest frames**: the five longest one by one, each with its stop and how long after setting off for it the frame began. What a page costs that opens shows at 0.0 s, and what the camera meets on its way later.
 - **First words**: how long after the start of the visit the first text of the page showed, which on the street is the headline, and how much had come over the line by then. For the time of a first visit, open the address in a private tab: a browser that has the page already loads almost nothing.
 
 The frames behind the loading screen do not count, and neither does the time in a hidden tab.
