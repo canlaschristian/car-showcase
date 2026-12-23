@@ -1063,7 +1063,7 @@ WebGPU is left out because the `postprocessing` library works only with `WebGLRe
 | 6 | Camera and navigation | 16 | 20 | 90 | 18 | 9 | 6 |
 | 7 | The configurator | 21 | 16 | 106 | 22 | 11 | 8 |
 | 8 | Save and share | 11 | 11 | 117 | 24 | 12 | 8 |
-| 9 | All five cars and the opening | 17 | | 134 | 27 | 14 | 9 |
+| 9 | All five cars and the opening | 17 | 17 | 134 | 27 | 14 | 9 |
 | 10 | Speed, phones, accessibility | 18 | | 152 | 31 | 16 | 11 |
 | 11 | Launch | 11 | | 163 | 33 | 17 | 11 |
 
