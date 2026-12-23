@@ -1,0 +1,143 @@
+name: Safari
+
+# An experiment on the branch of milestone 10: the page in Safari's engine, in Safari itself and on a simulated iPhone.
+# ci.yml runs the browser tests in Chromium only. This stops no deploy.
+on:
+  push:
+    branches: [milestone-10]
+    paths: ['.github/workflows/safari.yml', 'e2e/safari*']
+
+permissions:
+  contents: read
+  actions: read # to take the page that ci.yml has built and tested
+
+concurrency:
+  group: safari-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TESTED_IN_RUN: "51445707811"
+  WRANGLER_SEND_METRICS: 'false'
+
+jobs:
+  # GitHub's Macs run no SQL Server, so here the script answers as the API, and tests that need the API fail.
+  mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        what: [engine, safari, iphone, tests]
+    runs-on: macos-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            e2e/package-lock.json
+      - run: npm ci
+        working-directory: web
+      - run: npm ci
+        working-directory: e2e
+      - name: Take the page that the browser tests have tested
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$TESTED_IN_RUN" --repo "$GITHUB_REPOSITORY" --name web --dir web/dist/longhall/browser
+      - name: Install Playwright's build of the engine
+        if: matrix.what == 'engine' || matrix.what == 'tests'
+        run: npx playwright install webkit
+        working-directory: e2e
+      - name: Start an iPhone 14
+        if: matrix.what == 'iphone'
+        run: |
+          sw_vers
+          xcrun simctl list runtimes
+          runtime=$(xcrun simctl list runtimes --json | jq --raw-output '[.runtimes[] | select(.isAvailable and (.identifier | contains("iOS")))] | sort_by(.version | split(".") | map(tonumber)) | last.identifier')
+          simulator=$(xcrun simctl create "iPhone 14" com.apple.CoreSimulator.SimDeviceType.iPhone-14 "$runtime")
+          xcrun simctl boot "$simulator"
+          xcrun simctl bootstatus "$simulator" -b
+          echo "SIMULATOR=$simulator" >> "$GITHUB_ENV"
+      - name: Start Safari's driver
+        if: matrix.what == 'iphone' || matrix.what == 'safari'
+        run: |
+          sudo safaridriver --enable
+          nohup safaridriver --port 4444 > driver.log 2>&1 &
+          sleep 3
+      - name: Start the Worker
+        working-directory: web
+        run: |
+          nohup npx wrangler dev --port 8787 --var API_ORIGIN:http://localhost:5081 --var WORKER_SECRET:only-for-these-tests > ../worker.log 2>&1 &
+          for second in $(seq 90); do curl --silent --fail --output /dev/null http://localhost:8787 && exit 0; sleep 1; done
+          cat ../worker.log
+          exit 1
+      - name: Visit the page
+        if: matrix.what != 'tests'
+        run: node e2e/safari.mjs ${{ matrix.what }} http://localhost:8787 pictures
+      - name: Run the browser tests
+        if: matrix.what == 'tests'
+        working-directory: e2e
+        env:
+          SITE: http://localhost:8787
+          ConnectionStrings__Showroom: none
+        run: npx playwright test --config safari.config.ts
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: safari-${{ matrix.what }}
+          path: |
+            pictures
+            *.log
+            e2e/playwright-report
+          retention-days: 3
+
+  # The whole site with its database, as in ci.yml, but the engine draws without a graphics card.
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            e2e/package-lock.json
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Start SQL Server with a password that exists only in this run
+        run: |
+          password="Aa1-$(openssl rand -hex 24)"
+          echo "::add-mask::$password"
+          docker run --detach --name sql --publish 1433:1433 --env ACCEPT_EULA=Y \
+            --env "MSSQL_SA_PASSWORD=$password" --env "SQLCMDPASSWORD=$password" \
+            mcr.microsoft.com/mssql/server:2022-CU27-ubuntu-22.04
+          echo "ConnectionStrings__Showroom=Server=localhost;Database=Longhall;User ID=sa;Password=$password;TrustServerCertificate=true" >> "$GITHUB_ENV"
+      - run: npm ci
+        working-directory: web
+      - run: npm ci
+        working-directory: e2e
+      - run: npx playwright install --with-deps webkit
+        working-directory: e2e
+      - run: dotnet build api/src/Showroom.Api
+      - name: Wait until SQL Server answers
+        run: timeout 90 bash -c 'until docker exec sql /opt/mssql-tools18/bin/sqlcmd -C -U sa -Q "SELECT 1" > /dev/null 2>&1; do sleep 1; done'
+      - run: npx playwright test --config safari.config.ts --shard=${{ matrix.part }}/4
+        working-directory: e2e
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: safari-linux-${{ matrix.part }}
+          path: e2e/playwright-report
+          retention-days: 3
