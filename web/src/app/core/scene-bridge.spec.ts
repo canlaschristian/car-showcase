@@ -8,7 +8,7 @@ import { Catalogue, CatalogueRepository } from '../data/catalogue-repository';
 import { SceneStore } from '../data/scene-store';
 import { PREFERS_REDUCED_MOTION } from './reduced-motion';
 import { SceneBridge } from './scene-bridge';
-import { Destination, OptionEffect } from '../../showroom/contract';
+import { Destination, EngineEvents, OptionEffect } from '../../showroom/contract';
 import { BuildStore } from '../data/build-store';
 import { effectsOf } from '../data/choices';
 
@@ -478,11 +478,25 @@ describe('SceneBridge', () => {
         graphicsMs: null,
         drawCalls: 187,
         triangles: 402_113,
+        pixels: { width: 1920, height: 1080 },
       };
 
       engine.say('measured', second);
 
       expect(scene.measured()).toEqual(second);
+    });
+
+    it('hands on every frame, also two that come before the page looks, for the ?bench tour', () => {
+      const frames: EngineEvents['frame'][] = [];
+      scene.frames.subscribe((frame) => frames.push(frame));
+
+      engine.say('frame', { ms: 16.7, loading: true });
+      engine.say('frame', { ms: 33.3, loading: false });
+
+      expect(frames).toEqual([
+        { ms: 16.7, loading: true },
+        { ms: 33.3, loading: false },
+      ]);
     });
 
     it('collects the problems', () => {

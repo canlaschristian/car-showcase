@@ -165,12 +165,14 @@ export class ShowroomCanvas {
       return;
     }
     this.starting = true;
-    // "?quality=low" starts the hall on that level, and "?perf" measures it. Both are for tests and for measuring.
+    // "?quality=low" starts the hall on that level, "?perf" measures it, and "?bench" plays a tour that does. All of
+    // them are for tests and for measuring.
     const asked = this.router.parseUrl(this.router.url).queryParamMap;
     const level = asked.get('quality');
+    const [perf, bench] = [asked.has('perf'), asked.has('bench')];
     const start = {
       quality: level !== null && levels.includes(level) ? (level as Quality) : undefined,
-      measure: asked.has('perf'),
+      measure: perf || bench,
     };
     void this.tasks.run(async () => {
       try {
@@ -182,7 +184,8 @@ export class ShowroomCanvas {
         this.scene.canDraw.set(engine !== null);
         // Without WebGL 2 an engine that draws nothing takes its place, and nobody else needs to know.
         this.engine = engine ?? new NullShowroom();
-        this.scene.measuring.set(start.measure);
+        this.scene.measuring.set(perf);
+        this.scene.benching.set(bench);
         this.bridge.attach(this.engine);
       } catch {
         this.scene.report({ kind: 'model-failed', detail: 'The 3D engine did not come.' });

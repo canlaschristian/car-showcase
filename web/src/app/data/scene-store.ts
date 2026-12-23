@@ -1,4 +1,5 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
+import { Subject } from 'rxjs';
 import { Destination, EngineEvents, OptionEffect, Quality } from '../../showroom/contract';
 import { PREFERS_REDUCED_MOTION } from '../core/reduced-motion';
 
@@ -67,8 +68,17 @@ export class SceneStore {
   /** True when the engine was started to measure its frames, as "?perf" asks: then the panel shows them. */
   readonly measuring = signal(false);
 
+  /** True when it was started to measure the tour of "?bench". */
+  readonly benching = signal(false);
+
   /** What the frames of the last second cost. Only while the engine measures them for the ?perf panel. */
   readonly measured = signal<EngineEvents['measured'] | null>(null);
+
+  /**
+   * Every frame of an engine that measures, for the ?bench tour. Each of them counts, and none may make the page look
+   * for changes, so they are events and no signal.
+   */
+  readonly frames = new Subject<EngineEvents['frame']>();
 
   readonly problems = signal<readonly Problem[]>([]);
 

@@ -408,7 +408,9 @@ export interface EngineEvents {
   clicked: { thing: 'doors' } | { thing: 'car'; slug: string };   // the engine reports, Angular decides
   quality: { level: Quality; reason: 'start' | 'slow' | 'visitor' };
   problem: { kind: 'missing-target' | 'model-failed' | 'context-lost'; detail: string };
-  measured: { frameMs: number; slowestFrameMs: number; graphicsMs: number | null; drawCalls: number; triangles: number };   // only with ?perf, once a second
+  measured: { frameMs: number; slowestFrameMs: number; graphicsMs: number | null; drawCalls: number; triangles: number;
+    pixels: { width: number; height: number } };                     // only with ?perf and ?bench, once a second
+  frame: { ms: number; loading: boolean };                           // only with ?perf and ?bench: how long each frame was on the screen
 }
 
 export interface ShowroomEngine {
@@ -983,7 +985,7 @@ So never use refracting glass, lower the pixel ratio first, and switch off bloom
 **How to measure**
 
 1. A developer panel (`?perf`) shows frame time, graphics time, draw calls and triangles (`stats-gl` and `renderer.info`). A frame is drawn in several passes, so set `renderer.info.autoReset = false` and call `reset()` once per frame. Otherwise you only see the last pass. Not every browser can measure the graphics time: the browser of the tests cannot, and most phones cannot either. The panel then says "not available", and that cell in `docs/performance.md` stays empty.
-2. `/?bench` plays a fixed tour: hall, every car, every view. It prints the median, the slowest 5% and the worst frame.
+2. `/?bench` plays a fixed tour: the street, the opening, every car, every view, and the hall again. It prints the median, the slowest 5% and the worst frame, for each part and together, and how many frames missed their turn.
 3. For the phone, connect it by USB and use Chrome's remote debugging.
 4. Write every run into `docs/performance.md`: date, commit, device, level, numbers. Start in milestone 3, not in milestone 10.
 

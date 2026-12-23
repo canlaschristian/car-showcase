@@ -1,5 +1,6 @@
 import { Component, computed, inject } from '@angular/core';
 import { RouterLink, RouterOutlet } from '@angular/router';
+import { Bench } from './core/bench';
 import { PerfPanel } from './core/perf-panel';
 import { ShowroomCanvas } from './core/showroom-canvas';
 import { BuildStore } from './data/build-store';
@@ -10,7 +11,7 @@ import { SceneStore } from './data/scene-store';
 /** The frame around every page. */
 @Component({
   selector: 'app-root',
-  imports: [RouterLink, RouterOutlet, ShowroomCanvas, PerfPanel],
+  imports: [RouterLink, RouterOutlet, ShowroomCanvas, PerfPanel, Bench],
   host: { '[class.over-hall]': 'scene.destination() !== null' },
   template: `
     <app-showroom-canvas />
@@ -43,6 +44,12 @@ import { SceneStore } from './data/scene-store';
     </footer>
     @if (scene.measuring() && scene.destination()) {
       <app-perf-panel />
+    }
+    <!-- It outlives the pages, because its tour leads from one to the next. A file of its own: no visitor needs it. -->
+    @if (scene.benching()) {
+      @defer (on immediate) {
+        <app-bench />
+      }
     }
   `,
   styles: `

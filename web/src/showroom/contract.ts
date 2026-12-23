@@ -71,6 +71,15 @@ export interface EngineEvents {
     /** In the last frame, all passes together. */
     drawCalls: number;
     triangles: number;
+    /** How many pixels the graphics card draws. The level limits them, and the page stretches the picture. */
+    pixels: { width: number; height: number };
+  };
+  /** Only for the ?bench tour, from an engine started to measure: one frame after the other. */
+  frame: {
+    /** How long it was on the screen, in ms. */
+    ms: number;
+    /** Whether a detailed model was on its way meanwhile, or was drawn for the first time. */
+    loading: boolean;
   };
 }
 

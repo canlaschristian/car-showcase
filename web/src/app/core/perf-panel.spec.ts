@@ -22,6 +22,7 @@ const second: EngineEvents['measured'] = {
   graphicsMs: 2.4,
   drawCalls: 187,
   triangles: 402_113,
+  pixels: { width: 1920, height: 1080 },
 };
 
 describe('PerfPanel', () => {
