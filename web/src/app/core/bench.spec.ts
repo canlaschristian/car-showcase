@@ -26,8 +26,11 @@ describe('Bench', () => {
   let engine: ScriptedShowroom;
   let app: ComponentFixture<App>;
   let screenLock: { asked: string[]; released: number };
+  /** The frames of the first picture, which the loading screen covers. */
+  let covered: number;
 
   beforeEach(() => {
+    covered = 2;
     engine = new ScriptedShowroom();
     screenLock = { asked: [], released: 0 };
     vi.stubGlobal('navigator', {
@@ -77,9 +80,10 @@ describe('Bench', () => {
   const arrive = async () => {
     engine.say('arrived', TestBed.inject(SceneStore).destination()!);
     engine.say('measured', second);
-    for (let frame = 0; frame < 10; frame++) {
+    for (let frame = 0; frame < 10 + covered; frame++) {
       engine.say('frame', { ms: 100, loading: false });
     }
+    covered = 0;
     await app.whenStable();
   };
   const play = async () => {

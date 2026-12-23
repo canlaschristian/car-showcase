@@ -61,7 +61,14 @@ describe('BenchRun', () => {
   const hall: Destination = { at: 'hall', position: 0 };
   let run: BenchRun;
 
-  beforeEach(() => (run = new BenchRun([stop('Street', 'entrance'), stop('Hall', 'hall')])));
+  /** A tour whose first picture has come. The loading screen covered the two frames that it took. */
+  const begin = (first: Destination, ...stops: Stop[]) => {
+    run = new BenchRun(stops);
+    run.add({ ms: 40, loading: false }, first);
+    run.add({ ms: 900, loading: false }, first);
+  };
+
+  beforeEach(() => begin(street, stop('Street', 'entrance'), stop('Hall', 'hall')));
 
   /** Lets frames of 100 ms pass, and returns where they sent the tour. */
   const frames = (count: number, place: Destination | null, loading = false) => {
@@ -105,8 +112,11 @@ describe('BenchRun', () => {
     expect(run.results().gaveUp).toEqual(['Street']);
   });
 
-  it('counts no frame before the camera stands on the street for the first time', () => {
+  it('counts no frame before the first picture of the street has taken the place of the loading screen', () => {
+    run = new BenchRun(run.stops);
     frames(20, null);
+    run.add({ ms: 40, loading: false }, street);
+    run.add({ ms: 900, loading: false }, street);
     frames(10, street);
     frames(20, hall);
 
@@ -114,12 +124,13 @@ describe('BenchRun', () => {
       ['Street', 10],
       ['Hall', 10],
     ]);
+    expect(run.results().all.worstMs).toBe(100);
   });
 
   describe('results', () => {
     /** Frames of these lengths, all at the last stop. */
     const measure = (...lengths: number[]) => {
-      run = new BenchRun([stop('Hall', 'hall')]);
+      begin(hall, stop('Hall', 'hall'));
       lengths.forEach((ms) => run.add({ ms, loading: false }, hall));
       return run.results().all;
     };
