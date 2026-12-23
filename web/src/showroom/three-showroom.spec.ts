@@ -4130,21 +4130,30 @@ describe('ThreeShowroom', () => {
         ]);
       });
 
-      it('stands in the doorway at once when it was skipped before the hall has come', async () => {
+      it.each([
+        ['it was skipped', () => engine.skipOpening()],
+        ['the visitor left for another page and came back', () => engine.goTo(hall)],
+      ])('stands in the doorway at once when %s before the hall has come', async (_why, end) => {
         engine.dispose();
         start();
         canvasIs(1280, 720);
         listenToTheOpening();
         engine.goTo({ at: 'entrance' });
+        engine.setCoveredArea({ right: 0, bottom: 200 });
+        untilItRests();
+        // The panel of the street goes with the click, and the loop rests until there is something to see.
         engine.goTo(hall);
+        engine.setCoveredArea({ right: 0, bottom: 0 });
+        untilItRests();
 
-        engine.skipOpening();
+        end();
         await load([porsche, bmw]);
-        clock.tick();
+        untilItRests();
 
         expect(heard).toEqual(['opening waiting', 'opening over', 'arrived hall 0']);
         expect(painter.view?.from).toEqual([0, 1.9, 0]);
-        expect(window.__showroom?.gate).toBe(1);
+        // The picture takes the place of the panel that has gone.
+        expect(window.__showroom).toMatchObject({ gate: 1, covered: { right: 0, bottom: 0 } });
       });
 
       it('gives way to another place, behind a fade: nobody flies through the gate', () => {

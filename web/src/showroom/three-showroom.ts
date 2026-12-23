@@ -1404,6 +1404,8 @@ export class ThreeShowroom implements ShowroomEngine {
     const opens = this.opening !== null;
     this.opening = null;
     if (opens) {
+      // The picture did not follow the panel while the opening waited, and the loop may rest. Now it follows again.
+      this.endFlying ??= this.loop.keepRunning();
       this.events.emit('opening', 'over');
     }
     return opens;
