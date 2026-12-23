@@ -9,17 +9,19 @@
  * The site is http://localhost:4200 by default (npm start --prefix web). Run render_views.py first: it writes
  * Blender's pictures to assets/source/hall/views/, and this script writes the website's next to them, as
  * web-<name>.png. The browser draws without the graphics card, as in the browser tests: slow, but the same
- * colours, and no window opens. The areas lie away from the car, which Blender's hall does not have, and away from
- * the lamps, whose glow on Low is the website's own. The website goes to the doorway and the street with buttons of
- * the ?perf panel, and walks to the points before the first and the last bay with the arrow key, where it turns 16°
- * towards the bay, as render_views.py turns Blender's camera.
+ * colours, and no window opens. The areas lie away from the cars and the sign over the gate, which Blender's hall does
+ * not have, and away from the lamps, whose glow on Low is the website's own. The website goes to the doorway and the
+ * street with buttons of the ?perf panel, and walks to the points before the first and the last bay with the arrow
+ * key, where it turns 16° towards the bay, as render_views.py turns Blender's camera. On the street its camera stands
+ * where Blender's does, but with a lens of its own, and shows the front above the words of the page. So the script
+ * works out where each area of Blender's picture lies in the website's.
  *
  * The steel has no baked light: the picture of the hall lights it, seen from one point. Its areas are shown too,
  * but they do not count, because that picture cannot be exact for every beam.
  *
  * Blender's pictures have no light walls: hall.py leaves their lamps out of every render, and bake.py bakes their
  * light on a layer of its own, which the website adds in the colour of each car's paint. So the website fades its
- * walls down first.
+ * walls down first. A dark light wall still hides the brick behind it, so no area lies there.
  */
 import { chromium } from "@playwright/test";
 import { readFileSync } from "node:fs";
@@ -31,11 +33,12 @@ const folder = fileURLToPath(
 );
 /** As render_views.py renders them. */
 const SIZE = { width: 640, height: 360 };
+const LENS_DEG = 38;
 const ALLOWED = 0.1;
 
 /**
  * The views, each with the button of the ?perf panel that goes there or the hall position that the arrow key walks
- * to, and its areas as shares of the picture's width and height: left, top, right, bottom.
+ * to, and its areas as shares of the width and height of Blender's picture: left, top, right, bottom.
  */
 const VIEWS = [
   {
@@ -76,15 +79,16 @@ const VIEWS = [
     ],
   },
   {
-    // Before the fifth and last bay, turned towards it. No car stands there. The window in the corner is darker
-    // in Blender's picture, so the areas leave it out.
+    // Before the fifth and last bay, turned towards it. The window in the corner is darker in Blender's picture, so
+    // the areas leave it out.
     name: "Cam_Hall_End",
     position: 5,
     areas: [
       { what: "end wall, left", box: [0.0, 0.3, 0.07, 0.5] },
       { what: "end wall, washed", box: [0.2, 0.3, 0.35, 0.5] },
-      { what: "brick on the right", box: [0.7, 0.15, 0.9, 0.45] },
-      { what: "green base on the right", box: [0.68, 0.6, 0.85, 0.65] },
+      { what: "green base of the end wall", box: [0.1, 0.57, 0.2, 0.62] },
+      // Above the light wall of the bay, whose top rises from 0.28 to 0.07 along it.
+      { what: "brick on the right, high", box: [0.66, 0.02, 0.8, 0.12] },
       { what: "floor on the left", box: [0.02, 0.82, 0.28, 0.97] },
       {
         what: "steel: column in the corner",
@@ -97,11 +101,12 @@ const VIEWS = [
     name: "Cam_Outside",
     button: "Outside",
     areas: [
-      { what: "pier on the left", box: [0.18, 0.3, 0.21, 0.6] },
-      { what: "frieze", box: [0.4, 0.27, 0.6, 0.33] },
-      { what: "wall over the gate", box: [0.42, 0.18, 0.58, 0.24] },
-      { what: "forecourt", box: [0.3, 0.83, 0.7, 0.95] },
-      { what: "sky", box: [0.3, 0.02, 0.7, 0.12] },
+      { what: "neighbour's brick, left", box: [0.18, 0.3, 0.21, 0.6] },
+      { what: "pillar on the left", box: [0.2625, 0.25, 0.2875, 0.5] },
+      { what: "pillar on the right", box: [0.7125, 0.25, 0.7325, 0.5] },
+      // Only its lit part: the street behind it is so dark that one step of a picture's 255 is more than 10%.
+      { what: "forecourt", box: [0.3, 0.82, 0.7, 0.88] },
+      { what: "sky", box: [0.02, 0.2, 0.14, 0.3] },
     ],
   },
 ];
@@ -162,9 +167,16 @@ try {
     });
     await hidden.evaluate((style) => style.remove());
     const blender = readFileSync(`${folder}${view.name}.png`);
-    const [cycles, website] = await Promise.all(
-      [blender, shot].map((png) => meansOf(page, png, view.areas)),
-    );
+    const { lens, covered } = await page.evaluate(() => window.__showroom);
+    const boxes = view.areas.map(({ box }) => box);
+    const [cycles, website] = await Promise.all([
+      meansOf(page, blender, boxes),
+      meansOf(
+        page,
+        shot,
+        boxes.map((box) => onTheWebsite(box, lens, covered)),
+      ),
+    ]);
     view.areas.forEach((area, index) => {
       results.push({
         view: view.name,
@@ -212,12 +224,32 @@ function hallPosition(page) {
 }
 
 /**
+ * Where an area of Blender's picture lies in the website's. Both cameras stand at the same point and look the same way.
+ * The website's looks through a lens of its own, and the middle of its picture is the middle of what no panel covers.
+ */
+function onTheWebsite(box, lensDeg, covered) {
+  const { width, height } = SIZE;
+  const free = { width: width - covered.right, height: height - covered.bottom };
+  const tangent = (degrees) => Math.tan((degrees * Math.PI) / 360);
+  const larger = ((free.height / height) * tangent(LENS_DEG)) / tangent(lensDeg);
+  const placed = box.map((share, k) =>
+    k % 2 === 0
+      ? free.width / 2 / width + (share - 0.5) * larger
+      : free.height / 2 / height + (share - 0.5) * larger,
+  );
+  if (placed.some((share) => share < 0 || share > 1)) {
+    throw new Error(`The website does not show all of this area: ${box}`);
+  }
+  return placed;
+}
+
+/**
  * The mean brightness of each area of a picture, as light on the screen: each pixel back from sRGB to linear, then
  * its luminance by Rec. 709. The browser reads the picture, so no package for pictures is needed.
  */
-function meansOf(page, png, areas) {
+function meansOf(page, png, boxes) {
   return page.evaluate(
-    async ({ data, areas }) => {
+    async ({ data, boxes }) => {
       const picture = await createImageBitmap(await (await fetch(data)).blob());
       const canvas = new OffscreenCanvas(picture.width, picture.height);
       const context = canvas.getContext("2d");
@@ -226,7 +258,7 @@ function meansOf(page, png, areas) {
         const c = value / 255;
         return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
       };
-      return areas.map(({ box: [left, top, right, bottom] }) => {
+      return boxes.map(([left, top, right, bottom]) => {
         const x = Math.round(left * picture.width);
         const y = Math.round(top * picture.height);
         const width = Math.max(1, Math.round((right - left) * picture.width));
@@ -242,6 +274,6 @@ function meansOf(page, png, areas) {
         return sum / (pixels.length / 4);
       });
     },
-    { data: `data:image/png;base64,${png.toString("base64")}`, areas },
+    { data: `data:image/png;base64,${png.toString("base64")}`, boxes },
   );
 }
