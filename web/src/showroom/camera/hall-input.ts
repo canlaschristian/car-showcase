@@ -153,7 +153,10 @@ export function listenToVisitor(canvas: HTMLCanvasElement, visitor: Visitor): ()
   const key = (event: KeyboardEvent) => {
     const direction = KEYS[event.key];
     // With Alt, Ctrl or the command key an arrow belongs to the browser: Alt and left means "back".
-    if (!direction || event.altKey || event.ctrlKey || event.metaKey || typesInto(event.target)) {
+    if (!direction || event.altKey || event.ctrlKey || event.metaKey) {
+      return;
+    }
+    if (typesInto(event.target) || menuIsOpen()) {
       return;
     }
     // Only a step that the walk takes is kept from the page. Behind another page, the arrows scroll it.
@@ -191,6 +194,11 @@ export function listenToVisitor(canvas: HTMLCanvasElement, visitor: Visitor): ()
 /** The distance between two points on the screen. */
 function distance([one, other]: { x: number; y: number }[]): number {
   return Math.hypot(one.x - other.x, one.y - other.y);
+}
+
+/** A menu over the page has the keys, also while the focus is still on the button that opened it. */
+function menuIsOpen(): boolean {
+  return document.querySelector(':popover-open') !== null;
 }
 
 /** In a text field or a list the arrow keys move the cursor or the choice. */
