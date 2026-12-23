@@ -122,6 +122,12 @@ const COVER_NEAR_PX = 0.5;
  * the loading screen, where nothing moves.
  */
 const PIECES = { shown: 1, loading: 8 };
+/**
+ * A frame that comes later than this, in ms, moves things on for no longer: the camera, the gate and the light walls go
+ * on from where the visitor saw them last, instead of jumping. Only a single one, amid frames in time: on a computer
+ * that needs longer for every picture, a move would never end.
+ */
+const LATE_FRAME_MS = 100;
 /** When the browser has not brought the graphics card back after so long, in ms, it does not bring it back at all. */
 const CARD_BACK_WITHIN_MS = 10_000;
 
@@ -399,6 +405,8 @@ export class ThreeShowroom implements ShowroomEngine {
   /** The pictures drawn so far, and those of them that showed the hall. Before it comes, the scene is empty. */
   private frames = 0;
   private hallFrames = 0;
+  /** How long the last frame took that did not follow a rest, in ms. */
+  private lastFrameMs = 0;
   private readonly problems: string[] = [];
   /** What the options looked for in vain. */
   private readonly missing = new Set<string>();
@@ -2172,6 +2180,8 @@ export class ThreeShowroom implements ShowroomEngine {
       }
     }
     this.steady = false;
+    const movesMs = Math.min(elapsedMs, Math.max(LATE_FRAME_MS, this.lastFrameMs));
+    this.lastFrameMs = elapsedMs || this.lastFrameMs;
     const works = this.chores.waiting > 0;
     // First, so that work for a camera that stands begins after the picture where it came to rest. Behind the loading
     // screen nobody sees the camera move, and the work for the first picture waits for nothing.
@@ -2180,11 +2190,11 @@ export class ThreeShowroom implements ShowroomEngine {
     // everything. And nothing fades that nobody sees.
     const hidden = this.stage !== null && !this.ready;
     if (this.endChanging && !hidden) {
-      this.change(elapsedMs);
+      this.change(movesMs);
     }
     const walk = this.stage?.walk;
     if (walk && this.endMoving) {
-      if (walk.advance(elapsedMs)) {
+      if (walk.advance(movesMs)) {
         this.walkedTo(walk.position);
       }
       const jump = walk.jump;
@@ -2207,7 +2217,7 @@ export class ThreeShowroom implements ShowroomEngine {
       this.endFlying ??= this.loop.keepRunning();
     }
     if (this.endFlying) {
-      this.flyOn(elapsedMs);
+      this.flyOn(movesMs);
     }
     this.followPlan();
     if (!draws || hidden) {

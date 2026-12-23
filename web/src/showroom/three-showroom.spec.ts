@@ -2291,6 +2291,8 @@ describe('ThreeShowroom', () => {
         engine.setLightWalls(false);
         engine.applyEffects(porsche.slug, [wallColour('#F0B400')]);
         clock.tick();
+        // This one might be a single late one, which counts for less.
+        clock.tick(1000);
         clock.tick(1000);
         expect(walls().map(({ color }) => color)).toEqual(['#f0b400']);
         clock.tick(1000);
@@ -3998,6 +4000,31 @@ describe('ThreeShowroom', () => {
         expect(painter.view?.from).toEqual([0, 1.7, 24]);
         expect(painter.exposure).toBe(8);
         expect(open()).toEqual({ Bay_01: 0, Bay_02: 0 });
+      });
+
+      it('goes on from where it was after a single late frame, instead of jumping', () => {
+        onTheStreet();
+        openTheHall();
+        pass(1500);
+        const before = painter.view!.from[2];
+
+        clock.tick(600);
+
+        // At this speed the camera comes about 1 m closer in 0.1 s. In 0.6 s it would jump almost to the gate.
+        const way = before - painter.view!.from[2];
+        expect(way).toBeGreaterThan(0.5);
+        expect(way).toBeLessThan(1.5);
+      });
+
+      it('takes no longer on a computer that needs half a second for each picture', () => {
+        onTheStreet();
+        openTheHall();
+
+        for (let picture = 0; picture < 10; picture++) {
+          clock.tick(500);
+        }
+
+        expect(state()).toEqual({ rig: 'hall', gate: 1, arrived: true });
       });
 
       it('opens the gate, glides into the doorway, and lights the walls one after another', () => {
