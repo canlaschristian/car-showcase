@@ -241,9 +241,10 @@ function analyse(frames, from, to, refresh) {
 }
 
 for (const level of levels) {
-  // A browser of its own for each level: one that has drawn something before has already compiled its shaders.
-  const browser = await chromium.launch({ channel: "msedge", headless: false });
-  const context = await browser.newContext({ viewport: null });
+  // A browser of its own for each level: one that has drawn something before has already compiled its shaders. It gets
+  // an empty profile, because the windows of browser.newContext() show a late frame that no visitor sees (as
+  // measure-bench.mjs says).
+  const context = await chromium.launchPersistentContext("", { channel: "msedge", headless: false, viewport: null });
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -314,7 +315,7 @@ for (const level of levels) {
     if (errors.length > 0) {
       console.log(`  errors on the page: ${errors.join("; ")}`);
     }
-    await browser.close();
+    await context.close();
     continue;
   }
   console.log(
@@ -355,5 +356,5 @@ for (const level of levels) {
   if (errors.length > 0) {
     console.log(`  errors on the page: ${errors.join("; ")}`);
   }
-  await browser.close();
+  await context.close();
 }
