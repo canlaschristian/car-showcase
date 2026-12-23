@@ -34,7 +34,7 @@ const MADE_BY_CODE = new Set(['Light_Wall', 'Accent_Glow', 'Wheel_Slots']);
 const LARGEST_MOVE = 0.02;
 /**
  * On so many square centimetres of one side of a car, lite may show paint where hero shows another part. The first
- * Porsche had 99 of them on its stone guards, and the most of the other cars was 10, along the edges of the Lancia's.
+ * Porsche had 105 of them on its stone guards, and the most of the other cars is 12, along the edges of the Lancia's.
  */
 const LARGEST_SPOTS = 20;
 

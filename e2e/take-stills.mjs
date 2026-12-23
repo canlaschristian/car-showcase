@@ -20,7 +20,8 @@ const browser = await chromium.launch({
   args: ['--use-angle=d3d11', '--ignore-gpu-blocklist'],
 });
 // Between the shapes of what the panels leave free on a phone and on a desktop. The page cuts off the rest.
-const page = await browser.newPage({ viewport: { width: 1600, height: 1200 } });
+// Without the content policy, which would forbid the page to read its own screenshot again.
+const page = await browser.newPage({ viewport: { width: 1600, height: 1200 }, bypassCSP: true });
 // The page works from its file without the API, and the database can sleep.
 await page.route('**/api/**', (route) => route.abort());
 

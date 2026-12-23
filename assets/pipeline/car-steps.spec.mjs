@@ -171,7 +171,7 @@ describe.each(['hero', 'lite'])('removing triangles on the level "%s"', (level) 
 
 describe('a guard that lies on the paint, 1.3 mm above it', () => {
   // Few triangles, so that the steps use what they may: "lite" may move a surface by 8 mm. The paint then showed
-  // through on 5 cm² of the guard, and on 99 cm² of the Porsche's.
+  // through on 5 cm² of the guard, and on 105 cm² of the Porsche's.
   const fewer = { ...LEVELS.lite, triangles: 2_000 };
   let built;
 
