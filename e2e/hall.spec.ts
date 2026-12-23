@@ -121,6 +121,9 @@ test.describe('the hall', () => {
     await arrival(page);
     await page.getByRole('contentinfo').getByRole('link', { name: 'Credits' }).click();
     await expect(page.getByRole('heading', { name: 'Credits' })).toBeVisible();
+    // The engine knows that its canvas is hidden once the browser has drawn the new page, as the visitor does. Without
+    // a graphics card a picture takes up to 0.6 s there, and the key would come before it.
+    await page.evaluate(() => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn))));
     // A listener added now hears the key after the engine, and sees whether the engine kept it from the page.
     await page.evaluate(() =>
       window.addEventListener('keydown', (event) => {
