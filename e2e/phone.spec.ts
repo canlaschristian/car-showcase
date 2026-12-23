@@ -1,0 +1,275 @@
+import { expect, Locator, Page } from '@playwright/test';
+import { arrival, cars, option, save, saved, showroom, standsAt, test, total, withOnly } from './showroom';
+
+/** An iPhone 14 as Brave shows a page on it: upright, and on its side, where it keeps the page clear of the notch. */
+const upright = { width: 390, height: 664 };
+const onItsSide = { width: 750, height: 331 };
+test.use({ viewport: upright, isMobile: true, hasTouch: true });
+
+const car = '/cars/porsche-911-turbo-1975';
+const sizeOf = ({ width, height }: { width: number; height: number }) => `${width} × ${height}`;
+
+/** Where an element lies in the window, in whole pixels. */
+const edges = (target: Locator) =>
+  target.evaluate((element) => {
+    const { left, right, top, bottom } = element.getBoundingClientRect();
+    return { left: Math.round(left), right: Math.round(right), top: Math.round(top), bottom: Math.round(bottom) };
+  });
+/** How far the page is scrolled, and how far it could be. */
+const scrolled = (page: Page) =>
+  page.evaluate(() => ({ by: scrollY, most: document.documentElement.scrollHeight - innerHeight }));
+
+/** A finger that goes from one point to another, as a touch screen reports it. */
+async function swipe(page: Page, from: [number, number], to: [number, number]): Promise<void> {
+  const screen = await page.context().newCDPSession(page);
+  const at = (share: number) => [
+    { x: from[0] + (to[0] - from[0]) * share, y: from[1] + (to[1] - from[1]) * share },
+  ];
+  await screen.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(0) });
+  for (let step = 1; step <= 8; step++) {
+    await screen.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(step / 8) });
+  }
+  // It rests before it lets go, or a list would fly on.
+  await page.waitForTimeout(150);
+  await screen.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(1) });
+  await screen.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await screen.detach();
+}
+
+const handle = (page: Page) => page.getByRole('button', { name: 'Options', exact: true });
+const paints = (page: Page) => page.getByRole('group', { name: /^Paint/ });
+
+test.describe('without the hall', () => {
+  test.beforeEach(({ page }) => page.route('**/models/**', (route) => route.abort()));
+
+  test('upright, the card of a car and the configurator are sheets as wide as the phone, down to its edge', async ({
+    page,
+  }) => {
+    for (const size of [upright, { width: 360, height: 640 }, { width: 320, height: 568 }]) {
+      await page.setViewportSize(size);
+      for (const [address, sheet] of [[car, '.sheet'], [`${car}/configure`, 'app-sheet']]) {
+        await page.goto(address);
+        const { top, ...rest } = await edges(page.locator(sheet));
+
+        const which = `${address} at ${sizeOf(size)}`;
+        expect(rest, which).toEqual({ left: 0, right: size.width, bottom: size.height });
+        // The car keeps the top of the screen, and the page does not scroll.
+        expect(top, which).toBeGreaterThanOrEqual(Math.floor(size.height * 0.4));
+        expect(await scrolled(page), which).toEqual({ by: 0, most: 0 });
+      }
+    }
+  });
+
+  test('the words of the card stay in it and never lie on one another, for a short name and a long one', async ({
+    page,
+  }) => {
+    const wrong: string[] = [];
+    for (const size of [upright, { width: 320, height: 568 }, onItsSide, { width: 568, height: 320 }]) {
+      await page.setViewportSize(size);
+      for (const address of ['/cars/bmw-m3-1986', '/cars/lancia-delta-integrale-1993']) {
+        await page.goto(address);
+        await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+        await page.evaluate(() => document.fonts.ready);
+        const found = await page.evaluate(() => {
+          /** Where its letters are, and not the space that it could fill. The rolling number hides most of its digits. */
+          const letters = (element: Element) => {
+            const number = element.querySelector('app-rolling-counter');
+            if (number) return [number.getBoundingClientRect()];
+            const words = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+            const boxes: DOMRect[] = [];
+            const range = document.createRange();
+            while (words.nextNode()) {
+              range.selectNodeContents(words.currentNode);
+              boxes.push(...range.getClientRects());
+            }
+            // The typeface keeps some air above and below its letters, which may lie on other air.
+            return boxes
+              .filter(({ width, height }) => width > 1 && height > 1)
+              .map(({ x, y, width, height }) => new DOMRect(x, y + height * 0.15, width, height * 0.7));
+          };
+          const parts = ['.car-year', '.car-make', 'h1', '.power', '.card dt', '.card dd', '.configure', '.back']
+            .flatMap((name) => [...document.querySelectorAll(name)].map((element) => ({ name, element })))
+            .map((part) => ({ ...part, boxes: letters(part.element) }));
+          const card = document.querySelector('.card')!.getBoundingClientRect();
+          const outside = parts
+            .filter(({ boxes }) => boxes.some(({ left, right }) => left < card.left || right > card.right))
+            .map(({ name }) => `${name} outside the card`);
+          const onOneAnother = parts.flatMap((one, k) =>
+            parts
+              .slice(k + 1)
+              .filter(({ element }) => !one.element.contains(element) && !element.contains(one.element))
+              .filter(({ boxes }) =>
+                boxes.some((a) =>
+                  one.boxes.some(
+                    (b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1,
+                  ),
+                ),
+              )
+              .map(({ name }) => `${one.name} and ${name}`),
+          );
+          return [...outside, ...onOneAnother];
+        });
+        wrong.push(...found.map((what) => `${what} on ${address} at ${sizeOf(size)}`));
+      }
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  test('on its side, the card of a car lies beside the car, and the page does not scroll', async ({ page }) => {
+    for (const size of [onItsSide, { width: 667, height: 331 }, { width: 844, height: 390 }]) {
+      await page.setViewportSize(size);
+      await page.goto('/cars/lancia-delta-integrale-1993');
+
+      const card = await edges(page.locator('.card'));
+      const dial = await edges(page.locator('app-dial'));
+      const legal = await edges(page.locator('footer'));
+      expect(card.left, sizeOf(size)).toBeGreaterThan(size.width / 2);
+      expect(card.top, sizeOf(size)).toBeGreaterThanOrEqual(0);
+      expect(card.bottom, sizeOf(size)).toBeLessThanOrEqual(legal.top);
+      expect(dial.right, sizeOf(size)).toBeLessThanOrEqual(card.left);
+      expect(await scrolled(page), sizeOf(size)).toEqual({ by: 0, most: 0 });
+    }
+  });
+
+  // Safari's engine pulls a page along with the finger and lets it spring back, even one that has nowhere to scroll.
+  test('a page over the hall does not spring back under a finger, and a page of text does', async ({ page }) => {
+    const spring = () => page.evaluate(() => getComputedStyle(document.documentElement).overscrollBehaviorY);
+    await page.goto(`${car}/configure`);
+    await expect.poll(spring).toBe('none');
+    await page.goto('/credits');
+    await expect.poll(spring).toBe('auto');
+  });
+
+  test('the handle folds the options away and brings them back: with a tap, a pull and the keyboard', async ({
+    page,
+  }) => {
+    await page.goto(`${car}/configure`);
+    const always = [total(page), save(page), page.getByRole('button', { name: 'Top', exact: true })];
+    const isOpen = async () => {
+      await expect(handle(page)).toHaveAttribute('aria-expanded', 'true');
+      await expect(paints(page)).toBeInViewport();
+      for (const part of always) await expect(part).toBeInViewport({ ratio: 1 });
+    };
+    const isFolded = async () => {
+      await expect(handle(page)).toHaveAttribute('aria-expanded', 'false');
+      await expect(paints(page)).toBeHidden();
+      for (const part of always) await expect(part).toBeInViewport({ ratio: 1 });
+    };
+    const pull = async (by: number) => {
+      const { left, right, top, bottom } = await edges(handle(page));
+      const [x, y] = [(left + right) / 2, (top + bottom) / 2];
+      await swipe(page, [x, y], [x, y + by]);
+    };
+    await isOpen();
+    const { top } = await edges(page.locator('app-sheet'));
+
+    await handle(page).tap();
+    await isFolded();
+    await pull(-120);
+    await isOpen();
+    await pull(120);
+    await isFolded();
+    await handle(page).press('Enter');
+    await isOpen();
+    // It glides, and ends where it was.
+    await expect.poll(async () => (await edges(page.locator('app-sheet'))).top).toBe(top);
+    expect(await scrolled(page)).toEqual({ by: 0, most: 0 });
+  });
+
+  test('"Try again" lies clear of every panel, on every page and screen', async ({ page }) => {
+    const hidden: string[] = [];
+    for (const size of [upright, { width: 375, height: 548 }, onItsSide, { width: 1366, height: 650 }]) {
+      await page.setViewportSize(size);
+      for (const address of ['/hall', car, `${car}/configure`]) {
+        await page.goto(address);
+        const again = page.getByRole('region', { name: 'Showroom' }).getByRole('button', { name: 'Try again' });
+        await expect(again).toBeVisible();
+        const free = await again.evaluate((button) => {
+          const { left, right, top, bottom } = button.getBoundingClientRect();
+          return [[left + 2, top + 2], [right - 2, top + 2], [left + 2, bottom - 2], [right - 2, bottom - 2]].every(
+            ([x, y]) => document.elementFromPoint(x, y) === button,
+          );
+        });
+        if (!free) hidden.push(`${address} at ${sizeOf(size)}`);
+      }
+    }
+    expect(hidden).toEqual([]);
+  });
+});
+
+test.describe('in a window so low that the page can scroll', () => {
+  test.use({ viewport: { width: 320, height: 380 } });
+
+  test('a finger on the picture turns the car, and the page stays where it is', async ({ page }) => {
+    await withOnly(page, cars.slice(0, 1));
+    await page.goto(`${car}/configure?quality=low`);
+    const { eye } = await arrival(page);
+    expect((await scrolled(page)).most).toBeGreaterThan(0);
+
+    await swipe(page, [220, 130], [120, 30]);
+
+    await expect.poll(async () => (await showroom(page))?.eye).not.toEqual(eye);
+    expect((await scrolled(page)).by).toBe(0);
+  });
+});
+
+test('the folded sheet gives the car more room, and the camera takes it', async ({ page }) => {
+  await withOnly(page, cars.slice(0, 1));
+  await page.goto(`${car}/configure?quality=low`);
+  await arrival(page);
+  /** The part of the screen above the sheet, and the part that the camera keeps for the car. */
+  const rooms = async () => ({
+    free: (await edges(page.locator('app-sheet'))).top,
+    forTheCar: upright.height - ((await showroom(page))?.covered.bottom ?? 0),
+  });
+  const open = Math.ceil(upright.height * 0.4);
+  await expect.poll(rooms).toEqual({ free: open, forTheCar: open });
+
+  await handle(page).tap();
+
+  await expect
+    .poll(async () => {
+      const { free, forTheCar } = await rooms();
+      return free > upright.height * 0.6 && forTheCar === free;
+    })
+    .toBe(true);
+});
+
+test('a whole configuration and its save take taps alone, all within reach of the thumb of one hand', async ({
+  page,
+}) => {
+  await withOnly(page, cars.slice(0, 1));
+  await page.goto(`${car}?quality=low`);
+  await arrival(page);
+  const isWithinReach = async (target: Locator) => {
+    const { top, bottom } = await edges(target);
+    return top >= upright.height * 0.4 && bottom <= upright.height;
+  };
+  const tap = async (target: Locator) => {
+    expect(await isWithinReach(target)).toBe(true);
+    await target.tap();
+  };
+  /** What the list does not show yet comes with strokes of the thumb. */
+  const choose = async (name: string) => {
+    const list = await edges(page.locator('.choices'));
+    const missing = async () => (await edges(option(page, name))).bottom - list.bottom;
+    for (let strokes = 0; strokes < 6 && (await missing()) > 0; strokes++) {
+      const by = Math.min((await missing()) + 24, list.bottom - list.top - 20);
+      await swipe(page, [195, list.bottom - 10], [195, list.bottom - 10 - by]);
+    }
+    await tap(option(page, name));
+  };
+
+  await tap(page.getByRole('link', { name: 'Configure' }));
+  await standsAt(page, { at: 'configure' });
+  await choose('Lagoon blue');
+  await choose('Matte');
+  await choose('Mesh');
+  await tap(page.getByRole('button', { name: 'Side', exact: true }));
+  await standsAt(page, { at: 'configure', view: { code: 'side' } });
+  await expect(total(page)).toHaveText('Total $152,550');
+  await tap(save(page));
+
+  await expect(saved(page)).toContainText('at $152,550.');
+  await expect(saved(page).getByRole('link', { name: /\/b\// })).toBeVisible();
+});

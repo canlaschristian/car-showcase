@@ -28,6 +28,7 @@ import { dayOf } from '../../ui/day';
 import { FigurePipe } from '../../ui/figure-pipe';
 import { PricePipe } from '../../ui/price-pipe';
 import { SegmentedControl } from '../../ui/segmented-control';
+import { Sheet } from '../../ui/sheet';
 import { SwatchGroup } from '../../ui/swatch-group';
 import { Toggle } from '../../ui/toggle';
 import { SaveStatus } from './save-status';
@@ -66,6 +67,7 @@ const listed = (words: readonly string[]) =>
     RouterLink,
     NotFound,
     Covers,
+    Sheet,
     SwatchGroup,
     SegmentedControl,
     Toggle,
@@ -82,7 +84,7 @@ export class Configurator {
   private readonly catalogue = inject(CatalogueStore);
   private readonly pageCommit = inject(PAGE_COMMIT);
   private readonly preferences = inject(Preferences);
-  private readonly scene = inject(SceneStore);
+  protected readonly scene = inject(SceneStore);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
 

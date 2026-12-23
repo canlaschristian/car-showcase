@@ -5,16 +5,23 @@ import { RouterLink } from '@angular/router';
   selector: 'app-not-found',
   imports: [RouterLink],
   template: `
-    <h1><ng-content>There is nothing at this address.</ng-content></h1>
-    <p><a routerLink="/hall">Back to the hall</a></p>
+    <h1 class="page-title"><ng-content>There is nothing at this address.</ng-content></h1>
+    <a class="button main" routerLink="/hall">Back to the hall</a>
   `,
   styles: `
+    /* A sentence, and not one word as on the other pages. */
     h1 {
       max-width: 16ch;
-      margin: 1rem 0 2rem;
-      font-size: clamp(2rem, 6vw, 4rem);
-      line-height: 1.1;
-      letter-spacing: -0.02em;
+      margin: 2rem 0 2.5rem;
+      font-size: clamp(2.25rem, 11.3vw, 6rem);
+      line-height: 1.08;
+      text-wrap: balance;
+    }
+
+    a {
+      display: inline-block;
+      padding: 0.75rem 1.5rem;
+      font-size: 1rem;
     }
   `,
 })

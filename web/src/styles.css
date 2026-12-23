@@ -137,6 +137,41 @@ a {
   }
 }
 
+/*
+ * The high contrast mode of Windows puts a few colours of its own in the place of the page's, and draws no shadows. What
+ * the page says with a colour or a shadow gets one of these colours there: Highlight for what is chosen, and GrayText
+ * for what has nothing to do. The controls with a look of their own do the same (web/src/app/ui/).
+ */
+@media (forced-colors: active) {
+  :focus-visible {
+    outline-color: CanvasText;
+  }
+
+  .button[aria-pressed='true'] {
+    border-color: Highlight;
+    background: Highlight;
+    box-shadow: none;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+
+  .button[aria-disabled='true'] {
+    border-color: GrayText;
+    color: GrayText;
+    opacity: 1;
+  }
+}
+
+/* The title of a page without the hall. Nothing else is there to look at, so it is as large as it can be. */
+.page-title {
+  margin: 0;
+  font-size: clamp(2.375rem, 11.5vw, 8rem);
+  font-stretch: 125%;
+  font-weight: 800;
+  line-height: 1.02;
+  letter-spacing: -0.02em;
+}
+
 /* The name of an option group or a figure, above or beside its value. */
 .label {
   color: var(--muted);
@@ -188,6 +223,11 @@ a {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* Over the hall a finger moves the picture or a list, and never pulls the whole page along. */
+:root:has(.over-hall) {
+  overscroll-behavior: none;
 }
 
 /*

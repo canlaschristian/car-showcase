@@ -98,6 +98,23 @@ import { PricePipe } from './price-pipe';
       }
     }
 
+    @media (forced-colors: active) {
+      label:has(:checked) {
+        background: Highlight;
+        box-shadow: none;
+        color: HighlightText;
+        forced-color-adjust: none;
+      }
+
+      label:has(:checked) .price {
+        color: inherit;
+      }
+
+      label:has(:focus-visible) {
+        outline-color: CanvasText;
+      }
+    }
+
     /* Beside the picture there is room for each name on one line. */
     @media (min-width: 48rem) {
       label {

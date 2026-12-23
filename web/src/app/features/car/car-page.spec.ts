@@ -84,17 +84,36 @@ describe('CarPage', () => {
     expect(link('Back to the hall')?.getAttribute('href')).toBe('/hall');
   });
 
-  it('has no previous car at the start of the hall, and no next one at its end', async () => {
-    await go('/cars/porsche-911-turbo-1975');
-    const first = [
-      page().querySelector('a[rel=prev]'),
-      words(page().querySelector('[aria-disabled=true]')),
-    ];
-    await go('/cars/mazda-rx7-1992');
+  /** One of the two links to the neighbouring cars. */
+  const way = (rel: 'prev' | 'next') => page().querySelector<HTMLElement>(`a[rel=${rel}]`)!;
 
-    expect(first).toEqual([null, 'Previous car']);
-    expect(page().querySelector('a[rel=next]')).toBeNull();
-    expect(words(page().querySelector('[aria-disabled=true]'))).toBe('Next car');
+  it('has no previous car at the start of the hall, and no next one at its end', async () => {
+    const facts = (link: HTMLElement) => ({
+      words: words(link),
+      leadsTo: link.getAttribute('href'),
+      role: link.getAttribute('role'),
+      disabled: link.getAttribute('aria-disabled'),
+      keyboard: link.tabIndex,
+    });
+    const without = { leadsTo: null, role: 'link', disabled: 'true', keyboard: 0 };
+
+    await go('/cars/porsche-911-turbo-1975');
+    expect(facts(way('prev'))).toEqual({ words: 'Previous car', ...without });
+    expect(way('next').getAttribute('aria-disabled')).toBeNull();
+
+    await go('/cars/mazda-rx7-1992');
+    expect(facts(way('next'))).toEqual({ words: 'Next car', ...without });
+    expect(way('prev').getAttribute('aria-disabled')).toBeNull();
+  });
+
+  it('leaves the focus on the way that the visitor took, also where it ends', async () => {
+    await go('/cars/bmw-m3-1986');
+    const previous = way('prev');
+    previous.focus();
+
+    await go('/cars/porsche-911-turbo-1975');
+
+    expect(document.activeElement).toBe(previous);
   });
 
   it('shows the dial of the hall, with every car on it', async () => {

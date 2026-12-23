@@ -139,6 +139,17 @@ export interface DialStop {
       background: var(--accent);
       box-shadow: 0 0 0.75rem rgb(from var(--accent) r g b / 60%);
     }
+
+    @media (forced-colors: active) {
+      li::after {
+        background: CanvasText;
+      }
+
+      .needle {
+        background: Highlight;
+        forced-color-adjust: none;
+      }
+    }
   `,
 })
 export class Dial {

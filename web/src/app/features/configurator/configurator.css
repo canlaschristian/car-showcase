@@ -224,6 +224,12 @@ app-save-status::before {
   pointer-events: none;
 }
 
+@media (forced-colors: active) {
+  app-save-status::before {
+    content: none;
+  }
+}
+
 .total {
   display: grid;
   margin: 0;
@@ -238,7 +244,7 @@ app-save-status::before {
 
 /* On a narrow or a short screen, such as a phone upright or on its side, the bar and the panel take less room: the
    way back and the neighbouring cars in one row, the views in another, and the car's name only for screen readers,
-   because it stands on its light wall. The phone gets a sheet of its own, and a shorter footer, in milestone 10. */
+   because it stands on its light wall. */
 @media (max-width: 47.99rem), (max-height: 32rem) {
   .controls {
     display: grid;
@@ -326,28 +332,66 @@ app-save-status::before {
   }
 }
 
-/* On a narrow upright screen the panel and the bar lie under the car, the bar at the bottom, where a thumb reaches
-   it, and the panel scrolls. The camera fits the car into what panels leave free, but never into less than the top
-   40% of the screen (MOST_COVERED in camera/lens.ts), so the panel begins there and no higher. The page itself begins
-   below the frame's edge and its light strip of 3px (app.ts). A screen wider than tall keeps the panel beside the
-   car, because under it there would be no room. */
-@media (max-width: 47.99rem) and (orientation: portrait) {
+/* On an upright phone the panel and the bar are one sheet along the bottom (ui/sheet.ts), as wide as the screen: the
+   options scroll in it, and the bar lies at its end, where a thumb reaches it. The camera fits the car into what panels
+   leave free, but never into less than the top 40% of the screen (MOST_COVERED in camera/lens.ts), so the open sheet
+   begins there and no higher. The page itself begins below the frame's edge and its light strip of 3px (app.ts). A
+   screen wider than tall keeps the panel beside the car, unless it is as narrow as a phone: then the page scrolls. */
+@media (max-width: 47.99rem) and (orientation: portrait), (max-width: 29.99rem) {
   :host {
     display: flex;
     flex-direction: column;
-    gap: 0.375rem;
+    justify-content: flex-end;
+    /* Down to the edge of the screen, behind the footer, which is one line there. */
+    margin: 0 calc(-1 * var(--edge)) -2.75rem;
     padding-top: calc(40dvh - var(--edge) - 3px);
   }
 
-  .controls {
-    position: static;
+  app-sheet {
+    padding-bottom: 2.75rem;
   }
 
-  /* Never lower than one row of options needs. In a lower window the legal text goes below its edge. */
-  .panel {
-    position: relative;
-    flex: 1 1 0;
+  .panel,
+  .controls {
+    position: static;
     width: auto;
-    min-height: 10rem;
+    border: 0;
+    background: none;
+  }
+
+  .panel {
+    flex: 1 1 0;
+  }
+
+  .panel > header,
+  .panel > footer {
+    padding-inline: var(--edge);
+  }
+
+  .panel > header {
+    padding-top: 0;
+  }
+
+  .controls {
+    flex: none;
+    padding: 0.5rem var(--edge);
+    border-top: 1px solid rgb(from var(--lines) r g b / 40%);
+  }
+
+  /* Never lower than one row of options needs. In a lower window the page scrolls. Its basis is a length, because the
+     0% of "flex: 1" would count as its whole content here, where the height of the sheet is not fixed. */
+  .choices {
+    flex: 1 1 0;
+    min-height: 5.25rem;
+    box-sizing: border-box;
+    padding-inline: var(--edge);
+  }
+
+  .moving .choices {
+    min-height: 0;
+  }
+
+  .folded:not(.moving) .choices {
+    display: none;
   }
 }

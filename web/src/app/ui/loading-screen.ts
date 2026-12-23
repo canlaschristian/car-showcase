@@ -42,6 +42,16 @@ import { Component, computed, input } from '@angular/core';
       transition: width 0.2s;
     }
 
+    @media (forced-colors: active) {
+      .bar {
+        background: GrayText;
+      }
+
+      .arrived {
+        background: Highlight;
+      }
+    }
+
     /* No number yet: a short piece of the strip, so that the bar is not taken for empty. */
     .unknown {
       width: 15%;

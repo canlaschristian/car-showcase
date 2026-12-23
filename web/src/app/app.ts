@@ -174,6 +174,13 @@ import { SceneStore } from './data/scene-store';
       }
     }
 
+    /* The high contrast mode of Windows may have black letters. */
+    @media (forced-colors: active) {
+      :host(.over-hall) footer {
+        background: Canvas;
+      }
+    }
+
     /* On a phone, upright or on its side, the picture needs the room: one line, as high as a finger. Where the screen
        is too narrow for its text, that takes two rows of the same height. */
     @media (max-width: 47.99rem), (max-height: 32rem) {
