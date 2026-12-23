@@ -5,7 +5,7 @@
   project changed.
 </p>
 
-<ul>
+<ul [class.coming]="coming()">
   @for (model of models(); track model.credit.sourceUrl) {
     @let credit = model.credit;
     <li>

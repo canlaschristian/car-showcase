@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { CreditDto } from '../../data/api/models';
 import { catalogue } from '../../data/catalogue.testing';
 import { CatalogueRepository } from '../../data/catalogue-repository';
@@ -75,6 +75,20 @@ describe('Credits', () => {
       'https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept',
       'https://creativecommons.org/licenses/by/4.0/',
     ]);
+  });
+
+  it('keeps room for the models only while they are on their way', async () => {
+    const file = new Subject<never>();
+    load.mockReturnValue(file);
+    const credits = TestBed.createComponent(Credits);
+    const list = () => (credits.nativeElement as HTMLElement).querySelector('ul')!;
+
+    credits.detectChanges();
+    expect(list().classList.contains('coming')).toBe(true);
+
+    file.error(new Error('This file does not come.'));
+    await credits.whenStable();
+    expect(list().classList.contains('coming')).toBe(false);
   });
 
   it('names the car whose own model it is', async () => {

@@ -13,13 +13,13 @@ import { RouterLink } from '@angular/router';
     h1 {
       max-width: 16ch;
       margin: 2rem 0 2.5rem;
-      font-size: clamp(2.25rem, 11.3vw, 6rem);
+      font-size: min(11.3vw, 6rem);
       line-height: 1.08;
       text-wrap: balance;
     }
 
     /* On a phone on its side two rows, so that the button below them still shows. */
-    @media (max-height: 32rem) {
+    @media (max-height: 32rem) and (min-width: 30rem) {
       h1 {
         max-width: none;
         font-size: clamp(2.25rem, 13svh, 4rem);

@@ -132,6 +132,18 @@ export interface DialStop {
       }
     }
 
+    /* A phone at a zoom of 150% or more: half the name of the first car still fits on its left. */
+    @media (max-width: 17.99rem) {
+      nav {
+        margin-left: 2rem;
+      }
+
+      li.named a {
+        padding-inline: 0;
+        font-stretch: 75%;
+      }
+    }
+
     .needle {
       position: absolute;
       bottom: -0.375rem;

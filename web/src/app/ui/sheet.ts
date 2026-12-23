@@ -141,7 +141,13 @@ export class Sheet {
     }
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
     this.pulled = false;
-    this.hold = { y: event.clientY, height: this.heightNow(), ...this.limits() };
+    const height = this.heightNow();
+    this.hold = { y: event.clientY, height, ...this.limits() };
+    if (this.glide()) {
+      // It stands still under the finger that takes it on its way.
+      this.endGlide();
+      this.pulledTo.set(height);
+    }
   }
 
   protected pull(event: PointerEvent): void {
@@ -180,9 +186,9 @@ export class Sheet {
   /** Folds or opens the sheet, which glides there from the height that it has now. */
   private goTo(folded: boolean, from: number, { low, high }: Limits): void {
     const to = folded ? low : high;
+    this.endGlide();
     this.folded.set(folded);
     if (this.instant() || from === to) {
-      this.glide.set(null);
       return;
     }
     const glide = this.element.animate({ height: [`${from}px`, `${to}px`] }, GLIDE);
@@ -194,6 +200,13 @@ export class Sheet {
       }
     };
     glide.finished.then(over, over);
+  }
+
+  /** A glide that nobody ends goes on, and its height wins over every other. */
+  private endGlide(): void {
+    const glide = this.glide();
+    this.glide.set(null);
+    glide?.cancel();
   }
 
   private heightNow(): number {

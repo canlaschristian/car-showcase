@@ -165,7 +165,7 @@ a {
 /* The title of a page without the hall. Nothing else is there to look at, so it is as large as it can be. */
 .page-title {
   margin: 0;
-  font-size: clamp(2.375rem, 11.5vw, 8rem);
+  font-size: min(11.5vw, 8rem);
   font-stretch: 125%;
   font-weight: 800;
   line-height: 1.02;

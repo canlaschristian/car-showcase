@@ -22,7 +22,7 @@ ul {
 }
 
 /* The models come a moment after the page. Until then the footer waits below the screen, or they would push it away. */
-ul:empty {
+.coming {
   min-height: 100dvh;
 }
 
@@ -53,4 +53,15 @@ dt {
 
 dd {
   margin: 0;
+}
+
+/* A phone at a zoom of 150% or more has no room for two columns. */
+@media (max-width: 17.99rem) {
+  dl {
+    display: block;
+  }
+
+  dd {
+    margin-bottom: 0.5rem;
+  }
 }

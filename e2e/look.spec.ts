@@ -248,6 +248,14 @@ test.describe('the places', () => {
     }
   });
 
+  test('the Credits page ends below its words when the models do not come', async ({ page }) => {
+    await page.route('**/catalogue/catalogue.json', (route) => route.fulfill({ status: 500, body: '' }));
+    await page.goto('/credits');
+    await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+
+    expect((await page.locator('app-credits ul').boundingBox())!.height).toBe(0);
+  });
+
   test.use({ viewport: laptop });
 
   const place = async (target: Locator) => ({
@@ -585,6 +593,28 @@ test.describe('the places', () => {
         expect(wrong, `${width} px, ${spacing}`).toEqual([]);
       }
     }
+  });
+
+  // At a zoom of 200% an iPhone 14 gives the page 195 px, and most Android phones 180. No page scrolls sideways, so
+  // what lies beside the window can be neither read nor reached.
+  test('nothing leaves an upright phone at its sides, also at a zoom of 200%', async ({ page }) => {
+    const beside: string[] = [];
+    for (const address of [...pages, '/garage']) {
+      await open(page, address);
+      for (const viewport of [{ width: 240, height: 426 }, { width: 195, height: 332 }, { width: 180, height: 320 }]) {
+        await page.setViewportSize(viewport);
+        const words = await page.evaluate(() =>
+          [...document.querySelectorAll<HTMLElement>('button, a, label, h1, h2, p, dt, dd')]
+            .filter((part) => {
+              const { width, left, right } = part.getBoundingClientRect();
+              return width > 1 && (left < -0.5 || right > innerWidth + 0.5);
+            })
+            .map((part) => part.ariaLabel ?? part.innerText.replace(/\s+/g, ' ').slice(0, 30)),
+        );
+        beside.push(...words.map((name) => `${address} at ${viewport.width} px: ${name}`));
+      }
+    }
+    expect(beside).toEqual([]);
   });
 
   // Five names need a wide window. In a narrower one only the car ahead has its name, and the others their ticks.

@@ -255,7 +255,6 @@ app-save-status::before {
 
   .controls [role='group'] {
     grid-column: 1 / -1;
-    flex-wrap: nowrap;
   }
 
   .back {
@@ -266,7 +265,6 @@ app-save-status::before {
   .neighbours {
     grid-row: 1;
     grid-column: 2;
-    flex-wrap: nowrap;
   }
 
   .controls .button {

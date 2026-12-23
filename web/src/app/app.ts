@@ -66,6 +66,8 @@ import { SceneStore } from './data/scene-store';
       --edge: clamp(1.5rem, 7vw, 7rem);
 
       display: grid;
+      /* Never wider than the window: what does not fit wraps, because the page does not scroll sideways. */
+      grid-template-columns: minmax(0, 1fr);
       grid-template-rows: auto 1fr auto;
       box-sizing: border-box;
       min-height: 100dvh;
@@ -212,6 +214,13 @@ import { SceneStore } from './data/scene-store';
 
       :host(.over-hall) .ways > a {
         padding: 0.8125rem 0.375rem;
+      }
+    }
+
+    /* A phone at a zoom of 150% or more. */
+    @media (max-width: 17.99rem) {
+      :host(.over-hall) footer {
+        font-stretch: 75%;
       }
     }
   `,

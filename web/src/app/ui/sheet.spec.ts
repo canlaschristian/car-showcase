@@ -146,29 +146,61 @@ describe('Sheet', () => {
     expect(folded()).toBe(true);
   });
 
-  it('glides to its new height, unless the visitor asked for less motion', async () => {
-    const glides: (string | number)[][] = [];
-    let end = () => undefined as void;
-    Element.prototype.animate = function (frames: Keyframe[] | PropertyIndexedKeyframes | null) {
-      glides.push((frames as { height: string[] }).height);
-      return { finished: new Promise<void>((resolve) => (end = resolve)) } as unknown as Animation;
-    };
-    try {
+  describe('for a visitor who did not ask for less motion', () => {
+    /** The glides so far. The browser of the unit tests has none of its own. */
+    let glides: { from: string; to: string; end: () => void; cancelled: boolean }[];
+    const latest = () => glides.at(-1)!;
+
+    beforeEach(async () => {
+      glides = [];
+      Element.prototype.animate = function (frames: Keyframe[] | PropertyIndexedKeyframes | null) {
+        const [from, to] = (frames as { height: string[] }).height;
+        const glide = { from, to, end: () => undefined as void, cancelled: false };
+        glides.push(glide);
+        let cancel!: () => void;
+        const finished = new Promise<void>((resolve, reject) => {
+          glide.end = resolve;
+          cancel = () => {
+            glide.cancelled = true;
+            reject(new DOMException('The user aborted a request.', 'AbortError'));
+          };
+        });
+        return { finished, cancel } as unknown as Animation;
+      };
       page.componentInstance.instant.set(false);
       await settled();
+    });
 
+    afterEach(() => delete (Element.prototype as Partial<Element>).animate);
+
+    it('glides to its new height', async () => {
       handle().click();
       await settled();
-      expect(glides).toEqual([[`${LIST_PX + REST_PX}px`, `${REST_PX}px`]]);
+      expect(glides).toHaveLength(1);
+      expect(latest()).toMatchObject({ from: `${LIST_PX + REST_PX}px`, to: `${REST_PX}px` });
       // The list still shows while it goes.
       expect(sheet().classList.contains('moving')).toBe(true);
       expect(handle().getAttribute('aria-expanded')).toBe('false');
 
-      end();
+      latest().end();
       await vi.waitFor(() => expect(sheet().classList.contains('moving')).toBe(false));
       expect(folded()).toBe(true);
-    } finally {
-      delete (Element.prototype as Partial<Element>).animate;
-    }
+    });
+
+    it('stands still under a finger that takes it on its way, and goes with it', async () => {
+      handle().click();
+      await settled();
+      // Its glide has brought it so far.
+      const half = 300;
+      const box = new DOMRect(0, PAGE_PX - half, 390, half);
+      vi.spyOn(sheet(), 'getBoundingClientRect').mockReturnValueOnce(box);
+
+      await finger('pointerdown', 310);
+      expect(latest().cancelled).toBe(true);
+      expect([heightNow(), sheet().classList.contains('moving')]).toEqual([half, true]);
+
+      await finger('pointermove', 280);
+      expect(heightNow()).toBe(half + 30);
+    });
   });
 });
