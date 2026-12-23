@@ -1367,7 +1367,7 @@ Milestone 3 built a hall after the video, and its tag `m3` keeps it. This milest
 - [ ] Without WebGL 2, show one still picture per car with the full panel, prices and specifications. Take the pictures in the app itself (three-quarter view, default paint), and say on the page that they do not follow the choices.
 - [ ] Give the canvas a text description that follows the visitor. **You:** check with a screen reader (NVDA is free), at 200% zoom and with reduced motion.
 - [ ] Finish the look where milestone 7 left it: larger titles on the Credits page and on the page for an unknown address, with a button to the hall there; every control visible in the high contrast mode of Windows; a way to switch the number keys 1 to 5 off (WCAG 2.1.4); no scrolling sideways in the panel of a tablet with a reader's text spacing (WCAG 1.4.12); the inactive neighbour on the page of a car within reach of the keyboard, as in the configurator; and *Try again* within reach on an upright phone, where it lies behind the card when the hall does not load.
-- [ ] Load the engine only when needed. Add security headers. The content security policy must allow `'wasm-unsafe-eval'` for the Meshopt decoder and `blob:` for images and connections, or no model loads.
+- [ ] Load the engine only when needed. Add security headers. The content security policy must allow `'wasm-unsafe-eval'` for the Meshopt decoder and `blob:` for images and connections, or no model loads. Since milestone 9 it must also allow `blob:` for workers (`worker-src`), because the decoder runs in a thread of its own: where a browser refuses that thread, the models never come and nothing says why.
 
 **Accepted when**
 
