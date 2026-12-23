@@ -195,7 +195,7 @@ test('a click on the gate leads in, and with less motion asked for behind a shor
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/?quality=low');
   await standsAt(page, { at: 'entrance' });
-  const canvas = page.getByRole('img', { name: 'The hall of the showroom' });
+  const canvas = page.getByRole('img', { name: /^The street before the hall at night/ });
   const { eye } = await state(page);
 
   // Over the brick and the sky nothing can be clicked, and the camera stays where it is: no motion.

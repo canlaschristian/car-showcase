@@ -125,6 +125,8 @@ export class Configurator {
   protected readonly neighbours = computed(() => this.catalogue.neighbours(this.slug()));
   /** In the order of the database, which is the order of the keys 1 to 5. */
   protected readonly views = computed(() => this.car()?.views ?? []);
+  /** Those to choose from. A browser that cannot draw in 3D shows a picture, and that has only one. */
+  protected readonly offered = computed(() => (this.scene.canDraw() ? this.views() : []));
   /** The view of the address, or the first one when the address names none that the car has. */
   protected readonly view = computed(
     () => this.views().find(({ code }) => code === this.v()) ?? this.views()[0],
@@ -260,7 +262,7 @@ export class Configurator {
     }
     const chosen =
       this.preferences.numberKeys() && /^[1-9]$/.test(event.key)
-        ? this.views()[Number(event.key) - 1]
+        ? this.offered()[Number(event.key) - 1]
         : undefined;
     const inPanel =
       event.target instanceof Node && !!this.panel()?.nativeElement.contains(event.target);

@@ -2,8 +2,10 @@ import { TestBed } from '@angular/core/testing';
 import { Title } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
+import { NullShowroom } from '../showroom/null-showroom';
 import { App } from './app';
 import { routes } from './app.routes';
+import { START_ENGINE } from './core/showroom-engine';
 import { BuildDto, CreditDto } from './data/api/models';
 import { BuildStore } from './data/build-store';
 import { catalogue } from './data/catalogue.testing';
@@ -28,6 +30,7 @@ describe('App', () => {
         provideRouter(routes),
         { provide: CatalogueRepository, useValue: { load } },
         { provide: PAGE_COMMIT, useValue: '3ff66f4' },
+        { provide: START_ENGINE, useValue: () => Promise.resolve(new NullShowroom()) },
       ],
     });
     const app = TestBed.createComponent(App);

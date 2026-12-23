@@ -120,18 +120,20 @@
 
     <section class="controls" appCovers aria-label="Views and neighbouring cars">
       <a class="back" [routerLink]="['/cars', card.slug]">Back to the car</a>
-      <div role="group" aria-label="Views">
-        @for (each of views(); track each.code) {
-          <button
-            type="button"
-            class="button"
-            [attr.aria-pressed]="each.code === view()?.code"
-            (click)="choose(each.code)"
-          >
-            {{ each.label }}
-          </button>
-        }
-      </div>
+      @if (offered().length > 0) {
+        <div role="group" aria-label="Views">
+          @for (each of offered(); track each.code) {
+            <button
+              type="button"
+              class="button"
+              [attr.aria-pressed]="each.code === view()?.code"
+              (click)="choose(each.code)"
+            >
+              {{ each.label }}
+            </button>
+          }
+        </div>
+      }
       <!-- At the ends of the hall a link stays in its place without a way on, so that it keeps the focus. -->
       <nav class="neighbours" aria-label="Neighbouring cars">
         @let previous = ways().previous;

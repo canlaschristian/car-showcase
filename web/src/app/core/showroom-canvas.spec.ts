@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
-import { Observable, of, throwError } from 'rxjs';
+import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
+import { NEVER, Observable, of, throwError } from 'rxjs';
 import { EngineEvents } from '../../showroom/contract';
 import { NullShowroom } from '../../showroom/null-showroom';
 import { ScriptedShowroom } from '../../showroom/scripted-showroom.testing';
@@ -47,8 +47,8 @@ describe('ShowroomCanvas', () => {
     };
     TestBed.configureTestingModule({
       providers: [
-        provideRouter(routes),
-        { provide: CatalogueRepository, useValue: { load: () => file() } },
+        provideRouter(routes, withComponentInputBinding()),
+        { provide: CatalogueRepository, useValue: { load: () => file(), latest: () => NEVER } },
         { provide: PAGE_COMMIT, useValue: '3ff66f4' },
         { provide: START_ENGINE, useValue: counting },
         { provide: Reload, useValue: reload },
@@ -398,11 +398,51 @@ describe('ShowroomCanvas', () => {
       expect(alerts()).toEqual([]);
     });
 
-    it('says so when this browser cannot draw the hall', async () => {
-      await open('/hall', () => Promise.resolve(null));
+    it('tells a screen reader what it shows, wherever the visitor goes', async () => {
+      await open('/hall');
+      expect(canvas().getAttribute('role')).toBe('img');
+      expect(canvas().getAttribute('aria-label')).toContain('The hall from its doorway');
 
-      expect(page().textContent).toContain('This browser cannot draw the hall');
-      expect(bar()).toBeNull();
+      await go('/cars/bmw-m3-1986');
+
+      expect(canvas().getAttribute('aria-label')).toContain('BMW M3, three-quarter view');
+    });
+
+    describe('in a browser that cannot draw in 3D', () => {
+      const noEngine: StartEngine = () => Promise.resolve(null);
+      const still = () => page().querySelector<HTMLImageElement>('app-showroom-canvas img');
+      const note = () => page().querySelector('app-showroom-canvas p')?.textContent;
+
+      it('says so in the hall, and has no picture and no settings for one', async () => {
+        await open('/hall', noEngine);
+
+        expect(note()).toContain('This browser cannot draw the hall in 3D');
+        expect(still()).toBeNull();
+        expect(bar()).toBeNull();
+        expect(canvas().hidden).toBe(true);
+        expect(page().querySelector('app-settings')).toBeNull();
+      });
+
+      it('shows a still picture of a car, and says that it does not follow the choices', async () => {
+        await open('/cars/bmw-m3-1986/configure?v=side&o=paint-lagoon-blue', noEngine);
+
+        expect(still()?.getAttribute('src')).toBe('stills/bmw-m3-1986.webp');
+        // The words of the picture, and not of what the visitor chose.
+        expect(still()?.alt).toBe(
+          'BMW M3, three-quarter view, before its light wall. Paint: Signal red.',
+        );
+        expect(note()).toContain('does not follow your choices');
+        expect(canvas().hidden).toBe(true);
+      });
+
+      it('keeps the picture clear of what the panels cover', async () => {
+        await open('/cars/bmw-m3-1986', noEngine);
+        TestBed.inject(SceneStore).cover(Symbol('panel'), { right: 380, bottom: 90 });
+        await app.whenStable();
+
+        const { right, bottom } = still()!.parentElement!.style;
+        expect([right, bottom]).toEqual(['380px', '90px']);
+      });
     });
 
     it('leaves the word to the message about the cars when the catalogue did not come', async () => {

@@ -151,6 +151,19 @@ describe('Configurator', () => {
     ]);
   });
 
+  it('offers no views in a browser that cannot draw in 3D, because its picture shows only one', async () => {
+    scene.canDraw.set(false);
+    await go('/cars/bmw-m3-1986/configure?v=side');
+
+    expect(views()).toEqual([]);
+    await press('1');
+    expect(router.url).toContain('v=side');
+    // The neighbouring cars stay.
+    expect(words(page().querySelector('[aria-label="Neighbouring cars"]'))).toBe(
+      'Previous car Next car',
+    );
+  });
+
   it('leaves the number keys alone for a visitor who switched them off', async () => {
     await go('/cars/bmw-m3-1986/configure?v=side');
     TestBed.inject(Preferences).switchNumberKeys(false);

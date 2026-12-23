@@ -16,6 +16,7 @@ import { CatalogueStore } from '../data/catalogue-store';
 import { Preferences } from '../data/preferences';
 import { SceneStore } from '../data/scene-store';
 import { LoadingScreen } from '../ui/loading-screen';
+import { PictureWords } from './picture-words';
 import { Reload } from './reload';
 import { SceneBridge } from './scene-bridge';
 import { START_ENGINE } from './showroom-engine';
@@ -42,13 +43,30 @@ const levels: readonly Quality[] = ['high', 'medium', 'low'];
     <canvas
       #canvas
       role="img"
-      aria-label="The hall of the showroom"
-      [hidden]="!scene.destination()"
+      [attr.aria-label]="words.now()"
+      [hidden]="!scene.destination() || !scene.canDraw()"
       [style.visibility]="scene.picture() === 'there' ? null : 'hidden'"
     ></canvas>
     @switch (screen()) {
       @case ('cannot-draw') {
-        <p>This browser cannot draw the hall. It needs WebGL 2.</p>
+        @if (still(); as slug) {
+          <!-- e2e/take-stills.mjs takes the pictures. -->
+          <div
+            class="still"
+            [style.right.px]="scene.covered().right"
+            [style.bottom.px]="scene.covered().bottom"
+          >
+            <img [src]="'stills/' + slug + '.webp'" [alt]="words.ofStill(slug)" />
+            <p class="notice">
+              This browser cannot draw in 3D (no WebGL 2). The picture does not follow your choices.
+            </p>
+          </div>
+        } @else {
+          <p>
+            This browser cannot draw the hall in 3D, which needs WebGL 2. Each car shows a picture
+            instead.
+          </p>
+        }
       }
       @case ('lost') {
         <p role="alert">
@@ -99,6 +117,35 @@ const levels: readonly Quality[] = ['high', 'medium', 'low'];
       position: relative;
     }
 
+    /* It fills what no panel covers. The picture has room around the car for what this cuts off. */
+    .still {
+      position: absolute;
+      top: 0;
+      left: 0;
+      display: grid;
+      justify-items: center;
+      container-type: size;
+    }
+
+    .still img {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    /* On an upright tablet it would cut off the car. */
+    @container (aspect-ratio < 1.05) {
+      .still img {
+        object-fit: contain;
+      }
+    }
+
+    .still .notice {
+      margin: 0 1rem;
+      padding: 0.5rem 1rem;
+    }
+
     p {
       max-width: 30ch;
       margin: 0;
@@ -133,6 +180,7 @@ const levels: readonly Quality[] = ['high', 'medium', 'low'];
 export class ShowroomCanvas {
   protected readonly scene = inject(SceneStore);
   protected readonly reload = inject(Reload);
+  protected readonly words = inject(PictureWords);
   private readonly catalogue = inject(CatalogueStore);
   private readonly bridge = inject(SceneBridge);
   private readonly startEngine = inject(START_ENGINE);
@@ -144,6 +192,12 @@ export class ShowroomCanvas {
   private engine: ShowroomEngine | null = null;
   private starting = false;
   private gone = false;
+
+  /** The car whose still picture stands in for the hall, where the browser cannot draw it. */
+  protected readonly still = computed(() => {
+    const place = this.scene.destination();
+    return place?.at === 'car' || place?.at === 'configure' ? place.slug : null;
+  });
 
   /** What lies over the canvas while there is no picture. */
   protected readonly screen = computed(() => {

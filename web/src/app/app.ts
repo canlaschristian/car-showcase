@@ -45,7 +45,10 @@ import { SceneStore } from './data/scene-store';
       <div class="ways">
         <span class="commit">Commit {{ commit }}</span>
         <a routerLink="/credits">Credits</a>
-        <app-settings />
+        <!-- They are all about the 3D picture. -->
+        @if (scene.canDraw()) {
+          <app-settings />
+        }
       </div>
     </footer>
     @if (scene.measuring() && scene.destination()) {
