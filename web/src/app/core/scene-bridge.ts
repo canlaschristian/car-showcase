@@ -144,6 +144,7 @@ export class SceneBridge {
     engine.on('quality', ({ level }) => this.scene.quality.set(level));
     engine.on('problem', (problem) => this.scene.report(problem));
     engine.on('measured', (second) => this.scene.measured.set(second));
+    engine.on('frame', (frame) => this.scene.frames.next(frame));
     this.engine.set(engine);
   }
 

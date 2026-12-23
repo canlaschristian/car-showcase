@@ -344,6 +344,11 @@ export class ThreeShowroom implements ShowroomEngine {
   private readonly chores: Chores;
   /** The detailed models on their way, by the name of their bay, each with what gives it up. */
   private readonly coming = new Map<string, AbortController>();
+  /**
+   * So many frames still belong to a detailed model that is on its way: those until it has come, and the one that draws
+   * it for the first time.
+   */
+  private loadingFor = 0;
   /** The files of detailed models that did not come. They wait for "Try again". */
   private readonly failed = new Set<string>();
   /** Whether the hall and the light models are on the graphics card, so that the first picture can be drawn. */
@@ -2006,8 +2011,18 @@ export class ThreeShowroom implements ShowroomEngine {
     this.showHand();
     const second = this.meter?.add(elapsedMs);
     if (second) {
-      this.events.emit('measured', { ...second, ...this.painter.cost() });
+      const { width, height } = this.canvas;
+      this.events.emit('measured', {
+        ...second,
+        ...this.painter.cost(),
+        pixels: { width, height },
+      });
     }
+    // The time is that of the frame before, and so is what was on its way. The first frame has none before it.
+    if (this.meter && elapsedMs > 0) {
+      this.events.emit('frame', { ms: elapsedMs, loading: this.loadingFor > 0 });
+    }
+    this.loadingFor = this.coming.size > 0 ? 2 : Math.max(0, this.loadingFor - 1);
   }
 
   /** Whether the camera stands and the visitor does not hold the canvas: then no work can make a move stutter. */

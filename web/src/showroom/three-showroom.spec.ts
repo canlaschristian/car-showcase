@@ -4422,6 +4422,9 @@ describe('ThreeShowroom', () => {
       const reports: EngineEvents['measured'][] = [];
       engine.on('measured', (report) => reports.push(report));
       painter.costs = { drawCalls: 21, triangles: 4500, graphicsMs: 2.5 };
+      // As a real painter does, which draws two pixels for one of the page.
+      canvas.width = 2560;
+      canvas.height = 1440;
 
       // The first frame has no frame before it. Then 63 frames of 16 ms fill a second.
       for (let frame = 0; frame <= 63; frame++) {
@@ -4429,7 +4432,14 @@ describe('ThreeShowroom', () => {
       }
 
       expect(reports).toEqual([
-        { frameMs: 16, slowestFrameMs: 16, drawCalls: 21, triangles: 4500, graphicsMs: 2.5 },
+        {
+          frameMs: 16,
+          slowestFrameMs: 16,
+          drawCalls: 21,
+          triangles: 4500,
+          graphicsMs: 2.5,
+          pixels: { width: 2560, height: 1440 },
+        },
       ]);
       expect(clock.waiting).toBe(1);
     });
@@ -4440,11 +4450,52 @@ describe('ThreeShowroom', () => {
       expect(painter.timing).toBe(true);
     });
 
+    it('tells of every frame how long it was on the screen, and whether a detailed model was on its way', async () => {
+      startMeasuring();
+      canvasIs(1280, 720);
+      let come!: (model: Group) => void;
+      fetchCar = (url) =>
+        url.endsWith('/hero.glb')
+          ? new Promise((resolve) => (come = resolve))
+          : Promise.resolve(madeUpCar());
+      const frames: EngineEvents['frame'][] = [];
+      engine.on('frame', (frame) => frames.push(frame));
+      engine.goTo({ at: 'hall', position: 0 });
+      await load([
+        {
+          anchor: 'Bay_01',
+          slug: 'porsche-911-turbo-1975',
+          assetFolder: 'stand-in/v1',
+          wallText: '911 TURBO',
+          effects: [],
+        },
+      ]);
+      frames.length = 0;
+
+      clock.tick(16);
+      clock.tick(33);
+      const onItsWay = frames.splice(0);
+      come(madeUpCar());
+      await work();
+      // The frame in which it is drawn for the first time still belongs to it.
+      clock.tick(16);
+      clock.tick(16);
+      frames.length = 0;
+      clock.tick(16);
+
+      expect(onItsWay).toEqual([
+        { ms: 16, loading: true },
+        { ms: 33, loading: true },
+      ]);
+      expect(frames).toEqual([{ ms: 16, loading: false }]);
+    });
+
     it('neither measures nor keeps drawing without ?perf', async () => {
       canvasIs(1280, 720);
       await load([]);
-      const reports: EngineEvents['measured'][] = [];
+      const reports: unknown[] = [];
       engine.on('measured', (report) => reports.push(report));
+      engine.on('frame', (frame) => reports.push(frame));
 
       for (let frame = 0; frame < 100; frame++) {
         clock.tick(16);

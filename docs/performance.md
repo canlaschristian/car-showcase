@@ -12,6 +12,24 @@ The heaviest view is the front of the first car with the whole hall behind it: a
 
 ## How to measure
 
+**The whole tour**, since milestone 10:
+
+1. Open <https://longhall.dev/?bench>, or add `&quality=low` for Low. On a computer, make the window fill the screen (F11) and leave the mouse still. On a phone, do not touch the screen.
+2. It leads through the showroom by itself for about a minute: the street, the opening, the page and the five views of every car, and the hall again. It stays a second at each stop once the camera stands and every detailed model there has come.
+3. At the end it shows a report. **Copy** puts it on the clipboard, and **Again on High** and **Again on Low** play it once more in a page that opens anew.
+
+`node e2e/measure-bench.mjs [site] [level]` does the same in Edge and prints the report. What it says, for each part of the tour and for all of it:
+
+- **median**: half of the frames took less.
+- **5%**: where the slowest 5% begin. 19 of 20 frames took less.
+- **worst**: the slowest frame.
+- **late**: how many frames took one and a half times the median or longer. The screen showed the picture before them once more.
+- **While a car loads**: only the frames in which a detailed model was on its way or was drawn for the first time.
+
+The frames behind the loading screen do not count, and neither does the time in a hidden tab.
+
+**One place**, as in every milestone before:
+
 1. Open the hall with `?perf` at the end of the address, for example <https://longhall.dev/hall?perf>. Add `&quality=low` to start on Low. A panel at the top right shows what the frames of the last second cost. With `?perf` the hall is drawn frame after frame, also when nothing moves, so that there is something to measure.
 2. On a computer, make the window fill the screen (F11) and leave the mouse still.
 3. Wait five seconds in the doorway, and write down the four values. Then choose **Front** under the car and do the same there.

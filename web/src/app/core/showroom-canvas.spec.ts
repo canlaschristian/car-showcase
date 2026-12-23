@@ -130,6 +130,14 @@ describe('ShowroomCanvas', () => {
       expect(starts).toEqual([{ canvas: canvas(), quality: 'low', measure: true }]);
     });
 
+    it('is started to measure for the tour of ?bench too, which has a panel of its own', async () => {
+      await open('/hall?bench&quality=low');
+
+      expect(starts).toEqual([{ canvas: canvas(), quality: 'low', measure: true }]);
+      expect(page().querySelector('footer ~ app-bench')).not.toBeNull();
+      expect(page().querySelector('app-perf-panel')).toBeNull();
+    });
+
     it('hands on nothing of the addresses that tried halls and floors in milestone 4', async () => {
       await open('/hall?design=red-brick&floor=cars');
 
