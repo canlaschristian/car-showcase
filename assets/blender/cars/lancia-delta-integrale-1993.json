@@ -1,0 +1,136 @@
+{
+  "car": "Lancia Delta HF Integrale Evo 2 (1993) by TARANTULA, from the glTF that Sketchfab made of it (assets/SOURCES.md)",
+  "delete": {
+    "parts": [
+      { "part": "Plane", "why": "a sticker on the windscreen" },
+      { "part": "Plane.001", "why": "a sticker on the left rear pillar" },
+      { "part": "Plane.002", "why": "a sticker on the rear window" },
+      { "part": "Cube", "why": "a charm that hung from the mirror" },
+      { "part": "Shield", "why": "the maker's badges" },
+      { "part": "Number Plate.001", "why": "the badges with the model's name" },
+      { "part": "rim 2", "why": "the rim maker's cover on the left front wheel, over a whole rim" },
+      { "part": "rim 2.001", "why": "the same on the right" },
+      { "part": "Light glass", "why": "clear panes over the ribbed glass of the lamps" },
+      { "part": "Light glass.001", "why": "clear panes over the ribbed glass of the tail lights" },
+      { "part": "Light glass.002", "why": "clear panes over the ribbed glass of the indicators" },
+      { "part": "Heating threads", "why": "wires in the rear window, finer than a pixel: they would flicker" }
+    ],
+    "pieces": [
+      {
+        "parts": ["Body", "Detail", "Light Front", "Light Glass Bump"],
+        "box": [[-0.36, -2.06, 0.55], [0.36, -1.87, 0.8]],
+        "why": "the four rally lamps in front of the grille and their holder"
+      },
+      { "parts": ["Detail"], "box": [[0.27, -1.99, 0.625], [0.54, -1.84, 0.75]], "why": "the cable of the rally lamps" },
+      { "parts": ["Detail"], "box": [[0.58, -0.93, 0.08], [0.87, -0.87, 0.48]], "why": "the left front mud flap" },
+      { "parts": ["Detail"], "box": [[-0.87, -0.93, 0.08], [-0.58, -0.87, 0.48]], "why": "the right front mud flap" },
+      { "parts": ["Detail"], "box": [[0.58, 1.44, 0.1], [0.87, 1.59, 0.58]], "why": "the left rear mud flap" },
+      { "parts": ["Detail"], "box": [[-0.87, 1.44, 0.1], [-0.58, 1.59, 0.58]], "why": "the right rear mud flap" },
+      { "parts": ["Detail"], "box": [[-0.03, 0.4, 1.31], [0.03, 0.67, 1.73]], "why": "the aerial on the roof" },
+      { "parts": ["Black"], "box": [[-0.66, 0.28, 0.49], [0.66, 0.36, 1.3]], "why": "the hoop of the roll cage" },
+      { "parts": ["Black"], "box": [[0.44, 0.32, 0.67], [0.62, 1.31, 1.28]], "why": "its left stay to the rear" },
+      { "parts": ["Black"], "box": [[-0.62, 0.32, 0.67], [-0.44, 1.31, 1.28]], "why": "its right stay to the rear" },
+      { "parts": ["Black"], "box": [[0.45, -0.73, 0.85], [0.65, 0.34, 1.28]], "why": "its left bar along the roof" },
+      { "parts": ["Black"], "box": [[-0.65, -0.73, 0.85], [-0.45, 0.34, 1.28]], "why": "its right bar along the roof" },
+      { "parts": ["Black"], "box": [[-0.5, -0.26, 1.2], [0.5, -0.21, 1.25]], "why": "its bar above the windscreen" },
+      { "parts": ["Black"], "box": [[-0.49, 0.94, 1.22], [0.49, 1.0, 1.27]], "why": "its bar above the rear window" },
+      { "parts": ["Black"], "box": [[0.58, -0.63, 0.4], [0.66, -0.47, 0.99]], "why": "its left front leg" },
+      { "parts": ["Black"], "box": [[-0.66, -0.63, 0.4], [-0.58, -0.47, 0.99]], "why": "its right front leg" },
+      { "parts": ["Black"], "box": [[0.61, -0.55, 0.51], [0.65, 0.32, 0.81]], "why": "its cross in the left door" },
+      { "parts": ["Black"], "box": [[-0.65, -0.55, 0.51], [-0.61, 0.32, 0.81]], "why": "its cross in the right door" }
+    ],
+    "faces": [
+      { "part": "rim F", "material": "Black", "why": "a black lid behind the spokes, where the brake goes" },
+      { "part": "rim F.001", "material": "Black", "why": "the same behind the rear rims" },
+      { "part": "rim F.002", "material": "Black", "why": "the same behind the right front rim" }
+    ],
+    "materials": {}
+  },
+  "repaint": [
+    {
+      "material": "detail_1",
+      "part": "Detail",
+      "box": [[-0.8, -0.607, 0.838], [0.8, -0.588, 0.966]],
+      "to": "Chrome_Detail",
+      "why": "the glass of the mirrors"
+    },
+    {
+      "material": "Chrome_Detail",
+      "part": "Light Front",
+      "box": [[-0.66, -1.9, 0.59], [0.66, -1.82, 0.72]],
+      "to": "Light",
+      "why": "the bowls and bulbs of the headlights, which glow"
+    }
+  ],
+  "split": [
+    {
+      "material": "Paint",
+      "to": "Paint_dark",
+      "where": { "boxes": [[2700, 3680, 2990, 3745]] },
+      "why": "the vents behind the front wheels, black in the picture of the paint"
+    }
+  ],
+  "sides": ["rim F.001"],
+  "size": {
+    "wheelbase_m": 2.479,
+    "length_m": 3.898,
+    "source": "https://auto-data.net/en/lancia-delta-i-831-facelift-1991-hf-integrale-evo-2.0-16v-215hp-4wd-5072",
+    "not_in_size": []
+  },
+  "wheels": {
+    "materials": { "rim": "material", "tyre": "Tire" },
+    "FL": { "part": "Tire_Low", "rim": "rim F" },
+    "FR": { "part": "Tire_Low.003", "rim": "rim F.002" },
+    "RL": { "part": "Tire_Low.001", "rim": "rim F.001_L" },
+    "RR": { "part": "Tire_Low.002", "rim": "rim F.001_R" }
+  },
+  "brakes": {
+    "disc_material": "Disc_Metal",
+    "disc": { "color": "#8A8B8D", "metallic": 1, "roughness": 0.45 },
+    "caliper": { "color": "#1A1B1E", "roughness": 0.4 },
+    "disc_diameter_m": 0.281,
+    "disc_thickness_m": 0.024,
+    "caliper_reach_m": 0.022,
+    "gap_m": 0.012,
+    "caliper_depth_m": 0.045,
+    "caliper_lip_m": 0.016,
+    "caliper_deg": 20,
+    "caliper_span_deg": 50
+  },
+  "lamp_glass": ["Light Glass Bump"],
+  "materials": {
+    "Paint": { "name": "Body_Paint", "plain": { "color": "#B5121B", "roughness": 0.35 } },
+    "Paint_dark": { "name": "Trim_Dark", "plain": { "color": "#141414", "roughness": 0.45 } },
+    "glass": { "name": "Glass", "plain": { "color": "#060607", "roughness": 0.05, "alpha": 0.35 } },
+    "LightBump": { "name": "Glass", "plain": { "color": "#060607", "roughness": 0.05, "alpha": 0.35 } },
+    "Chrome_Detail": { "name": "Trim_Chrome", "plain": { "color": "#CFCFCF", "metallic": 1, "roughness": 0.12 } },
+    "Light": { "name": "Lamp_Bowl", "plain": { "color": "#CFCFCF", "metallic": 1, "roughness": 0.2 } },
+    "detail_1": { "name": "Trim_Black", "plain": { "color": "#0B0B0C", "roughness": 0.5 } },
+    "Alpha_mask": { "name": "Trim_Black", "plain": { "color": "#0B0B0C", "roughness": 0.5 } },
+    "Black": { "name": "Interior", "plain": { "color": "#141415", "roughness": 0.85 } },
+    "Number": { "name": "Plate", "plain": { "color": "#E6E6E1", "roughness": 0.45 } },
+    "material": { "name": "Rim_Metal", "plain": { "color": "#4B4B4D", "metallic": 1, "roughness": 0.35 } },
+    "Tire": { "name": "Tyre_Rubber", "unlink": ["Metallic", "Roughness", "Occlusion"], "Metallic": 0, "Roughness": 0.85 },
+    "LightBump_rear": { "name": "Lamp_Lens", "unlink": ["Metallic", "Roughness", "Occlusion", "Alpha"], "Metallic": 0, "Roughness": 0.15 }
+  },
+  "material_names": [
+    "Body_Paint", "Glass", "Trim_Chrome", "Trim_Dark", "Trim_Black", "Interior", "Plate", "Rim_Metal", "Tyre_Rubber",
+    "Lamp_Lens", "Lamp_Bowl", "Disc_Metal", "Caliper_Paint"
+  ],
+  "lamps": {
+    "material": "Lamp_Lens",
+    "glow": [
+      { "name": "Headlight", "material": "Headlight_Glow", "lens": "Lamp_Bowl", "parts": ["Light Front"] },
+      {
+        "name": "Taillight",
+        "material": "Taillight_Glow",
+        "parts": ["Light Glass Bump.001"],
+        "where": { "boxes": [[900, 0, 2048, 1560]], "above_m": 0.77 }
+      }
+    ]
+  },
+  "cover": [
+    { "picture": "Tire_baseColor", "what": "the tyre maker's names and stripes round the side walls", "ring": [2048, 2048, 1735, 2030], "fill": "dark" },
+    { "picture": "Tire_normal", "what": "the same lettering, raised", "ring": [2048, 2048, 1735, 2030], "fill": "flat" }
+  ]
+}

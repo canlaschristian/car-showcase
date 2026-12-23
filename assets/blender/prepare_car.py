@@ -16,10 +16,11 @@ file. Without a window, the same stages run like this, and --save keeps the resu
 The stages:
 
 1. tidy: takes every part out of the import's hierarchy, applies its position, rotation and scale, joins the pieces
-   of each part into one object and deletes what the recipe lists: parts nobody sees, badges and stickers. Faces in
-   a box of the recipe take another material, such as the black ground under a badge, which closes a hole in the
-   paint. What shares one picture, such as a tyre and its rim, gets a material for each, and a part that holds the
-   wheels of both sides becomes two. A part with far more triangles than anyone can see gets fewer.
+   of each part into one object and deletes what the recipe lists: parts nobody sees, badges and stickers, and loose
+   pieces that share a part with others, such as mud flaps. Faces in a box of the recipe take another material, such
+   as the black ground under a badge, which closes a hole in the paint. What shares one picture, such as a tyre and its rim, gets a material for each, and a part that holds the
+   wheels of both sides becomes two. A hole that a deleted part leaves in a lid gets a skin of the same curve, and
+   a floor that then sticks out is tucked in. A part with far more triangles than anyone can see gets fewer.
 2. size: scales the car to its real wheelbase. The nose points to -Y, the tyres stand on Z = 0, and the origin lies
    midway between the axles.
 3. wheels: straightens steered wheels, makes the empties Wheel_FL ... with rim and tyre as children, and adds a
@@ -27,7 +28,8 @@ The stages:
    plain colours of those. A car on wheels that its maker never fitted gets the maker's: where the recipe gives the
    track and the size of the tyres, wheels that lean are made upright, and all four take that size and place.
 4. materials: gives the materials this project's names (section 3.3). Paint, glass and chrome get plain values;
-   tyres, rims, lamps and trims keep their pictures. A car that came without number plates gets blank ones.
+   tyres, rims, lamps and trims keep their pictures. A car that came without number plates gets blank ones,
+   and one that shows its paint inside the cabin gets a lining.
 5. lamps: the faces of the lamps that glow get Headlight_Glow or Taillight_Glow and become the objects
    Headlight_L, Headlight_R, Taillight_L and Taillight_R. L and R are seen from the driver's seat: left is +X. The
    recipe finds them by their place in the picture of the lamps, or by a material that only they have.
@@ -51,6 +53,7 @@ import bmesh
 import bpy
 import numpy as np
 from mathutils import Matrix, Vector
+from mathutils.geometry import delaunay_2d_cdt
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 WHEELS = ("FL", "FR", "RL", "RR")
@@ -202,9 +205,9 @@ def m(value):
 
 def boxed_faces(objects, item):
     """The faces of the item's material whose middle lies in its box, a corner with the least x, y and z and one with
-    the most, where the import put them: {object: faces}. An item without a box means every face of the material.
-    `objects` holds the part that each object belongs to: an item may name one part. Objects without such faces are
-    left out."""
+    the most, where the import put them: {object: faces}. An item without a box means every face of the material, one
+    without a material every face in the box. `objects` holds the part that each object belongs to: an item may name
+    one part. Objects without such faces are left out."""
     lo, hi = map(Vector, item.get("box", ((-math.inf,) * 3, (math.inf,) * 3)))
     found = {}
     for ob, part in objects.items():
@@ -212,13 +215,51 @@ def boxed_faces(objects, item):
             continue
         world, faces = ob.matrix_world, []
         for polygon in ob.data.polygons:
-            if material_of(ob, polygon) == item["material"]:
+            if item.get("material") in (None, material_of(ob, polygon)):
                 middle = world @ polygon.center
                 if all(lo[k] <= middle[k] <= hi[k] for k in range(3)):
                     faces.append(polygon)
         if faces:
             found[ob] = faces
     return found
+
+
+def loose_pieces(ob):
+    """The pieces of a mesh that do not touch each other, as lists of faces. Points at the same place count as one:
+    the import splits them where the picture or the shading has an edge."""
+    at = points(ob)
+    grain = max(np.ptp(at, axis=0).max(), 1e-6) * 1e-5
+    _, same = np.unique(np.round(at / grain), axis=0, return_inverse=True)
+    same = same.reshape(-1)
+    leader = list(range(int(same.max()) + 1))
+
+    def find(i):
+        while leader[i] != i:
+            leader[i] = leader[leader[i]]
+            i = leader[i]
+        return i
+
+    for polygon in ob.data.polygons:
+        first = find(same[polygon.vertices[0]])
+        for i in polygon.vertices[1:]:
+            leader[find(same[i])] = first
+    pieces = {}
+    for polygon in ob.data.polygons:
+        pieces.setdefault(find(same[polygon.vertices[0]]), []).append(polygon)
+    return list(pieces.values())
+
+
+def pieces_within(ob, box_):
+    """The faces of all loose pieces of a mesh that lie wholly in a box, and how many pieces those are."""
+    lo, hi = (np.array(corner) for corner in box_)
+    at = points(ob)
+    found, count = [], 0
+    for piece in loose_pieces(ob):
+        corners = at[[i for polygon in piece for i in polygon.vertices]]
+        if (corners >= lo).all() and (corners <= hi).all():
+            found += piece
+            count += 1
+    return found, count
 
 
 def split_material(objects, item):
@@ -262,6 +303,121 @@ def split_sides(ob):
     for half in halves.values():
         if PIVOT in half:
             del half[PIVOT]
+
+
+def thin_plate(at, height):
+    """A sheet of springy metal that lies on all the given points (x, y) at their heights. Returns a function that
+    gives the height and the normal at other points. The points should lie around 0 and not far from 1."""
+    def bend(points):
+        way = points[:, None, :] - at[None, :, :]
+        square = np.maximum((way ** 2).sum(axis=2), 1e-18)
+        return way, square
+
+    n = len(at)
+    _, square = bend(at)
+    side = np.hstack([np.ones((n, 1)), at])
+    matrix = np.block([[square * np.log(square) / 2, side], [side.T, np.zeros((3, 3))]])
+    weight = np.linalg.solve(matrix, np.concatenate([height, np.zeros(3)]))
+
+    def sheet(points):
+        way, square = bend(points)
+        high = (square * np.log(square) / 2) @ weight[:n] + weight[n] + points @ weight[n + 1:]
+        slope = ((np.log(square) + 1)[:, :, None] * way * weight[None, :n, None]).sum(axis=1) + weight[n + 1:]
+        normal = np.hstack([-slope, np.ones((len(points), 1))])
+        return high, normal / np.linalg.norm(normal, axis=1)[:, None]
+
+    return sheet
+
+
+CLOSE_RINGS = 5  # how many rings of points around a hole say how the metal curves there
+
+
+def close_hole(ob, item):
+    """Closes a hole in a lid that looks up, such as a bonnet whose vents went. The walls that hang down into the
+    hole go too, and a skin spans it that goes on with the curve of the metal around it. Returns its triangles."""
+    lo, hi = map(Vector, item["box"])
+    mesh = ob.data
+    # The light on the lid must stay as it is, so every corner keeps the normal that it has now.
+    kept = mesh.attributes.new("longhall_normal", "FLOAT_VECTOR", "CORNER")
+    normals = np.empty(len(mesh.loops) * 3, dtype=np.float32)
+    mesh.corner_normals.foreach_get("vector", normals)
+    kept.data.foreach_set("vector", normals)
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    bm.normal_update()
+    layer = bm.loops.layers.float_vector["longhall_normal"]
+    inside = [f for f in bm.faces if all(lo[k] <= f.calc_center_median()[k] <= hi[k] for k in range(3))]
+    bmesh.ops.delete(bm, geom=[f for f in inside if f.normal.z < 0.5], context="FACES")
+    edges = [e for e in bm.edges if e.is_boundary and all(lo[k] <= v.co[k] <= hi[k] for v in e.verts for k in range(3))]
+    ring = {v for e in edges for v in e.verts}
+    if len(edges) < 3 or any(sum(e in edges for e in v.link_edges) != 2 for v in ring):
+        raise StageError(f"The box for {item['why']} does not hold one whole hole of {ob.name}.")
+    around, last = set(ring), set(ring)
+    for _ in range(CLOSE_RINGS):
+        last = {w for v in last for e in v.link_edges for w in e.verts} - around
+        around |= last
+    rim, metal = list(ring), list(around)
+    flat = np.array([v.co[:] for v in metal])
+    middle, size = flat[:, :2].mean(axis=0), np.ptp(flat[:, :2], axis=0).max() / 2
+    sheet = thin_plate((flat[:, :2] - middle) / size, flat[:, 2] / size)
+
+    # Points inside the hole, as far apart as those on its rim, and triangles between all of them.
+    place = {v: i for i, v in enumerate(rim)}
+    corners = np.array([v.co[:2] for v in rim])
+    pairs = [(place[e.verts[0]], place[e.verts[1]]) for e in edges]
+    a, b = corners[[p[0] for p in pairs]], corners[[p[1] for p in pairs]]
+    step = float(np.median(np.linalg.norm(b - a, axis=1)))
+    points = [Vector(c) for c in corners]
+    for x in np.arange(corners[:, 0].min() + step / 2, corners[:, 0].max(), step):
+        for y in np.arange(corners[:, 1].min() + step / 2, corners[:, 1].max(), step):
+            here = np.array([x, y])
+            along = np.clip(((here - a) * (b - a)).sum(axis=1) / ((b - a) ** 2).sum(axis=1), 0, 1)
+            near = np.linalg.norm(a + along[:, None] * (b - a) - here, axis=1).min()
+            crosses = ((a[:, 1] > y) != (b[:, 1] > y)) & (x < (b - a)[:, 0] * (y - a[:, 1]) / np.where(
+                b[:, 1] == a[:, 1], 1, b[:, 1] - a[:, 1]) + a[:, 0])
+            if crosses.sum() % 2 and near > step / 2:
+                points.append(Vector((x, y)))
+    placed, _, faces, origin, _, _ = delaunay_2d_cdt(points, pairs, [], 1, 1e-7 * size)
+    high, looks = sheet((np.array([p[:] for p in placed]) - middle) / size)
+    verts = [
+        rim[origin[i][0]] if origin[i] and origin[i][0] < len(rim) else bm.verts.new((*p, high[i] * size))
+        for i, p in enumerate(placed)
+    ]
+    slot = edges[0].link_faces[0].material_index
+    for face in faces:
+        made = bm.faces.new([verts[i] for i in face])
+        made.material_index, made.smooth = slot, True
+        made.normal_update()
+        if made.normal.z < 0:
+            made.normal_flip()
+    for vert, look in zip(verts, looks):
+        for loop in vert.link_loops:
+            loop[layer] = look
+    bm.to_mesh(mesh)
+    bm.free()
+    kept = mesh.attributes["longhall_normal"]
+    normals = np.empty(len(mesh.loops) * 3, dtype=np.float32)
+    kept.data.foreach_get("vector", normals)
+    mesh.normals_split_custom_set(normals.reshape(-1, 3).tolist())
+    mesh.attributes.remove(mesh.attributes["longhall_normal"])
+    return len(faces)
+
+
+def tuck_in(ob, item):
+    """Moves the points of a part that lie below a height into the recipe's box, by the shortest way: the floor of a
+    car, which reached down to a lip and skirts that went. Returns how many points moved."""
+    lo, hi = map(Vector, item["box"])
+    moved = 0
+    for vertex in ob.data.vertices:
+        at = vertex.co
+        if at.z >= item["below"]:
+            continue
+        to = Vector(min(max(at[k], lo[k]), hi[k]) for k in range(3))
+        if to != at:
+            vertex.co = to
+            moved += 1
+    ob.data.update()
+    return moved
 
 
 def wheel_parts(recipe):
@@ -354,6 +510,33 @@ def stage_tidy(recipe):
             else:
                 delete_faces(ob, faces)
         lines.append(f"Deleted the faces in {material}, {why}: {count:,} triangles.")
+    # Loose pieces of a part that lie wholly in a box, such as mud flaps that share a part with the door handles.
+    for item in recipe["delete"].get("pieces", []):
+        count = gone_pieces = 0
+        for name, part in list(part_of.items()):
+            if part not in item["parts"]:
+                continue
+            ob = bpy.data.objects[name]
+            faces, found = pieces_within(ob, item["box"])
+            gone_pieces += found
+            count += sum(len(polygon.vertices) - 2 for polygon in faces)
+            if len(faces) == len(ob.data.polygons):
+                bpy.data.objects.remove(ob)
+                del part_of[name]
+            elif faces:
+                delete_faces(ob, [polygon.index for polygon in faces])
+        if not count:
+            raise StageError(f"No loose piece lies wholly in the box for {item['why']}: check the recipe.")
+        lines.append(f"Deleted {gone_pieces} pieces, {item['why']}: {count:,} triangles.")
+    # Some faces of a part, such as a corner that pokes through the paint.
+    for item in recipe["delete"].get("faces", []):
+        count = 0
+        for ob, faces in boxed_faces({bpy.data.objects[name]: part for name, part in part_of.items()}, item).items():
+            count += sum(len(polygon.vertices) - 2 for polygon in faces)
+            delete_faces(ob, [polygon.index for polygon in faces])
+        if not count:
+            raise StageError(f'No face of {item["part"]} lies in the box for {item["why"]}: check the recipe.')
+        lines.append(f"Deleted {count:,} triangles of {item['part']}: {item['why']}.")
     # Faces of one material inside a box of the import that take another, such as the black ground that a badge sat
     # on: it closes a hole in the paint, so it stays and takes the paint.
     for item in recipe.get("repaint", []):
@@ -390,11 +573,6 @@ def stage_tidy(recipe):
         if not count:
             raise StageError(f'No face of {item["material"]} lies where the recipe looks for {item["why"]}.')
         lines.append(f"Gave {count:,} triangles of {item['material']} the material {item['to']}: {item['why']}.")
-    # A part that holds the wheels of both sides becomes two.
-    for part in recipe.get("sides", []):
-        split_sides(named(part))
-        lines.append(f"Split {part} into {part}_L and {part}_R.")
-
     # Fewer triangles for parts with more detail than anyone sees. Collapsing keeps the shape best, where merging
     # flat faces would flatten round slats.
     for item in recipe.get("thin", []):
@@ -406,6 +584,18 @@ def stage_tidy(recipe):
         select([ob])
         bpy.ops.object.modifier_apply(modifier=modifier.name)
         lines.append(f"Thinned {item['part']}, {item['why']}: {was:,} triangles to {triangles([ob]):,}.")
+    # A part that holds the wheels of both sides becomes two.
+    for part in recipe.get("sides", []):
+        split_sides(named(part))
+        lines.append(f"Split {part} into {part}_L and {part}_R.")
+    for item in recipe.get("close", []):
+        count = close_hole(named(item["part"]), item)
+        lines.append(f"Closed a hole in {item['part']} with {count:,} triangles: {item['why']}.")
+    for item in recipe.get("tuck", []):
+        count = tuck_in(named(item["part"]), item)
+        if not count:
+            raise StageError(f"No point of {item['part']} lies outside the box for {item['why']}: check the recipe.")
+        lines.append(f"Tucked in {count:,} points of {item['part']}: {item['why']}.")
     bpy.data.orphans_purge(do_recursive=True)
     after = triangles(car_objects())
     lines.append(f"Joined the pieces of each part: {len(parts)} parts, {after:,} triangles (before: {before:,}).")
@@ -543,6 +733,17 @@ def add_object(name, mesh, location, material):
     return ob
 
 
+def steering_point(tyre):
+    """The point that a wheel was steered about: where the import put the part, when that lies in the wheel. Some
+    authors leave that point somewhere else, and then the middle of the wheel is nearer to the truth."""
+    lo, hi = box([tyre])
+    if PIVOT in tyre:
+        point = Vector(tyre[PIVOT])
+        if all(lo[k] <= point[k] <= hi[k] for k in range(3)):
+            return point
+    return (lo + hi) / 2
+
+
 def check_lean(key, lean, recipe):
     """A wheel that leans was modelled that way, or the recipe names the wrong part. Only a recipe that gives the
     maker's track and tyres says that it is meant."""
@@ -619,7 +820,7 @@ def stage_wheels(recipe):
             drop_unused_slots(ob)
 
         # Straighten a steered wheel: turn it about the point it was steered about until its axle lies along X.
-        pivot = Vector(tyre.get(PIVOT, (lambda lo, hi: (lo + hi) / 2)(*box([tyre]))))
+        pivot = steering_point(tyre)
         axle = axle_of(points(tyre))
         check_lean(key, math.degrees(math.asin(axle.z)), recipe)
         steer = math.atan2(axle.y, axle.x)
@@ -800,8 +1001,58 @@ def add_plate(item):
     return f"Laid a blank plate of {width * 1000:.0f} × {height * 1000:.0f} mm on the {item['on']}: {item['why']}."
 
 
+LINING_MM = 4  # how far the lining hangs inside the outer shell
+
+
+def add_lining(item):
+    """Hangs a lining into a cabin that has no ceiling and no pillars of its own: there the back of the outer shell
+    shows, in the car's paint. The lining is a copy of the shell's faces in the recipe's box, turned round."""
+    lo, hi = map(Vector, item["box"])
+    bm = bmesh.new()
+    for name in item["parts"]:
+        ob = bpy.data.objects.get(name)
+        if ob is None:
+            raise StageError(f'The recipe lines the cabin after "{name}", but there is no such part.')
+        copy = ob.data.copy()
+        copy.transform(ob.matrix_world)
+        bm.from_mesh(copy)
+        bpy.data.meshes.remove(copy)
+    outside = []
+    for face in bm.faces:
+        at = face.calc_center_median()
+        if not all(lo[i] <= at[i] <= hi[i] for i in range(3)):
+            outside.append(face)
+    bmesh.ops.delete(bm, geom=outside, context="FACES")
+    if not bm.faces:
+        raise StageError("Nothing lies in the box that the recipe gives the lining.")
+    # The import splits the shell where its picture or its shading does. Closed again, no gap opens there.
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    bm.normal_update()
+    for vert, inwards in [(vert, vert.normal * -LINING_MM / 1000) for vert in bm.verts]:
+        vert.co += inwards
+    bmesh.ops.reverse_faces(bm, faces=bm.faces)
+    for face in bm.faces:
+        face.material_index = 0
+        face.smooth = True
+    mesh = bpy.data.meshes.new("Interior_Lining")
+    bm.to_mesh(mesh)
+    bm.free()
+    mesh.materials.clear()
+    add_object("Interior_Lining", mesh, (0, 0, 0), bpy.data.materials[item["material"]])
+    return f"Hung a lining of {len(mesh.polygons):,} triangles into the cabin: {item['why']}."
+
+
 def stage_materials(recipe):
     lines = [add_plate(item) for item in recipe.get("plates", [])]
+    if "lining" in recipe:
+        lines.append(add_lining(recipe["lining"]))
+    # The far level leaves these out: its glass is opaque, so nobody sees the cabin, and nobody would see the lamps.
+    for key, prefix in (("inside", "Interior"), ("lamp_glass", "LampGlass")):
+        for name in recipe.get(key, []):
+            ob = bpy.data.objects.get(name)
+            if ob is None:
+                raise StageError(f'The recipe names the part "{name}" under "{key}", but there is no such part.')
+            ob.name = f"{prefix}_{name}"
     in_use = {slot.material.name for ob in car_objects() for slot in ob.material_slots if slot.material}
     for old, spec in recipe["materials"].items():
         if old not in in_use:
@@ -1010,8 +1261,8 @@ def cover_columns(pixels, area, band):
 def cover_ring(pixels, ring, fill, feather):
     """Lettering round a tyre's side wall, which lies as a ring in the picture. "median" gives each distance from the
     middle the middle colour of the ring there. Light letters that fill half of the ring would win there: "dark" takes
-    the colour that three quarters of the ring are lighter than. "flat" makes a normal map flat, so that nothing
-    stands out."""
+    the colour that nine tenths of the ring are lighter than. "flat" makes a normal map flat, so that nothing stands
+    out."""
     cx, cy, inner, outer = ring
     height, width = pixels.shape[:2]
     ys, xs = np.mgrid[0:height, 0:width]
@@ -1029,7 +1280,7 @@ def cover_ring(pixels, ring, fill, feather):
         starts = np.flatnonzero(np.diff(whole, prepend=-1))
         for start, end in zip(starts, [*starts[1:], len(whole)]):
             r, c = rows[start:end], cols[start:end]
-            target[r, c] = np.percentile(pixels[r, c, :3], 25 if fill == "dark" else 50, axis=0)
+            target[r, c] = np.percentile(pixels[r, c, :3], 10 if fill == "dark" else 50, axis=0)
     pixels[..., :3] = np.where(inside[..., None], pixels[..., :3] * (1 - weight) + target * weight, pixels[..., :3])
     return int(inside.sum())
 

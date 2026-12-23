@@ -767,6 +767,7 @@ Use letters, digits and underscores only. Three.js removes `.`, `:`, `/`, `[` an
 | `Caliper_FL` …, `Disc_FL` … | Beside the wheel, not inside it: a caliper must not turn with the wheel |
 | `Headlight_L`, `Headlight_R`, `Taillight_L`, `Taillight_R` | Lamp parts that glow |
 | `Interior_…` | Seats, dashboard, engine: left out of `far.glb` |
+| `LampGlass_…` | Clear glass over the lamps (milestone 9): left out of `far.glb` too, because all glass is opaque there and would hide them |
 | `Part_…` | Anything an option can show or hide, for example `Part_Rear_Wing` |
 
 | Material | Used on |
@@ -868,7 +869,7 @@ const strip = ({ outsideOnly }) => (doc) => {
   for (const ext of doc.getRoot().listExtensionsUsed()) if (UNUSED.includes(ext.extensionName)) ext.dispose();
   for (const mat of doc.getRoot().listMaterials()) if (mat.getName() === 'Glass')
     mat.setAlphaMode(outsideOnly ? 'OPAQUE' : 'BLEND').setMetallicFactor(0).setRoughnessFactor(0.05).setBaseColorFactor([0.02, 0.02, 0.025, outsideOnly ? 1 : 0.35]);
-  if (outsideOnly) for (const n of nodes(doc)) if (n.getName().startsWith('Interior_')) n.setMesh(null);
+  if (outsideOnly) for (const n of nodes(doc)) if (/^(Interior|LampGlass)_/.test(n.getName())) n.setMesh(null);
 };
 
 /** Puts each mesh directly under its part, or under one "Body" object. Only then is joining safe. */

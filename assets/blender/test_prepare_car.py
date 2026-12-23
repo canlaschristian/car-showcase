@@ -72,16 +72,16 @@ check(np.allclose(normal[distance <= 56, :3], (0.5, 0.5, 1.0)), "A flat normal m
 check(np.allclose(normal[distance > 60, :3], (0.3, 0.6, 0.9)), "cover_disc changed the normal map outside its circle.")
 
 
-# Light lettering that fills 60% of a dark side wall, as on the Mazda's tyres: "median" would paint the whole ring
+# Light lettering that fills 80% of a dark side wall, as on the Lancia's tyres: "median" would paint the whole ring
 # in the letters' colour, "dark" gives them the rubber's.
 wall = np.zeros((200, 200, 4), dtype=np.float32)
 wall[..., :3], wall[..., 3] = 22 / 255, 1
 distance = np.hypot(xs + 0.5 - 100, ys + 0.5 - 100)
 turned = (np.degrees(np.arctan2(ys + 0.5 - 100, xs + 0.5 - 100)) + 360) % 360
-wall[(distance > 60) & (distance < 80) & (turned < 216), :3] = 220 / 255
+wall[(distance > 60) & (distance < 80) & (turned < 288), :3] = 220 / 255
 prepare_car.cover_ring(wall, (100, 100, 50, 90), "dark", feather=4)
 worst = float(np.abs(wall[..., :3] - 22 / 255).max() * 255)
-check(worst <= 1, f"Light lettering on 60% of the ring still differs from the rubber by up to {worst:.1f} of 255.")
+check(worst <= 1, f"Light lettering on 80% of the ring still differs from the rubber by up to {worst:.1f} of 255.")
 
 
 # The lamps of a car whose body holds them: only faces of the lamps' material glow, in any of the rule's circles.
@@ -253,6 +253,119 @@ for direction, least, most in ((across, -0.165, 0.165), (up, -0.0825, 0.0825), (
     along = [(Vector(p) - foot).dot(direction) for p in pts]
     check(abs(min(along) - least) < 1e-4 and abs(max(along) - most) < 1e-4,
           f"The plate reaches from {min(along):.4f} to {max(along):.4f} along {tuple(direction)}.")
+
+
+# A curved lid with a four-sided hole, whose edge hangs down as a wall: closed, it is the curve that it was, and so is
+# the light on it.
+def curve(x, y):
+    return 1 - 0.1 * x * x - 0.05 * y * y
+
+
+grid = [(x / 10, y / 10) for x in range(-10, 11) for y in range(-10, 11)]
+where = {p: i for i, p in enumerate(grid)}
+hole = {(x / 10, y / 10) for x in range(-3, 3) for y in range(-4, 4)}
+pts = [(x, y, curve(x, y)) for x, y in grid]
+quads = [[where[(a / 10, b / 10)] for a, b in ((x, y), (x + 1, y), (x + 1, y + 1), (x, y + 1))]
+         for x in range(-10, 10) for y in range(-10, 10) if (x / 10, y / 10) not in hole]
+edge = [(x, -4) for x in range(-3, 4)] + [(3, y) for y in range(-3, 5)] + [(x, 4) for x in range(2, -4, -1)]
+edge += [(-3, y) for y in range(3, -4, -1)]
+start = len(pts)
+pts += [(x / 10, y / 10, curve(x / 10, y / 10) - 0.05) for x, y in edge]
+for i, (x, y) in enumerate(edge):
+    j = (i + 1) % len(edge)
+    quads.append([where[(x / 10, y / 10)], where[(edge[j][0] / 10, edge[j][1] / 10)], start + j, start + i])
+lid = bpy.data.meshes.new("lid")
+lid.from_pydata(pts, [], quads)
+for polygon in lid.polygons:
+    polygon.use_smooth = True
+ob = bpy.data.objects.new("Lid", lid)
+bpy.context.scene.collection.objects.link(ob)
+count = prepare_car.close_hole(ob, {"box": [[-0.45, -0.55, 0], [0.45, 0.55, 2]], "why": "a vent"})
+bm = bmesh.new()
+bm.from_mesh(lid)
+open_edges = [e for e in bm.edges if len(e.link_faces) == 1 and all(abs(v.co.x) < 0.9 and abs(v.co.y) < 0.9 for v in e.verts)]
+check(not open_edges and count > 60, f"The closed lid has {len(open_edges)} open edges and {count} new triangles.")
+off = max(abs(v.co.z - curve(v.co.x, v.co.y)) for v in bm.verts if v.link_faces)
+check(off < 1e-3, f"The skin over the hole lies up to {off * 1000:.1f} mm beside the curve.")
+bm.free()
+turned = 0
+for loop, normal in zip(lid.loops, lid.corner_normals):
+    x, y, _ = lid.vertices[loop.vertex_index].co
+    if abs(x) < 0.35 and abs(y) < 0.45:
+        turned = max(turned, math.degrees(normal.vector.angle(Vector((0.2 * x, 0.1 * y, 1)))))
+check(turned < 1.5, f"The light on the skin turns by {turned:.1f}° too much.")
+check("longhall_normal" not in lid.attributes, "The helper with the old normals stayed in the mesh.")
+
+
+# A box finds faces by their middle: of one material, of every material, or of one part only.
+for ob in [ob for ob in bpy.context.scene.objects if ob.type == "MESH"]:
+    bpy.data.objects.remove(ob)
+pair = bpy.data.meshes.new("pair")
+pair.from_pydata([(0, 0, 0), (1, 0, 0), (0, 1, 0), (5, 0, 0), (6, 0, 0), (5, 1, 0)], [], [(0, 1, 2), (3, 4, 5)])
+for name in ("Near", "Far"):
+    pair.materials.append(bpy.data.materials.new(name))
+pair.polygons[1].material_index = 1
+ob = bpy.data.objects.new("Pair", pair)
+bpy.context.scene.collection.objects.link(ob)
+for item, expected in (
+    ({"material": "Near"}, [0]),
+    ({"box": [[4, -1, -1], [9, 9, 9]]}, [1]),
+    ({"material": "Near", "box": [[4, -1, -1], [9, 9, 9]]}, []),
+    ({"part": "Other", "box": [[4, -1, -1], [9, 9, 9]]}, []),
+):
+    got = [p.index for faces in prepare_car.boxed_faces({ob: "Pair"}, item).values() for p in faces]
+    check(got == expected, f"boxed_faces found {got} for {item}, not {expected}.")
+
+
+# Loose pieces: the first is split along its middle, as the import splits it, and still counts as one. The second
+# reaches out of the box, so it stays.
+loose = bpy.data.meshes.new("loose")
+loose.from_pydata([(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0), (1, 0, 0), (2, 0, 0), (2, 1, 0), (1, 1, 0),
+                   (2.5, 0, 0), (9, 0, 0), (9, 1, 0)], [], [(0, 1, 2, 3), (4, 5, 6, 7), (8, 9, 10)])
+ob = bpy.data.objects.new("Loose", loose)
+bpy.context.scene.collection.objects.link(ob)
+sizes = sorted(len(piece) for piece in prepare_car.loose_pieces(ob))
+faces, count = prepare_car.pieces_within(ob, [[-1, -1, -1], [3, 3, 3]])
+check(sizes == [1, 2], f"The mesh falls into pieces of {sizes} faces, not of 1 and 2.")
+check(count == 1 and sorted(p.index for p in faces) == [0, 1], f"The box holds {count} pieces with {len(faces)} faces.")
+
+
+# A wheel is steered about a point inside it. A point that the import left elsewhere does not count.
+for given, expected in (((0.4, 0.4, 0.1), (0.4, 0.4, 0.1)), ((0, 5, 0), (1.0, 0.5, 0.0)), (None, (1.0, 0.5, 0.0))):
+    if prepare_car.PIVOT in ob:
+        del ob[prepare_car.PIVOT]
+    if given:
+        ob[prepare_car.PIVOT] = given
+    ob.data = bpy.data.meshes.new("wheel")
+    ob.data.from_pydata([(0, 0, -0.5), (2, 0, 0.5), (2, 1, 0)], [], [(0, 1, 2)])
+    got = tuple(round(c, 4) for c in prepare_car.steering_point(ob))
+    check(got == tuple(map(float, expected)), f"A wheel with the point {given} turns about {got}, not {expected}.")
+
+
+# A floor that sticks out moves back into its box. What lies above the height stays where it is.
+flat = bpy.data.meshes.new("flat")
+flat.from_pydata([(0, -3, -1), (2, -1, -0.6), (0, 0, -0.5), (3, -3, 0)], [], [(0, 1, 2), (1, 3, 2)])
+count = prepare_car.tuck_in(bpy.data.objects.new("Flat", flat), {"below": -0.4, "box": [[-1, -2, -0.7], [1, 2, 9]]})
+now = [tuple(round(c, 4) for c in v.co) for v in flat.vertices]
+check(count == 2 and now == [(0, -2, -0.7), (1, -1, -0.6), (0, 0, -0.5), (3, -3, 0)], f"Tucked in {count} points: {now}.")
+
+
+# A lining hangs 4 mm inside the shell, looks inwards, and has no gap where the import split the shell's points.
+for ob in [ob for ob in bpy.context.scene.objects if ob.type == "MESH"]:
+    bpy.data.objects.remove(ob)
+shell = bpy.data.meshes.new("shell")
+shell.from_pydata([(0, 0, 1.2), (1, 0, 1.2), (1, 1, 1.2), (0, 1, 1.2), (1, 0, 1.2), (2, 0, 1.2), (2, 1, 1.2), (1, 1, 1.2),
+                   (0, 0, 0.5), (1, 0, 0.5), (1, 1, 0.5)], [], [(0, 1, 2, 3), (4, 5, 6, 7), (8, 9, 10)])
+bpy.context.scene.collection.objects.link(bpy.data.objects.new("Shell", shell))
+bpy.data.materials.new("Trim_Dark_Test")
+bpy.context.view_layer.update()
+prepare_car.add_lining({"parts": ["Shell"], "box": [[-1, -1, 1], [3, 3, 2]], "material": "Trim_Dark_Test", "why": "test"})
+lining = bpy.data.objects["Interior_Lining"]
+check(len(lining.data.polygons) == 2 and len(lining.data.vertices) == 6,
+      f"The lining has {len(lining.data.polygons)} faces and {len(lining.data.vertices)} points, not 2 and 6.")
+check(all(abs(v.co.z - 1.196) < 1e-5 for v in lining.data.vertices), "The lining does not hang 4 mm inside the shell.")
+check(all(p.normal.z < -0.99 for p in lining.data.polygons), "The lining looks outwards.")
+check([slot.material.name for slot in lining.material_slots] == ["Trim_Dark_Test"], "The lining has a wrong material.")
 
 
 # The panel. A stage that ran shows a tick in place of its button, and only the next stage can be clicked. Check
