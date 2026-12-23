@@ -4,7 +4,8 @@ import { BrowserContext, expect, Page, test as base } from '@playwright/test';
 /**
  * Blurs the pictures of light with 16 samples for each point, where Three.js takes 256. The hall makes seven of these
  * pictures before it arrives, and six after each landing. A graphics card needs a few milliseconds for one, and the
- * processor of the tests 0.75 s, which was most of the time of every test with the hall. No test looks at a picture.
+ * processor of the tests 0.75 s, which was most of the time of every test with the hall. No test checks how a picture
+ * looks. One compares two of them with each other, and both have this blur.
  */
 export async function blurCheaply(context: BrowserContext): Promise<void> {
   await context.addInitScript(() => {
