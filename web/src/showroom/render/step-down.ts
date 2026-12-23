@@ -2,8 +2,8 @@ import { Quality } from '../contract';
 
 /** The frames are watched for so long, in ms, before they say anything. */
 const WATCHED_MS = 2000;
-/** And so many of them at least, or one long stall would be the middle frame. */
-const FEWEST_FRAMES = 5;
+/** A longer frame counts for so long, in ms. So a watch has five frames at least, and a stall takes a fifth of it. */
+const LONGEST_MS = 400;
 /** A middle frame that takes longer is too slow: fewer than 45 come in a second. */
 const TOO_SLOW_MS = 22;
 /** From one step down to the next, in ms. */
@@ -25,7 +25,7 @@ export const levelBelow = (level: Quality): Quality | null => BELOW[level];
  * that for the rest of the visit.
  */
 export class StepDown {
-  /** The frames watched since the last answer, and how long they took together. */
+  /** The frames watched since the last answer, and how long they count together. */
   private readonly times: number[] = [];
   private total = 0;
   private sinceStepMs = Infinity;
@@ -56,8 +56,8 @@ export class StepDown {
       return null;
     }
     this.times.push(frameMs);
-    this.total += frameMs;
-    if (this.total < WATCHED_MS || this.times.length < FEWEST_FRAMES) {
+    this.total += Math.min(frameMs, LONGEST_MS);
+    if (this.total < WATCHED_MS) {
       return null;
     }
     const median = this.times.sort((one, other) => one - other)[Math.floor(this.times.length / 2)];

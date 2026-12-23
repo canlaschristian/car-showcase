@@ -43,6 +43,13 @@ describe('StepDown', () => {
     expect(pass(10, 10)).toEqual([]);
   });
 
+  it('learns nothing from a stall that a late frame or two follow', () => {
+    const levels = [1900, 40, 40, 16, 16].map((ms) => rule.add(ms, true));
+
+    expect(levels).toEqual([null, null, null, null, null]);
+    expect(pass(10, 16)).toEqual([]);
+  });
+
   it('counts no frame that was not steady: after a rest, or while a model came', () => {
     expect(pass(10, 50, false)).toEqual([]);
     expect(pass(1.9, 50)).toEqual([]);
