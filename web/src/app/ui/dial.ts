@@ -11,18 +11,19 @@ export interface DialStop {
 
 /**
  * The dial along the bottom of the hall (section 1.1 of PLAN.md): the cars from the doors to the last one, and a
- * needle that shows which is ahead. Each name leads to its car.
+ * needle that shows which is ahead. Each name leads to its car. A screen too narrow for five names shows only that of
+ * the car ahead, and the ticks of the others lead to them.
  */
 @Component({
   selector: 'app-dial',
   imports: [RouterLink],
   template: `
-    <nav aria-label="Cars in the hall">
+    <nav aria-label="Cars in the hall" [style.--between]="share(1)">
       <ol>
         @for (stop of stops(); track stop.position) {
-          <li [style.left]="share(stop.position)">
+          <li [style.left]="share(stop.position)" [class.named]="stop === named()">
             <a [routerLink]="stop.link" [attr.aria-current]="stop === ahead() ? 'true' : null">
-              {{ stop.label }}
+              <span>{{ stop.label }}</span>
             </a>
           </li>
         }
@@ -37,7 +38,8 @@ export interface DialStop {
 
       position: relative;
       height: 3.25rem;
-      margin: 0 4.5rem;
+      /* Half the longest name fits beside the last tick. */
+      margin: 0 5.75rem;
       border-bottom: 1px solid var(--line);
     }
 
@@ -83,10 +85,47 @@ export interface DialStop {
       }
     }
 
-    /* On a phone two larger names would nearly touch. */
+    /* Five names need about 60rem side by side. Below that the car ahead has one, and each other car has only its
+       tick, which takes a finger from halfway to its neighbours and as high as a finger is. */
+    @media (max-width: 63.99rem) {
+      li {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        width: var(--between);
+      }
+
+      li.named {
+        z-index: 1;
+      }
+
+      li:not(.named) a {
+        position: absolute;
+        inset: auto 0 -0.5rem;
+        height: 2.75rem;
+        padding: 0;
+      }
+
+      /* A screen reader still reads it. */
+      li:not(.named) span {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+      }
+
+      @media (hover: hover) {
+        li:has(a:hover)::after {
+          background: var(--text);
+        }
+      }
+    }
+
+    /* The first car stands a fifth of the way along, so its name needs less room beside the line. */
     @media (max-width: 47.99rem) {
-      a {
-        font-size: 0.75rem;
+      nav {
+        margin-left: 1.5rem;
       }
     }
 
@@ -115,6 +154,15 @@ export class Dial {
   protected readonly ahead = computed(() => {
     const position = this.position();
     return this.stops().find((stop) => Math.abs(stop.position - position) < 0.5) ?? null;
+  });
+
+  /** The car whose name a narrow screen shows: the nearest, which at the doors is the first. */
+  protected readonly named = computed(() => {
+    const away = (stop: DialStop) => Math.abs(stop.position - this.position());
+    return this.stops().reduce<DialStop | null>(
+      (nearest, stop) => (nearest && away(nearest) <= away(stop) ? nearest : stop),
+      null,
+    );
   });
 
   protected share(position: number): string {

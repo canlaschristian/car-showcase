@@ -64,8 +64,18 @@ The hall in `web/public/models/hall/` is the one model that this project makes i
   - `mazda-rx-7.zip`, the author's FBX file with 10 pictures. SHA-256 `41995226aaa82ce555b377e7b7b48f2afabf852d218005903f17530658407575`
   - `mazda_rx-7.zip`, Sketchfab's glTF version with its `license.txt`. SHA-256 `cb947091a70fb82f3a1ad3958a77208a5a5ab03263ba66e52d5a5470711591ce`
 - **Made by the author:** the page says that the author modelled the car in Blender for practice and textured parts of it in Substance Painter
-- **NoAI mark:** none on 18 December 2026
-- **Changes:** none yet
+- **NoAI mark:** none on 18 December 2026, nor on 23 December 2026, the day it was prepared: neither among the tags nor in the page's source text, read while signed out, nor in Sketchfab's API
+- **Changes:** `assets/blender/prepare_car.py` in Blender 5.2, with the recipe `assets/blender/cars/mazda-rx7-1992.json`, on a copy of the glTF version, in eight stages:
+  1. Tidy: gives the brake discs, rims and calipers, which share one material and one picture with the tyres, materials of their own, and the panel under the rear bumper the black of the trim. Joins the pieces of each part: 361,450 triangles, as before
+  2. Size: scales the car by 0.3906 to the real wheelbase of 2.425 m. It is then 4.300 m long; auto motor und sport says 4.295 m
+  3. Wheels and brakes: the author's wheels are 704 mm high and 262 mm wide, and lean inwards by 4.3°. The recipe brings them to the size of the factory's tyres, 631 × 225 mm, and to its track, sets them upright, straightens the front ones, which were turned by 33.6°, and lowers the body by 41 mm with them. Each rim and tyre hangs from a point of its own that can turn, `Wheel_FL` to `Wheel_RR`, and the model's own discs and calipers get the plain colours of the app's
+  4. Materials: gives the 14 materials the names of [section 3.3 of the plan](../PLAN.md#33-names). Paint, glass, chrome, black trim, cabin and rims become plain colours without pictures. The car then uses 5 of the model's 7 pictures. Adds two blank number plates, for which the model has only the holders, and a lining in the cabin, which had neither a ceiling nor pillars inside, so that the paint showed there
+  5. Lamps: makes the head and tail lights parts of their own that glow. The clear glass over the headlights gets the name `LampGlass_…`, which only `far.glb` leaves out
+  6. Cover lettering: paints over the tyre maker's name on both side walls, in the colour picture and in the bumps. The covered pictures are new files beside the Blender file
+  7. and 8. Check and Export: check the names the engine looks for, and write `export.glb`
+
+  `build-car.mjs` then makes `web/public/models/mazda-rx7-1992/v1/` with fewer triangles and smaller pictures: `hero.glb` 1.38 MB and 149,998 triangles, `lite.glb` 0.80 MB and 79,997, `far.glb` 0.27 MB and 29,996
+- **Watch out:** the front lip, the rear wing and the black mesh rims are the author's and not the factory's. They stay, because the model has nothing behind them that could take their place. The factory's figures are those of [auto motor und sport](https://www.auto-motor-und-sport.de/test/mazda-rx-7-1992/technische-daten/), because auto-data.net gives a wheelbase of 2.465 m, which fits neither them nor the model
 
 ## Audi R8 V10 (2015)
 
@@ -77,8 +87,18 @@ The hall in `web/public/models/hall/` is the one model that this project makes i
   - `audi-r8.zip`, the author's FBX file with 16 pictures. SHA-256 `1dc1a7b5402eb096e6dc82e27fe22ec3139c207f68ff67dd8ed43f1b02202eec`
   - `audi_r8.zip`, Sketchfab's glTF version with its `license.txt`. SHA-256 `5f3917a137ce31ea97bd1a50944dfa4b9d754215802a7167ce6307e199ac21b6`
 - **Made by the author:** the page describes the model as the author's own project, and the file names a part "custom hood"
-- **NoAI mark:** none on 18 December 2026
-- **Changes:** none yet
+- **NoAI mark:** none on 18 December 2026, nor on 23 December 2026, the day it was prepared: neither among the tags nor in the page's source text, read while signed out, nor in Sketchfab's API
+- **Changes:** `assets/blender/prepare_car.py` in Blender 5.2, with the recipe `assets/blender/cars/audi-r8-2015.json`, on a copy of the glTF version, in eight stages:
+  1. Tidy: deletes the parts of a body kit, which are not from the factory: the wide arches at the front and the rear, the side skirts, the front lip with its fins and the two vents in the bonnet. Closes the holes of the vents with the paint, cuts off a corner of the side grilles that only the kit had covered, and tucks in the edge of the car's floor. Thins the five honeycomb grilles from 210,760 to 50,086 triangles and the calipers behind the spokes from 14,816 to 5,183. Joins the pieces of each part: 251,729 triangles instead of 446,488
+  2. Size: scales the car by 0.0730 to the real wheelbase of 2.650 m. It is then 4.424 m long; auto-data.net says 4.426 m
+  3. Wheels and brakes: the author's wheels are 704 and 728 mm high and 341 and 353 mm wide, and lean inwards by 3.5°, to fill the wide arches. The recipe brings them to the size of the factory's tyres, 654 × 245 mm at the front and 689 × 295 mm at the rear, and to its track, sets them upright, straightens the front ones, which were turned by 33.2°, and lowers the body by 28 mm with them. Each rim and tyre hangs from a point of its own that can turn, and the model's own discs and calipers get the plain colours of the app's
+  4. Materials: gives the 17 materials the names of [section 3.3 of the plan](../PLAN.md#33-names). All but the carbon fibre and the tyres become plain colours without pictures, so the number plate is blank. The car then uses 5 of the model's 12 pictures
+  5. Lamps: makes the head and tail lights parts of their own that glow. The clear glass over them gets the name `LampGlass_…`, which only `far.glb` leaves out
+  6. Cover lettering: flattens the tyre maker's name and the size on both side walls in the bumps. The covered picture is a new file beside the Blender file
+  7. and 8. Check and Export: check the names the engine looks for, and write `export.glb`
+
+  `build-car.mjs` then makes `web/public/models/audi-r8-2015/v1/` with fewer triangles and smaller pictures: `hero.glb` 1.41 MB and 149,992 triangles, `lite.glb` 0.84 MB and 82,358, `far.glb` 0.28 MB and 30,008
+- **Watch out:** the six-spoke rims are the author's and not the factory's
 
 ## Lancia Delta HF Integrale Evo 2 (1993)
 
@@ -90,8 +110,18 @@ The hall in `web/public/models/hall/` is the one model that this project makes i
   - `free-lancia-delta-hf-integrale-evo-2.zip`, the author's FBX file with its pictures, packed in a second archive inside. SHA-256 `2bdb89c1f166c40796f4d5b209753a04eb94fe2601f02bc0dccf5f444920568d`
   - `free_lancia_delta_hf_integrale_evo_2.zip`, Sketchfab's glTF version with its `license.txt`. Its data file is called `ene.bin`, and `scene.gltf` asks for exactly that name, so do not rename it. SHA-256 `9aafb45081dc88d8a443a633a9fc8e92c092ea7815a44b685f8a7da17a10dcae`
 - **Made by the author:** the page says that the car was modelled in Blender 3.1.2 and textured in Substance Painter and Photoshop
-- **NoAI mark:** none on 18 December 2026
-- **Changes:** none yet
+- **NoAI mark:** none on 18 December 2026, nor on 23 December 2026, the day it was prepared: neither among the tags nor in the page's source text, read while signed out, nor in Sketchfab's API
+- **Changes:** `assets/blender/prepare_car.py` in Blender 5.2, with the recipe `assets/blender/cars/lancia-delta-integrale-1993.json`, on a copy of the glTF version, in eight stages:
+  1. Tidy: deletes the rally parts, which are not from the factory: the four extra lamps with their holder and cable, the four mud flaps, the aerial and the roll cage. Deletes the stickers, one of which is the author's hint at another car, a charm on the mirror, the maker's and the model's badges, the rim maker's covers on the front wheels, the clear panes over the ribbed glass of the lamps, and the wires in the rear window, which are finer than a pixel. Joins the pieces of each part: 114,889 triangles instead of 149,561
+  2. Size: scales the car by 1.0007 to the real wheelbase of 2.479 m. It is then 3.887 m long; auto-data.net says 3.898 m
+  3. Wheels and brakes: hangs each rim and tyre from a point of its own that can turn, `Wheel_FL` to `Wheel_RR`, and adds a brake disc of 281 mm and a caliper behind each wheel, because the model has none
+  4. Materials: gives the 14 materials the names of [section 3.3 of the plan](../PLAN.md#33-names). Paint, glass, chrome, black trim, cabin, rims and the number plate become plain colours without pictures, so the plate is blank and the racing team's lettering is gone. The car then uses 4 of the model's 38 pictures
+  5. Lamps: makes the head and tail lights parts of their own that glow. The ribbed glass over the headlights gets the name `LampGlass_…`, which only `far.glb` leaves out
+  6. Cover lettering: paints over the tyre maker's names and stripes on the side walls, in the colour picture and in the bumps. The covered pictures are new files beside the Blender file
+  7. and 8. Check and Export: check the names the engine looks for, and write `export.glb`
+
+  `build-car.mjs` then makes `web/public/models/lancia-delta-integrale-1993/v1/` with fewer triangles and smaller pictures: `hero.glb` 1.36 MB and 115,977 triangles, `lite.glb` 0.87 MB and 79,995, `far.glb` 0.27 MB and 29,998
+- **Watch out:** the wing on the roof stands raised, and the black rims with many spokes and the 241 mm wide tyres are the author's. The model has no front number plate and no holder for one
 
 ## Stand-in car: Car Concept
 

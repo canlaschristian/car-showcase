@@ -171,7 +171,8 @@ describe('BuildStore', () => {
     build.open(PORSCHE, 'paint-lagoon-blue');
     build.open(BMW, undefined);
 
-    expect(shown('paint')).toBe('paint-signal-red');
+    // The BMW shows its own default.
+    expect(shown('paint')).toBe('paint-paper-white');
     expect(build.linkFor(PORSCHE)).toContain('paint-lagoon-blue');
 
     build.open(PORSCHE, undefined);

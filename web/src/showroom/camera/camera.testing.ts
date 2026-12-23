@@ -1,8 +1,22 @@
 import { Vector3 } from 'three';
+import audi from '../../../../api/src/Showroom.Api/Data/Seed/cars/audi-r8-2015.json';
+import bmw from '../../../../api/src/Showroom.Api/Data/Seed/cars/bmw-m3-1986.json';
+import lancia from '../../../../api/src/Showroom.Api/Data/Seed/cars/lancia-delta-integrale-1993.json';
+import mazda from '../../../../api/src/Showroom.Api/Data/Seed/cars/mazda-rx7-1992.json';
+import porsche from '../../../../api/src/Showroom.Api/Data/Seed/cars/porsche-911-turbo-1975.json';
 import { CarView } from '../contract';
 import { CarPlace } from './car-view';
 
-/** The five views of every car, as the seed files have them. */
+/** The views of the car in each bay, from the first bay on, as the seed files have them. */
+export const VIEWS_IN_BAYS: readonly (readonly CarView[])[] = [
+  porsche,
+  bmw,
+  mazda,
+  audi,
+  lancia,
+].map((car) => car.views);
+
+/** Five views as those of a car, for the tests of moves and lenses, which stay when a seed file changes. */
 export const VIEWS: readonly CarView[] = [
   {
     code: 'three-quarter',
