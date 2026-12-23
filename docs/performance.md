@@ -79,7 +79,7 @@ Made by `assets/pipeline/build-car.mjs`. The budgets are those of section 3.6.
 
 Since milestone 5 the hall also loads one file of the typeface, for the names on the light walls: `mona-sans-latin-wdth-normal.woff2`, 98,124 bytes (0.10 MB) of the first view's 4.5 MB. Since milestone 7 it is the typeface of the whole page. Measured on 2026-12-22 in Chromium: each page loads this file and no other font, as long as its letters are Latin, and a browser keeps it for a year. A frame costs the same as before, because the wall's picture keeps its size and is drawn once.
 
-**What a visitor downloads**, added up on 2026-12-24 at `83f523e` by the browser test `weight.spec.ts`, which fails above the budget. It compresses the code with gzip, and Cloudflare sends about as much: at `25f8c10` it was 0.35 MB with gzip and Brotli, and 0.36 MB with zstd, which Edge asks for. The first view is what the street needs. The detailed models of the first two cars follow while the visitor looks at it, 3.49 MB on High and 2.05 MB on Low.
+**What a visitor downloads**, added up on 2026-12-24 at `b2e6ed4` by the browser test `weight.spec.ts`, which fails above the budget. It compresses the code with gzip, and Cloudflare sends about as much: at `25f8c10` it was 0.35 MB with gzip and Brotli, and 0.36 MB with zstd, which Edge asks for. The first view is what the street needs. The detailed models of the first two cars follow while the visitor looks at it, 3.49 MB on High and 2.05 MB on Low.
 
 | | Hall | Five `far` cars | Code and page | Typeface | Detailed models | Together | Budget |
 |---|---|---|---|---|---|---|---|
@@ -99,13 +99,13 @@ Since milestone 10 one address plays the same tour on every device ([how](#how-t
 | 2026-12-24 | `25f8c10`, live site | iPhone 14, Brave, upright | Low, 390 × 667 | 17 ms | 19 ms | 141 ms | 95 of 3,672 | 55.1 | 37 ms, 6 |
 | 2026-12-24 | `25f8c10` | Desktop | High, 1920 × 1080 | 5.6 ms | 5.6 ms | 16.6 ms | 5 of 11,411 | 179.9 | 11.2 ms, 1 |
 | 2026-12-24 | `25f8c10` | Desktop | Low, 1264 × 711 | 5.6 ms | 5.6 ms | 11.2 ms | 5 of 11,373 | 179.9 | 5.7 ms, 0 |
-| 2026-12-24 | `83f523e` | Desktop | High, 1920 × 1080 | 5.6 ms | 5.6 ms | 16.7 ms | 8 of 11,421 | 179.8 | 11.2 ms, 1 |
-| 2026-12-24 | `83f523e` | Desktop | Medium, 1632 × 918 | 5.6 ms | 5.6 ms | 16.6 ms | 4 of 11,417 | 179.9 | 5.8 ms, 0 |
-| 2026-12-24 | `83f523e` | Desktop | Low, 1264 × 711 | 5.6 ms | 5.6 ms | 16.7 ms | 2 of 11,382 | 179.9 | 5.8 ms, 0 |
+| 2026-12-24 | `b2e6ed4` | Desktop | High, 1920 × 1080 | 5.6 ms | 5.6 ms | 16.6 ms | 5 of 11,407 | 179.9 | 5.8 ms, 0 |
+| 2026-12-24 | `b2e6ed4` | Desktop | Medium, 1632 × 918 | 5.6 ms | 5.6 ms | 16.6 ms | 3 of 11,419 | 179.9 | 5.7 ms, 0 |
+| 2026-12-24 | `b2e6ed4` | Desktop | Low, 1264 × 711 | 5.6 ms | 5.6 ms | 16.6 ms | 2 of 11,391 | 180.0 | 5.8 ms, 0 |
 
 Desktop: AMD Radeon RX 9060 XT, Edge 159 over the whole screen, 1920 × 1080 at 179 Hz, with nothing else on the graphics card. The heaviest place by draw calls is the street, with 143 on High and Medium and 128 on Low. By triangles it is the hall, with 497,032 on High and Medium and 320,949 on Low.
 
-**The desktop** meets its goal: no frame took longer than 16.7 ms. The longest ones come with the first *Configure* of a visit, as [milestone 7 found](#the-first-way-to-the-configurator), when the camera stands still, and in one of the tours with the opening.
+**The desktop** meets its goal: no frame took longer than 16.7 ms, neither here nor in the three tours of `83f523e`, a few commits earlier. The longest one of a tour comes with the first *Configure* of a visit, as [milestone 7 found](#the-first-way-to-the-configurator), when the camera stands still.
 
 These tours ran in a normal window of Edge with a new and empty profile. In the kind of window that Playwright usually opens, with `newContext()`, one frame of each tour took 28 to 33 ms, before milestone 10 as after it: on the flight to the Lancia, 0.4 s after setting off. No visitor sees that, but it took a while to find, so here is why. The counter on the card of a car rolls its power into place on three strips of digits. The last strip is 1,440 pixels high, and Edge cuts such a strip into two pieces. Only the 215 PS of the Lancia turn it so far that the cut passes through the window of the wheel, and a cut that moves between two pixels needs a shader that Edge had not used yet. The frame came in 6 of 6 flights in Playwright's kind of window, and there no more once the Lancia had 210 PS. It came in none of 10 flights in a normal window, seven of them with a new and empty profile, and in none of 3 in a private one (InPrivate).
 
