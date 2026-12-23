@@ -14,7 +14,7 @@ There is a second limit, time. A detailed model that has arrived is not ready to
 - **Up to three cars are detailed:** the one at the visitor's stop and its two neighbours. The model of the stop comes at once, also while the camera still flies there. Those of the neighbours come one after another, once the hall is quiet: the camera stands, nothing fades, and no other work waits. So the next step of the walk usually finds its car ready.
 - **A download that nobody needs any more is given up,** as when the visitor clicks through the cars quickly.
 - **A detailed model is freed** when its car stands two bays away or more, and only when the hall is quiet. No car changes before the eyes of a visitor who flies away from it.
-- **Work comes in pieces.** A thread of its own, a web worker, unpacks the shapes. Everything else is a list of small pieces: one shape, one picture or one material at a time. Once the hall shows, each frame does one piece, and behind the loading screen eight. The pictures of light, one for each bay, are such pieces too, and wait until the camera stands.
+- **Work comes in pieces.** A thread of its own, a web worker, unpacks the shapes. Everything else is a list of small pieces: one shape, one picture or one material at a time. Once the hall shows, each frame does one piece, and behind the loading screen eight. The pictures of light, one for each bay, are such pieces too, and wait until the camera stands. One of them takes the graphics card longer than a frame of a quick screen, so the frame after it makes none.
 - **The shadows of a car come from its light model,** once, behind the loading screen. Pictures of the hall with them differ by less than 0.1 of 255 steps on average from those with the shadows of the detailed models. So a detailed model brings no shadows to work out.
 
 ## Alternatives
@@ -27,7 +27,7 @@ There is a second limit, time. A detailed model that has arrived is not ready to
 
 ## Consequences
 
-- **The first flight to a car showed no picture twice** in 10 of 13 fresh browsers, and one or two in the others. After a landing no frame takes longer than 11.2 ms.
+- **No flight showed a picture twice while a detailed model came,** to any of the five cars. What is left is one late frame at the start of the first flight, when the page of the car appears. After a landing no frame takes longer than 11.2 ms.
 - **The first view is 2.7 MB,** and a visitor who sees all five cars downloads 10.3 MB on High. A second tour of the hall uses exactly the memory of the first.
 - **A detailed model takes longer** to stand in its bay: about 0.2 s after its file has come, on this computer. On a slow screen each piece still waits for a frame, so there it takes longer.
 - **Whoever adds work for a new model** must cut it into pieces (`render/chores.ts`), or a frame waits again. `node e2e/measure-moves.mjs --late` shows it.
