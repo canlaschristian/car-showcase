@@ -18,7 +18,7 @@ function wordsOf({ now }: Save, changed: boolean): string {
         : `Saved on ${dayOf(now.build.savedAtUtc)} at ${price}.`;
     }
     case 'limit':
-      return 'Ten saves a minute is the limit. Save it again in a minute.';
+      return 'Ten saves a minute is the limit. This one follows in a minute.';
     case 'refused':
       return `This build cannot be saved. ${now.why}`;
     case 'gave-up':

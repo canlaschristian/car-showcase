@@ -249,10 +249,13 @@ describe('The panel of the configurator', () => {
 
       await answer({ state: 'unreachable' });
       expect(says()).toBe('The API does not answer yet. Trying again.');
+      await answer({ state: 'limit' });
+      expect(says()).toBe('Ten saves a minute is the limit. This one follows in a minute.');
+      // There is nothing to press.
+      expect(save().getAttribute('aria-disabled')).toBe('true');
     });
 
     it.each([
-      [{ state: 'limit' }, 'Ten saves a minute is the limit. Save it again in a minute.'],
       [{ state: 'gave-up' }, 'The API does not answer. Press Save to try again.'],
       [
         { state: 'refused', why: "The 911 Turbo does not offer the option 'rims-mesh'." },

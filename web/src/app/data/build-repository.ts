@@ -3,15 +3,14 @@ import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { getBuild, saveBuild } from './api/functions';
 import { BuildDto, HttpValidationProblemDetails, SaveBuildRequest } from './api/models';
-import { askUntilAnswered, NoAnswer, Waiting } from './ask-until-answered';
+import { askUntilAnswered, Limit, NoAnswer, Waiting } from './ask-until-answered';
 
 /** What is known about a build on its way into the database. */
 export type Saving =
   | Waiting
+  | Limit
   | NoAnswer
   | { state: 'saved'; build: BuildDto }
-  /** This visitor has saved ten builds within a minute. */
-  | { state: 'limit' }
   /** The car cannot be saved like this, most likely because it has changed since this page was made. */
   | { state: 'refused'; why: string };
 

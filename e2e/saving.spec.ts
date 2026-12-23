@@ -215,7 +215,7 @@ test.describe('without the hall', () => {
     await expect(total(copy)).toHaveText('Total $148,650');
   });
 
-  test('the eleventh save within a minute gets a clear message', async ({ page, request }) => {
+  test('the eleventh save within a minute waits for its turn, and says so', async ({ page, request }) => {
     const visitor = newVisitor();
     await page.setExtraHTTPHeaders(visitor);
     await page.goto(`${porsche}?v=side`);
@@ -229,7 +229,7 @@ test.describe('without the hall', () => {
 
     await save(page).click();
 
-    await expect(saved(page)).toContainText('Ten saves a minute is the limit. Save it again in a minute.');
+    await expect(saved(page)).toContainText('Ten saves a minute is the limit. This one follows in a minute.');
     await expect(saved(page).getByRole('link', { name: 'The long link works now' })).toBeVisible();
   });
 });
