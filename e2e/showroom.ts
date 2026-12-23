@@ -224,7 +224,9 @@ export async function recordFrames(page: Page): Promise<() => Promise<Frame[]>> 
  * long this computer needs to draw a picture.
  */
 export async function stopTheClock(page: Page): Promise<(ms: number) => Promise<void>> {
-  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));
+  // The clock jumps ahead to that time, so it must not have passed yet when the browser gets there: a computer that
+  // draws on its processor may be a few seconds late.
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 10_000));
   return async (ms) => {
     for (let left = ms; left > 0; left -= 100) {
       await page.clock.fastForward(Math.min(100, left));

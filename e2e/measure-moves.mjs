@@ -10,9 +10,9 @@
  *
  *   node e2e/measure-moves.mjs [site] [high|low] [--late | --opening]
  *
- * Without a site it measures http://localhost:4200, and without a level both levels. With --late it flies from the
- * hall to each of the five cars, two bays away or more, while its detailed model comes: the page gets it 300 ms after
- * the click, as a visitor on a slower line would. With --opening it stands on the street instead, plays the opening as
+ * Without a site it measures http://localhost:4200, and without a level both levels. With --late it flies to each of
+ * the five cars, from two bays away or more, while its detailed model comes: the page gets it 300 ms after the click,
+ * as a visitor on a slower line would. With --opening it stands on the street instead, plays the opening as
  * on a first visit, goes back out and plays it again: there it counts every frame from the click until the last light
  * wall is on. Measure a production build:
  * Angular's development mode adds work to every frame. Each level gets a fresh browser, as a first visit has: the
@@ -55,13 +55,19 @@ const ALL_MOVES = [
   { name: "BMW to the doorway", click: ["app-car-page a.back"] },
   { name: "a step along the hall", key: "ArrowUp" },
 ];
-/** From car to car in jumps of two bays or more: the engine has freed the detailed model of the next one by then. */
-const LATE_MOVES = ["Porsche", "Audi", "BMW", "Lancia", "Mazda"].flatMap(
-  (car, k) => [
-    ...(k > 0 ? [{ name: "back to the hall", click: ["app-car-page a.back"] }] : []),
-    { name: `hall to the ${car}`, click: ["app-hall-dial a", car] },
-  ],
-);
+/**
+ * Always to a car that the engine has no detailed model of: at the doorway it has those of the Porsche and the BMW, and
+ * at a car those of its neighbours. So the first is held back, and the BMW comes after the Audi.
+ */
+const LATE_MOVES = [
+  { name: "hall to the Porsche", click: ["app-hall-dial a", "Porsche"] },
+  { name: "back to the hall", click: ["app-car-page a.back"] },
+  { name: "hall to the Audi", click: ["app-hall-dial a", "Audi"] },
+  { name: "Audi to the BMW", click: ["app-hall-dial a", "BMW"] },
+  { name: "back to the hall", click: ["app-car-page a.back"] },
+  { name: "hall to the Lancia", click: ["app-hall-dial a", "Lancia"] },
+  { name: "Lancia to the Mazda", click: ["app-hall-dial a", "Mazda"] },
+];
 /** With the time after the click in which every frame counts. The opening takes 7 s. */
 const OPENING_MOVES = [
   { name: "the opening", click: ["app-entrance a.button"], countMs: 7200 },

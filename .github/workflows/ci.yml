@@ -87,7 +87,7 @@ jobs:
       matrix:
         part: [1, 2, 3, 4]
     runs-on: ubuntu-24.04
-    timeout-minutes: 20 # a part took 4 to 7 on 23 December 2026, and some machines take twice as long as others
+    timeout-minutes: 20 # a part took 3 to 10 on 23 December 2026: some machines need twice as long as others
     outputs:
       # Each part writes one of them.
       part-1: ${{ steps.page.outputs.part-1 }}
@@ -150,7 +150,7 @@ jobs:
           retention-days: 7
 
   # Each part builds the page itself, and a deploy puts the one of the first part online. So that every test speaks
-  # for it, all parts must have built the same.
+  # for it, all four parts must have built the same, and none may be missing here.
   same-page:
     needs: browser
     runs-on: ubuntu-24.04
@@ -161,4 +161,4 @@ jobs:
           PAGES: ${{ toJSON(needs.browser.outputs) }}
         run: |
           echo "$PAGES"
-          jq --exit-status '[.[] | select(. != "")] | unique | length == 1' <<< "$PAGES"
+          jq --exit-status '[.[]] | length == 4 and all(. != "") and (unique | length == 1)' <<< "$PAGES"
