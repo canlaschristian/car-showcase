@@ -123,4 +123,18 @@ describe('CatalogueStore', () => {
     expect(store.cars()).toEqual([porsche, dearer, mazda]);
     expect(store.bays()[1].car).toEqual(dearer.card);
   });
+
+  it('keeps the model that came online with this page, while a deploy has already named the next one', async () => {
+    await open();
+    const card = { ...bmw.card, basePrice: 93000 };
+    const next = { ...bmw, card: { ...card, assetFolder: 'cars/bmw-m3-1986/v2' } };
+
+    store.refresh('bmw-m3-1986').subscribe();
+    http
+      .expectOne('/api/v1/cars/bmw-m3-1986')
+      .flush(next, { headers: { 'X-Api-Commit': '3ff66f4' } });
+
+    expect(store.find('bmw-m3-1986')).toEqual({ ...bmw, card });
+    expect(store.bays()[1].car).toEqual(card);
+  });
 });
