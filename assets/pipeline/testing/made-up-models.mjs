@@ -490,6 +490,62 @@ export function madeUpLid() {
 }
 
 /**
+ * The side of a car, 4 m long and 1 m high, whose paint swells by 20 cm in four waves, as over a wheel. A black
+ * guard of 40 by 40 cm lies on the flank of a wave, 1.3 mm above the paint, as the stone guards of the Porsche do. The
+ * points of the two do not lie above each other. 16,000 triangles of paint and 288 of guard. Other materials make it
+ * something else with two layers, such as a lamp.
+ */
+export function madeUpFender(lower = 'Body_Paint', upper = 'Trim_Dark') {
+  const doc = quietDocument();
+  const buffer = doc.createBuffer();
+  const accessor = (type, array) =>
+    doc.createAccessor().setType(type).setArray(array).setBuffer(buffer);
+  /** How far the paint swells here, and its normal. */
+  const paintAt = (y, z) => {
+    const swell = 0.2 * Math.sin(Math.PI * y) * Math.sin(Math.PI * z) ** 2;
+    const upwards = 0.2 * Math.PI * Math.cos(Math.PI * y) * Math.sin(Math.PI * z) ** 2;
+    const forwards = 0.2 * Math.PI * Math.sin(Math.PI * y) * Math.sin(2 * Math.PI * z);
+    const length = Math.hypot(1, upwards, forwards);
+    return { swell, normal: [1 / length, -upwards / length, -forwards / length] };
+  };
+  const sheet = (name, material, [y0, y1, rows], [z0, z1, columns], above) => {
+    const positions = [];
+    const normals = [];
+    const indices = [];
+    for (let row = 0; row <= rows; row++) {
+      for (let column = 0; column <= columns; column++) {
+        const y = y0 + ((y1 - y0) * row) / rows;
+        const z = z0 + ((z1 - z0) * column) / columns;
+        const { swell, normal } = paintAt(y, z);
+        positions.push(swell + above * normal[0], y + above * normal[1], z + above * normal[2]);
+        normals.push(...normal);
+        if (row < rows && column < columns) {
+          const a = row * (columns + 1) + column;
+          const b = a + columns + 1;
+          // Seen from the left of the car, counter-clockwise.
+          indices.push(a, b, a + 1, b, b + 1, a + 1);
+        }
+      }
+    }
+    return doc.createNode(name).setMesh(
+      doc.createMesh(name).addPrimitive(
+        doc
+          .createPrimitive()
+          .setAttribute('POSITION', accessor('VEC3', new Float32Array(positions)))
+          .setAttribute('NORMAL', accessor('VEC3', new Float32Array(normals)))
+          .setIndices(accessor('SCALAR', new Uint32Array(indices)))
+          .setMaterial(doc.createMaterial(material)),
+      ),
+    );
+  };
+  doc
+    .createScene()
+    .addChild(sheet('Fender', lower, [0, 1, 40], [0, 4, 200], 0))
+    .addChild(sheet('Guard', upper, [0.31, 0.71, 12], [0.57, 0.97, 12], 0.0013));
+  return doc;
+}
+
+/**
  * The share of a material's area in triangles with a corner whose normal points more than so many degrees away from
  * the triangle. Light follows the normals, so such a triangle shades darker or brighter than its shape: a streak.
  */
@@ -519,6 +575,27 @@ export function shareTurnedAway(doc, material, degrees) {
     }
   }
   return turned / all;
+}
+
+/** All points of an object, or of every object of a model, in metres. */
+const pointsIn = (objects) =>
+  objects.flatMap((object) => {
+    const m = object.getWorldMatrix();
+    return (object.getMesh()?.listPrimitives() ?? []).flatMap((piece) => {
+      const position = piece.getAttribute('POSITION');
+      return Array.from({ length: position.getCount() }, (_, i) => {
+        const [x, y, z] = position.getElement(i, []);
+        return [0, 1, 2].map((k) => m[k] * x + m[4 + k] * y + m[8 + k] * z + m[12 + k]);
+      });
+    });
+  });
+
+/** The share of an object's points that a model still has, within half a millimetre: compression moves them a little. */
+export function shareOfPointsLeft(object, doc) {
+  const left = pointsIn(doc.getRoot().listNodes());
+  const points = pointsIn([object]);
+  const near = (point) => left.some((other) => Math.hypot(...minus(point, other)) < 0.0005);
+  return points.filter(near).length / points.length;
 }
 
 const minus = (a, b) => a.map((value, k) => value - b[k]);

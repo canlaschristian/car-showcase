@@ -48,8 +48,8 @@ test('the first view, the program and a visit to every car weigh no more than th
   expect(files.filter(({ path }) => path.endsWith('/far.glb'))).toHaveLength(cars.length);
 
   const detailed = await Promise.all(
-    cars.map(async ({ slug }): Promise<Weight> => {
-      const path = `/models/${slug}/v1/hero.glb`;
+    cars.map(async (car): Promise<Weight> => {
+      const path = `/models/${car.files}/hero.glb`;
       const response = await request.get(path);
       expect(response.status(), path).toBe(200);
       return { path, bytes: (await response.body()).length };

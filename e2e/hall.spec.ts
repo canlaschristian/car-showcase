@@ -190,7 +190,7 @@ test.describe('the hall', () => {
       .poll(async () => (await showroom(page))?.models)
       .toEqual(modelsAt(1, 'hero').map((file) => file.replace(/^(porsche.+)hero/, '$1far')));
     expect((await showroom(page))?.problems).toEqual([
-      'model-failed: porsche-911-turbo-1975/v1/hero.glb',
+      `model-failed: ${cars[0].files}/hero.glb`,
     ]);
 
     await page.unroute(porscheHero);

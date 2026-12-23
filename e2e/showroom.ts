@@ -23,13 +23,13 @@ export const test = base.extend({
   },
 });
 
-/** The five cars from the doors to the end of the hall, as the seed files place them. */
+/** The five cars from the doors to the end of the hall, and the folders of their files, as the seed files name them. */
 export const cars = [
-  { slug: 'porsche-911-turbo-1975', name: 'Porsche 911 Turbo' },
-  { slug: 'bmw-m3-1986', name: 'BMW M3' },
-  { slug: 'mazda-rx7-1992', name: 'Mazda RX-7' },
-  { slug: 'audi-r8-2015', name: 'Audi R8' },
-  { slug: 'lancia-delta-integrale-1993', name: 'Lancia Delta HF Integrale' },
+  { slug: 'porsche-911-turbo-1975', name: 'Porsche 911 Turbo', files: 'porsche-911-turbo-1975/v2' },
+  { slug: 'bmw-m3-1986', name: 'BMW M3', files: 'bmw-m3-1986/v1' },
+  { slug: 'mazda-rx7-1992', name: 'Mazda RX-7', files: 'mazda-rx7-1992/v1' },
+  { slug: 'audi-r8-2015', name: 'Audi R8', files: 'audi-r8-2015/v1' },
+  { slug: 'lancia-delta-integrale-1993', name: 'Lancia Delta HF Integrale', files: 'lancia-delta-integrale-1993/v1' },
 ];
 
 /** The parts of the catalogue file that name the cars. */
@@ -166,7 +166,7 @@ export async function standsAt(page: Page, place: object): Promise<void> {
 export const modelsAt = (position: number, detailed: 'hero' | 'lite' = 'lite', shown = cars) =>
   [
     'hall/v3/hall.glb',
-    ...shown.map(({ slug }, k) => `${slug}/v1/${Math.abs(k + 1 - position) <= 1 ? detailed : 'far'}.glb`),
+    ...shown.map(({ files }, k) => `${files}/${Math.abs(k + 1 - position) <= 1 ? detailed : 'far'}.glb`),
   ].sort();
 /** Those in the doorway and at the first car on Low. */
 export const onLow = modelsAt(1);

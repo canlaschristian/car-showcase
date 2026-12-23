@@ -5,7 +5,8 @@
 // It reads every car and rim under web/public/models/, the seed files of the API, budgets.json and rims.json. It
 // fails when a file is over its budget or holds more than 12 pictures, when hero or lite lacks a name that the
 // website looks for or has a wheel that carries a mesh or is scaled, when a published car has no credit, lacks a
-// file or offers a rim whose file is missing, and when a rim came from a car that is not published.
+// file or offers a rim whose file is missing, and when a rim came from a car that is not published. It also fails
+// when the paint in lite shows through a part that covers it in hero, on more than 20 cm² of one side of the car.
 // Where Blender's export of a car lies in assets/source/, which is not in git and so only on the machine where the
 // car was made, it also fails when the parts of one material in hero or lite have moved by more than 2 cm.
 // The hall has a budget of its own in assets/blender/hall.json, which hall-file.spec.mjs checks.
@@ -16,6 +17,7 @@ import { existsSync } from 'node:fs';
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { countTriangles, LEVELS } from './car-steps.mjs';
+import { paintSpots } from './paint-spots.mjs';
 
 const repository = new URL('../../', import.meta.url);
 
@@ -30,6 +32,11 @@ const EVERY_CAR = ['Body_Paint', 'Glass', 'Caliper_Paint', 'Headlight_Glow', 'Ta
 const MADE_BY_CODE = new Set(['Light_Wall', 'Accent_Glow', 'Wheel_Slots']);
 /** How far, in metres, the parts of one material may lie from where Blender exported them. */
 const LARGEST_MOVE = 0.02;
+/**
+ * On so many square centimetres of one side of a car, lite may show paint where hero shows another part. The first
+ * Porsche had 99 of them on its stone guards, and the most of the other cars was 10, along the edges of the Lancia's.
+ */
+const LARGEST_SPOTS = 20;
 
 const io = new NodeIO()
   .registerExtensions(ALL_EXTENSIONS)
@@ -220,10 +227,28 @@ export async function checkModels(where = {}) {
     const usedBy = cars.filter((car) => car.assetFolder === folder);
     const source = new URL(`${name}/export.glb`, sources);
     const isCar = names.some((file) => CAR_FILES.includes(file));
+    const isNewest = newest.get(name) === folder;
     let exported = null;
-    if (isCar && newest.get(name) === folder) {
+    if (isCar && isNewest) {
       if (existsSync(source)) exported = boxesByMaterial(await io.read(fileURLToPath(source)));
       else notCompared.push(folder);
+    }
+    if (isNewest && NAMED.every((file) => names.includes(file))) {
+      const [hero, lite] = await Promise.all(
+        NAMED.map((file) => io.read(fileURLToPath(new URL(`${folder}/${file}`, models)))),
+      );
+      const tooLarge = Object.entries(paintSpots(hero, lite)).filter(
+        ([, area]) => area > LARGEST_SPOTS,
+      );
+      if (tooLarge.length > 0) {
+        problems.push(
+          `${folder}/lite.glb: the paint shows where hero.glb shows another part: ` +
+            tooLarge
+              .map(([side, area]) => `${area.toFixed(0)} cm² seen from the ${side}`)
+              .join(', ') +
+            `, more than ${LARGEST_SPOTS} cm².`,
+        );
+      }
     }
 
     for (const file of names) {

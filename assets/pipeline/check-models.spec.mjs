@@ -13,6 +13,21 @@ import { build } from './build-car.mjs';
 import { checkModels } from './check-models.mjs';
 import { madeUpCar, madeUpRim, node } from './testing/made-up-models.mjs';
 
+/** A material of a model, by its name. */
+const materialOf = (doc, name) =>
+  doc
+    .getRoot()
+    .listMaterials()
+    .find((material) => material.getName() === name);
+
+/** The pieces of one material in an object and in the objects inside it. */
+const piecesOf = (doc, name, material) => {
+  const within = (object) => [object, ...object.listChildren().flatMap(within)];
+  return within(node(doc, name))
+    .flatMap((object) => object.getMesh()?.listPrimitives() ?? [])
+    .filter((piece) => piece.getMaterial() === materialOf(doc, material));
+};
+
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({
   'meshopt.decoder': MeshoptDecoder,
   'meshopt.encoder': MeshoptEncoder,
@@ -299,19 +314,54 @@ describe('a car that breaks a rule', () => {
   });
 
   it('fails parts that lie more than 2 cm from where Blender exported them', async () => {
-    const moved = await models({
-      'hero.glb': (doc) => {
-        const [x, y, z] = node(doc, 'Wheel_FL').getTranslation();
-        node(doc, 'Wheel_FL').setTranslation([x + 0.05, y, z]);
-      },
-    });
+    const move = (doc) => {
+      const [x, y, z] = node(doc, 'Wheel_FL').getTranslation();
+      node(doc, 'Wheel_FL').setTranslation([x + 0.05, y, z]);
+    };
+    const moved = await models({ 'hero.glb': move, 'lite.glb': move });
 
     const { problems } = await check({ models: moved });
 
     expect(problems.sort()).toEqual([
       'made-up-car/v1/hero.glb: the parts in Rim_Metal lie 5.0 cm from where Blender exported them, more than 2 cm.',
       'made-up-car/v1/hero.glb: the parts in Tyre_Rubber lie 5.0 cm from where Blender exported them, more than 2 cm.',
+      'made-up-car/v1/lite.glb: the parts in Rim_Metal lie 5.0 cm from where Blender exported them, more than 2 cm.',
+      'made-up-car/v1/lite.glb: the parts in Tyre_Rubber lie 5.0 cm from where Blender exported them, more than 2 cm.',
     ]);
+  });
+
+  it('fails a light model whose paint shows where the detailed one has a part on it', async () => {
+    const lite = {
+      'lite.glb': (doc) => {
+        // As if the front bumper, 1.5 m wide and 30 cm high, had sunk into the body.
+        const bumper = piecesOf(doc, 'Body', 'Trim_Dark');
+        for (const piece of bumper) piece.setMaterial(materialOf(doc, 'Body_Paint'));
+      },
+    };
+
+    const { problems } = await check({ models: await models(lite), sources: noExports });
+
+    expect(problems).toHaveLength(1);
+    const [, front, left] =
+      /^made-up-car\/v1\/lite\.glb: the paint shows where hero\.glb shows another part: (\d+) cm² seen from the front, .*(\d+) cm² seen from the left.*, more than 20 cm²\.$/.exec(
+        problems[0],
+      ) ?? [];
+    expect(Number(front), problems[0]).toBeGreaterThan(3000);
+    expect(Number(front), problems[0]).toBeLessThan(3600);
+    expect(Number(left), problems[0]).toBeGreaterThan(0);
+  });
+
+  it('forgives a light model whose outlines lie 5 mm beside those of the detailed one', async () => {
+    const wider = await models({
+      'lite.glb': (doc) => {
+        const [x, y, z] = node(doc, 'Body').getTranslation();
+        node(doc, 'Body').setTranslation([x, y + 0.005, z + 0.005]);
+      },
+    });
+
+    const { problems } = await check({ models: wider, sources: noExports });
+
+    expect(problems).toEqual([]);
   });
 
   it('fails two materials that became one, because their values were the same', async () => {

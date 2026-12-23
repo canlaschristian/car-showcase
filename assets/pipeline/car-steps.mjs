@@ -15,6 +15,7 @@ import {
   weld,
 } from '@gltf-transform/functions';
 import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
+import { KEEP, markSkins } from './skins.mjs';
 
 /**
  * The three files of a car. "hero" is the car that the visitor stands at, "lite" the same on a phone,
@@ -22,11 +23,12 @@ import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
  * triangles are removed, as a share of the car's size. "texture" is the longest side of a picture in pixels.
  * "normals" lets a turn of the normals count against removing a triangle as well, with meshoptimizer's weight:
  * at 1, normals that turn by 1 over a distance count as much as a surface that moves by that distance. "far" is
- * too small on the screen for that.
+ * too small on the screen for that. "skin" leaves a part as it is where it lies on the paint, no further above
+ * it than this in metres, and the paint under it too. "hero" does without, because it moves a surface by 2 mm at most.
  */
 export const LEVELS = {
   hero: { triangles: 150_000, error: 0.0005, texture: 1024, normals: 1 },
-  lite: { triangles: 80_000, error: 0.002, texture: 512, normals: 1 },
+  lite: { triangles: 80_000, error: 0.002, texture: 512, normals: 1, skin: 0.0015 },
   far: { triangles: 30_000, error: 0.006, texture: 128, outsideOnly: true },
 };
 
@@ -155,6 +157,38 @@ const weighable = (piece) =>
     return values?.getArray() instanceof Float32Array && !values.getNormalized();
   });
 
+/**
+ * Marks where a part lies closely on the paint, and where the lens of a lamp lies so on a second layer of its own, as
+ * the orange ones of the Porsche do. The wheels, which turn, and what an option hides do not count.
+ */
+const keepSkins =
+  ({ skin }) =>
+  (doc) => {
+    const pieces = nodes(doc)
+      .filter((node) => node.getMesh() && !ownPart(node))
+      .flatMap((node) => node.getMesh().listPrimitives())
+      .filter(weighable);
+    const of = (...names) =>
+      pieces.filter((piece) => names.includes(piece.getMaterial()?.getName()));
+    const [paint, lamps, glass] = [of('Body_Paint'), of('Lamp_Lens'), of('Glass')];
+    const parts = pieces.filter((piece) => !paint.includes(piece) && !glass.includes(piece));
+    markSkins(
+      doc,
+      [
+        [paint, parts],
+        [lamps, lamps],
+      ],
+      skin,
+    );
+  };
+
+/** Takes the marks away again, because the website needs none. */
+const forgetSkins = (doc) => {
+  for (const mesh of doc.getRoot().listMeshes()) {
+    for (const piece of mesh.listPrimitives()) piece.setAttribute(KEEP, null);
+  }
+};
+
 /** simplifyPrimitive() of glTF-Transform 4.5.1, with meshoptimizer's simplifyWithAttributes in place of simplify. */
 function simplifyWithNormals(piece, ratio, error, weight) {
   // As glTF-Transform does: a piece that uses few of its points first loses the others.
@@ -170,7 +204,7 @@ function simplifyWithNormals(piece, ratio, error, weight) {
     piece.getAttribute('NORMAL').getArray(),
     3,
     [weight, weight, weight],
-    null,
+    piece.getAttribute(KEEP)?.getArray() ?? null,
     Math.floor((ratio * before.length) / 3) * 3,
     error,
   );
@@ -232,8 +266,10 @@ export async function buildLevel(doc, level, encoder) {
     join({ keepMeshes: false, keepNamed: false }),
     weld(),
   );
+  if (level.skin) await doc.transform(keepSkins(level));
   const share = await shareToKeep(doc, level);
   if (share < 1) await doc.transform(removeTriangles(share, level));
+  await doc.transform(forgetSkins);
   return doc.transform(
     prune(),
     textureCompress({

@@ -628,7 +628,7 @@ m.Entity<OptionEffect>().HasIndex(x => new { x.OptionId, x.TargetKind, x.TargetN
 
 | Slug | WallText | BasePrice | Bay | AssetFolder |
 |---|---|---|---|---|
-| `porsche-911-turbo-1975` | 911 TURBO | 148,000 | `Bay_01` | `porsche-911-turbo-1975/v1` |
+| `porsche-911-turbo-1975` | 911 TURBO | 148,000 | `Bay_01` | `porsche-911-turbo-1975/v2` |
 | `bmw-m3-1986` | M3 | 92,000 | `Bay_02` | `bmw-m3-1986/v1` |
 | `mazda-rx7-1992` | RX-7 | 64,000 | `Bay_03` | `mazda-rx7-1992/v1` |
 | `audi-r8-2015` | R8 | 171,000 | `Bay_04` | `audi-r8-2015/v1` |

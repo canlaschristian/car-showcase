@@ -69,6 +69,9 @@ Made by `assets/pipeline/build-car.mjs`. The budgets are those of section 3.6.
 | 2026-12-23 | `lancia-delta-integrale-1993/v1/hero.glb` | 1.36 MB | 115,977 | 20 | 4.1 MB, 155,000, 45 |
 | 2026-12-23 | `lancia-delta-integrale-1993/v1/lite.glb` | 0.87 MB | 79,995 | 20 | 2.4 MB, 85,000, 45 |
 | 2026-12-23 | `lancia-delta-integrale-1993/v1/far.glb` | 0.27 MB | 29,998 | 14 | 0.6 MB, 32,000, 18 |
+| 2026-12-24 | `porsche-911-turbo-1975/v2/hero.glb` | 2.00 MB | 149,999 | 19 | 4.1 MB, 155,000, 45 |
+| 2026-12-24 | `porsche-911-turbo-1975/v2/lite.glb` | 1.04 MB | 79,999 | 19 | 2.4 MB, 85,000, 45 |
+| 2026-12-24 | `porsche-911-turbo-1975/v2/far.glb` | 0.32 MB | 29,990 | 13 | 0.6 MB, 32,000, 18 |
 | 2026-12-22 | `rims/mesh/v1/rim.glb` | 0.13 MB | 3,840 | 1 | 0.4 MB, 12,000, 2 |
 | 2026-12-22 | `rims/turbo/v1/rim.glb` | 0.12 MB | 8,196 | 1 | 0.4 MB, 12,000, 2 |
 
