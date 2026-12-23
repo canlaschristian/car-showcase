@@ -29,14 +29,15 @@ export default defineConfig({
   // machines (ci.yml).
   fullyParallel: true,
   // GitHub's machines draw on their processor, so most of a test is waiting for pictures. On 23 December 2026 the
-  // longest took 60 s there. Two more say themselves that they are slow (`test.slow`) and get three times this limit:
-  // switching the level twice took 186 s, and the tour of all five cars 102 s. In milestone 7 one machine took 1.5 to
-  // 2.2 times as long as the others for every test that draws, which this limit allows for.
+  // longest took 90 s there. Two more say themselves that they are slow (`test.slow`) and get three times this limit:
+  // switching the level twice, and the tour of all five cars, which took 102 s. In milestone 7 one machine took 1.5
+  // to 2.2 times as long as the others for every test that draws, which this limit allows for.
   timeout: 180_000,
   // The browsers draw on the processor and leave the API beside them little of it. With all 12 cores busy, answers
   // that take milliseconds took 8 to 21 s on 23 December 2026, and readying the models blocks a page for seconds. So
   // with Playwright's standard of 5 s a check fails by chance, and with 30 s the hall itself did not always arrive.
-  expect: { timeout: 60_000 },
+  // With 60 s a slow machine of GitHub's did not always get two detailed cars ready.
+  expect: { timeout: 90_000 },
   reporter: process.env['CI'] ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {
     ...devices['Desktop Chrome'],

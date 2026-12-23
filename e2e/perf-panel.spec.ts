@@ -18,9 +18,12 @@ test.use({ viewport: { width: 640, height: 360 } });
 /** With ?perf the hall draws frame after frame, slowly without a graphics card. So it gets only the cars it needs. */
 const two = cars.slice(0, 2);
 test.beforeEach(({ page }) => withOnly(page, two));
+/** The model files in the picture with these two, on Low. */
+const twoOnLow = modelsAt(1, 'lite', two);
 
-/** The model files in the picture on each level. */
-const models = { high: modelsAt(1, 'hero', two), low: modelsAt(1, 'lite', two) };
+/** The model files in the picture on each level, with only the Porsche in the hall. */
+const porsche = cars.slice(0, 1);
+const models = { high: modelsAt(1, 'hero', porsche), low: modelsAt(1, 'lite', porsche) };
 
 /** With ?perf the engine draws frame after frame. A few more, and everything new is on the graphics card. */
 async function fewMoreFrames(page: Page): Promise<void> {
@@ -33,8 +36,7 @@ async function fewMoreFrames(page: Page): Promise<void> {
 /**
  * Clicks a level in the panel, and waits until the engine is on it, with the car of that level. The click goes
  * straight to the button. Playwright's own click first checks over several frames that the button stands still and
- * is not covered, and needs 12 to 14 frames in all: more than the switch itself, which needs 8 to 10. The other
- * tests click the panel as a visitor does.
+ * is not covered, and needs 12 to 14 frames in all. The other tests click the panel as a visitor does.
  */
 async function switchTo(page: Page, level: 'high' | 'low'): Promise<void> {
   await page
@@ -52,9 +54,11 @@ async function switchTo(page: Page, level: 'high' | 'low'): Promise<void> {
 test.describe('the ?perf panel', () => {
   test('switches to High and back twice, and the graphics card holds as much as before', async ({ page }) => {
     // Without a graphics card ?perf draws frame after frame, each in 0.15 to 0.2 s on a fast processor and in
-    // several times as long on GitHub's. Each switch fetches two other cars and puts them on the graphics card in
-    // between.
+    // several times as long on GitHub's. Each switch fetches another model and puts it on the graphics card in
+    // between, one piece in a frame. So one car has to do here: with two, a switch took more than a minute on a slow
+    // machine of GitHub's. That the neighbours' models are freed as well, the tour of all five cars shows.
     test.slow();
+    await withOnly(page, porsche);
     const errors = errorsOf(page);
     await page.goto('/hall?perf&quality=low');
     await arrival(page);
@@ -80,7 +84,7 @@ test.describe('the ?perf panel', () => {
   test('fits the widest name of 16 characters to 80% of the width of its wall', async ({ page }) => {
     await page.goto('/hall?perf&quality=low');
     await arrival(page);
-    await hallAtRest(page, models.low);
+    await hallAtRest(page, twoOnLow);
 
     await page
       .getByRole('group', { name: 'Wall text of the Porsche 911 Turbo' })
@@ -98,7 +102,7 @@ test.describe('the ?perf panel', () => {
   test('fades the light walls down and up again', async ({ page }) => {
     await page.goto('/hall?perf&quality=low');
     await arrival(page);
-    await hallAtRest(page, models.low);
+    await hallAtRest(page, twoOnLow);
     const walls = page.getByRole('group', { name: 'Light walls' });
     const brightness = async () => (await showroom(page))?.walls.map(({ open }) => open);
 
