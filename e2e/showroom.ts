@@ -208,7 +208,8 @@ export async function recordFrames(page: Page): Promise<() => Promise<Frame[]>> 
       requestAnimationFrame(record);
     };
     (window as { __frames?: Frame[] }).__frames = frames;
-    requestAnimationFrame(record);
+    // At once: a picture can take a second without a graphics card, and the next frame may be past the start already.
+    record();
   });
   return () =>
     page.evaluate(async () => {

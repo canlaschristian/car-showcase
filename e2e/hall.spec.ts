@@ -79,17 +79,20 @@ test.describe('the hall', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/hall?quality=low');
     await arrival(page);
+    const eye = async () => (await showroom(page))?.eye;
+    const place = async () => (await showroom(page))?.place;
+    const atTheDoors = await eye();
     const frames = await recordFrames(page);
 
+    // The engine names the new place as soon as the picture fades down, and the camera goes there in the dark.
     await page.keyboard.press('ArrowUp');
-    await expect
-      .poll(async () => (await showroom(page))?.place)
-      .toEqual({ at: 'hall', position: 1 });
+    await expect.poll(place).toEqual({ at: 'hall', position: 1 });
+    await expect.poll(eye).not.toEqual(atTheDoors);
+    const atTheFirstCar = await eye();
     await page.mouse.move(320, 180);
     await page.mouse.wheel(0, 100);
-    await expect
-      .poll(async () => (await showroom(page))?.place)
-      .toEqual({ at: 'hall', position: 2 });
+    await expect.poll(place).toEqual({ at: 'hall', position: 2 });
+    await expect.poll(eye).not.toEqual(atTheFirstCar);
 
     // The camera stood at the doors, at the first car and at the second: never anywhere between them.
     const eyes = new Set((await frames()).map(({ eye }) => JSON.stringify(eye)));
