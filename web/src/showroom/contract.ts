@@ -61,8 +61,8 @@ export interface EngineEvents {
   clicked: { thing: 'doors' } | { thing: 'car'; slug: string };
   /**
    * The engine is on this level now: "slow" when it changed it by itself because of its frames, to a lower level or,
-   * when that was not faster, back to the one before (section 2.4 of PLAN.md). "lost" after the graphics card had
-   * dropped everything: there is a picture again, or the loading goes on if there was none yet.
+   * when none was faster, back to the one that it came from (section 2.4 of PLAN.md). "lost" after the graphics card
+   * had dropped everything: there is a picture again, or the loading goes on if there was none yet.
    */
   quality: { level: Quality; reason: 'start' | 'slow' | 'visitor' | 'lost' };
   /**

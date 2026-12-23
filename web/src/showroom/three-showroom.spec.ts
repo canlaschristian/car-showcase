@@ -524,7 +524,7 @@ describe('ThreeShowroom', () => {
         expect(painter.bloom).toBe(false);
       });
 
-      it('goes back to the level before when the lower one is not faster', async () => {
+      it('goes back to the level that it came from when no lower one is faster', async () => {
         await inTheHall();
 
         await walkAbout(30, 33);
@@ -532,6 +532,7 @@ describe('ThreeShowroom', () => {
         expect(heard).toEqual([
           'quality high by start',
           'quality medium by slow',
+          'quality low by slow',
           'quality high by slow',
         ]);
       });
