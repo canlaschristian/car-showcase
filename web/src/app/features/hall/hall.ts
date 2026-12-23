@@ -16,8 +16,13 @@ import { Visits } from '../../data/visits';
   host: { '(window:keydown.escape)': 'escape($event)' },
   template: `
     <h1 class="for-screen-readers">The hall</h1>
-    <a class="outside" [class.later]="scene.opening()" routerLink="/">
-      Longhall<span class="for-screen-readers">, back to the street</span>
+    <a
+      class="outside"
+      [class.later]="scene.opening()"
+      routerLink="/"
+      aria-label="Longhall, back to the street"
+    >
+      Longhall
     </a>
     <app-hall-dial [class.later]="scene.opening()" />
     @if (scene.opening()) {

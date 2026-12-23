@@ -28,10 +28,12 @@ const levels: readonly string[] = ['high', 'medium', 'low'] satisfies Quality[];
   selector: 'app-showroom-canvas',
   imports: [LoadingScreen],
   // The hall lies behind every page, outside its main part: a landmark of its own while it shows, so that it is not
-  // lost there.
+  // lost there. The words that take the place of the picture stand in the middle of what no panel covers.
   host: {
     '[attr.role]': "scene.destination() ? 'region' : null",
     '[attr.aria-label]': "scene.destination() ? 'Showroom' : null",
+    '[style.padding-right.px]': 'scene.covered().right',
+    '[style.padding-bottom.px]': 'scene.covered().bottom',
   },
   template: `
     <canvas
@@ -65,6 +67,7 @@ const levels: readonly string[] = ['high', 'medium', 'low'] satisfies Quality[];
     :host {
       position: fixed;
       inset: 0;
+      box-sizing: border-box;
       display: grid;
       place-items: center;
     }

@@ -1608,6 +1608,23 @@ describe('ThreeShowroom', () => {
         expect(clock.waiting).toBe(0);
       });
 
+      it('come after "Try again" when they did not come at first, also in a hall that stands still', async () => {
+        fetchCar = (url) =>
+          url.endsWith('car-1/v1/hero.glb')
+            ? Promise.reject(new Error('blocked'))
+            : Promise.resolve(madeUpCar());
+        engine.goTo({ at: 'hall', position: 0 });
+        await load(five);
+        await untilItIsQuiet();
+        expect(shown()).toEqual([2]);
+
+        fetchCar = () => Promise.resolve(madeUpCar());
+        await engine.load(five);
+        await untilItIsQuiet();
+
+        expect(shown()).toEqual([1, 2]);
+      });
+
       it('are given up when the visitor goes on, without a report, and fetched again when they come back', async () => {
         fetchCar = (url, _progress, signal) =>
           url.endsWith('/hero.glb')

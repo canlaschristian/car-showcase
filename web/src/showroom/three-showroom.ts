@@ -424,6 +424,8 @@ export class ThreeShowroom implements ShowroomEngine {
   async load(cars: readonly BayCar[]): Promise<void> {
     this.cars = cars;
     this.failed.clear();
+    // The detailed models follow the visitor in every frame, and a hall that stands still has none.
+    this.loop.wake();
     if (!this.levelAnnounced) {
       this.levelAnnounced = true;
       this.events.emit('quality', { level: this.level, reason: 'start' });
