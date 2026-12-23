@@ -986,9 +986,9 @@ export async function buildLevel(doc, level, encoder) {
 | `far.glb` | ≤ 0.6 MB | ≤ 32,000 | ≤ 18 | 0.52 MB, 30,200, 15. Clean from 10 m away; closer, the door gaps show through |
 | Each rim | ≤ 0.4 MB | ≤ 12,000 | ≤ 2 | 0.34 MB, 11,000, 2 |
 | `hall.glb` with its light picture | ≤ 0.8 MB | ≤ 20,000 as drawn | ≤ 30 once the app has merged the lamps into one mesh | 0.70 MB (0.58 + 0.12), 13,971, 27 (milestone 4) |
-| App code, compressed | ≤ 0.5 MB | | | 0.35 MB (milestone 9) |
+| App code, compressed | ≤ 0.5 MB | | | 0.35 MB (milestone 10) |
 
-**Whole page.** First view (hall, five `far` cars, code, fonts) ≤ 4.5 MB: the hall's own limit grew from 0.3 to 0.8 MB in milestone 4. After visiting every car ≤ 26 MB. The heaviest view: ≤ 260 draw calls and ≤ 500,000 triangles on High, ≤ 200 and ≤ 400,000 on Medium. Measured with all five cars in milestone 9: 2.68 MB for the first view and 10.33 MB after every car. The heaviest view is the one from the street through the glass gate, with 143 draw calls and 375,546 triangles on High.
+**Whole page.** First view (hall, five `far` cars, code, fonts) ≤ 4.5 MB: the hall's own limit grew from 0.3 to 0.8 MB in milestone 4. After visiting every car ≤ 26 MB. The heaviest view: ≤ 260 draw calls and ≤ 500,000 triangles on High, ≤ 200 and ≤ 400,000 on Medium on a device that is touched. A computer keeps the `hero` models on Medium ([section 2.4](#24-the-3d-engine)), so the limits of High hold for it there. Measured with all five cars in milestone 10: 2.68 MB for the first view and 10.31 MB after every car on High. The most draw calls are 143, on the street, and the most triangles 497,032, in the hall with three detailed cars. With `lite` they are 320,949.
 
 **Frame rate, with bloom and reflections on unless the level says otherwise**
 

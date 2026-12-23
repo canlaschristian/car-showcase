@@ -1,0 +1,35 @@
+# 20. Three quality levels, chosen by the frames
+
+Date: 2026-12-24. Status: accepted.
+
+## Context
+
+The same hall has to run on a desktop with a graphics card, on a laptop and on a phone, and [section 3.6](../../PLAN.md#36-performance-budget) has a goal for each. Most of the work for a picture grows with its pixels, and a phone's screen has more of them than a desktop's of 1920 × 1080. The glow around the lamps goes over the whole picture several times.
+
+Two things make it hard to choose the right level before the first picture:
+
+- **A browser does not say how fast the device is.** At most it names the graphics card, and Safari calls each of them "Apple GPU".
+- **The speed changes.** A warm phone gets slower. And an iPhone that saves its battery draws 30 frames a second, however little there is to draw: in milestones 3 and 4 it took the same 33 ms on High and on Low ([numbers](../performance.md#frames)).
+
+## Decision
+
+- **Three levels** ([the table in section 2.4](../../PLAN.md#24-the-3d-engine)). A computer with a mouse starts on High and a device that is touched on Medium. No device starts on Low. The levels differ in the number of pixels, in the glow and in the model of the cars nearby.
+- **From then on the frames decide.** The engine watches two seconds at a time. When the middle frame took longer than 22 ms, fewer than 45 come in a second, and the engine goes one level down, at most once every 5 s. Only frames that follow each other directly count, and none while a model comes, because those say nothing about the level.
+- **When a step does not help, the next one is tried too.** It has helped when the middle frame takes at most 90% of the time on the level that the engine came from, or 22 ms. One step can save too little to be seen: in a window that fills a screen of 1920 × 1080, Medium still draws four fifths of the pixels of High, and a screen of 60 Hz shows a frame after 16.7 or 33.3 ms and nothing in between.
+- **When Low does not help either, all of it is taken back.** Then something else sets the pace, such as a phone that saves its battery. The engine goes back to the level that it came from, which looks better at the same speed, and stays there for the visit.
+- **It never goes up by itself.**
+- **The visitor has the last word.** *Settings* in the footer has *Automatic* and the three levels. The browser keeps the choice for the next visit, and no slow frame changes it.
+- **A graphics card that has dropped the picture** gets it back one level lower, because the usual reason is its memory.
+
+## Alternatives
+
+- **A list of graphics cards** with a level for each. Safari hides the name, and such a list is out of date every year.
+- **A test behind the loading screen.** Every visitor would wait for it, and it would measure a phone that is still cool.
+- **A picture whose size changes a little all the time.** It would fit every moment best. But each change needs new layers in the graphics card's memory, the car would turn softer and sharper before the visitor's eyes, and no test could say which picture is the right one.
+- **Going up again when there is time to spare.** A screen of 60 Hz shows a frame every 16.7 ms on each level, so the frames on Low do not say how long one on High would take. Finding out by trying would change the picture every few seconds.
+
+## Consequences
+
+- **There are three pictures to look after** instead of one. Every browser test names its level in the address (`quality=`), and one checks the step down with frames that are really late.
+- **A device that is too slow** shows its first seconds on a level that is too high, and the visitor sees the change. A computer that saves its battery shows three changes in its first 10 s, down to Low and back to High.
+- **When to think again:** when laptops step down as a rule. Then a computer without a graphics card of its own should start on Medium, if the browser can tell them apart by then.
