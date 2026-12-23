@@ -5,7 +5,7 @@
 # - style-src: Angular puts the styles of its components into the page while it runs, so their text cannot be named here.
 # The API has a reference page of its own, /api/docs, which the Worker passes on as the API made it.
 /*
-  Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-uwWLA0B7SEpanx6Oq2A6o3ide3BYKOxBmTI39rs1oL0='; worker-src blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' blob:; connect-src 'self' blob:; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-L37ooZfz6AR3Pfmq0KVTr1YHwoHSJeEamDB6IEaozo8='; worker-src blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' blob:; connect-src 'self' blob:; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin

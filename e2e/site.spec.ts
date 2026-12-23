@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, Page, test } from '@playwright/test';
 import { apiAddress, commit } from './playwright.config';
 
 const shortCommit = commit.slice(0, 7);
@@ -22,23 +22,30 @@ test.describe('the start page', () => {
 test.describe('a page whose program is gone, as the old one is that may still come right after a deploy', () => {
   const program = /\/main-[^/]*\.js$/;
 
+  // The page's clock can only jump ahead. So it stops at a moment that no slow computer has reached by then.
+  const stopTheTime = async (page: Page) => {
+    await page.clock.install({ time: '2026-12-24T08:00:00' });
+    await page.clock.pauseAt('2026-12-24T09:00:00');
+  };
+
   test('says so, and loads itself again until the new one comes', async ({ page }) => {
     let gone = true;
     let pages = 0;
     page.on('request', (request) => request.isNavigationRequest() && pages++);
     await page.route(program, (route) => (gone ? route.fulfill({ status: 404 }) : route.continue()));
+    await stopTheTime(page);
 
     await page.goto('/credits');
     await expect(page.getByRole('alert')).toHaveText('This page did not load completely. It tries again in a moment.');
     gone = false;
+    await page.clock.resume();
 
     await expect(page.getByRole('heading', { name: 'Credits' })).toBeVisible();
     expect(pages).toBe(2);
   });
 
   test('gives up after half a minute, and leaves it to the visitor', async ({ page }) => {
-    await page.clock.install({ time: '2026-12-24T08:00:00' });
-    await page.clock.pauseAt('2026-12-24T08:00:01');
+    await stopTheTime(page);
     await page.route(program, (route) => route.fulfill({ status: 404 }));
     const words = page.getByRole('alert');
 
@@ -57,6 +64,29 @@ test.describe('a page whose program is gone, as the old one is that may still co
     await expect(words).toHaveText('This page did not load. Reload it in a minute.');
     expect(pages).toBe(0);
   });
+});
+
+test('a script of somebody else that does not come changes nothing, as the one that Cloudflare can add', async ({
+  page,
+}) => {
+  await page.route('/credits', async (route) => {
+    const answer = await route.fetch();
+    const foreign = '<script type="module" src="https://elsewhere.test/count.js"></script>';
+    await route.fulfill({ response: answer, body: (await answer.text()).replace('</body>', `${foreign}</body>`) });
+  });
+  let pages = 0;
+  page.on('request', (request) => request.isNavigationRequest() && pages++);
+  const refused = page.waitForEvent('console', (message) => message.text().includes('elsewhere.test'));
+  await page.clock.install();
+
+  await page.goto('/credits');
+  await refused;
+
+  await expect(page.getByRole('heading', { name: 'Credits' })).toBeVisible();
+  await page.clock.fastForward(10_000);
+  await expect(page.getByRole('heading', { name: 'Credits' })).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  expect(pages).toBe(1);
 });
 
 test.describe('the Worker', () => {
