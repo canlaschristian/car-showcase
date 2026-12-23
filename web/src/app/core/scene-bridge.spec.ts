@@ -215,6 +215,20 @@ describe('SceneBridge', () => {
       ]);
     });
 
+    it('skips the opening each time the visitor asks for it', () => {
+      start();
+      bridge.attach(engine);
+      TestBed.tick();
+      const before = told('skip').length;
+
+      scene.skips.update((skips) => skips + 1);
+      TestBed.tick();
+      scene.skips.update((skips) => skips + 1);
+      TestBed.tick();
+
+      expect([before, told('skip').length]).toEqual([0, 2]);
+    });
+
     it('tells the engine how much of the picture the panels take', () => {
       start();
       bridge.attach(engine);
@@ -335,6 +349,21 @@ describe('SceneBridge', () => {
       expect(scene.ready()).toBe(true);
     });
 
+    it('knows when the opening is under way, and that the hall is on the screen once it plays', () => {
+      const heard: [boolean, boolean][] = [];
+
+      for (const stage of ['waiting', 'playing', 'over'] as const) {
+        engine.say('opening', stage);
+        heard.push([scene.opening(), scene.ready()]);
+      }
+
+      expect(heard).toEqual([
+        [true, false],
+        [true, true],
+        [false, true],
+      ]);
+    });
+
     it('forgets that the ?perf panel faded the walls, as the engine does, once the camera moves on', () => {
       scene.wallsLit.set(false);
 
@@ -350,6 +379,15 @@ describe('SceneBridge', () => {
       await TestBed.inject(ApplicationRef).whenStable();
 
       expect(router.url).toBe('/cars/bmw-m3-1986');
+    });
+
+    it('leads into the hall when the visitor clicks its gate in the picture', async () => {
+      const router = TestBed.inject(Router);
+
+      engine.say('clicked', { thing: 'doors' });
+      await TestBed.inject(ApplicationRef).whenStable();
+
+      expect(router.url).toBe('/hall');
     });
 
     it('writes down where in the hall the visitor is', () => {

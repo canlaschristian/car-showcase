@@ -1,6 +1,8 @@
 import { MathUtils, Matrix4, Quaternion, Vector3 } from 'three';
 
 export const UP = new Vector3(0, 1, 0);
+/** In the hall and on the street the camera looks at a point this far ahead, in metres. */
+const LOOK_AHEAD_M = 30;
 
 /**
  * What the camera shows: where it stands, the point it looks at, and its lens. The lens is the height of the
@@ -10,6 +12,12 @@ export interface Shot {
   at: Vector3;
   target: Vector3;
   lensDeg: number;
+}
+
+/** The shot of a camera that stands at a point, turned so: it looks at a point LOOK_AHEAD_M ahead. */
+export function looking(at: Vector3, quaternion: Quaternion, lensDeg: number): Shot {
+  const ahead = new Vector3(0, 0, -LOOK_AHEAD_M).applyQuaternion(quaternion);
+  return { at: at.clone(), target: at.clone().add(ahead), lensDeg };
 }
 
 /** A shot on the way from one to another: 0 is the first, 1 the other. */

@@ -27,8 +27,14 @@ export class SceneStore {
   /** Where the camera stands. Empty while it travels, and before the hall is loaded. */
   readonly arrived = signal<Destination | null>(null);
 
-  /** True from the first arrival on: the hall is loaded and on the screen. */
+  /** True once the hall is loaded and on the screen. */
   readonly ready = signal(false);
+
+  /** Whether the way in from the street is under way, from the click on the gate until the camera has landed. */
+  readonly opening = signal(false);
+
+  /** How often the visitor has skipped the opening. */
+  readonly skips = signal(0);
 
   /**
    * Where the needle of the dial stands: 0 = doors, 1 = first bay, 2 = second bay, and 1.5 halfway between them.

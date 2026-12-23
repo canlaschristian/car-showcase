@@ -1,0 +1,62 @@
+import { TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { of } from 'rxjs';
+import { routes } from '../../app.routes';
+import { catalogue } from '../../data/catalogue.testing';
+import { CatalogueRepository } from '../../data/catalogue-repository';
+import { SceneStore } from '../../data/scene-store';
+
+describe('Entrance', () => {
+  let harness: RouterTestingHarness;
+  let scene: SceneStore;
+
+  beforeEach(async () => {
+    localStorage.clear();
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(routes),
+        { provide: CatalogueRepository, useValue: { load: () => of(catalogue) } },
+      ],
+    });
+    harness = await RouterTestingHarness.create();
+    scene = TestBed.inject(SceneStore);
+  });
+
+  afterEach(() => localStorage.clear());
+
+  const go = async (address: string) => {
+    await harness.navigateByUrl(address);
+    await harness.fixture.whenStable();
+  };
+  const page = () => harness.routeNativeElement as HTMLElement;
+
+  it('asks for the street before the hall', async () => {
+    await go('/');
+
+    expect(scene.destination()).toEqual({ at: 'entrance' });
+    expect(page().querySelector('h1')?.textContent.replaceAll('\u00a0', ' ')).toBe(
+      'Walk in, pick a car, make it yours.',
+    );
+  });
+
+  it('leads into the doorway of the hall, wherever the visitor left it', async () => {
+    await go('/hall');
+    scene.standingInHall.set(3);
+    await go('/');
+
+    page().querySelector<HTMLAnchorElement>('a.button')?.click();
+    await harness.fixture.whenStable();
+
+    expect(TestBed.inject(Router).url).toBe('/hall');
+    expect(scene.destination()).toEqual({ at: 'hall', position: 0 });
+  });
+
+  it('asks for no street any more when a page without the hall opens', async () => {
+    await go('/');
+
+    await go('/credits');
+
+    expect(scene.destination()).toBeNull();
+  });
+});

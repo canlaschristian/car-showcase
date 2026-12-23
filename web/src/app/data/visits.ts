@@ -1,0 +1,25 @@
+import { Injectable } from '@angular/core';
+
+/** The only thing that the page keeps in the browser: that somebody has been in the hall. It names nobody. */
+const KEY = 'longhall.been-in-the-hall';
+
+/** Remembers, in this browser, whether the visitor has been in the hall before. */
+@Injectable({ providedIn: 'root' })
+export class Visits {
+  /** A browser that keeps nothing for a page, as some do in a private window, shows every visitor the street first. */
+  beenInTheHall(): boolean {
+    try {
+      return localStorage.getItem(KEY) !== null;
+    } catch {
+      return false;
+    }
+  }
+
+  inTheHall(): void {
+    try {
+      localStorage.setItem(KEY, 'yes');
+    } catch {
+      // Then the next visit begins on the street again.
+    }
+  }
+}

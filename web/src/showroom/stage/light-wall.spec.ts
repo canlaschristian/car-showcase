@@ -112,6 +112,35 @@ describe('LightWall', () => {
     expect(wall.moving).toBe(false);
   });
 
+  it('waits as long as it is told before it fades up, and is on its way meanwhile', () => {
+    const wall = new LightWall(wallSpec(pointOnTheRight()), pattern());
+
+    wall.fade('up', 500);
+    wall.advance(400);
+    const waiting = [wall.open, wall.moving];
+    // 100 ms of these still belong to the wait.
+    wall.advance(650);
+
+    expect(waiting).toEqual([0, true]);
+    expect(wall.open).toBeCloseTo(0.5, 5);
+  });
+
+  it('waits no longer when it is asked again meanwhile', () => {
+    const wall = new LightWall(wallSpec(pointOnTheRight()), pattern());
+    wall.fade('up', 500);
+    wall.advance(100);
+
+    wall.fade('up');
+    wall.advance(550);
+    const lit = wall.open;
+    wall.fade('up', 500);
+    wall.fade('down');
+    wall.advance(550);
+
+    expect(lit).toBeCloseTo(0.5, 5);
+    expect([wall.open, wall.moving]).toEqual([0, false]);
+  });
+
   it('shows its brightness and its colour in the shader, without sending its picture again', () => {
     const wall = new LightWall(wallSpec(pointOnTheRight()), pattern());
     const { uniforms } = wall.mesh.material;

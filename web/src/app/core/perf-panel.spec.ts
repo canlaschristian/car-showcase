@@ -182,11 +182,12 @@ describe('PerfPanel', () => {
     expect(TestBed.inject(Router).url).toBe('/hall');
   });
 
-  it('cuts to the point outside, before the doors, next to the way back into the hall', async () => {
+  it('goes out to the street, next to the way into the hall, which plays the opening', async () => {
     expect(buttons('Places').map(words)).toEqual(['Hall', 'Outside']);
+    await click(buttons('Places').find(named('Hall')));
 
     await click(buttons('Places').find(named('Outside')));
 
-    expect(scene.destination()).toEqual({ at: 'entrance' });
+    expect(TestBed.inject(Router).url).toBe('/');
   });
 });

@@ -8,9 +8,8 @@ import { SceneStore } from '../data/scene-store';
 
 /**
  * The developer panel of "?perf" (section 3.6 of PLAN.md). It shows what the frames cost, switches the level,
- * opens every view of every car and the point outside, tries the paints of each car and names on its light wall,
- * and fades the light walls. A view is an address like any other. The point outside has none until the opening of
- * milestone 9, so that button alone moves the camera without one.
+ * opens every view of every car and the street, tries the paints of each car and names on its light wall, and fades
+ * the light walls. A view is an address like any other, and so are the hall and the street.
  */
 @Component({
   selector: 'app-perf-panel',
@@ -81,8 +80,8 @@ import { SceneStore } from '../data/scene-store';
         </button>
       </div>
       <div role="group" aria-label="Places">
-        <button type="button" (click)="backToHall()">Hall</button>
-        <button type="button" (click)="outside()">Outside</button>
+        <button type="button" (click)="goTo('/hall')">Hall</button>
+        <button type="button" (click)="goTo('/')">Outside</button>
       </div>
     </section>
   `,
@@ -186,13 +185,9 @@ export class PerfPanel {
     void this.router.navigate(['/cars', slug, 'configure'], { queryParams: { v: view.code } });
   }
 
-  protected backToHall(): void {
-    void this.router.navigateByUrl('/hall');
-  }
-
-  /** The point 18 m before the doors, where the opening of milestone 9 starts. */
-  protected outside(): void {
-    this.scene.destination.set({ at: 'entrance' });
+  /** From the street into the hall this plays the opening. */
+  protected goTo(address: '/' | '/hall'): void {
+    void this.router.navigateByUrl(address);
   }
 
   protected ms(value: number): string {

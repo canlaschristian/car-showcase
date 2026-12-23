@@ -162,6 +162,8 @@ export class LightWall {
   /** How far the fade has come, from 0 to 1, before easing. */
   private shown = 0;
   private target = 0;
+  /** How long it still waits before it fades, in ms. */
+  private waitMs = 0;
   /** Where the name stands now, and where it glides. */
   private nameShown: NamePlace = AS_DRAWN;
   private nameTarget: NamePlace = AS_DRAWN;
@@ -259,9 +261,14 @@ export class LightWall {
     return { nameShare: this.pattern.nameShare, typeface: this.pattern.typeface };
   }
 
-  /** Fades up to full brightness or down to off, from where the wall is now. */
-  fade(to: 'up' | 'down'): void {
+  /**
+   * Fades up to full brightness or down to off, from where the wall is now.
+   *
+   * @param afterMs So long the wall waits first. A later call counts instead of this one, also while it waits.
+   */
+  fade(to: 'up' | 'down', afterMs = 0): void {
     this.target = to === 'up' ? 1 : 0;
+    this.waitMs = afterMs;
   }
 
   /**
@@ -296,8 +303,9 @@ export class LightWall {
   }
 
   advance(elapsedMs: number): void {
+    const step = Math.max(0, elapsedMs - this.waitMs) / FADE_MS;
+    this.waitMs = Math.max(0, this.waitMs - elapsedMs);
     if (this.shown !== this.target) {
-      const step = elapsedMs / FADE_MS;
       this.shown =
         this.target > this.shown
           ? Math.min(this.target, this.shown + step)

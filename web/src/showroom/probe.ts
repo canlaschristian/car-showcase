@@ -11,6 +11,8 @@ export interface ShowroomState {
   rig: RigState;
   /** Where the camera stands, in metres. Empty until the hall is there. */
   eye: number[] | null;
+  /** How far the glass gate is open, from 0 to 1. Empty until the hall is there. */
+  gate: number | null;
   /** The lens in degrees of the free part of the picture. */
   lens: number;
   /**

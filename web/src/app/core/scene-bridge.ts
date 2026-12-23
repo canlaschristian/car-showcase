@@ -8,8 +8,8 @@ import { SceneStore } from '../data/scene-store';
 
 /**
  * The only class that talks to the 3D engine. It turns state into commands, and the engine's events into state:
- * a click on a car in the picture becomes the address of its page (section 2.3 of PLAN.md), and what the visitor
- * chooses in the configurator becomes the look of the car.
+ * a click on a car in the picture, or on the gate, becomes the address where it leads (section 2.3 of PLAN.md), and
+ * what the visitor chooses in the configurator becomes the look of the car.
  */
 @Injectable({ providedIn: 'root' })
 export class SceneBridge {
@@ -52,6 +52,12 @@ export class SceneBridge {
       this.scene.viewPresses();
       if (engine && to) {
         untracked(() => engine.goTo(to, this.scene.moveStyle()));
+      }
+    });
+    effect(() => {
+      const engine = this.engine();
+      if (engine && this.scene.skips() > 0) {
+        untracked(() => engine.skipOpening());
       }
     });
     effect(() => {
@@ -109,10 +115,16 @@ export class SceneBridge {
       // The engine follows its rule for the light walls again after every move.
       this.scene.wallsLit.set(null);
     });
-    engine.on('clicked', (thing) => {
-      if (thing.thing === 'car') {
-        void this.router.navigate(['/cars', thing.slug]);
+    engine.on('opening', (stage) => {
+      this.scene.opening.set(stage !== 'over');
+      if (stage === 'playing') {
+        // The hall is on the screen, although nobody has arrived yet.
+        this.scene.ready.set(true);
       }
+    });
+    engine.on('clicked', (thing) => {
+      // The gate leads into the hall, as the button on the street does.
+      void this.router.navigate(thing.thing === 'car' ? ['/cars', thing.slug] : ['/hall']);
     });
     engine.on('arrived', (place) => {
       this.scene.arrived.set(place);

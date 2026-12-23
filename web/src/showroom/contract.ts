@@ -52,6 +52,11 @@ export interface EngineEvents {
   arrived: Destination;
   /** The same unit as in Destination. It moves the needle on the dial. */
   hallPosition: number;
+  /**
+   * The way in from the street. It waits until the hall is on the screen, plays, and is over when the camera has landed
+   * in the hall, or when the visitor skips it or goes somewhere else.
+   */
+  opening: 'waiting' | 'playing' | 'over';
   /** The engine reports, Angular decides. */
   clicked: { thing: 'doors' } | { thing: 'car'; slug: string };
   quality: { level: Quality; reason: 'start' | 'slow' | 'visitor' };
@@ -74,6 +79,7 @@ export interface ShowroomEngine {
   load(cars: readonly BayCar[]): Promise<void>;
   /** From the entrance to the hall it plays the opening. */
   goTo(destination: Destination, how?: 'fly' | 'cut'): void;
+  /** Ends the opening at its last picture, at any moment. Without an opening it does nothing. */
   skipOpening(): void;
   applyEffects(slug: string, effects: readonly OptionEffect[]): void;
   /** The space that the panel takes. */
