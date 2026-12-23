@@ -16,7 +16,7 @@ import { CatalogueStore } from '../data/catalogue-store';
 import { Preferences } from '../data/preferences';
 import { SceneStore } from '../data/scene-store';
 import { LoadingScreen } from '../ui/loading-screen';
-import { RELOAD } from './reload';
+import { Reload } from './reload';
 import { SceneBridge } from './scene-bridge';
 import { START_ENGINE } from './showroom-engine';
 
@@ -58,19 +58,19 @@ const levels: readonly Quality[] = ['high', 'medium', 'low'];
       @case ('gone') {
         <p role="alert">
           The graphics card has dropped the picture, and this browser cannot bring it back.
-          <button type="button" class="button" (click)="reload()">Reload the page</button>
+          <button type="button" class="button" (click)="reload.now()">Reload the page</button>
         </p>
       }
       @case ('failed') {
         <p role="alert">
           The hall did not load.
-          <button type="button" class="button" (click)="scene.tryAgain()">Try again</button>
+          <button type="button" class="button" (click)="tryAgain()">Try again</button>
         </p>
       }
       @case ('part-failed') {
         <p role="alert" class="notice">
           Part of the showroom did not load.
-          <button type="button" class="button" (click)="scene.tryAgain()">Try again</button>
+          <button type="button" class="button" (click)="tryAgain()">Try again</button>
         </p>
       }
       @case ('loading') {
@@ -132,7 +132,7 @@ const levels: readonly Quality[] = ['high', 'medium', 'low'];
 })
 export class ShowroomCanvas {
   protected readonly scene = inject(SceneStore);
-  protected readonly reload = inject(RELOAD);
+  protected readonly reload = inject(Reload);
   private readonly catalogue = inject(CatalogueStore);
   private readonly bridge = inject(SceneBridge);
   private readonly startEngine = inject(START_ENGINE);
@@ -181,6 +181,14 @@ export class ShowroomCanvas {
     });
   }
 
+  protected async tryAgain(): Promise<void> {
+    if (await this.reload.bringsNewer()) {
+      this.reload.now();
+    } else {
+      this.scene.tryAgain();
+    }
+  }
+
   private start(): void {
     if (this.engine || this.starting) {
       return;
@@ -211,7 +219,12 @@ export class ShowroomCanvas {
         this.scene.benching.set(bench);
         this.bridge.attach(this.engine);
       } catch {
-        this.scene.report({ kind: 'model-failed', detail: 'The 3D engine did not come.' });
+        // By itself the page does so only once: one that stays old would load again and again.
+        if (!this.reload.happened && (await this.reload.bringsNewer())) {
+          this.reload.now();
+        } else {
+          this.scene.report({ kind: 'model-failed', detail: 'The 3D engine did not come.' });
+        }
       } finally {
         this.starting = false;
       }

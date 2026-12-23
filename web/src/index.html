@@ -28,6 +28,33 @@
       content="Five cars before their coloured walls in an old factory hall"
     />
     <meta name="twitter:card" content="summary_large_image" />
+
+    <!-- For some seconds after a deploy the old page may still come, whose program and styles are gone already. Nothing
+         else of it runs then. So these lines load it again every 3 s, for half a minute. The browser runs them only
+         because public/_headers names their fingerprint, which tools/page-policy.spec.ts checks. -->
+    <script>
+      addEventListener(
+        'error',
+        ({ target }) => {
+          if (!target.matches?.('script, link[rel=stylesheet]') || window.incomplete) return;
+          window.incomplete = true;
+          const now = Date.now();
+          let since = Number(sessionStorage.getItem('longhall.incomplete-since'));
+          if (now - since > 60000)
+            sessionStorage.setItem('longhall.incomplete-since', (since = now));
+          const again = now - since < 30000;
+          if (again) setTimeout(() => location.reload(), 3000);
+          const words = document.createElement('p');
+          words.role = 'alert';
+          words.style.margin = '2rem';
+          words.textContent = again
+            ? 'This page did not load completely. It tries again in a moment.'
+            : 'This page did not load. Reload it in a minute.';
+          document.querySelector('app-root')?.replaceChildren(words);
+        },
+        true,
+      );
+    </script>
   </head>
   <body>
     <app-root></app-root>

@@ -11,7 +11,7 @@ import { Catalogue, CatalogueRepository } from '../data/catalogue-repository';
 import { PAGE_COMMIT } from '../data/page-commit';
 import { Preferences } from '../data/preferences';
 import { SceneStore } from '../data/scene-store';
-import { RELOAD } from './reload';
+import { Reload } from './reload';
 import { START_ENGINE, StartEngine } from './showroom-engine';
 
 describe('ShowroomCanvas', () => {
@@ -20,12 +20,18 @@ describe('ShowroomCanvas', () => {
   let starts: ({ canvas: HTMLCanvasElement } & Parameters<StartEngine>[1])[];
   let app: ComponentFixture<App>;
   let reloads: number;
+  let reload: { now(): void; happened: boolean; bringsNewer(): Promise<boolean> };
 
   beforeEach(() => {
     localStorage.clear();
     engine = new ScriptedShowroom();
     starts = [];
     reloads = 0;
+    reload = {
+      now: () => reloads++,
+      happened: false,
+      bringsNewer: () => Promise.resolve(false),
+    };
   });
 
   afterAll(() => localStorage.clear());
@@ -45,7 +51,7 @@ describe('ShowroomCanvas', () => {
         { provide: CatalogueRepository, useValue: { load: () => file() } },
         { provide: PAGE_COMMIT, useValue: '3ff66f4' },
         { provide: START_ENGINE, useValue: counting },
-        { provide: RELOAD, useValue: () => reloads++ },
+        { provide: Reload, useValue: reload },
       ],
     });
     app = TestBed.createComponent(App);
@@ -302,6 +308,39 @@ describe('ShowroomCanvas', () => {
       expect(starts).toHaveLength(2);
       expect(alerts()).toEqual([]);
       expect(told('go to')).toEqual(['go to hall 0']);
+    });
+
+    it('loads the page again when the engine is gone from the server, because a newer version is there', async () => {
+      reload.bringsNewer = () => Promise.resolve(true);
+
+      await open('/hall', () => Promise.reject(new Error('404')));
+
+      expect(reloads).toBe(1);
+      expect(alerts()).toEqual([]);
+    });
+
+    it('does so by itself only once, or a page that stays old would load for ever', async () => {
+      reload.bringsNewer = () => Promise.resolve(true);
+      reload.happened = true;
+
+      await open('/hall', () => Promise.reject(new Error('404')));
+      expect(reloads).toBe(0);
+      expect(alerts()).toEqual(['The hall did not load. Try again']);
+
+      await click('Try again');
+      expect(reloads).toBe(1);
+    });
+
+    it('loads the page again on "Try again" when a newer version has come since', async () => {
+      await open('/hall');
+      await say('arrived', { at: 'hall', position: 0 });
+      await say('problem', { kind: 'model-failed', detail: 'stand-in/v1/hero.glb' });
+      reload.bringsNewer = () => Promise.resolve(true);
+
+      await click('Try again');
+
+      expect(reloads).toBe(1);
+      expect(told('load')).toHaveLength(1);
     });
 
     it('says that the picture is gone for a moment, instead of showing nothing, until it is back', async () => {

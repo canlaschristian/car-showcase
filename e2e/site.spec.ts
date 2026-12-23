@@ -19,7 +19,81 @@ test.describe('the start page', () => {
   });
 });
 
+test.describe('a page whose program is gone, as the old one is that may still come right after a deploy', () => {
+  const program = /\/main-[^/]*\.js$/;
+
+  test('says so, and loads itself again until the new one comes', async ({ page }) => {
+    let gone = true;
+    let pages = 0;
+    page.on('request', (request) => request.isNavigationRequest() && pages++);
+    await page.route(program, (route) => (gone ? route.fulfill({ status: 404 }) : route.continue()));
+
+    await page.goto('/credits');
+    await expect(page.getByRole('alert')).toHaveText('This page did not load completely. It tries again in a moment.');
+    gone = false;
+
+    await expect(page.getByRole('heading', { name: 'Credits' })).toBeVisible();
+    expect(pages).toBe(2);
+  });
+
+  test('gives up after half a minute, and leaves it to the visitor', async ({ page }) => {
+    await page.clock.install({ time: '2026-12-24T08:00:00' });
+    await page.clock.pauseAt('2026-12-24T08:00:01');
+    await page.route(program, (route) => route.fulfill({ status: 404 }));
+    const words = page.getByRole('alert');
+
+    await page.goto('/credits');
+    for (let seconds = 0; seconds < 30; seconds += 3) {
+      await expect(words).toHaveText('This page did not load completely. It tries again in a moment.');
+      const next = page.waitForEvent('framenavigated');
+      await page.clock.fastForward(3_000);
+      await next;
+    }
+
+    await expect(words).toHaveText('This page did not load. Reload it in a minute.');
+    let pages = 0;
+    page.on('framenavigated', () => pages++);
+    await page.clock.fastForward(30_000);
+    await expect(words).toHaveText('This page did not load. Reload it in a minute.');
+    expect(pages).toBe(0);
+  });
+});
+
 test.describe('the Worker', () => {
+  test('tells the browser with every page what the page may load, and that no other site may show it', async ({
+    request,
+  }) => {
+    for (const address of ['/', '/credits', '/cars/bmw-m3-1986/configure?v=side']) {
+      const headers = (await request.get(address)).headers();
+
+      expect(headers, address).toMatchObject({
+        'content-security-policy': expect.stringMatching(/default-src 'none';.*frame-ancestors 'none'/),
+        'x-content-type-options': 'nosniff',
+        'referrer-policy': 'strict-origin-when-cross-origin',
+        'strict-transport-security': 'max-age=31536000; includeSubDomains',
+        'cross-origin-opener-policy': 'same-origin',
+        'permissions-policy': expect.stringContaining('camera=()'),
+      });
+    }
+  });
+
+  test('lets browsers keep the program for a year, because a new version of it is another file', async ({ page }) => {
+    const files: string[] = [];
+    page.on('response', (response) => {
+      if (/\.(js|css)$/.test(new URL(response.url()).pathname)) {
+        files.push(`${new URL(response.url()).pathname} ${response.headers()['cache-control']}`);
+      }
+    });
+
+    await page.goto('/credits');
+    await expect(page.getByRole('heading', { name: 'Credits' })).toBeVisible();
+
+    expect(files.length).toBeGreaterThanOrEqual(2);
+    for (const file of files) {
+      expect(file).toMatch(/^\/(main|chunk|styles)-[\w-]{8}\.(js|css) public, max-age=31536000, immutable$/);
+    }
+  });
+
   test('answers 404 for a missing model, also in the address bar', async ({ page, request }) => {
     expect((await request.get('/models/missing.glb')).status()).toBe(404);
     expect((await page.goto('/models/missing.glb'))?.status()).toBe(404);
@@ -117,6 +191,8 @@ test.describe('the Worker', () => {
     const response = await request.get('/api/v1/status');
 
     expect(await response.json()).toEqual({ api: 'ok', database: 'ok', commit: shortCommit });
+    // No browser shall take an answer of the API for a page or a script.
+    expect(response.headers()['x-content-type-options']).toBe('nosniff');
   });
 
   test('passes on the description of the API', async ({ request }) => {

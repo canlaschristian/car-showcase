@@ -83,6 +83,24 @@ describe('the Worker', () => {
       expect(await response.text()).toBe('asleep');
     });
 
+    it('tells the browser to take the answer for what it says that it is', async () => {
+      const response = await call('/api/v1/showroom');
+
+      expect(response.headers.get('X-Content-Type-Options')).toBe('nosniff');
+    });
+
+    it('hands on an answer without a body, as for a catalogue that the browser has already', async () => {
+      api.mockResolvedValue(new Response(null, { status: 304, headers: { ETag: '"7"' } }));
+
+      const response = await call('/api/v1/showroom');
+
+      expect([response.status, response.headers.get('ETag'), response.body]).toEqual([
+        304,
+        '"7"',
+        null,
+      ]);
+    });
+
     it('leaves it to the browser to follow a redirect', async () => {
       api.mockResolvedValue(new Response(null, { status: 302, headers: { Location: '/hall' } }));
 
