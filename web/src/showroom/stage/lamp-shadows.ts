@@ -453,6 +453,13 @@ function castShape(
 }
 
 /**
+ * Whether a material hides no light: whatever is see-through, and glass by its name (section 3.3 of PLAN.md), because
+ * the light model of a car shows its glass as opaque.
+ */
+const letsLightThrough = (material: Material | undefined): boolean =>
+  !!material && (material.transparent || material.name === 'Glass');
+
+/**
  * The corners of every triangle of the car that is shown and hides light, in the coordinates of its bay, as one
  * list. Nothing when the car has none.
  */
@@ -473,7 +480,7 @@ function cornersOf(car: Object3D, fromWorld: Matrix4): Corners | null {
         ? geometry.groups
         : [{ start: 0, count: all, materialIndex: 0 }];
     const ranges = groups
-      .filter(({ materialIndex }) => !materials[materialIndex ?? 0]?.transparent)
+      .filter(({ materialIndex }) => !letsLightThrough(materials[materialIndex ?? 0]))
       .map(({ start, count }): [number, number] => [start, Math.min(start + count, all)]);
     if (ranges.length === 0) {
       return;

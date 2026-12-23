@@ -42,6 +42,11 @@ export class HallWalk {
     return this.at;
   }
 
+  /** Where the visitor wants to be. The camera is on its way there. */
+  get heading(): number {
+    return this.goal;
+  }
+
   /**
    * Where the camera goes at once, behind a short fade, when it does not glide: the whole position that the
    * visitor chose. Empty while they still scroll, and once the camera is there.

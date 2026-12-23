@@ -10,9 +10,9 @@
  *
  *   node e2e/measure-moves.mjs [site] [high|low] [--late]
  *
- * Without a site it measures http://localhost:4200, and without a level both levels. With --late it measures only
- * the first move, while the detailed models come: the page gets them 300 ms after the click, as a visitor who goes
- * to a car at once would on a slow line. Measure a production build:
+ * Without a site it measures http://localhost:4200, and without a level both levels. With --late it flies from the
+ * hall to each of the five cars, two bays away or more, while its detailed model comes: the page gets it 300 ms after
+ * the click, as a visitor on a slower line would. Measure a production build:
  * Angular's development mode adds work to every frame. Each level gets a fresh browser, as a first visit has: the
  * first time that a browser draws something new it compiles a shader for it, which can hold a frame for 70 ms. The
  * window fills the screen that it opens on, and the script
@@ -33,9 +33,12 @@ const AFTER_CLICK_MS = 1200;
 
 const VIEWS = "app-configurator [role=group] button";
 
-/** The moves in the order that a visitor makes them: an element to click, found by selector and text, or a key. */
+/**
+ * The moves in the order that a visitor makes them: an element to click, found by its selector and how its text
+ * begins, or a key.
+ */
 const ALL_MOVES = [
-  { name: "doorway to the Porsche", click: ["app-hall-dial a", "Porsche 911 Turbo"] },
+  { name: "doorway to the Porsche", click: ["app-hall-dial a", "Porsche"] },
   { name: "Porsche to the BMW", click: ["app-car-page a[rel=next]"] },
   { name: "BMW to the Porsche", click: ["app-car-page a[rel=prev]"] },
   { name: "car page to configurator", click: ["app-car-page a.configure"] },
@@ -49,21 +52,28 @@ const ALL_MOVES = [
   { name: "BMW to the doorway", click: ["app-car-page a.back"] },
   { name: "a step along the hall", key: "ArrowUp" },
 ];
-const MOVES = late
-  ? [{ ...ALL_MOVES[0], name: "doorway to the Porsche, late model" }]
-  : ALL_MOVES;
+/** From car to car in jumps of two bays or more: the engine has freed the detailed model of the next one by then. */
+const LATE_MOVES = ["Porsche", "Audi", "BMW", "Lancia", "Mazda"].flatMap(
+  (car, k) => [
+    ...(k > 0 ? [{ name: "back to the hall", click: ["app-car-page a.back"] }] : []),
+    { name: `hall to the ${car}`, click: ["app-hall-dial a", car] },
+  ],
+);
+const MOVES = late ? LATE_MOVES : ALL_MOVES;
 
 /**
- * Holds the detailed models back until the page lets them come: their files are fetched at once, and handed over
- * then, so that they come at that moment.
+ * Lets each detailed model come 300 ms after the page has asked for it, and the first, which the page asks for as soon
+ * as the hall is there, 300 ms after the first click: its file is fetched at once, and handed over then.
  */
 async function holdDetailedModels(page) {
   let letThemCome;
   const held = new Promise((resolve) => (letThemCome = resolve));
   await page.route(/\/models\/.+\/(hero|lite)\.glb$/, async (route) => {
+    const asked = new Promise((resolve) => setTimeout(resolve, LATE_MS));
     const response = await route.fetch();
-    await held;
-    await route.fulfill({ response });
+    await Promise.all([held, asked]);
+    // The engine may have given it up meanwhile.
+    await route.fulfill({ response }).catch(() => undefined);
   });
   return letThemCome;
 }
@@ -178,7 +188,10 @@ function analyse(frames, from, to, refresh) {
     const part = (t - shown[k - 1].t) / (shown[k].t - shown[k - 1].t);
     return (way[k - 1] + part * (way[k] - way[k - 1])) / total;
   };
+  /** When another model stood in a bay, after the start of the move. */
+  const models = run.filter((frame, k) => frame.models !== (run[k - 1] ?? before).models).map(({ t }) => t - start);
   return {
+    models: models.filter((t) => t < ms),
     waitMs: run[first].t - from,
     ms,
     frames: shown.length - 1,
@@ -221,7 +234,7 @@ for (const level of levels) {
       const found = await page.evaluate(
         ([name, selector, text]) => {
           const element = [...document.querySelectorAll(selector)].find(
-            (each) => text === undefined || each.textContent.trim() === text,
+            (each) => text === undefined || each.textContent.trim().startsWith(text),
           );
           if (!element) {
             return false;
@@ -282,6 +295,10 @@ for (const level of levels) {
     );
     for (const gap of [...result.gaps, ...result.landing.gaps]) {
       console.log(`      a frame of ${gap}`);
+    }
+    if (late && !mark.name.startsWith("back")) {
+      const came = result.models.map((t) => `${t.toFixed(0)} ms`).join(", ");
+      console.log(`      the detailed model stood in its bay ${came ? `after ${came}` : "only after the landing"}`);
     }
   });
   console.log(`  pictures shown twice during the moves: ${allTwice}, in the 1.2 s after landing: ${allLandingTwice}`);

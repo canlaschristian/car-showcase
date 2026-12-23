@@ -260,13 +260,15 @@ describe('WheelSlots', () => {
     expect(taken('Wheel_FL')).toEqual([]);
   });
 
-  it('does nothing for a model without rims of its own, such as the light one, which it cannot measure', async () => {
+  it('leaves a wheel without rims of its own as it is, because it cannot measure them, and says so', async () => {
+    const whole = new WheelSlots(car, supply).fit('self');
     car.getObjectByName('Wheel_FL')!.clear();
     const slots = new WheelSlots(car, supply);
 
-    slots.fit(MESH);
+    const answer = slots.fit(MESH);
     await slots.settled();
 
+    expect([whole, answer]).toEqual([true, false]);
     expect(taken('Wheel_FL')).toEqual([]);
     expect(taken('Wheel_RR')).toHaveLength(1);
   });

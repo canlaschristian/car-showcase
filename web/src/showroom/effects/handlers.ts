@@ -26,8 +26,12 @@ export interface GlowTarget {
 
 /** The four wheels of a model, which take the rims of an option. */
 export interface WheelTarget {
-  /** Puts a rim on all four wheels: a file below /models/, or "self" for the car's own rims. */
-  fit(rim: string): void;
+  /**
+   * Puts a rim on all four wheels: a file below /models/, or "self" for the car's own rims.
+   *
+   * @returns Whether all four wheels have rims to exchange.
+   */
+  fit(rim: string): boolean;
 }
 
 /** Lays pictures on the materials of a model, once they have come. */

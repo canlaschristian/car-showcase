@@ -10,7 +10,6 @@ export class ModelSwapHandler implements EffectHandler {
     if (targetName !== 'Wheel_Slots' || assetPath === null || !targets.wheels) {
       return false;
     }
-    targets.wheels.fit(assetPath);
-    return true;
+    return targets.wheels.fit(assetPath);
   }
 }

@@ -23,6 +23,7 @@ import {
   WebGLRenderTarget,
 } from 'three';
 import type { StatsProfiler } from 'stats-gl';
+import { Work } from './chores';
 import { DrawingSize } from './drawing-size';
 
 /**
@@ -57,11 +58,14 @@ export interface Painter {
    */
   paintPicture(scene: Scene, camera: Camera, width: number, height: number): Picture;
   /**
-   * Gets a model ready to be drawn without a stop: compiles the shaders of its materials in the background, as
-   * they are drawn in the scene, and sends its pictures to the graphics card. Its first picture waits for both
-   * otherwise: a detailed car held a frame for 100 ms.
+   * Gets a model ready to be drawn without a stop, in pieces. First the graphics card compiles the shaders of its
+   * materials, as they are drawn in the scene, beside the page. Then it gets the model's pictures, and then its shapes,
+   * each of which is drawn once into a picture that nobody sees. The first picture of the model would wait for all of
+   * that otherwise: a detailed car held a frame for 100 ms.
+   *
+   * @param model The scene itself, a part of it, or a model that is in no scene yet.
    */
-  prepare(model: Object3D, scene: Scene, camera: Camera): Promise<void>;
+  getReady(model: Object3D, scene: Scene, camera: Camera): Work;
   /** How many shapes and pictures the graphics card holds at this moment. */
   memory(): { geometries: number; textures: number };
   /** From now on the time of the graphics card is measured too. It costs a little, so only the ?perf panel asks. */
@@ -103,6 +107,13 @@ const BLOOM = {
   radius: 0.85,
 };
 
+/** Each pixel is drawn so many times over, which smooths the edges. */
+const SAMPLES = 4;
+/** A piece of the way to the graphics card holds at least so many pixels of pictures, or corners of triangles. */
+const PIECE = { pixels: 500_000, corners: 60_000 };
+/** The layer on which a shape is drawn alone. Everything else is on layer 0. */
+const ALONE = 31;
+
 export function webglPainter(canvas: HTMLCanvasElement): Painter {
   // No smoothing, depth or stencil on the canvas itself: the picture is drawn into the buffers of the
   // composer, which have their own, and only the last pass draws on the canvas.
@@ -118,10 +129,10 @@ export function webglPainter(canvas: HTMLCanvasElement): Painter {
   // A picture takes several passes, and Three.js would count only the last one. So the counts are reset once
   // for each picture instead, before its first pass (section 3.6 of PLAN.md).
   renderer.info.autoReset = false;
-  // Half floats keep brightness above 1, which bloom needs. 4 samples smooth the edges.
+  // Half floats keep brightness above 1, which bloom needs.
   const composer = new EffectComposer(renderer, {
     frameBufferType: HalfFloatType,
-    multisampling: 4,
+    multisampling: SAMPLES,
   });
 
   let bloom = true;
@@ -134,10 +145,22 @@ export function webglPainter(canvas: HTMLCanvasElement): Painter {
   /** Times the graphics card, once the ?perf panel has asked for it. */
   let timer: StatsProfiler | null = null;
   /**
-   * Bound while shaders are compiled for a model. The scene is drawn into a buffer of the composer, and Three.js
-   * compiles another shader for a buffer than for the canvas: one for the canvas would be compiled for nothing.
+   * One pixel like those of the composer's buffer, where a model is drawn that nobody shall see yet. Three.js compiles
+   * another shader for a buffer than for the canvas, and some graphics cards another one for each kind of buffer: one
+   * for anything else would be compiled for nothing.
    */
-  let compiledFor: WebGLRenderTarget | null = null;
+  let aside: WebGLRenderTarget | null = null;
+  /** Lets something draw there, and puts back what was bound before. */
+  const drawAside = <T>(draw: () => T): T => {
+    aside ??= new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: SAMPLES });
+    const before = renderer.getRenderTarget();
+    renderer.setRenderTarget(aside);
+    try {
+      return draw();
+    } finally {
+      renderer.setRenderTarget(before);
+    }
+  };
 
   const finish = (camera: Camera): EffectPass => {
     // Tone mapping turns brightness above 1 into colours a screen can show, and dark colours much darker.
@@ -218,29 +241,69 @@ export function webglPainter(canvas: HTMLCanvasElement): Painter {
       }
       return { texture: target.texture, dispose: () => target.dispose() };
     },
-    async prepare(model, scene, camera) {
-      compiledFor ??= new WebGLRenderTarget(1, 1);
-      const before = renderer.getRenderTarget();
-      renderer.setRenderTarget(compiledFor);
-      let compiling: Promise<unknown>;
-      try {
-        // The browser compiles them while the frames go on, and the promise says when they are ready.
-        compiling = renderer.compileAsync(model, camera, scene);
-      } finally {
-        renderer.setRenderTarget(before);
-      }
-      await compiling;
-      model.traverse((part) => {
+    *getReady(model, scene, camera) {
+      const shapes: Mesh[] = [];
+      /** One shape for each shader: it depends on the material, and on what the shape says at its corners. */
+      const looks = new Map<string, Mesh>();
+      const pictures = new Set<Texture>();
+      model.traverseVisible((part) => {
         if (part instanceof Mesh) {
+          shapes.push(part);
           for (const material of [part.material].flat()) {
-            for (const value of Object.values(material)) {
-              if (value instanceof Texture) {
-                renderer.initTexture(value);
+            looks.set(`${material.id} ${Object.keys(part.geometry.attributes).join(' ')}`, part);
+            for (const [name, value] of Object.entries(material)) {
+              // The picture of light that it mirrors was made there.
+              if (value instanceof Texture && name !== 'envMap') {
+                pictures.add(value);
               }
             }
           }
         }
       });
+      const compiling: Promise<unknown>[] = [];
+      for (const shape of looks.values()) {
+        compiling.push(drawAside(() => renderer.compileAsync(shape, camera, scene)));
+        yield;
+      }
+      yield Promise.all(compiling);
+      let pixels = 0;
+      for (const picture of pictures) {
+        renderer.initTexture(picture);
+        const { width, height } = picture.image as { width: number; height: number };
+        pixels += width * height;
+        if (pixels >= PIECE.pixels) {
+          pixels = 0;
+          yield;
+        }
+      }
+      // A model that stands in no scene yet is drawn in one of its own, in the same light.
+      const alone = model !== scene && !model.parent;
+      const shown = alone ? new Scene().add(model) : scene;
+      const nobody = new Camera();
+      nobody.layers.set(ALONE);
+      let corners = 0;
+      try {
+        for (const shape of shapes) {
+          // Between two pieces the scene may have got a new picture of light.
+          shown.environment = scene.environment;
+          shown.environmentIntensity = scene.environmentIntensity;
+          const { frustumCulled } = shape;
+          shape.frustumCulled = false;
+          shape.layers.enable(ALONE);
+          drawAside(() => renderer.render(shown, nobody));
+          shape.layers.disable(ALONE);
+          shape.frustumCulled = frustumCulled;
+          corners += shape.geometry.getIndex()?.count ?? 0;
+          if (corners >= PIECE.corners) {
+            corners = 0;
+            yield;
+          }
+        }
+      } finally {
+        if (alone) {
+          shown.remove(model);
+        }
+      }
     },
     memory: () => ({ ...renderer.info.memory }),
     startTiming() {
@@ -261,7 +324,7 @@ export function webglPainter(canvas: HTMLCanvasElement): Painter {
     },
     dispose() {
       timer?.dispose();
-      compiledFor?.dispose();
+      aside?.dispose();
       composer.dispose();
       lightMaker?.dispose();
       renderer.dispose();

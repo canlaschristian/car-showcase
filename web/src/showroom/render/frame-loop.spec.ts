@@ -5,12 +5,21 @@ describe('FrameLoop', () => {
   let clock: HandClock;
   /** For every frame that was drawn: the time since the frame before. */
   let frames: number[];
+  /** The frames in which there was nothing to draw. */
+  let woken: number;
   let loop: FrameLoop;
 
   beforeEach(() => {
     clock = new HandClock();
     frames = [];
-    loop = new FrameLoop((elapsedMs) => frames.push(elapsedMs), clock);
+    woken = 0;
+    loop = new FrameLoop((elapsedMs, draws) => {
+      if (draws) {
+        frames.push(elapsedMs);
+      } else {
+        woken++;
+      }
+    }, clock);
   });
 
   it('draws nothing while nothing changes, so that a still hall costs nothing', () => {
@@ -91,6 +100,37 @@ describe('FrameLoop', () => {
     clock.tick(16);
 
     expect(frames).toEqual([0, 0]);
+  });
+
+  it('goes on from where it was when the visitor comes back from another tab', () => {
+    loop.keepRunning();
+    clock.tick(16);
+    clock.tick(16);
+
+    clock.hide(60_000);
+    clock.tick(16);
+    clock.tick(16);
+
+    expect(frames).toEqual([0, 16, 0, 16]);
+  });
+
+  it('calls a frame for work that waits, and says that there is nothing to draw', () => {
+    loop.wake();
+    clock.tick();
+    clock.tick();
+
+    expect({ drawn: frames.length, woken }).toEqual({ drawn: 0, woken: 1 });
+  });
+
+  it('draws when something has changed as well, or moves, whoever asked first', () => {
+    loop.wake();
+    loop.invalidate();
+    clock.tick();
+    loop.keepRunning();
+    loop.wake();
+    clock.tick();
+
+    expect({ drawn: frames.length, woken }).toEqual({ drawn: 2, woken: 0 });
   });
 
   it('draws a change that was reported while a frame was drawn', () => {

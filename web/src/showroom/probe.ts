@@ -28,6 +28,11 @@ export interface ShowroomState {
    */
   models: string[];
   /**
+   * How much is still on its way: detailed models, and work that is done a piece at a time. 0 once the hall has all
+   * that it needs where the visitor is.
+   */
+  waiting: number;
+  /**
    * The colours that the options of each car give its materials, in the model that its bay shows: by the car's slug,
    * then by the name of the material, such as "Body_Paint", as a screen shows them. A colour that glides changes from
    * frame to frame (section 2.10 of PLAN.md).
