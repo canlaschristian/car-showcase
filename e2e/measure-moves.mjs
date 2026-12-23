@@ -11,15 +11,13 @@
  *   node e2e/measure-moves.mjs [site] [high|low] [--late | --opening]
  *
  * Without a site it measures http://localhost:4200, and without a level both levels. With --late it flies to each of
- * the five cars, from two bays away or more, while its detailed model comes: the page gets it 300 ms after the click,
- * as a visitor on a slower line would. With --opening it stands on the street instead, plays the opening as
- * on a first visit, goes back out and plays it again: there it counts every frame from the click until the last light
- * wall is on. Measure a production build:
- * Angular's development mode adds work to every frame. Each level gets a fresh browser, as a first visit has: the
- * first time that a browser draws something new it compiles a shader for it, which can hold a frame for 70 ms. The
- * window fills the screen that it opens on, and the script
- * finds that screen's speed from the frames of a picture that stands still. Leave the mouse and the keys alone for
- * the minute that it runs.
+ * the five cars while its detailed model comes: the page gets it 300 ms after the click, as a visitor on a slower line
+ * would. With --opening it stands on the street instead, plays the opening as on a first visit, goes back out and
+ * plays it again: there it counts every frame from the click until the last light wall is on. Measure a production
+ * build: Angular's development mode adds work to every frame. Each level gets a fresh browser, as a first visit has:
+ * the first time that a browser draws something new it compiles a shader for it, which can hold a frame for 70 ms.
+ * The window fills the screen that it opens on, and the script finds that screen's speed from the frames of a picture
+ * that stands still. Leave the mouse and the keys alone for the minute that it runs.
  */
 import { chromium } from "@playwright/test";
 
