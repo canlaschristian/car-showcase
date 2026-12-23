@@ -25,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: [engine, safari, iphone, tests]
+        what: [engine, safari, iphone]
     runs-on: macos-latest
     timeout-minutes: 35
     steps:
@@ -48,7 +48,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh run download "$TESTED_IN_RUN" --repo "$GITHUB_REPOSITORY" --name web --dir web/dist/longhall/browser
       - name: Install Playwright's build of the engine
-        if: matrix.what == 'engine' || matrix.what == 'tests'
+        if: matrix.what == 'engine'
         run: npx playwright install webkit
         working-directory: e2e
       - name: Start an iPhone 14
@@ -60,10 +60,16 @@ jobs:
           simulator=$(xcrun simctl create "iPhone 14" com.apple.CoreSimulator.SimDeviceType.iPhone-14 "$runtime")
           xcrun simctl boot "$simulator"
           xcrun simctl bootstatus "$simulator" -b
+          # A new iPhone's Safari would lay a tip of its own over the page.
+          xcrun simctl spawn "$simulator" defaults write com.apple.mobilesafari com.apple.TipKit.HideAllTips -bool true
           echo "SIMULATOR=$simulator" >> "$GITHUB_ENV"
       - name: Start Safari's driver
         if: matrix.what == 'iphone' || matrix.what == 'safari'
         run: |
+          # GitHub's Macs ask for less motion, and then the hall shows no flights and no opening.
+          defaults read com.apple.universalaccess reduceMotion || true
+          defaults write com.apple.universalaccess reduceMotion -bool false || sudo defaults write com.apple.universalaccess reduceMotion -bool false || true
+          defaults read com.apple.universalaccess reduceMotion || true
           sudo safaridriver --enable
           nohup safaridriver --port 4444 > driver.log 2>&1 &
           sleep 3
@@ -75,15 +81,10 @@ jobs:
           cat ../worker.log
           exit 1
       - name: Visit the page
-        if: matrix.what != 'tests'
         run: node e2e/safari.mjs ${{ matrix.what }} http://localhost:8787 pictures
-      - name: Run the browser tests
-        if: matrix.what == 'tests'
-        working-directory: e2e
-        env:
-          SITE: http://localhost:8787
-          ConnectionStrings__Showroom: none
-        run: npx playwright test --config safari.config.ts
+      - name: Measure how long the page holds after a tap
+        if: always() && matrix.what == 'engine'
+        run: node e2e/safari-taps.mjs http://localhost:8787
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

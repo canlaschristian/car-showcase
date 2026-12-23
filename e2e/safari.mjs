@@ -74,7 +74,8 @@ async function engine(options) {
   const heard = [];
   page.on("pageerror", (error) => heard.push(`error: ${error.message}`));
   page.on("console", (message) => {
-    if (["error", "warning"].includes(message.type())) {
+    // The engine notes with every such page that its threads may share no memory. No thread here wants to.
+    if (["error", "warning"].includes(message.type()) && !message.text().includes("cross-origin isolated")) {
       heard.push(`${message.type()}: ${message.text()}`);
     }
   });
@@ -155,6 +156,8 @@ async function safari(wanted) {
         execFileSync("xcrun", ["simctl", "io", process.env.SIMULATOR, "screenshot", file], { stdio: "ignore" });
       } else {
         writeFileSync(file, Buffer.from(await call("GET", `${session}/screenshot`), "base64"));
+        // What stands on the screen of the Mac, which the driver's own picture does not always show.
+        execFileSync("screencapture", ["-x", file.replace(".png", "-screen.png")], { stdio: "inherit" });
       }
     },
     heard: () => [],
@@ -171,6 +174,7 @@ function tell(fine, what, more = "") {
 async function visit(browser, prefix) {
   const { go, run, tap } = browser;
   console.log(`\n== ${browser.name}, ${prefix}`);
+  const isPhone = prefix !== "computer";
   let pictures = 0;
   const picture = async (name) => browser.picture(`${folder}/${prefix}-${String(++pictures).padStart(2, "0")}-${name}.png`);
   const state = async () => {
@@ -219,7 +223,19 @@ async function visit(browser, prefix) {
       await picture("failed").catch(() => {});
     }
   };
-  const isPhone = prefix !== "computer";
+  if (!browser.watched) {
+    await step("a page of plain text, to compare the pictures with", async () => {
+      await go("/robots.txt");
+      await wait(1000);
+      await picture("plain-text");
+      if (isPhone) {
+        // A new iPhone's Safari lays a tip of its own over the page. A tap beside it closes it.
+        await browser.pull([200, 60], [200, 60]);
+        await wait(1500);
+        await picture("plain-text-after-a-tap");
+      }
+    });
+  }
 
   await step("the street", async () => {
     // Safari's driver runs nothing before a page starts. So the visit begins on a page that loads nothing of the hall,
@@ -231,7 +247,7 @@ async function visit(browser, prefix) {
     }
     const facts = JSON.parse(
       await run(
-        "const gl = document.createElement('canvas').getContext('webgl2'); const card = gl && gl.getExtension('WEBGL_debug_renderer_info'); return JSON.stringify({ agent: navigator.userAgent, size: innerWidth + ' x ' + innerHeight + ' at ' + devicePixelRatio, touched: matchMedia('(pointer: coarse)').matches, webgl2: !!gl, card: card && gl.getParameter(card.UNMASKED_RENDERER_WEBGL), secure: isSecureContext })",
+        "const gl = document.createElement('canvas').getContext('webgl2'); const card = gl && gl.getExtension('WEBGL_debug_renderer_info'); return JSON.stringify({ agent: navigator.userAgent, size: innerWidth + ' x ' + innerHeight + ' at ' + devicePixelRatio, touched: matchMedia('(pointer: coarse)').matches, lessMotion: matchMedia('(prefers-reduced-motion: reduce)').matches, webgl2: !!gl, card: card && gl.getParameter(card.UNMASKED_RENDERER_WEBGL), secure: isSecureContext })",
       ),
     );
     console.log(`    ${JSON.stringify(facts)}`);
@@ -344,7 +360,8 @@ async function visit(browser, prefix) {
     console.log(`    after it: ${browser.heard().join(" | ").slice(0, 600)}`);
   });
 
-  await step("the tour", async () => {
+  // Twice, because GitHub's Macs are shared, and one tour alone says little about the page.
+  for (const round of ["first", "second"]) await step(`the ${round} tour`, async () => {
     await go("/?bench");
     const started = Date.now();
     let report;
@@ -354,7 +371,7 @@ async function visit(browser, prefix) {
     }
     tell(!!report, "the tour ends with its report", `${Math.round((Date.now() - started) / 1000)} s`);
     console.log(report ?? "");
-    await picture("report");
+    await picture(`${round}-report`);
   });
   await browser.close();
 }
