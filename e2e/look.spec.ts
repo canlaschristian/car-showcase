@@ -762,14 +762,30 @@ test.describe('the signs', () => {
     }
   });
 
-  test('a page for an unknown address has one button, which leads to the hall', async ({ page }) => {
-    for (const address of ['/garage', '/cars/nothing']) {
-      await open(page, address);
-      const way = page.getByRole('main').getByRole('link');
-      await expect(way).toHaveText('Back to the hall');
-      await expect(way).toHaveCSS('background-color', orange);
-      expect((await way.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  test('a page for an unknown address has one button, which leads to the hall and shows on every screen', async ({
+    page,
+  }) => {
+    await page.route('**/api/v1/builds/by-code/*', (route) =>
+      route.fulfill({ status: 404, headers: { 'Content-Type': 'application/problem+json' }, body: '{}' }),
+    );
+    const outOfSight: string[] = [];
+    // Upright and on its side, where a sentence in large letters fills the whole screen of a phone.
+    for (const [width, height] of [[1366, 650], [390, 664], [320, 568], [844, 390], [750, 331], [568, 320]]) {
+      await page.setViewportSize({ width, height });
+      for (const address of ['/garage', '/cars/nothing', shortLink]) {
+        await page.goto(address);
+        await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^(There is no|This car is not)/);
+        await page.evaluate(() => document.fonts.ready);
+
+        const way = page.getByRole('main').getByRole('link');
+        await expect(way).toHaveText('Back to the hall');
+        await expect(way).toHaveCSS('background-color', orange);
+        const button = (await way.boundingBox())!;
+        expect(button.height).toBeGreaterThanOrEqual(44);
+        if (button.y + button.height > height) outOfSight.push(`${address} at ${width} × ${height}`);
+      }
     }
+    expect(outOfSight).toEqual([]);
   });
 
   test('what is chosen stays orange under the mouse', async ({ page }) => {

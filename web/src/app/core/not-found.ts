@@ -18,6 +18,14 @@ import { RouterLink } from '@angular/router';
       text-wrap: balance;
     }
 
+    /* On a phone on its side two rows, so that the button below them still shows. */
+    @media (max-height: 32rem) {
+      h1 {
+        max-width: none;
+        font-size: clamp(2.25rem, 13svh, 4rem);
+      }
+    }
+
     a {
       display: inline-block;
       padding: 0.75rem 1.5rem;
