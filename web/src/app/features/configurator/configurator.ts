@@ -198,6 +198,7 @@ export class Configurator {
       this.scene.destination.set(
         car && view ? { at: 'configure', slug: car.card.slug, view } : null,
       );
+      this.scene.placeComes.set(this.catalogue.state() === 'loading');
       title.setTitle(
         car ? `Configure the ${car.card.make} ${car.card.model} · Longhall` : 'Longhall',
       );
@@ -213,6 +214,7 @@ export class Configurator {
     });
     inject(DestroyRef).onDestroy(() => {
       this.scene.destination.set(null);
+      this.scene.placeComes.set(false);
       this.build.close();
     });
   }

@@ -13,7 +13,7 @@ import { SceneStore } from './data/scene-store';
 @Component({
   selector: 'app-root',
   imports: [RouterLink, RouterOutlet, ShowroomCanvas, Settings, PerfPanel, Bench],
-  host: { '[class.over-hall]': 'scene.destination() !== null' },
+  host: { '[class.over-hall]': 'scene.overHall()' },
   template: `
     <app-showroom-canvas />
     <div class="light-strip"></div>

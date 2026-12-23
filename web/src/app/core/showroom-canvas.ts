@@ -33,8 +33,8 @@ const levels: readonly Quality[] = ['high', 'medium', 'low'];
   // The hall lies behind every page, outside its main part: a landmark of its own while it shows, so that it is not
   // lost there. The words that take the place of the picture stand in the middle of what no panel covers.
   host: {
-    '[attr.role]': "scene.destination() ? 'region' : null",
-    '[attr.aria-label]': "scene.destination() ? 'Showroom' : null",
+    '[attr.role]': "scene.overHall() ? 'region' : null",
+    '[attr.aria-label]': "scene.overHall() ? 'Showroom' : null",
     '[style.padding-right.px]': 'scene.covered().right',
     '[style.padding-bottom.px]': 'scene.covered().bottom',
   },
@@ -201,7 +201,7 @@ export class ShowroomCanvas {
 
   /** What lies over the canvas while there is no picture. */
   protected readonly screen = computed(() => {
-    if (!this.scene.destination()) {
+    if (!this.scene.overHall()) {
       return 'nothing';
     }
     if (!this.scene.canDraw()) {

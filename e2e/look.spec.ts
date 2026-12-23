@@ -187,6 +187,44 @@ test.describe('the type', () => {
 });
 
 test.describe('the places', () => {
+  test('the frame has its place from the first moment on, while the page still waits for the catalogue', async ({
+    page,
+  }) => {
+    const moved: string[] = [];
+    for (const viewport of [laptop, phone]) {
+      await page.setViewportSize(viewport);
+      for (const address of ['/', '/hall', car, `${car}/configure`, shortLink]) {
+        let letItCome!: () => void;
+        const held = new Promise<void>((resolve) => (letItCome = resolve));
+        await page.route('**/catalogue/catalogue.json', async (route) => {
+          await held;
+          await route.continue();
+        });
+        const frame = async () => {
+          await page.evaluate(() => document.fonts.ready);
+          // Two pictures later the page shows whatever has just come.
+          await page.evaluate(() => new Promise((shown) => requestAnimationFrame(() => requestAnimationFrame(shown))));
+          const footer = (await page.locator('app-root > footer').boundingBox())!;
+          return { ...footer, strip: await page.locator('.light-strip').isVisible() };
+        };
+        await page.goto(address);
+        await expect(page.getByText('Loading', { exact: true }), address).toBeVisible();
+        const early = await frame();
+
+        const come = page.waitForResponse('**/catalogue/catalogue.json');
+        letItCome();
+        await come;
+        await expect(page.getByRole('heading', { level: 1 })).toBeAttached();
+        const late = await frame();
+        if (JSON.stringify(late) !== JSON.stringify(early)) {
+          moved.push(`${address} at ${viewport.width} px: ${JSON.stringify(early)} to ${JSON.stringify(late)}`);
+        }
+        await page.unroute('**/catalogue/catalogue.json');
+      }
+    }
+    expect(moved).toEqual([]);
+  });
+
   test.use({ viewport: laptop });
 
   const place = async (target: Locator) => ({

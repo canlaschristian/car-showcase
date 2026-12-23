@@ -22,6 +22,12 @@ export class SceneStore {
     equal: (one, other) => JSON.stringify(one) === JSON.stringify(other),
   });
 
+  /** A page of a car says so until the catalogue has come, which tells where in the hall the car stands. */
+  readonly placeComes = signal(false);
+
+  /** Whether the page lies over the hall. The frame around it looks like that from the first moment on. */
+  readonly overHall = computed(() => this.destination() !== null || this.placeComes());
+
   /** How much of the files has arrived. Empty before the first number. */
   readonly progress = signal<EngineEvents['progress'] | null>(null);
 
