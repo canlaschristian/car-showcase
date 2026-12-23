@@ -24,6 +24,13 @@ for (let run = 1; run <= runs; run++) {
   const cdp = await context.newCDPSession(page);
   const { windowId } = await cdp.send("Browser.getWindowForTarget");
   await cdp.send("Browser.setWindowBounds", { windowId, bounds: { windowState: "fullscreen" } });
+  // A letter that turns, as every browser that somebody uses has shown one before. An empty one prepares a shader for
+  // its first moving layer, which held the flight to the Lancia for 28 ms, and that says nothing about this page.
+  await page.setContent(`<style>
+    @keyframes turn { to { transform: rotate(1turn) } }
+    p { width: 2em; font: 90px serif; animation: turn 1s linear infinite }
+  </style><p>O.</p>`);
+  await page.waitForTimeout(700);
   await page.goto(`${site}/?bench&quality=${level}`);
   const report = page.locator("app-bench pre");
   await report.waitFor({ timeout: 300_000 });
