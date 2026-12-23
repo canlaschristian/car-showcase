@@ -706,7 +706,7 @@ m.Entity<OptionEffect>().HasIndex(x => new { x.OptionId, x.TargetKind, x.TargetN
 
 **A deploy, in order**
 
-1. Test everything. The browser tests also make the catalogue file and build the page, and exactly this tested build goes online. Since milestone 9 four of GitHub's machines share these tests. Each builds the page itself, and nothing goes online unless all four built the same one.
+1. Test everything. The browser tests also make the catalogue file and build the page, and exactly this tested build goes online. Since milestone 9 four of GitHub's machines share these tests, and since milestone 10 two more run them in Safari's engine. Each builds the page itself, and nothing goes online unless all six built the same one.
 2. Publish the API image.
 3. Only when a migration or a seed file has changed since the commit that last changed the database: open the database firewall for GitHub's machine, run `--migrate`, and close the firewall again, even after a failure. The database carries that commit as a tag at Azure. A mark in Git would miss a database that was set up again, and a deploy that failed halfway. `--migrate` keeps trying for five minutes, because the database may be asleep and a new firewall rule needs time.
 4. Deploy the API.
@@ -726,7 +726,7 @@ GitHub signs in to Azure without a stored password (OIDC), and the API signs in 
 | Angular | Vitest | Stores, link codec, components with `NullShowroom` |
 | Engine | Vitest, without a browser | Camera maths, state changes, effect handlers, quality rule |
 | Agreement between parts | Node scripts in CI | Same prices on both sides, client matches the API, every effect target exists in the car files, file budgets |
-| Whole site | Playwright | Main journeys, keyboard only, with the API blocked, without WebGL 2, a picture that the graphics card drops, the accessibility of every page (axe), and what the page weighs |
+| Whole site | Playwright, in Chromium and since milestone 10 also in Safari's engine | Main journeys, keyboard only, with the API blocked, without WebGL 2, a picture that the graphics card drops, the accessibility of every page (axe), and what the page weighs |
 
 **The 3D part is tested through its state, not through screenshots.** Every build exposes `window.__showroom` with the current place, view, quality and material colours, and tests wait until those match. It can only be read. There is no separate build for tests, because the build that the browser tests use is the one that goes online. CI machines have no graphics card, so Chromium needs `--use-gl=angle --use-angle=swiftshader-webgl --enable-unsafe-swiftshader`, a small window and the Low level. Pictures are compared by eye on a real machine.
 
