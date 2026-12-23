@@ -34,7 +34,11 @@ function graphicsCard(): string {
   return name;
 }
 
-const LEVELS: Record<Quality, string> = { high: 'High', medium: 'Medium', low: 'Low' };
+const LEVELS: readonly { code: Quality; name: string }[] = [
+  { code: 'high', name: 'High' },
+  { code: 'medium', name: 'Medium' },
+  { code: 'low', name: 'Low' },
+];
 
 /**
  * The tour of "?bench" (section 3.6 of PLAN.md). It leads the visitor from the street through the opening to every
@@ -49,8 +53,9 @@ const LEVELS: Record<Quality, string> = { high: 'High', medium: 'Medium', low: '
         <pre>{{ text }}</pre>
         <div>
           <button type="button" class="button" (click)="copy(text)">{{ copyLabel() }}</button>
-          <a class="button" href="/?bench&quality=high">Again on High</a>
-          <a class="button" href="/?bench&quality=low">Again on Low</a>
+          @for (level of levels; track level.code) {
+            <a class="button" [href]="'/?bench&quality=' + level.code">Again on {{ level.name }}</a>
+          }
         </div>
       } @else {
         <p>{{ progress() }}</p>
@@ -103,7 +108,10 @@ export class Bench {
   private readonly commit = inject(PAGE_COMMIT);
   private readonly device = inject(DEVICE);
 
+  protected readonly levels = LEVELS;
   private run: BenchRun | null = null;
+  /** The names of the levels that the frames were drawn on, one after another. */
+  private readonly ranOn: string[] = [];
   private screenLock: Promise<WakeLockSentinel | null> | null = null;
 
   /** Where the tour is, from 1, and of how many stops. */
@@ -126,6 +134,10 @@ export class Bench {
       const { run } = this;
       if (!run || run.over) {
         return;
+      }
+      const level = LEVELS.find(({ code }) => code === this.scene.quality());
+      if (level && level.name !== this.ranOn.at(-1)) {
+        this.ranOn.push(level.name);
       }
       // Read in every frame, and not when the page looks for changes: by then the tour may be at the next stop.
       const second = this.scene.measured();
@@ -157,14 +169,14 @@ export class Bench {
 
   private end(run: BenchRun): void {
     this.letScreenSleep();
-    const level = this.scene.quality();
     const pixels = this.scene.measured()?.pixels;
     // As in "2026-12-23 22:41", in the time of this device.
     const now = new Date().toLocaleString('sv-SE', { dateStyle: 'short', timeStyle: 'short' });
     this.report.set(
       benchReport(run.results(), [
         `Longhall bench, ${now}, commit ${this.commit}`,
-        `${level ? LEVELS[level] : 'No level'}, ${pixels?.width ?? 0} × ${pixels?.height ?? 0} pixels ` +
+        `${this.ranOn.join(', then ') || 'No level'}, ` +
+          `${pixels?.width ?? 0} × ${pixels?.height ?? 0} pixels ` +
           `on a page of ${innerWidth} × ${innerHeight} at ${devicePixelRatio}` +
           (this.scene.moveStyle() === 'cut' ? ', with less motion' : ''),
         ...this.device(),

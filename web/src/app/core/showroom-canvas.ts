@@ -16,6 +16,7 @@ import { CatalogueStore } from '../data/catalogue-store';
 import { Preferences } from '../data/preferences';
 import { SceneStore } from '../data/scene-store';
 import { LoadingScreen } from '../ui/loading-screen';
+import { RELOAD } from './reload';
 import { SceneBridge } from './scene-bridge';
 import { START_ENGINE } from './showroom-engine';
 
@@ -37,15 +38,28 @@ const levels: readonly Quality[] = ['high', 'medium', 'low'];
     '[style.padding-bottom.px]': 'scene.covered().bottom',
   },
   template: `
+    <!-- The browser paints a canvas white whose picture the graphics card has dropped, and no words show on that. -->
     <canvas
       #canvas
       role="img"
       aria-label="The hall of the showroom"
       [hidden]="!scene.destination()"
+      [style.visibility]="scene.picture() === 'there' ? null : 'hidden'"
     ></canvas>
     @switch (screen()) {
       @case ('cannot-draw') {
         <p>This browser cannot draw the hall. It needs WebGL 2.</p>
+      }
+      @case ('lost') {
+        <p role="alert">
+          The graphics card has dropped the picture. It should be back in a moment.
+        </p>
+      }
+      @case ('gone') {
+        <p role="alert">
+          The graphics card has dropped the picture, and this browser cannot bring it back.
+          <button type="button" class="button" (click)="reload()">Reload the page</button>
+        </p>
       }
       @case ('failed') {
         <p role="alert">
@@ -118,6 +132,7 @@ const levels: readonly Quality[] = ['high', 'medium', 'low'];
 })
 export class ShowroomCanvas {
   protected readonly scene = inject(SceneStore);
+  protected readonly reload = inject(RELOAD);
   private readonly catalogue = inject(CatalogueStore);
   private readonly bridge = inject(SceneBridge);
   private readonly startEngine = inject(START_ENGINE);
@@ -137,6 +152,10 @@ export class ShowroomCanvas {
     }
     if (!this.scene.canDraw()) {
       return 'cannot-draw';
+    }
+    const picture = this.scene.picture();
+    if (picture !== 'there') {
+      return picture;
     }
     if (this.scene.failed()) {
       // With the hall on the screen, a car or one of its models is missing, or the hall's light: the picture

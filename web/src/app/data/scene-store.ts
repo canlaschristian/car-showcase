@@ -31,6 +31,12 @@ export class SceneStore {
   /** True once the hall is loaded and on the screen. */
   readonly ready = signal(false);
 
+  /**
+   * "lost" while the graphics card has dropped the picture and the engine gets it back, "gone" when it does not come
+   * back.
+   */
+  readonly picture = signal<'there' | 'lost' | 'gone'>('there');
+
   /** Whether the way in from the street is under way, from the click on the gate until the camera has landed. */
   readonly opening = signal(false);
 

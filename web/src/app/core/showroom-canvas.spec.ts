@@ -11,6 +11,7 @@ import { Catalogue, CatalogueRepository } from '../data/catalogue-repository';
 import { PAGE_COMMIT } from '../data/page-commit';
 import { Preferences } from '../data/preferences';
 import { SceneStore } from '../data/scene-store';
+import { RELOAD } from './reload';
 import { START_ENGINE, StartEngine } from './showroom-engine';
 
 describe('ShowroomCanvas', () => {
@@ -18,11 +19,13 @@ describe('ShowroomCanvas', () => {
   /** Every time the page asked for an engine: with which canvas, and what the address asked for. */
   let starts: ({ canvas: HTMLCanvasElement } & Parameters<StartEngine>[1])[];
   let app: ComponentFixture<App>;
+  let reloads: number;
 
   beforeEach(() => {
     localStorage.clear();
     engine = new ScriptedShowroom();
     starts = [];
+    reloads = 0;
   });
 
   afterAll(() => localStorage.clear());
@@ -42,6 +45,7 @@ describe('ShowroomCanvas', () => {
         { provide: CatalogueRepository, useValue: { load: () => file() } },
         { provide: PAGE_COMMIT, useValue: '3ff66f4' },
         { provide: START_ENGINE, useValue: counting },
+        { provide: RELOAD, useValue: () => reloads++ },
       ],
     });
     app = TestBed.createComponent(App);
@@ -298,6 +302,61 @@ describe('ShowroomCanvas', () => {
       expect(starts).toHaveLength(2);
       expect(alerts()).toEqual([]);
       expect(told('go to')).toEqual(['go to hall 0']);
+    });
+
+    it('says that the picture is gone for a moment, instead of showing nothing, until it is back', async () => {
+      await open('/hall');
+      await say('arrived', { at: 'hall', position: 0 });
+
+      await say('problem', { kind: 'context-lost', detail: 'high' });
+      expect(alerts()).toEqual([
+        'The graphics card has dropped the picture. It should be back in a moment.',
+      ]);
+      expect(bar()).toBeNull();
+      // The browser paints it white meanwhile. It keeps its size, so the engine need not begin anew.
+      expect(canvas().style.visibility).toBe('hidden');
+      expect(canvas().hidden).toBe(false);
+
+      await say('quality', { level: 'medium', reason: 'lost' });
+      expect(alerts()).toEqual([]);
+      expect(bar()).toBeNull();
+      expect(canvas().style.visibility).toBe('');
+    });
+
+    it('offers to load the page again when the picture does not come back', async () => {
+      await open('/hall');
+      await say('arrived', { at: 'hall', position: 0 });
+
+      await say('problem', { kind: 'context-lost', detail: 'high' });
+      await say('problem', { kind: 'context-gone', detail: 'high' });
+      expect(alerts()).toEqual([
+        'The graphics card has dropped the picture, and this browser cannot bring it back. Reload the page',
+      ]);
+
+      await click('Reload the page');
+      expect(reloads).toBe(1);
+    });
+
+    it('goes on loading when the graphics card went while the hall was on its way', async () => {
+      await open('/hall');
+
+      await say('problem', { kind: 'context-lost', detail: 'medium' });
+      expect(alerts()).toHaveLength(1);
+      expect(bar()).toBeNull();
+
+      await say('quality', { level: 'low', reason: 'lost' });
+      expect(alerts()).toEqual([]);
+      expect(bar()).not.toBeNull();
+    });
+
+    it('says nothing about the picture on a page without the hall', async () => {
+      await open('/hall');
+      await say('arrived', { at: 'hall', position: 0 });
+      await go('/credits');
+
+      await say('problem', { kind: 'context-gone', detail: 'low' });
+
+      expect(alerts()).toEqual([]);
     });
 
     it('says so when this browser cannot draw the hall', async () => {

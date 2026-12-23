@@ -110,6 +110,7 @@ describe('PerfPanel', () => {
       'Wall text of the Porsche 911 Turbo',
       'Light walls',
       'Places',
+      'Graphics card',
     ]);
     expect(buttons('Porsche 911 Turbo').map(words)).toEqual([
       'Three-quarter',
@@ -181,6 +182,27 @@ describe('PerfPanel', () => {
     await click([...element().querySelectorAll('button')].find(named('Hall')));
 
     expect(TestBed.inject(Router).url).toBe('/hall');
+  });
+
+  it('drops the picture, as a phone does that runs out of memory, and lets it come back after 2 s', () => {
+    const did: string[] = [];
+    const card = { loseContext: () => did.push('lost'), restoreContext: () => did.push('back') };
+    const canvas = document.createElement('canvas');
+    canvas.getContext = (() => ({ getExtension: () => card })) as never;
+    document.body.append(canvas);
+    vi.useFakeTimers();
+    try {
+      buttons('Graphics card').find(named('Drop the picture'))?.click();
+      vi.advanceTimersByTime(1900);
+      const early = [...did];
+      vi.advanceTimersByTime(200);
+
+      expect(early).toEqual(['lost']);
+      expect(did).toEqual(['lost', 'back']);
+    } finally {
+      vi.useRealTimers();
+      canvas.remove();
+    }
   });
 
   it('goes out to the street, next to the way into the hall, which plays the opening', async () => {

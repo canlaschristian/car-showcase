@@ -11,6 +11,9 @@ const FASTER = 0.9;
 
 const BELOW: Record<Quality, Quality | null> = { high: 'medium', medium: 'low', low: null };
 
+/** The next lower level. Empty below the lowest. */
+export const levelBelow = (level: Quality): Quality | null => BELOW[level];
+
 /**
  * Finds the level that a device can draw in time (section 2.4 of PLAN.md): when the frames are too slow, it drops one
  * level. When that does not help, the browser itself draws no faster, as one does that saves the battery: then it goes
@@ -60,7 +63,7 @@ export class StepDown {
       return this.before.level;
     }
     this.before = null;
-    const below = BELOW[this.level];
+    const below = levelBelow(this.level);
     if (!below || median <= TOO_SLOW_MS || this.sinceStepMs < BETWEEN_STEPS_MS) {
       return null;
     }

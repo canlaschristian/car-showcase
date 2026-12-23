@@ -482,6 +482,28 @@ describe('SceneBridge', () => {
       expect(scene.quality()).toBe('low');
     });
 
+    it('knows that nobody stands before a picture that the graphics card has dropped', () => {
+      engine.say('arrived', { at: 'hall', position: 0 });
+
+      engine.say('problem', { kind: 'context-lost', detail: 'high' });
+      const lost = [scene.picture(), scene.arrived()];
+      engine.say('quality', { level: 'medium', reason: 'lost' });
+      const back = scene.picture();
+      engine.say('problem', { kind: 'context-gone', detail: 'low' });
+
+      expect(lost).toEqual(['lost', null]);
+      expect(back).toBe('there');
+      expect(scene.picture()).toBe('gone');
+    });
+
+    it('does not take another change of the level for the return of the picture', () => {
+      engine.say('problem', { kind: 'context-lost', detail: 'high' });
+
+      engine.say('quality', { level: 'low', reason: 'visitor' });
+
+      expect(scene.picture()).toBe('lost');
+    });
+
     it('writes down what the frames cost, for the ?perf panel', () => {
       const second = {
         frameMs: 6.9,
