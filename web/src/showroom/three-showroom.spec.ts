@@ -3247,36 +3247,39 @@ describe('ThreeShowroom', () => {
     });
 
     // With the place the page changes too, and a phone needs about 0.1 s to build the new one.
-    for (const [late, before] of [
-      ['first', []],
-      ['second', [16]],
+    for (const [late, before, pictures] of [
+      ['first picture', 16, [120]],
+      ['second picture', 16, [16, 120]],
+      ['first two pictures', 16, [120, 120]],
+      ['first picture and work held those before', 120, [120]],
     ] as const) {
-      it(`sets off without a jump when the new page holds the ${late} picture back, as on a phone`, () => {
+      it(`sets off without a jump when the new page holds the ${late}, as on a phone`, () => {
         engine.goTo(atPorsche());
-        untilItRests();
-        const start = painter.camera!.position.clone();
-        const way = start.distanceTo(new Vector3(...BMW_SIDE));
+        frames(before);
+        const path = [painter.camera!.position.clone()];
 
         engine.goTo(atBmw());
         // The first frame after a rest only starts the clock.
         clock.tick();
-        before.forEach((ms) => clock.tick(ms));
-        const waiting = painter.camera!.position.clone();
-        clock.tick(120);
+        for (const ms of pictures) {
+          clock.tick(ms);
+          path.push(painter.camera!.position.clone());
+        }
 
-        const step = painter.camera!.position.distanceTo(waiting) / way;
-        expect(step).toBeGreaterThan(0);
-        expect(step).toBeLessThan(0.07);
+        const way = path[0].distanceTo(new Vector3(...BMW_SIDE));
+        const steps = path.slice(1).map((at, k) => at.distanceTo(path[k]) / way);
+        expect(Math.min(...steps)).toBeGreaterThan(0);
+        expect(Math.max(...steps)).toBeLessThan(0.07);
       });
     }
 
-    it('flies no longer on a computer that needs 0.1 s for every picture', () => {
+    it('flies two pictures longer on a computer that needs 0.1 s for each, and no more', () => {
       engine.goTo(atPorsche());
       frames(100);
 
       engine.goTo(atBmw());
 
-      expect(frames(100).find(({ arrived }) => arrived)?.ms).toBeLessThanOrEqual(1200);
+      expect(frames(100).find(({ arrived }) => arrived)?.ms).toBe(1200);
     });
 
     describe('when the panel comes after the move began, as on a phone, and the visitor goes on', () => {
@@ -4057,11 +4060,11 @@ describe('ThreeShowroom', () => {
         expect(way).toBeLessThan(1.5);
       });
 
-      it('takes no longer on a computer that needs half a second for each picture', () => {
+      it('takes two pictures longer on a computer that needs half a second for each, and no more', () => {
         onTheStreet();
         openTheHall();
 
-        for (let picture = 0; picture < 10; picture++) {
+        for (let picture = 0; picture < 12; picture++) {
           clock.tick(500);
         }
 

@@ -231,7 +231,8 @@ export async function recordFrames(page: Page): Promise<() => Promise<Frame[]>> 
 /**
  * Stops the page's clock, which the test has installed before it opened the page. From then on the page's time goes
  * on only when the test lets it pass, one frame for every 100 ms. So a test can look at each moment of a move, however
- * long this computer needs to draw a picture.
+ * long this computer needs to draw a picture. Such a move is up to 0.4 s behind that time: the page asks for it a frame
+ * after the click, its first frame only starts the clock, and each of the next two brings it on by 17 ms.
  */
 export async function stopTheClock(page: Page): Promise<(ms: number) => Promise<void>> {
   // The clock jumps ahead to that time, so it must not have passed yet when the browser gets there: a computer that

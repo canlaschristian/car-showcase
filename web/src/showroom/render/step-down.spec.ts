@@ -50,6 +50,12 @@ describe('StepDown', () => {
     expect(pass(10, 16)).toEqual([]);
   });
 
+  it('drops after five frames where every frame takes half a second', () => {
+    const levels = [500, 500, 500, 500, 500].map((ms) => rule.add(ms, true));
+
+    expect(levels).toEqual([null, null, null, null, 'medium']);
+  });
+
   it('counts no frame that was not steady: after a rest, or while a model came', () => {
     expect(pass(10, 50, false)).toEqual([]);
     expect(pass(1.9, 50)).toEqual([]);

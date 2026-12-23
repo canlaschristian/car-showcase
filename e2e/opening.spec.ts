@@ -50,7 +50,7 @@ test('the gate folds back, the camera glides in, the dial appears, and the walls
   expect(opens.gate).toBeGreaterThan(0.2);
   expect(opens.gate).toBeLessThan(1);
 
-  await pass(1_200);
+  await pass(1_400);
   const comes = await state(page);
   expect(comes).toMatchObject({ rig: 'opening', gate: 1, arrived: false });
   expect(comes.eye?.[2]).toBeGreaterThan(3);
@@ -63,7 +63,7 @@ test('the gate folds back, the camera glides in, the dial appears, and the walls
   await expect(skip(page)).toHaveCount(0);
 
   // The walls: the one nearest the doors first.
-  await pass(800);
+  await pass(700);
   const glow = (await state(page)).walls.map(({ open }) => open);
   expect(glow[0]).toBeGreaterThan(0.2);
   expect(glow).toEqual([...glow].sort((a, b) => b - a));
@@ -87,7 +87,7 @@ test('Skip works at any moment, with a click and with Escape', async ({ page }) 
 
     await (how === 'click' ? skip(page).click() : page.keyboard.press(how));
     // A short fade, and the walls light up together.
-    await pass(1_700);
+    await pass(2_000);
 
     const stands = await state(page);
     expect(stands, `after ${ms} ms`).toMatchObject({ rig: 'hall', arrived: true, gate: 1, eye: [0, 1.9, 0] });
@@ -121,7 +121,7 @@ test('the opening waits while the visitor looks at another browser tab, and goes
   await tab('visible');
 
   expect(await state(page)).toMatchObject({ rig: 'opening', eye, gate });
-  await pass(6_000);
+  await pass(6_500);
   expect(await state(page)).toMatchObject({ rig: 'hall', arrived: true, gate: 1 });
   expect((await state(page)).walls.map(({ open }) => open)).toEqual([1, 1, 1, 1, 1]);
   expect(errors).toEqual([]);

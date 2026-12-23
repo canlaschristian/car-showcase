@@ -129,9 +129,9 @@ const PIECES = { shown: 1, loading: 8 };
  */
 const LATE_FRAME_MS = 100;
 /**
- * For the first frames of a move the same limit is one frame of a 60 Hz screen, in ms. With the place the page changes
- * too, and a phone needs about 0.1 s to build the new one: the camera would make a quarter of its way in the picture
- * after that.
+ * The first frames of a move bring things on by one frame of a 60 Hz screen at most, in ms, whatever they took. With the
+ * place the page changes too, and a phone needs about 0.1 s to build the new one: the camera would make a quarter of its
+ * way in the picture after that. A computer that needs longer for every picture shows two more of them.
  */
 const FIRST_FRAMES = { count: 2, ms: 17 };
 /** When the browser has not brought the graphics card back after so long, in ms, it does not bring it back at all. */
@@ -2263,17 +2263,17 @@ export class ThreeShowroom implements ShowroomEngine {
     this.loadingFor = this.coming.size > 0 ? 2 : Math.max(0, this.loadingFor - 1);
   }
 
-  /** How far a frame that took so long moves things on, in ms: a single late one less far, so that nothing jumps. */
+  /** How far a frame that took so long moves things on, in ms: a late one less far, so that nothing jumps. */
   private stepOf(elapsedMs: number): number {
     // The first frame after a rest only starts the clock.
     if (elapsedMs === 0) {
       return 0;
     }
-    const late = this.firstFrames > 0 ? FIRST_FRAMES.ms : LATE_FRAME_MS;
-    const step = Math.min(elapsedMs, Math.max(late, this.lastFrameMs));
-    this.firstFrames = Math.max(0, this.firstFrames - 1);
+    const setsOff = this.firstFrames > 0;
+    const mostMs = setsOff ? FIRST_FRAMES.ms : Math.max(LATE_FRAME_MS, this.lastFrameMs);
+    this.firstFrames -= setsOff ? 1 : 0;
     this.lastFrameMs = elapsedMs;
-    return step;
+    return Math.min(elapsedMs, mostMs);
   }
 
   /** Whether the camera stands and the visitor does not hold the canvas: then no work can make a move stutter. */
