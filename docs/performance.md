@@ -45,9 +45,9 @@ Made by `assets/pipeline/build-car.mjs`. The budgets are those of section 3.6.
 | 2026-12-23 | `mazda-rx7-1992/v1/hero.glb` | 1.38 MB | 149,998 | 20 | 4.1 MB, 155,000, 45 |
 | 2026-12-23 | `mazda-rx7-1992/v1/lite.glb` | 0.80 MB | 79,997 | 20 | 2.4 MB, 85,000, 45 |
 | 2026-12-23 | `mazda-rx7-1992/v1/far.glb` | 0.27 MB | 29,996 | 14 | 0.6 MB, 32,000, 18 |
-| 2026-12-23 | `audi-r8-2015/v1/hero.glb` | 1.41 MB | 149,992 | 22 | 4.1 MB, 155,000, 45 |
-| 2026-12-23 | `audi-r8-2015/v1/lite.glb` | 0.84 MB | 82,358 | 22 | 2.4 MB, 85,000, 45 |
-| 2026-12-23 | `audi-r8-2015/v1/far.glb` | 0.28 MB | 30,008 | 16 | 0.6 MB, 32,000, 18 |
+| 2026-12-23 | `audi-r8-2015/v1/hero.glb` | 1.41 MB | 149,985 | 22 | 4.1 MB, 155,000, 45 |
+| 2026-12-23 | `audi-r8-2015/v1/lite.glb` | 0.84 MB | 82,357 | 22 | 2.4 MB, 85,000, 45 |
+| 2026-12-23 | `audi-r8-2015/v1/far.glb` | 0.28 MB | 29,992 | 16 | 0.6 MB, 32,000, 18 |
 | 2026-12-23 | `lancia-delta-integrale-1993/v1/hero.glb` | 1.36 MB | 115,977 | 20 | 4.1 MB, 155,000, 45 |
 | 2026-12-23 | `lancia-delta-integrale-1993/v1/lite.glb` | 0.87 MB | 79,995 | 20 | 2.4 MB, 85,000, 45 |
 | 2026-12-23 | `lancia-delta-integrale-1993/v1/far.glb` | 0.27 MB | 29,998 | 14 | 0.6 MB, 32,000, 18 |

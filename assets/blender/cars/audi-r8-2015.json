@@ -58,7 +58,7 @@
       "front": { "track_m": 1.638, "tyre_m": [0.654, 0.245] },
       "rear": { "track_m": 1.599, "tyre_m": [0.689, 0.295] },
       "source": "https://www.auto-data.net/en/audi-r8-ii-coupe-4s-5.2-fsi-v10-540hp-quattro-s-tronic-21870",
-      "why": "245/35 R 19 and 295/35 R 19. The author's wheels are 700 to 724 mm high, up to 351 mm wide and lean by 3.5°"
+      "why": "245/35 R 19 and 295/35 R 19. The author's wheels are 704 and 728 mm high, 341 and 353 mm wide, and lean by 3.5°"
     }
   },
   "brakes": {

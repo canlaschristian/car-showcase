@@ -75,7 +75,7 @@ The hall in `web/public/models/hall/` is the one model that this project makes i
   7. and 8. Check and Export: check the names the engine looks for, and write `export.glb`
 
   `build-car.mjs` then makes `web/public/models/mazda-rx7-1992/v1/` with fewer triangles and smaller pictures: `hero.glb` 1.38 MB and 149,998 triangles, `lite.glb` 0.80 MB and 79,997, `far.glb` 0.27 MB and 29,996
-- **Watch out:** the front lip, the rear wing and the black mesh rims are the author's and not the factory's. They stay, because the model has nothing behind them that could take their place. The factory's figures are those of [auto motor und sport](https://www.auto-motor-und-sport.de/test/mazda-rx-7-1992/technische-daten/), because auto-data.net gives a wheelbase of 2.465 m, which fits neither them nor the model
+- **Watch out:** the front lip, the rear wing and the black mesh rims are the author's and not the factory's. They stay, because the model has nothing behind them that could take their place. The factory's figures are those of [auto motor und sport](https://www.auto-motor-und-sport.de/test/mazda-rx-7-1992/technische-daten/), because auto-data.net gives a wheelbase of 2.465 m, which fits neither them nor the model. The brake calipers sit behind the axles on the left side and before them on the right, as in the author's file: nobody sees both sides at once
 
 ## Audi R8 V10 (2015)
 
@@ -97,7 +97,7 @@ The hall in `web/public/models/hall/` is the one model that this project makes i
   6. Cover lettering: flattens the tyre maker's name and the size on both side walls in the bumps. The covered picture is a new file beside the Blender file
   7. and 8. Check and Export: check the names the engine looks for, and write `export.glb`
 
-  `build-car.mjs` then makes `web/public/models/audi-r8-2015/v1/` with fewer triangles and smaller pictures: `hero.glb` 1.41 MB and 149,992 triangles, `lite.glb` 0.84 MB and 82,358, `far.glb` 0.28 MB and 30,008
+  `build-car.mjs` then makes `web/public/models/audi-r8-2015/v1/` with fewer triangles and smaller pictures: `hero.glb` 1.41 MB and 149,985 triangles, `lite.glb` 0.84 MB and 82,357, `far.glb` 0.28 MB and 29,992
 - **Watch out:** the six-spoke rims are the author's and not the factory's
 
 ## Lancia Delta HF Integrale Evo 2 (1993)

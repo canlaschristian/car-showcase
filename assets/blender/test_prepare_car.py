@@ -235,6 +235,48 @@ for key, x, y, diameter, width in (
     check(abs(axle.x) > 0.99999, f"The axle of {key} still points along {tuple(axle)}.")
 
 
+# The last check finds a body that does not stand in the middle of its wheels. What this car lacks, such as lamps, it
+# names as well.
+def made_up_body():
+    body = bpy.data.meshes.new("body")
+    body.from_pydata([(-0.9, -2, 0.3), (0.9, -2, 0.3), (0.9, 2, 1.2), (-0.9, 2, 1.2)], [], [(0, 1, 2, 3)])
+    body.materials.append(bpy.data.materials.get("Body_Paint") or bpy.data.materials.new("Body_Paint"))
+    ob = bpy.data.objects.new("Body", body)
+    bpy.context.scene.collection.objects.link(ob)
+    return ob
+
+
+def problems_of_check():
+    try:
+        prepare_car.stage_check(recipe)
+    except prepare_car.StageError as error:
+        return str(error)
+    return ""
+
+
+body = made_up_body()
+found = problems_of_check()
+check("Headlight_L is missing" in found and "beside the middle" not in found, f"With the body in place, Check says: {found}")
+body.data.transform(Matrix.Translation((0.009, 0, 0)))
+found = problems_of_check()
+check("9 mm beside the middle" in found, f"With the body 9 mm to the left, Check says: {found}")
+
+
+# The steered front wheels of a file may stand to one side, as the Audi's do: here 2 cm to the right on the left, and
+# 5 cm to the right on the right. The rear ones are not steered, so they tell where the middle of the car is.
+for ob in [ob for ob in bpy.context.scene.objects if ob.type == "MESH"]:
+    bpy.data.objects.remove(ob)
+leaning_wheel("w1", 0.71, -1.2, -33, 0)
+leaning_wheel("w2", -0.78, -1.2, -33, 0)
+leaning_wheel("w3", 0.78, 1.2, 0, 0)
+leaning_wheel("w4", -0.78, 1.2, 0, 0)
+body = made_up_body()
+bpy.context.view_layer.update()
+prepare_car.stage_size({**recipe, "size": {"wheelbase_m": 2.4, "length_m": 4, "not_in_size": []}})
+lo, hi = prepare_car.box([body])
+check(abs(lo.x + hi.x) < 1e-6, f"The body reaches from {lo.x:.4f} to {hi.x:.4f} beside the middle of the car.")
+
+
 # A blank plate lies flat on the first thing that a look from the rear meets, here a wall that leans back by 20°, level
 # and just in front of it.
 for ob in [ob for ob in bpy.context.scene.objects if ob.type == "MESH"]:

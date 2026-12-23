@@ -621,7 +621,8 @@ def stage_size(recipe):
     scale = recipe["size"]["wheelbase_m"] / (rear - front)
     tyres = [named(recipe["wheels"][key]["part"]) for key in WHEELS]
     ground = box(tyres)[0].z
-    centre = Vector((sum(h.x for h in hubs.values()) / 4, (front + rear) / 2, ground))
+    # The rear wheels are not steered. A file may hold its steered front wheels a little to one side.
+    centre = Vector(((hubs["RL"].x + hubs["RR"].x) / 2, (front + rear) / 2, ground))
     objects = car_objects()
     matrix = Matrix.Scale(scale, 4) @ Matrix.Translation(-centre)
     move(objects, matrix)
@@ -1353,6 +1354,15 @@ def stage_cover(recipe):
 # --- 7. check ---------------------------------------------------------------------------------------------------------
 
 
+def paint_middle():
+    """How far the middle of what wears the body paint lies to the left of the middle of the car, in metres."""
+    across = []
+    for ob in car_objects():
+        painted = {i for p in ob.data.polygons if material_of(ob, p) == "Body_Paint" for i in p.vertices}
+        across.extend(points(ob)[sorted(painted), 0] if painted else [])
+    return (min(across) + max(across)) / 2
+
+
 def stage_check(recipe):
     problems = []
     objects = {ob.name: ob for ob in bpy.context.scene.objects}
@@ -1405,6 +1415,10 @@ def stage_check(recipe):
         if abs(ground) > 0.001:
             problems.append(f"The tyres stand at Z = {ground:.4f}, not on 0.")
         lines.append(f"Wheelbase {m(rear - front)}, tyres on Z = {ground:+.4f}.")
+        # The wheels stand on both sides alike since their own stage, so the middle of the car is X = 0.
+        beside = paint_middle() if "Body_Paint" in used else 0
+        if abs(beside) > 0.003:
+            problems.append(f"The body stands {abs(beside) * 1000:.0f} mm beside the middle of the wheels.")
     lines.append(f"{len(car_objects())} parts, {triangles(car_objects()):,} triangles, {len(pictures)} pictures, "
                  f"materials: {', '.join(sorted(used))}.")
     if problems:
