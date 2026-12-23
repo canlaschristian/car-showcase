@@ -6,16 +6,21 @@ import { BuildStore, Save } from '../../data/build-store';
 import { dayOf } from '../../ui/day';
 import { priceText } from '../../ui/price-pipe';
 
-/** What the panel says about a save. The visitor may have changed the car while they waited. */
-function wordsOf({ now }: Save, changed: boolean): string {
+/**
+ * What the panel says about a save. The visitor may have changed the car while they waited, or look at it in another
+ * view than the one that the link opens.
+ */
+function wordsOf({ now }: Save, changed: boolean, opens: string | undefined): string {
   switch (now.state) {
     case 'asking':
       return 'Saving your build.';
     case 'saved': {
       const price = priceText(now.build.totalPrice);
-      return changed
-        ? `Saved before your changes, at ${price}.`
-        : `Saved on ${dayOf(now.build.savedAtUtc)} at ${price}.`;
+      if (changed) {
+        return `Saved before your changes, at ${price}.`;
+      }
+      const saved = `Saved on ${dayOf(now.build.savedAtUtc)} at ${price}.`;
+      return opens ? `${saved} The link opens the view ${opens}.` : saved;
     }
     case 'limit':
       return 'Ten saves a minute is the limit. This one follows in a minute.';
@@ -64,7 +69,7 @@ export class SaveStatus {
   private readonly router = inject(Router);
   private readonly document = inject(DOCUMENT);
 
-  /** The view that the long link opens. */
+  /** The view that shows, which the long link opens. */
   readonly view = input<string>();
   /** The visitor closed it, and its button is gone. */
   readonly closed = output();
@@ -97,9 +102,12 @@ export class SaveStatus {
     if (!save) {
       return '';
     }
-    return this.triedToCopy(false)
-      ? 'Your browser refused to copy. Hold the link or right-click it.'
-      : wordsOf(save, this.build.changedSinceSave());
+    if (this.triedToCopy(false)) {
+      return 'Your browser refused to copy. Hold the link or right-click it.';
+    }
+    const views = this.build.car()?.views ?? [];
+    const other = views.find(({ code }) => code === save.view && code !== this.view());
+    return wordsOf(save, this.build.changedSinceSave(), other?.label);
   });
 
   protected async copy(address: string): Promise<void> {

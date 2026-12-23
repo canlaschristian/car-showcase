@@ -97,7 +97,7 @@ Use real cars. The site in the video does the same: its BMW i8 and M2 are Sketch
 
 The last point is the one to check. Many free car models online are copied from games, and a licence given by someone who does not own the work is worth nothing. [Section 3.2](#32-check-a-model-before-you-download-it) has the checklist. This is practical guidance, not legal advice.
 
-Text for the site footer: *Longhall is a non-commercial portfolio project. It is not affiliated with or endorsed by any car maker. Names only identify the cars. Prices are invented. Complaints: the Issues page of the repository.*
+Text for the site footer: *Longhall is a non-commercial portfolio project. It is not affiliated with or endorsed by any car maker. Names only identify the cars. Prices are invented. Complaints: the Issues page on GitHub.* Since milestone 10 a small screen that shows the hall has room for one line in its place, *Non-commercial, not affiliated with any car maker.*, beside the link to the Credits page, which has the whole text.
 
 ### 1.6 The five cars
 
@@ -208,19 +208,19 @@ The free database falls asleep when nobody uses it. Waking it takes up to a minu
 ```
 web/                        Angular workspace
   src/app/
-    core/                   canvas host, scene bridge, layout, error pages
+    core/                   canvas host, scene bridge, settings, the words of the picture, ?perf and ?bench
     data/                   API client (generated), catalogue repository, stores, link codec
     features/               entrance, hall, car-stop, configurator, credits, about
     ui/                     counter, swatch group, segmented control, toggle, sheet
   src/showroom/             the 3D engine: plain TypeScript, no Angular
     contract.ts             types, commands and events shared with Angular
-    render/                 renderer, loop, bloom, quality levels
+    render/                 renderer, loop, bloom, quality levels, work in small pieces, a lost picture
     stage/                  hall, its baked light and lamps, floor, light wall, bay light
     cars/                   loader, part index, detail levels
     effects/                one handler per action
     camera/                 rig, states, views, paths
   public/models/            finished GLB files in versioned folders, kept in git
-  public/_headers           one-year cache for /models/ and the typeface
+  public/_headers           what the page may load, and a one-year cache for models, typeface and program
   public/catalogue/         catalogue file, made by the script in tools/, not in git
   public/stills/            one picture per car for devices without 3D
   tools/make-catalogue.mjs  saves the API's answers as the catalogue file
@@ -233,8 +233,8 @@ api/
 assets/
   blender/                  hall.json, hall.py, bake.py, export.py, render_views.py, test_hall.py, prepare_car.py,
                             test_prepare_car.py, cars/<slug>.json (what prepare_car.py does to each car)
-  pipeline/                 rename-stand-in.mjs, car-steps.mjs, build-car.mjs, build-hall.mjs, check-models.mjs,
-                            budgets.json
+  pipeline/                 rename-stand-in.mjs, car-steps.mjs, skins.mjs, build-car.mjs, build-hall.mjs,
+                            check-models.mjs, paint-spots.mjs, budgets.json, rims.json
   source/                   downloads and .blend files: ignored by git, back them up yourself
   SOURCES.md                where each model came from
 shared/openapi.json         description of the API, written by the build. The web client is made from it
@@ -272,7 +272,7 @@ The canvas sits in the app shell, outside the router outlet, so it survives ever
 | `BuildStore` | The current car. For every car of this visit, one chosen option per group and the last save. The build of a short link, until something changes | Price, list of effects, the choices for the address |
 | `SceneStore` | Destination with its view (from the address), load progress, travelling or arrived, position in the hall, quality level, problems | Whether the navigation is hidden |
 
-Feature components read stores and navigate. Components in `ui/` only have inputs and outputs. `SceneBridge` is the only class that talks to the engine.
+Feature components read stores and navigate. Components in `ui/` only have inputs and outputs. `SceneBridge` is the only class that talks to the engine. `Preferences` keeps the two choices of the menu *Settings* in the browser (`localStorage`): the level of the picture, and whether the keys 1 to 5 choose a view.
 
 **Look.** Contrast values are measured.
 
@@ -286,6 +286,13 @@ Feature components read stores and navigate. Components in `ui/` only have input
 | Accent | `#FF7A3D` | What is chosen, main button, dial needle, last digit of the counter. 7.7:1 with Night |
 | Typeface | [Mona Sans](https://fontsource.org/fonts/mona-sans) variable, free (OFL) | One file holds all widths and weights: wide and heavy for a car's name, its power and the total, normal for the rest |
 | Motion | Next car 1 to 1.2 s, view about 0.8 s, paint 0.6 s, light wall 1.1 s, opening 7 s | Every camera move starts fast and lands softly. Only the long glide of the opening gathers speed first, for 0.8 s. No cuts, unless the visitor asks for reduced motion, and no frame drawn twice on the desktop |
+
+**Four more ways to see the page** (milestone 10):
+
+- **On an upright phone** the configurator's panel is a sheet along the bottom (`ui/sheet.ts`). A tap on its handle, a pull or the keyboard folds the options away and brings them back, and the car takes the room that the sheet leaves. A finger on the picture turns the car, and the page does not scroll along.
+- **For whoever does not see the picture**, it has words that follow the visitor (`core/picture-words.ts`): the place, and at a car its view and every option that it shows.
+- **Without WebGL 2** each car shows a still picture beside the same panel, with its prices, options and specifications, and the page says that the picture does not follow the choices. `e2e/take-stills.mjs` takes the pictures in the app itself.
+- **After a deploy** the files of the program have new names, so a page of the version before finds its own gone (404). Then it loads itself again, by itself only once: a few lines in `index.html` see to the program, and `core/reload.ts` to what comes later.
 
 ### 2.4 The 3D engine
 
@@ -358,7 +365,9 @@ Draw a frame only when something changed: a running animation, a moving camera, 
 | Bloom | On | On | Off; the lamps get a painted glow |
 | Detailed car | `hero` | `hero`, or `lite` on touch devices | `lite` |
 
-**Stepping down:** when the median frame over two seconds takes longer than 22 ms (below 45 frames a second), drop one level, at most once every five seconds. Count only frames drawn back to back, and none during a model upload. The level does not go back up by itself during the visit, with one exception. If the lower level is not faster, the browser itself limits the rate (battery saver): go back to the level before and switch this rule off for the rest of the visit, or the picture would change every few seconds. A small menu lets the visitor choose a level.
+**Stepping down:** when the median frame over two seconds takes longer than 22 ms (below 45 frames a second), drop one level, at most once every five seconds. Count only frames drawn back to back, and none during a model upload. The level does not go back up by itself during the visit, with one exception. If the lower level is not faster, the browser itself limits the rate (battery saver): go back to the level before and switch this rule off for the rest of the visit, or the picture would change every few seconds. A small menu lets the visitor choose a level. A level counts as faster when its median frame takes at most 90% of the time on the level before. The menu is *Settings* in the footer, with *Automatic* and the three levels. A level that the visitor chooses there stays, whatever the frames take.
+
+**A lost picture.** A graphics card that runs out of memory drops everything that it holds for the page, as phones do (a lost context). The page says so in the empty picture. When the browser has brought the card back, the engine goes one level lower and sends everything again in small pieces, one in a frame, and the visitor stands where they stood. When the card does not come back within 10 s, or drops everything a second time on Low, the page offers to load itself again. `/hall?perf` has a button for it, *Drop the picture*.
 
 ### 2.5 How Angular and the engine talk
 
@@ -406,8 +415,8 @@ export interface EngineEvents {
   hallPosition: number;                     // same unit: moves the needle on the dial
   opening: 'waiting' | 'playing' | 'over';  // waiting for the hall, playing, landed or skipped
   clicked: { thing: 'doors' } | { thing: 'car'; slug: string };   // the engine reports, Angular decides
-  quality: { level: Quality; reason: 'start' | 'slow' | 'visitor' };
-  problem: { kind: 'missing-target' | 'model-failed' | 'context-lost'; detail: string };
+  quality: { level: Quality; reason: 'start' | 'slow' | 'visitor' | 'lost' };     // 'lost': the picture is back
+  problem: { kind: 'missing-target' | 'model-failed' | 'context-lost' | 'context-gone'; detail: string };
   measured: { frameMs: number; slowestFrameMs: number; graphicsMs: number | null; drawCalls: number; triangles: number;
     pixels: { width: number; height: number } };                     // only with ?perf and ?bench, once a second
   frame: { ms: number; loading: boolean };                           // only with ?perf and ?bench: how long each frame was on the screen
@@ -679,7 +688,7 @@ m.Entity<OptionEffect>().HasIndex(x => new { x.OptionId, x.TargetKind, x.TargetN
 
 **Serving large models fast**
 
-- Files under `/models/` sit in versioned folders and are cached for a year. The rule is in `web/public/_headers`: `/models/*` gets `Cache-Control: public, max-age=31536000, immutable`. So does `/media/*`, where the build puts the typeface under a name that changes with its content.
+- Files under `/models/` sit in versioned folders and are cached for a year. The rule is in `web/public/_headers`: `/models/*` gets `Cache-Control: public, max-age=31536000, immutable`. So does `/media/*`, where the build puts the typeface under a name that changes with its content, and since milestone 10 the program and its styles, whose names change the same way.
 - The small `far` cars load first, together with the hall. `hero` loads when you head for a car or come near it in the hall, its neighbours one after another when the hall is quiet. A download that nobody needs any more is given up ([ADR 19](docs/adr/0019-detailed-models-for-the-nearest-cars-prepared-in-pieces.md)).
 - Meshopt shrinks the files themselves, because Cloudflare does not compress GLB on the way.
 - A missing file must answer 404, or the loader fails with a confusing message. Cloudflare sends existing files without running the Worker and hands it every other path. The Worker forwards `/api/`, answers 404 for a path with a file extension, and returns the app for the rest: `env.ASSETS.fetch(new URL('/', request.url))`.
@@ -692,6 +701,8 @@ m.Entity<OptionEffect>().HasIndex(x => new { x.OptionId, x.TargetKind, x.TargetN
 // The automatic log entries would store visitors' IP addresses.
 "observability": { "logs": { "enabled": true, "invocation_logs": false } }
 ```
+
+**What the page may load** (milestone 10). The same file sends the security headers. The content security policy allows this site's own files and nothing else, except what the models need: WebAssembly (`'wasm-unsafe-eval'`), the thread that unpacks them (`worker-src blob:`) and the pictures in them (`blob:`). It names the few lines of script in `index.html` by their fingerprint, and a test tells the new one when they change. Styles keep `'unsafe-inline'`, because Angular puts those of its components into the page while it runs. The browser tests run against the real Worker, so a rule that is too strict fails there.
 
 **A deploy, in order**
 
@@ -715,7 +726,7 @@ GitHub signs in to Azure without a stored password (OIDC), and the API signs in 
 | Angular | Vitest | Stores, link codec, components with `NullShowroom` |
 | Engine | Vitest, without a browser | Camera maths, state changes, effect handlers, quality rule |
 | Agreement between parts | Node scripts in CI | Same prices on both sides, client matches the API, every effect target exists in the car files, file budgets |
-| Whole site | Playwright | Main journeys, keyboard only, with the API blocked, accessibility (axe) |
+| Whole site | Playwright | Main journeys, keyboard only, with the API blocked, without WebGL 2, a picture that the graphics card drops, the accessibility of every page (axe), and what the page weighs |
 
 **The 3D part is tested through its state, not through screenshots.** Every build exposes `window.__showroom` with the current place, view, quality and material colours, and tests wait until those match. It can only be read. There is no separate build for tests, because the build that the browser tests use is the one that goes online. CI machines have no graphics card, so Chromium needs `--use-gl=angle --use-angle=swiftshader-webgl --enable-unsafe-swiftshader`, a small window and the Low level. Pictures are compared by eye on a real machine.
 
@@ -854,11 +865,13 @@ node assets/pipeline/check-models.mjs
 import { Primitive } from '@gltf-transform/core';
 import { clearNodeParent, clearNodeTransform, compactPrimitive, dedup, join, meshopt, prune, simplify, simplifyPrimitive, textureCompress, weld } from '@gltf-transform/functions';
 import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
+import { KEEP, markSkins } from './skins.mjs';
 
 // "normals": at 1, normals that turn by 1 over a distance count as much as a surface that moves by that distance.
+// "skin": where a part lies on the paint, no further above it than this in metres, both stay as they are.
 export const LEVELS = {
   hero: { triangles: 150_000, error: 0.0005, texture: 1024, normals: 1 },
-  lite: { triangles: 80_000, error: 0.002, texture: 512, normals: 1 },
+  lite: { triangles: 80_000, error: 0.002, texture: 512, normals: 1, skin: 0.0015 },
   far: { triangles: 30_000, error: 0.006, texture: 128, outsideOnly: true },
 };
 const UNUSED = ['KHR_materials_variants', 'KHR_materials_transmission', 'KHR_materials_iridescence'];
@@ -916,13 +929,29 @@ const simplifyKeepingTheLight = (ratio, { error, normals: weight }) => (doc) => 
 const weighable = (piece) => piece.getMode() === Primitive.Mode.TRIANGLES && ['POSITION', 'NORMAL'].every((name) =>
   piece.getAttribute(name)?.getArray() instanceof Float32Array && !piece.getAttribute(name).getNormalized());
 
+/**
+ * Marks where a part lies closely on the paint, and where the lens of a lamp lies so on a second layer of its own. "lite"
+ * may move a surface by 8 mm, and the Porsche's stone guards lie 1.3 mm above the paint, which showed through in spots.
+ */
+const keepSkins = ({ skin }) => (doc) => {
+  const pieces = nodes(doc).filter((n) => n.getMesh() && !ownPart(n)).flatMap((n) => n.getMesh().listPrimitives()).filter(weighable);
+  const of = (name) => pieces.filter((piece) => piece.getMaterial()?.getName() === name);
+  const [paint, lamps, glass] = [of('Body_Paint'), of('Lamp_Lens'), of('Glass')];
+  markSkins(doc, [[paint, pieces.filter((piece) => !paint.includes(piece) && !glass.includes(piece))], [lamps, lamps]], skin);
+};
+/** Takes the marks away again, because the website needs none. */
+const forgetSkins = (doc) => {
+  for (const mesh of doc.getRoot().listMeshes()) for (const piece of mesh.listPrimitives()) piece.setAttribute(KEEP, null);
+};
+
 /** simplifyPrimitive() of glTF-Transform 4.5.1, with meshoptimizer's simplifyWithAttributes in place of simplify. */
 function simplifyWithNormals(piece, ratio, error, weight) {
   if (piece.getIndices().getCount() < piece.getAttribute('POSITION').getCount() / 2) compactPrimitive(piece);
   const indices = piece.getIndices();
   const before = Uint32Array.from(indices.getArray());
   const [after] = MeshoptSimplifier.simplifyWithAttributes(before, piece.getAttribute('POSITION').getArray(), 3,
-    piece.getAttribute('NORMAL').getArray(), 3, [weight, weight, weight], null, Math.floor((ratio * before.length) / 3) * 3, error);
+    piece.getAttribute('NORMAL').getArray(), 3, [weight, weight, weight], piece.getAttribute(KEEP)?.getArray() ?? null,
+    Math.floor((ratio * before.length) / 3) * 3, error);
   piece.setIndices(indices.clone().setArray(after));
   if (indices.listParents().length === 1) indices.dispose();
   compactPrimitive(piece);
@@ -934,9 +963,11 @@ export async function buildLevel(doc, level, encoder) {
   // Without keepUniqueNames, materials with the same values become one, and the other names disappear.
   await doc.transform(strip(level), dedup({ keepUniqueNames: true }), groupByPart(level), prune({ keepLeaves: false }),
     join({ keepMeshes: false, keepNamed: false }), weld());
+  if (level.skin) await doc.transform(keepSkins(level));
   const ratio = Math.min(1, level.triangles / countTriangles(doc));
   if (ratio < 1) await doc.transform(level.normals ? simplifyKeepingTheLight(ratio, level)
     : simplify({ simplifier: MeshoptSimplifier, ratio, error: level.error }));
+  await doc.transform(forgetSkins);
   return doc.transform(prune(), textureCompress({ encoder, targetFormat: 'webp', resize: [level.texture, level.texture], quality: 80 }),
     meshopt({ encoder: MeshoptEncoder, level: level.outsideOnly ? 'high' : 'medium' })); // 'high' keeps only 8-bit normals, which bends reflections
 }
@@ -986,7 +1017,7 @@ So never use refracting glass, lower the pixel ratio first, and switch off bloom
 
 1. A developer panel (`?perf`) shows frame time, graphics time, draw calls and triangles (`stats-gl` and `renderer.info`). A frame is drawn in several passes, so set `renderer.info.autoReset = false` and call `reset()` once per frame. Otherwise you only see the last pass. Not every browser can measure the graphics time: the browser of the tests cannot, and most phones cannot either. The panel then says "not available", and that cell in `docs/performance.md` stays empty.
 2. `/?bench` plays a fixed tour: the street, the opening, every car, every view, and the hall again. It prints the median, the slowest 5% and the worst frame, for each part and together, and how many frames missed their turn.
-3. For the phone, connect it by USB and use Chrome's remote debugging.
+3. On a phone and on a laptop the same address plays the tour. *Copy* under the report puts it on the clipboard, for a message to yourself.
 4. Write every run into `docs/performance.md`: date, commit, device, level, numbers. Start in milestone 3, not in milestone 10.
 
 ### 3.7 Checks that run by themselves
@@ -998,6 +1029,7 @@ So never use refracting glass, lower the pixel ratio first, and switch off bloom
 - a car file has more than 12 textures,
 - a wheel carries a mesh or is scaled,
 - in `hero` or `lite`, the box around all parts of one material has moved by more than 2 cm compared with `export.glb` (checked on your machine, because the source files are not in git),
+- the newest `lite` of a car shows its paint on more than 20 cm² of one side where `hero` shows another part (`paint-spots.mjs` draws both from five sides, milestone 10),
 - a published car has no credit, or its folder is missing a file,
 - a rim on the website came from a car that is not published, because its author is credited only through that car (`rims.json`).
 
@@ -1362,7 +1394,7 @@ Milestone 3 built a hall after the video, and its tag `m3` keeps it. This milest
 
 - [ ] Build `/?bench`. **You:** run it on all three devices before anything is changed.
 - [ ] Add the Medium level, the starting choice, the step-down rule and the menu.
-- [ ] Before a phone starts on Low by itself, keep the black stone guards behind the Porsche's front wheels black in `lite.glb`, in a new version of its files: lite may move a surface by about 9 mm, more than a guard lies above the paint, so the red shows through in spots.
+- [ ] Before a phone starts on Low by itself, keep the black stone guards in front of the Porsche's rear wheels black in `lite.glb`, in a new version of its files: lite may move a surface by about 8 mm, more than a guard lies above the paint, so the red shows through in spots.
 - [ ] Compare WebP and KTX2 on the phone: memory, and stutter when a car loads. Keep the better one.
 - [ ] Build the phone layout: the panel becomes a sheet from below, dragging turns the car, and the page does not scroll along. The footer shrinks to one line with a link to the Credits page, because on an upright iPhone 14 it covers a third of the hall. Sideways, the page of an iPhone 14 is 750 px wide, so the card of a car's page still lies below the picture as on an upright phone, and covers the car. Check upright and sideways.
 - [ ] Survive a lost graphics context, which phones do under memory pressure: restore at a lower level, or explain and offer a reload.
