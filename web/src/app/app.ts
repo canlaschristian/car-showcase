@@ -116,6 +116,11 @@ import { SceneStore } from './data/scene-store';
       white-space: nowrap;
     }
 
+    /* In two rows where one is too narrow. Over the hall it stays in one, because the text beside it gives way. */
+    :host(:not(.over-hall)) .ways {
+      flex-wrap: wrap;
+    }
+
     /* Both are for the picture: its short text has little room, and its settings change nothing elsewhere. */
     .short,
     :host(:not(.over-hall)) app-settings {
