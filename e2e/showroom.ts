@@ -1,6 +1,58 @@
-import { expect, Page } from '@playwright/test';
+import { BrowserContext, expect, Page, test as base } from '@playwright/test';
 
-/** The standard options of both published cars, as the configurator writes them into the address. */
+/**
+ * Blurs the pictures of light with 16 samples for each point, where Three.js takes 256. The hall makes seven of these
+ * pictures before it arrives, and six after each landing. A graphics card needs a few milliseconds for one, and the
+ * processor of the tests 0.75 s, which was most of the time of every test with the hall. No test looks at a picture.
+ */
+export async function blurCheaply(context: BrowserContext): Promise<void> {
+  await context.addInitScript(() => {
+    const { shaderSource } = WebGL2RenderingContext.prototype;
+    WebGL2RenderingContext.prototype.shaderSource = function (shader, source) {
+      shaderSource.call(this, shader, source.replace('#define GGX_SAMPLES 256u', '#define GGX_SAMPLES 16u'));
+    };
+  });
+}
+
+/** Playwright's own test, with a page that draws the hall sooner. A test that opens a second window does it there. */
+export const test = base.extend({
+  context: async ({ context }, use) => {
+    await blurCheaply(context);
+    await use(context);
+  },
+});
+
+/** The five cars from the doors to the end of the hall, as the seed files place them. */
+export const cars = [
+  { slug: 'porsche-911-turbo-1975', name: 'Porsche 911 Turbo' },
+  { slug: 'bmw-m3-1986', name: 'BMW M3' },
+  { slug: 'mazda-rx7-1992', name: 'Mazda RX-7' },
+  { slug: 'audi-r8-2015', name: 'Audi R8' },
+  { slug: 'lancia-delta-integrale-1993', name: 'Lancia Delta HF Integrale' },
+];
+
+/** The parts of the catalogue file that name the cars. */
+interface Catalogue {
+  showroom: { bays: { car: { slug: string } }[] };
+  cars: { card: { slug: string } }[];
+}
+
+/** Opens a showroom with only these cars, as if the seed files of the others said that they are not published. */
+export async function withOnly(page: Page, shown: { slug: string }[]): Promise<void> {
+  await page.route('**/catalogue/catalogue.json', async (route) => {
+    const response = await route.fetch();
+    const catalogue: Catalogue = await response.json();
+    const isShown = (car: { slug: string }) => shown.some(({ slug }) => slug === car.slug);
+    catalogue.showroom.bays = catalogue.showroom.bays.filter(({ car }) => isShown(car));
+    catalogue.cars = catalogue.cars.filter(({ card }) => isShown(card));
+    await route.fulfill({ response, json: catalogue });
+  });
+}
+
+/** The dial along the bottom of the hall, whose names and ticks lead to the cars. */
+export const dial = (page: Page) => page.getByRole('navigation', { name: 'Cars in the hall' });
+
+/** The standard options of the Porsche, as the configurator writes them into the address. */
 export const standard =
   'paint-signal-red.finish-gloss.rims-original.caliper-black.headlights-on.taillights-on.accent-white.wall-match';
 
@@ -12,6 +64,8 @@ export const withOptions = (...codes: string[]) =>
     .split('.')
     .map((code) => codes.find((other) => groupOf(other) === groupOf(code)) ?? code)
     .join('.');
+/** The standard options of the BMW. The cars differ only in the paint that they come in. */
+export const standardOfTheBmw = withOptions('paint-paper-white');
 
 /** The radio button of an option, by its name without its price: "Lagoon blue" is "Lagoon blue + $650". */
 export const radio = (page: Page, name: string) =>
@@ -33,6 +87,8 @@ export interface ShowroomState {
   rig: string;
   /** Where the camera is, in metres, to the millimetre. */
   eye: number[] | null;
+  /** How far the gate stands open, from 0 to 1. */
+  gate: number | null;
   /** The height of the picture in degrees. */
   lens: number;
   /**
@@ -47,6 +103,8 @@ export interface ShowroomState {
   memory: { geometries: number; textures: number };
   /** The model files in the picture, sorted. */
   models: string[];
+  /** The model files on their way. */
+  waiting: number;
   /**
    * The colours that the options of each car give its materials, in the model that its bay shows: by the car's slug,
    * then by the name of the material, such as "Body_Paint". A colour that glides changes from frame to frame.
@@ -90,17 +148,28 @@ export async function standsAt(page: Page, place: object): Promise<void> {
     .toMatchObject({ place, arrived: true });
 }
 
-/** The model files in the picture on Low, once the lighter detailed model of each car has come. */
-export const onLow = ['bmw-m3-1986/v1/lite.glb', 'hall/v3/hall.glb', 'porsche-911-turbo-1975/v1/lite.glb'];
+/**
+ * The model files in the picture once everything has come: the detailed models of the car where the visitor stands and
+ * of its neighbours, and the light ones of the others.
+ *
+ * @param position 1 is the first car. In the doorway the visitor stands before that one too.
+ */
+export const modelsAt = (position: number, detailed: 'hero' | 'lite' = 'lite', shown = cars) =>
+  [
+    'hall/v3/hall.glb',
+    ...shown.map(({ slug }, k) => `${slug}/v1/${Math.abs(k + 1 - position) <= 1 ? detailed : 'far'}.glb`),
+  ].sort();
+/** Those in the doorway and at the first car on Low. */
+export const onLow = modelsAt(1);
 
 /**
  * Waits until the camera stands at a place like this one, and until all detailed models have come on Low. Readying
- * them without a graphics card blocks the page for up to 15 s at a time, and what the API answers meanwhile shows
- * only after that.
+ * them without a graphics card keeps the page busy for seconds, and what the API answers meanwhile shows only after
+ * that.
  */
-export async function standsInDetail(page: Page, place: object): Promise<void> {
+export async function standsInDetail(page: Page, place: object, models = onLow): Promise<void> {
   await standsAt(page, place);
-  await expect.poll(async () => (await showroom(page))?.models, { timeout: 60_000 }).toEqual(onLow);
+  await expect.poll(async () => (await showroom(page))?.models).toEqual(models);
 }
 
 /**
@@ -146,6 +215,20 @@ export async function recordFrames(page: Page): Promise<() => Promise<Frame[]>> 
       await new Promise(requestAnimationFrame);
       return (window as { __frames?: Frame[] }).__frames ?? [];
     });
+}
+
+/**
+ * Stops the page's clock, which the test has installed before it opened the page. From then on the page's time goes
+ * on only when the test lets it pass, one frame for every 100 ms. So a test can look at each moment of a move, however
+ * long this computer needs to draw a picture.
+ */
+export async function stopTheClock(page: Page): Promise<(ms: number) => Promise<void>> {
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));
+  return async (ms) => {
+    for (let left = ms; left > 0; left -= 100) {
+      await page.clock.fastForward(Math.min(100, left));
+    }
+  };
 }
 
 /** Waits until the engine draws no more frames: everything has loaded and stands still. */

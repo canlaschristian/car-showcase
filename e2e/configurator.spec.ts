@@ -1,7 +1,8 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, Locator, Page, test } from '@playwright/test';
+import { expect, Locator, Page } from '@playwright/test';
 import {
   asleep,
+  blurCheaply,
   errorsOf,
   option,
   radio,
@@ -11,6 +12,7 @@ import {
   standard,
   standsAt,
   standsInDetail,
+  test,
   total,
   withOptions,
 } from './showroom';
@@ -88,6 +90,7 @@ test('a copied address opens the same car, options and view in a private window'
 
   // A new context shares nothing with the first, as a private window shares nothing with the other windows.
   const privately = await browser.newContext({ viewport: { width: 640, height: 360 } });
+  await blurCheaply(privately);
   const copy = await privately.newPage();
   await copy.goto(page.url());
 
@@ -135,8 +138,8 @@ test('going to the next car and back keeps the choices of both', async ({ page }
 
   await page.getByRole('link', { name: 'Next car' }).click();
   await standsAt(page, { ...side, slug: bmw });
-  await expect(radio(page, 'Signal red')).toBeChecked();
-  await option(page, 'Paper white').click();
+  await expect(radio(page, 'Paper white')).toBeChecked();
+  await option(page, 'Signal red').click();
   await page.getByRole('link', { name: 'Previous car' }).click();
 
   await standsAt(page, side);
@@ -145,13 +148,13 @@ test('going to the next car and back keeps the choices of both', async ({ page }
   await expect(total(page)).toHaveText('Total $148,650');
   await expect(page.getByRole('link', { name: 'Next car' })).toHaveAttribute(
     'href',
-    `/cars/${bmw}/configure?v=side&o=${withOptions('paint-paper-white')}`,
+    `/cars/${bmw}/configure?v=side&o=${withOptions('paint-signal-red')}`,
   );
   await expect
     .poll(async () => [await looks(page), await looks(page, bmw)])
     .toEqual([
       { paint: '#0b4f8a', wall: '#1e78d2' },
-      { paint: '#e9ebee', wall: '#f0b400' },
+      { paint: '#b5121b', wall: '#d8232d' },
     ]);
 });
 

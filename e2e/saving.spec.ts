@@ -1,8 +1,9 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import AxeBuilder from '@axe-core/playwright';
-import { expect, Page, test } from '@playwright/test';
+import { expect, Page } from '@playwright/test';
 import {
   asleep,
+  blurCheaply,
   errorsOf,
   option,
   radio,
@@ -11,6 +12,7 @@ import {
   showroom,
   standard,
   standsInDetail,
+  test,
   total,
   withOptions,
 } from './showroom';
@@ -61,6 +63,7 @@ test('a short link opens the saved car, options and view in a private window, at
 
   // A new context shares nothing with the first, as a private window shares nothing with the other windows.
   const privately = await browser.newContext({ viewport: { width: 640, height: 360 } });
+  await blurCheaply(privately);
   const copy = await privately.newPage();
   const errorsThere = errorsOf(copy);
   await copy.goto(`${link}?quality=low`);
@@ -99,14 +102,14 @@ test.describe('without the hall', () => {
     await page.getByRole('link', { name: 'Next car' }).click();
     await expect(page).toHaveURL(new RegExp(bmw));
     await expect(saved(page)).toHaveText('');
-    await option(page, 'Paper white').click();
+    await option(page, 'Signal red').click();
     await option(page, 'Turbo').click();
     await expect(total(page)).toHaveText('Total $93,800');
     await save(page).click();
     await expect(shortLink(page)).toBeVisible();
     await page.goto((await shortLink(page).getAttribute('href'))!);
 
-    await expect(page).toHaveURL(`${bmw}?v=side&o=${withOptions('paint-paper-white', 'rims-turbo')}`);
+    await expect(page).toHaveURL(`${bmw}?v=side&o=${withOptions('paint-signal-red', 'rims-turbo')}`);
     await expect(total(page)).toHaveText('Total $93,800');
     // Read out and typed in capitals, with the full stop of the sentence that it stood in.
     await page.goto(link!.replace(/[0-9a-z]{8}$/, (code) => `${code.toUpperCase()}.`));

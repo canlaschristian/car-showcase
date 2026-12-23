@@ -25,6 +25,9 @@ const secret = 'only-for-these-tests';
  */
 export default defineConfig({
   forbidOnly: !!process.env['CI'],
+  // The tests of one file run at the same time too: each is a visitor of its own. GitHub shares them out over several
+  // machines (ci.yml).
+  fullyParallel: true,
   // On CI's processor the hall needs 16 to 24 s to arrive, which leaves too little of Playwright's 30 s for
   // a test that does more there, such as fading the light walls down and up again. GitHub's machines differ:
   // the test of the keys took 34 to 58 s on most of them, and ran out of 60 s on one where the hall needed
@@ -33,8 +36,8 @@ export default defineConfig({
   timeout: 180_000,
   // The browsers draw on the processor and leave the API beside them little of it. With all 12 cores busy, answers
   // that take milliseconds took 8 to 21 s on 23 December 2026, and readying the models blocks a page for seconds. So
-  // with Playwright's standard of 5 s a check fails by chance.
-  expect: { timeout: 30_000 },
+  // with Playwright's standard of 5 s a check fails by chance, and with 30 s the hall itself did not always arrive.
+  expect: { timeout: 60_000 },
   reporter: process.env['CI'] ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {
     ...devices['Desktop Chrome'],

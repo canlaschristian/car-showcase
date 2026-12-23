@@ -1,5 +1,5 @@
-import { expect, Locator, Page, Route, test } from '@playwright/test';
-import { save, saved } from './showroom';
+import { expect, Locator, Page, Route } from '@playwright/test';
+import { save, saved, test } from './showroom';
 
 /**
  * The rules of the page's look (section 2.3 of PLAN.md). They are checked in a browser, because only a browser works
@@ -14,7 +14,8 @@ test.beforeEach(async ({ page }) => {
 const car = '/cars/porsche-911-turbo-1975';
 /** Its page waits for the build, because in these tests nobody answers. */
 const shortLink = '/b/7kq2m9xt';
-const pages = ['/hall', car, `${car}/configure`, shortLink, '/credits', '/cars/nothing'];
+/** The street comes first: whoever has been in the hall starts there the next time. */
+const pages = ['/', '/hall', car, `${car}/configure`, shortLink, '/credits', '/cars/nothing'];
 /** What a browser leaves the page on a small laptop, and on an iPhone 14 held upright. */
 const laptop = { width: 1366, height: 650 };
 const phone = { width: 390, height: 664 };
@@ -418,6 +419,96 @@ test.describe('the places', () => {
     }
   });
 
+  // Where the hall would be, the page says that it did not load, and offers to try again. While it loads, the bar with
+  // how much has come stands there, which is less high.
+  test('on the street nothing lies on anything else or leaves the window, on every screen', async ({ page }) => {
+    await open(page, '/');
+    const again = page.getByRole('button', { name: 'Try again' });
+    for (const [width, height] of [
+      ...[[320, 568], [344, 700], [360, 640], [375, 548], [390, 664], [430, 932]], // phones held upright
+      ...[[568, 320], [640, 360], [667, 375], [844, 390], [932, 430]], // and on their side
+      ...[[768, 954], [1024, 700], [1366, 600], [1366, 650], [1920, 1080]],
+    ]) {
+      const size = `${width} × ${height}`;
+      await page.setViewportSize({ width, height });
+      await expect(again).toBeInViewport({ ratio: 1 });
+
+      // The words follow the panel with the next picture of the page.
+      await expect
+        .poll(
+          () =>
+            page.evaluate(() => {
+              const parts = Object.entries({
+                headline: 'app-entrance h1',
+                button: 'app-entrance a.button',
+                'the words about the hall': 'app-showroom-canvas [role=alert]',
+                'the legal text': 'body footer p',
+              }).map(([name, selector]) => ({ name, box: document.querySelector(selector)!.getBoundingClientRect() }));
+              const found = parts
+                .filter(({ box }) => box.left < 0 || box.top < 0 || box.right > innerWidth || box.bottom > innerHeight)
+                .map(({ name }) => `${name} leaves the window`);
+              for (const [k, one] of parts.entries()) {
+                for (const other of parts.slice(k + 1)) {
+                  const apart =
+                    one.box.right <= other.box.left ||
+                    other.box.right <= one.box.left ||
+                    one.box.bottom <= other.box.top ||
+                    other.box.bottom <= one.box.top;
+                  if (!apart) found.push(`${one.name} lies on ${other.name}`);
+                }
+              }
+              return found;
+            }),
+          { message: size },
+        )
+        .toEqual([]);
+      const scrolls = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+      expect(scrolls, `${size} scrolls`).toBe(0);
+    }
+  });
+
+  // Five names need a wide window. In a narrower one only the car ahead has its name, and the others their ticks.
+  test('the names on the dial never touch or leave the window, and each car can be reached', async ({ page }) => {
+    const widths = [320, 344, 360, 390, 430, 568, 640, 768, 844, 1023, 1024, 1100, 1280, 1366, 1920];
+    for (const address of ['/hall', car, '/cars/mazda-rx7-1992', '/cars/lancia-delta-integrale-1993']) {
+      await open(page, address);
+      for (const width of widths) {
+        await page.setViewportSize({ width, height: 700 });
+        const { names, links, wrong } = await page.evaluate(() => {
+          const wrong: string[] = [];
+          const links = [...document.querySelectorAll<HTMLAnchorElement>('app-dial a')];
+          const names = links
+            .map((link) => {
+              const words = link.querySelector('span')!;
+              const letters = document.createRange();
+              letters.selectNodeContents(words);
+              const { width } = words.getBoundingClientRect();
+              return { name: words.textContent!.trim(), shown: width > 1, box: letters.getBoundingClientRect() };
+            })
+            .filter(({ shown }) => shown);
+          for (const [k, { name, box }] of names.entries()) {
+            if (box.left < 0 || box.right > innerWidth) wrong.push(`${name} leaves the window`);
+            const next = names[k + 1];
+            if (next && next.box.left - box.right < 8) wrong.push(`${name} touches ${next.name}`);
+          }
+          for (const link of links) {
+            const name = link.textContent!.trim();
+            const box = link.getBoundingClientRect();
+            const there = document.elementFromPoint((box.left + box.right) / 2, (box.top + box.bottom) / 2);
+            if (there?.closest('a') !== link) wrong.push(`the mouse does not reach ${name}`);
+            // As large as WCAG 2.5.8 asks for: 24 px.
+            if (box.width < 24 || box.height < 24) wrong.push(`${name} is too small to hit`);
+          }
+          return { names: names.map(({ name }) => name), links: links.length, wrong };
+        });
+
+        expect(wrong, `${address} at ${width} px`).toEqual([]);
+        expect(links).toBe(5);
+        expect(names, `${address} at ${width} px`).toHaveLength(width < 1024 ? 1 : 5);
+      }
+    }
+  });
+
   test('the legal text over the picture takes one line, with Credits at its right end', async ({ page }) => {
     await open(page, '/hall');
     const footer = page.getByRole('contentinfo');
@@ -496,6 +587,12 @@ test.describe('the signs', () => {
 
   /** What a click changes, by page. */
   const reacts: Record<string, (page: Page) => Record<string, Locator>> = {
+    // First, because whoever has been in the hall starts there.
+    '/': (page) => ({ 'Open the hall': page.getByRole('link', { name: 'Open the hall' }) }),
+    '/hall': (page) => ({
+      'the way out': page.getByRole('link', { name: 'Longhall, back to the street' }),
+      'a name on the dial': page.locator('app-dial').getByRole('link', { name: 'Audi R8' }),
+    }),
     [car]: (page) => ({
       Configure: page.getByRole('link', { name: 'Configure' }),
       'Next car': page.getByRole('link', { name: 'Next car BMW M3' }),

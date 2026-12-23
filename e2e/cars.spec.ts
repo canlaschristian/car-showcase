@@ -1,13 +1,25 @@
-import { expect, Locator, Page, test } from '@playwright/test';
-import { arrival, atRest, errorsOf, recordFrames, showroom, standard, standsAt } from './showroom';
+import { expect, Locator, Page } from '@playwright/test';
+import {
+  arrival,
+  atRest,
+  cars,
+  dial,
+  errorsOf,
+  recordFrames,
+  showroom,
+  standard,
+  standardOfTheBmw,
+  standsAt,
+  stopTheClock,
+  test,
+  withOnly,
+} from './showroom';
 
 // CI machines draw without a graphics card. A small picture on the Low level keeps that quick.
 test.use({ viewport: { width: 640, height: 360 } });
 
 const porsche = '/cars/porsche-911-turbo-1975';
 const bmw = '/cars/bmw-m3-1986';
-
-const dial = (page: Page) => page.getByRole('navigation', { name: 'Cars in the hall' });
 
 /**
  * Waits until the camera keeps the car out of every one of these panels: each lies right of the part of the picture
@@ -35,12 +47,12 @@ const configurator = (page: Page, car: string) => [
   page.getByRole('region', { name: `Configure the ${car}` }),
 ];
 
-test('a visitor goes from the hall to a car and through its views, and Back returns place by place', async ({
+test('a visitor goes from the street through the hall to a car and its views, and Back returns place by place', async ({
   page,
 }) => {
   const errors = errorsOf(page);
-  // The hall and the page of a car ask the API nothing. The configurator asks once for the car's prices of today,
-  // however many views the visitor looks at.
+  // The street, the hall and the page of a car ask the API nothing. The configurator asks once for the car's prices
+  // of today, however many views the visitor looks at.
   const calls: string[] = [];
   page.on('request', (request) => {
     const { pathname } = new URL(request.url());
@@ -49,8 +61,13 @@ test('a visitor goes from the hall to a car and through its views, and Back retu
     }
   });
   await page.goto('/?quality=low');
-  await expect(page).toHaveURL('/hall?quality=low');
-  await arrival(page);
+  await standsAt(page, { at: 'entrance' });
+
+  await page.getByRole('link', { name: 'Open the hall' }).click();
+  await expect(page).toHaveURL('/hall');
+  // Skips the opening, unless that is over by now. opening.spec.ts looks at it.
+  await page.keyboard.press('Escape');
+  await standsAt(page, { at: 'hall', position: 0 });
 
   await dial(page).getByRole('link', { name: 'Porsche 911 Turbo' }).click();
   await expect(page).toHaveURL(porsche);
@@ -78,38 +95,37 @@ test('a visitor goes from the hall to a car and through its views, and Back retu
   await expect(page).toHaveURL(porsche);
   await standsAt(page, { at: 'car', view: { code: 'three-quarter' } });
   await page.goBack();
-  await expect(page).toHaveURL('/hall?quality=low');
+  await expect(page).toHaveURL('/hall');
   await standsAt(page, { at: 'hall', position: 0 });
+  await page.goBack();
+  await expect(page).toHaveURL('/?quality=low');
+  await standsAt(page, { at: 'entrance' });
   expect(calls).toEqual(['/api/v1/cars/porsche-911-turbo-1975']);
   expect(errors).toEqual([]);
 });
 
 test('Next, Previous and Next, clicked quickly, end at the next car in one move', async ({ page }) => {
+  await page.clock.install();
   await page.goto(`${porsche}?quality=low`);
   await standsAt(page, { at: 'car', slug: 'porsche-911-turbo-1975' });
   await atRest(page);
   const steps = () => page.evaluate(() => history.length);
   const before = await steps();
+  // A picture can take longer than a move on a machine without a graphics card, and the camera would stand at each car
+  // before the next click. So the page's time stands still but for 100 ms after each click, however long that takes.
+  const pass = await stopTheClock(page);
   const frames = await recordFrames(page);
 
-  // Playwright clicks a link only once it has stood still for two frames, which takes longer than a move on a
-  // machine without a graphics card. A quick visitor clicks as soon as the link is there, so the page does.
-  await page.evaluate(async () => {
-    const click = async (rel: string) => {
-      for (let tries = 0; tries < 500; tries++) {
-        const link = document.querySelector<HTMLAnchorElement>(`app-car-page a[rel=${rel}]`);
-        if (link) {
-          link.click();
-          return;
-        }
-        await new Promise((resolve) => setTimeout(resolve, 10));
-      }
-      throw new Error(`No link ${rel}`);
-    };
-    await click('next');
-    await click('prev');
-    await click('next');
-  });
+  for (const [rel, address] of [
+    ['next', bmw],
+    ['prev', porsche],
+    ['next', bmw],
+  ]) {
+    await page.locator(`app-car-page a[rel=${rel}]`).click();
+    await pass(100);
+    await expect(page).toHaveURL((url) => url.pathname === address);
+  }
+  await page.clock.resume();
 
   await standsAt(page, { at: 'car', slug: 'bmw-m3-1986', view: { code: 'three-quarter' } });
   await expect(page).toHaveURL(bmw);
@@ -129,7 +145,7 @@ test('the keys choose the views and the neighbouring car, and Escape goes back u
   await page.keyboard.press('2');
   await expect(page).toHaveURL(`${porsche}/configure?quality=low&v=front&o=${standard}`);
   await page.keyboard.press('ArrowRight');
-  await expect(page).toHaveURL(`${bmw}/configure?v=front&o=${standard}`);
+  await expect(page).toHaveURL(`${bmw}/configure?v=front&o=${standardOfTheBmw}`);
   await standsAt(page, { at: 'configure', slug: 'bmw-m3-1986', view: { code: 'front' } });
 
   await page.keyboard.press('Escape');
@@ -149,6 +165,9 @@ test('in the hall every light wall glows, and at a car only its own', async ({ p
   await expect.poll(glow).toEqual([
     ['Bay_01', 1],
     ['Bay_02', 1],
+    ['Bay_03', 1],
+    ['Bay_04', 1],
+    ['Bay_05', 1],
   ]);
 
   await dial(page).getByRole('link', { name: 'BMW M3' }).click();
@@ -157,6 +176,9 @@ test('in the hall every light wall glows, and at a car only its own', async ({ p
   await expect.poll(glow).toEqual([
     ['Bay_01', 0],
     ['Bay_02', 1],
+    ['Bay_03', 0],
+    ['Bay_04', 0],
+    ['Bay_05', 0],
   ]);
 });
 
@@ -252,7 +274,9 @@ test('an unknown address leads back to the hall', async ({ page }) => {
   await expect(page).toHaveURL('/hall');
 });
 
-test('a car that is not in the showroom says so, also behind an old share link', async ({ page }) => {
+test('a car that has left the showroom says so, also behind an old share link', async ({ page }) => {
+  await withOnly(page, cars.slice(0, 4));
+
   await page.goto('/cars/lancia-delta-integrale-1993/configure?v=side&o=paint-signal-red');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('This car is not in the showroom.');
 
@@ -292,13 +316,21 @@ test('the Credits page names author, source, licence and changes of every model,
     'https://creativecommons.org/licenses/by/4.0/',
   );
   await expect(porsche.getByRole('definition').last()).not.toBeEmpty();
-  // The credit of a car shows from the day that the car is published, with what was changed on its model.
-  const bmw = page
-    .getByRole('listitem')
-    .filter({ has: page.getByRole('heading', { name: '[FREE] BMW M3 E30' }) });
-  await expect(bmw).toContainText('BMW M3');
-  await expect(bmw).toContainText('Martin Trafas');
-  await expect(bmw).toContainText('roundel on the wheel caps covered');
+  // Every car has its credit, with what was changed on its model.
+  for (const [title, car, author, change] of [
+    ['[FREE] BMW M3 E30', 'BMW M3', 'Martin Trafas', 'roundel on the wheel caps covered'],
+    ['Mazda RX-7', 'Mazda RX-7', 'wallon', 'cabin lining added'],
+    ['Audi R8', 'Audi R8', 'wallon', 'body kit and bonnet vents removed'],
+    ['FREE Lancia Delta HF Integrale evo 2', 'Lancia Delta HF Integrale', 'TARANTULA', 'roll cage'],
+  ]) {
+    const credit = page
+      .getByRole('listitem')
+      .filter({ has: page.getByRole('heading', { name: title, exact: true }) });
+    await expect(credit).toContainText(car);
+    await expect(credit).toContainText(author);
+    await expect(credit.getByRole('link', { name: 'CC BY 4.0' })).toBeVisible();
+    await expect(credit.getByRole('definition').last()).toContainText(change);
+  }
   // The stand-in left the site with its files in milestone 6, one release after the Porsche's own model came.
   await expect(page.getByRole('heading', { name: 'Car Concept' })).toHaveCount(0);
   expect(calls).toEqual([]);
