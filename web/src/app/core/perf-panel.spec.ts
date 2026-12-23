@@ -89,10 +89,10 @@ describe('PerfPanel', () => {
     expect(values()).toContain('Graphics: not available');
   });
 
-  it('switches between High and Low, and marks the level that the engine is on', async () => {
+  it('switches between the three levels, and marks the one that the engine is on', async () => {
     scene.quality.set('low');
     await panel.whenStable();
-    expect(buttons('Level').map(words)).toEqual(['High', 'Low']);
+    expect(buttons('Level').map(words)).toEqual(['High', 'Medium', 'Low']);
     expect(pressed('Level')).toEqual(['Low']);
 
     await click(buttons('Level').find(named('High')));

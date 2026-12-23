@@ -82,6 +82,20 @@ describe('App', () => {
     expect(footer?.textContent).toContain('3ff66f4');
   });
 
+  it('says it in one line where a small screen shows the hall, which CSS decides', async () => {
+    const footer = (await open('/')).querySelector('footer');
+
+    expect(footer?.querySelector('.short')?.textContent.trim()).toBe(
+      'Non-commercial, not affiliated with any car maker.',
+    );
+  });
+
+  it('has its settings in the footer of every page', async () => {
+    const page = await open('/');
+
+    expect(page.querySelector('footer app-settings button')?.textContent.trim()).toBe('Settings');
+  });
+
   it('credits on every page the models that stand for no car of their own, with source and licence', async () => {
     const standIn: CreditDto = {
       carSlug: null,

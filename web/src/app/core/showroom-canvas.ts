@@ -13,12 +13,13 @@ import { Router } from '@angular/router';
 import { Quality, ShowroomEngine } from '../../showroom/contract';
 import { NullShowroom } from '../../showroom/null-showroom';
 import { CatalogueStore } from '../data/catalogue-store';
+import { Preferences } from '../data/preferences';
 import { SceneStore } from '../data/scene-store';
 import { LoadingScreen } from '../ui/loading-screen';
 import { SceneBridge } from './scene-bridge';
 import { START_ENGINE } from './showroom-engine';
 
-const levels: readonly string[] = ['high', 'medium', 'low'] satisfies Quality[];
+const levels: readonly Quality[] = ['high', 'medium', 'low'];
 
 /**
  * The canvas that the 3D engine draws on. It lies behind every page and outlives all of them, so the hall
@@ -120,6 +121,7 @@ export class ShowroomCanvas {
   private readonly catalogue = inject(CatalogueStore);
   private readonly bridge = inject(SceneBridge);
   private readonly startEngine = inject(START_ENGINE);
+  private readonly preferences = inject(Preferences);
   private readonly router = inject(Router);
   private readonly tasks = inject(PendingTasks);
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
@@ -166,14 +168,16 @@ export class ShowroomCanvas {
     }
     this.starting = true;
     // "?quality=low" starts the hall on that level, "?perf" measures it, and "?bench" plays a tour that does. All of
-    // them are for tests and for measuring.
+    // them are for tests and for measuring, so the level goes before the one that the visitor has set.
     const asked = this.router.parseUrl(this.router.url).queryParamMap;
-    const level = asked.get('quality');
     const [perf, bench] = [asked.has('perf'), asked.has('bench')];
-    const start = {
-      quality: level !== null && levels.includes(level) ? (level as Quality) : undefined,
-      measure: perf || bench,
-    };
+    const set = this.preferences.quality();
+    const quality =
+      levels.find((level) => level === asked.get('quality')) ?? (set === 'auto' ? undefined : set);
+    if (quality) {
+      this.scene.chosenQuality.set(quality);
+    }
+    const start = { quality, measure: perf || bench };
     void this.tasks.run(async () => {
       try {
         const engine = await this.startEngine(this.canvas().nativeElement, start);

@@ -442,7 +442,7 @@ test.describe('the places', () => {
                 headline: 'app-entrance h1',
                 button: 'app-entrance a.button',
                 'the words about the hall': 'app-showroom-canvas [role=alert]',
-                'the legal text': 'body footer p',
+                'the legal text': `body footer ${innerWidth < 768 || innerHeight <= 512 ? '.short' : '.long'}`,
               }).map(([name, selector]) => ({ name, box: document.querySelector(selector)!.getBoundingClientRect() }));
               const found = parts
                 .filter(({ box }) => box.left < 0 || box.top < 0 || box.right > innerWidth || box.bottom > innerHeight)
@@ -515,17 +515,42 @@ test.describe('the places', () => {
     }
   });
 
-  test('the legal text over the picture takes one line, with Credits at its right end', async ({ page }) => {
+  test('the legal text over the picture takes one line, with Credits and Settings at its right end', async ({
+    page,
+  }) => {
     await open(page, '/hall');
     const footer = page.getByRole('contentinfo');
     const lines = (target: Locator) =>
       target.evaluate((element) => Math.round(element.getBoundingClientRect().height / 18));
 
     expect(await lines(footer.getByText('Longhall is a non-commercial portfolio project.'))).toBe(1);
-    const credits = await footer.getByText(/^Credits · Commit/).boundingBox();
+    const settings = await footer.getByRole('button', { name: 'Settings' }).boundingBox();
     // The frame of the page keeps 40 px free at its edges.
-    expect(Math.round(credits!.x + credits!.width)).toBe(laptop.width - 40);
+    expect(Math.round(settings!.x + settings!.width)).toBe(laptop.width - 40);
     expect(await lines(footer)).toBeLessThanOrEqual(3);
+  });
+
+  // The first is the iPhone 14 held upright, and the second the same one on its side. Below 375 px the text takes two
+  // rows of the same height.
+  test('on a phone the legal text is short, in one line as high as a finger', async ({ page }) => {
+    await open(page, '/hall');
+    const footer = page.getByRole('contentinfo');
+    for (const [width, height] of [[390, 664], [750, 331], [375, 667], [844, 390], [320, 568]]) {
+      await page.setViewportSize({ width, height });
+      const box = async (target: Locator) => (await target.boundingBox())!;
+
+      const text = await box(footer.getByText('Non-commercial, not affiliated with any car maker.'));
+      const ways = [
+        await box(footer.getByRole('link', { name: 'Credits' })),
+        await box(footer.getByRole('button', { name: 'Settings' })),
+      ];
+
+      const size = `${width} × ${height}`;
+      expect(Math.round((await box(footer)).height), size).toBe(44);
+      expect(Math.round(text.height), size).toBe(width < 375 ? 36 : 18);
+      expect(ways.map((way) => Math.round(way.height)), size).toEqual([44, 44]);
+      expect(text.x + text.width, size).toBeLessThan(ways[0].x);
+    }
   });
 });
 
@@ -597,6 +622,7 @@ test.describe('the signs', () => {
     '/': (page) => ({ 'Open the hall': page.getByRole('link', { name: 'Open the hall' }) }),
     '/hall': (page) => ({
       'the way out': page.getByRole('link', { name: 'Longhall, back to the street' }),
+      Settings: page.getByRole('button', { name: 'Settings' }),
       'a name on the dial': page.locator('app-dial').getByRole('link', { name: 'Audi R8' }),
     }),
     [car]: (page) => ({

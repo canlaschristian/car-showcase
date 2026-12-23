@@ -11,6 +11,7 @@ import { BuildStore } from '../../data/build-store';
 import { catalogue } from '../../data/catalogue.testing';
 import { CatalogueRepository, LatestCar } from '../../data/catalogue-repository';
 import { PAGE_COMMIT } from '../../data/page-commit';
+import { Preferences } from '../../data/preferences';
 import { SceneStore } from '../../data/scene-store';
 import { viewOf } from '../../data/views';
 
@@ -148,6 +149,18 @@ describe('Configurator', () => {
       '/cars/bmw-m3-1986/configure?v=top&o=paint-signal-red',
       '/cars/bmw-m3-1986/configure?v=three-quarter&o=paint-signal-red',
     ]);
+  });
+
+  it('leaves the number keys alone for a visitor who switched them off', async () => {
+    await go('/cars/bmw-m3-1986/configure?v=side');
+    TestBed.inject(Preferences).switchNumberKeys(false);
+
+    await press('2');
+
+    expect(scene.destination()).toMatchObject({ view: { code: 'side' } });
+    // The other keys still lead on.
+    await press('ArrowLeft');
+    expect(router.url).toContain('/cars/porsche-911-turbo-1975/configure');
   });
 
   it('opens the configurator of the neighbouring car in the same view, also with the arrow keys', async () => {

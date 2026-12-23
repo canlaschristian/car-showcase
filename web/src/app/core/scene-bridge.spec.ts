@@ -366,6 +366,17 @@ describe('SceneBridge', () => {
       expect(told('quality')).toEqual(['quality low', 'quality high']);
     });
 
+    it('gives the choice of the level back to the engine', () => {
+      start();
+      bridge.attach(engine);
+      TestBed.tick();
+
+      scene.chosenQuality.set('auto');
+      TestBed.tick();
+
+      expect(told('quality')).toEqual(['quality auto']);
+    });
+
     it('tells an engine nothing more after it was taken away', () => {
       start();
       bridge.attach(engine);

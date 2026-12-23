@@ -21,6 +21,7 @@ import { BuildStore } from '../../data/build-store';
 import { LatestCar } from '../../data/catalogue-repository';
 import { CatalogueStore } from '../../data/catalogue-store';
 import { PAGE_COMMIT } from '../../data/page-commit';
+import { Preferences } from '../../data/preferences';
 import { SceneStore } from '../../data/scene-store';
 import { viewOf } from '../../data/views';
 import { dayOf } from '../../ui/day';
@@ -80,6 +81,7 @@ export class Configurator {
   private readonly build = inject(BuildStore);
   private readonly catalogue = inject(CatalogueStore);
   private readonly pageCommit = inject(PAGE_COMMIT);
+  private readonly preferences = inject(Preferences);
   private readonly scene = inject(SceneStore);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -246,14 +248,18 @@ export class Configurator {
   }
 
   /**
-   * The keys 1 to 5 show the views, the arrows open the neighbouring car, and Escape goes back to the car. In the
-   * panel the arrows stay with the browser: they move between the options of a group, or scroll the panel.
+   * The keys 1 to 5 show the views, unless the visitor has switched them off, the arrows open the neighbouring car, and
+   * Escape goes back to the car. In the panel the arrows stay with the browser: they move between the options of a
+   * group, or scroll the panel.
    */
   protected key(event: KeyboardEvent): void {
     if (!keyForThePage(event)) {
       return;
     }
-    const chosen = /^[1-9]$/.test(event.key) ? this.views()[Number(event.key) - 1] : undefined;
+    const chosen =
+      this.preferences.numberKeys() && /^[1-9]$/.test(event.key)
+        ? this.views()[Number(event.key) - 1]
+        : undefined;
     const inPanel =
       event.target instanceof Node && !!this.panel()?.nativeElement.contains(event.target);
     const step = inPanel ? undefined : CAR_STEPS[event.key];

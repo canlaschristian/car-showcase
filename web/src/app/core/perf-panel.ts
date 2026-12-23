@@ -153,9 +153,9 @@ export class PerfPanel {
   private readonly catalogue = inject(CatalogueStore);
   private readonly router = inject(Router);
 
-  /** Medium follows in milestone 10, together with the rule that steps down by itself. */
   protected readonly levels: readonly { value: Quality; label: string }[] = [
     { value: 'high', label: 'High' },
+    { value: 'medium', label: 'Medium' },
     { value: 'low', label: 'Low' },
   ];
 

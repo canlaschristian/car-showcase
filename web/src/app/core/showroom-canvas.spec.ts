@@ -9,6 +9,7 @@ import { routes } from '../app.routes';
 import { catalogue } from '../data/catalogue.testing';
 import { Catalogue, CatalogueRepository } from '../data/catalogue-repository';
 import { PAGE_COMMIT } from '../data/page-commit';
+import { Preferences } from '../data/preferences';
 import { SceneStore } from '../data/scene-store';
 import { START_ENGINE, StartEngine } from './showroom-engine';
 
@@ -19,9 +20,12 @@ describe('ShowroomCanvas', () => {
   let app: ComponentFixture<App>;
 
   beforeEach(() => {
+    localStorage.clear();
     engine = new ScriptedShowroom();
     starts = [];
   });
+
+  afterAll(() => localStorage.clear());
 
   const open = async (
     address: string,
@@ -122,6 +126,25 @@ describe('ShowroomCanvas', () => {
       await open(address);
 
       expect(starts).toEqual([{ canvas: canvas(), quality, measure: false }]);
+    });
+
+    it('is started on the level that the visitor chose on an earlier visit', async () => {
+      new Preferences().chooseQuality('medium');
+
+      await open('/hall');
+
+      expect(starts).toEqual([{ canvas: canvas(), quality: 'medium', measure: false }]);
+      expect(TestBed.inject(SceneStore).chosenQuality()).toBe('medium');
+    });
+
+    it('goes by the address first, which is for tests and for measuring', async () => {
+      new Preferences().chooseQuality('medium');
+
+      await open('/hall?quality=high');
+
+      expect(starts).toEqual([{ canvas: canvas(), quality: 'high', measure: false }]);
+      expect(TestBed.inject(SceneStore).chosenQuality()).toBe('high');
+      expect(new Preferences().quality()).toBe('medium');
     });
 
     it('is started to measure when the address asks with ?perf', async () => {

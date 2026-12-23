@@ -45,10 +45,11 @@ import { PricePipe } from './price-pipe';
       padding: 0;
     }
 
+    /* Side by side and equally wide. A longer word takes what it needs, and what has no room goes to a second row, as
+       with the text spacing that a reader may ask for (WCAG 1.4.12). */
     .segments {
-      display: grid;
-      grid-auto-columns: 1fr;
-      grid-auto-flow: column;
+      display: flex;
+      flex-wrap: wrap;
       border: 1px solid var(--lines);
       border-radius: 0.25rem;
     }
@@ -56,6 +57,8 @@ import { PricePipe } from './price-pipe';
     label {
       position: relative;
       display: grid;
+      flex: 1 1 0;
+      min-width: min-content;
       box-sizing: border-box;
       align-content: center;
       justify-items: center;
@@ -97,8 +100,8 @@ import { PricePipe } from './price-pipe';
 
     /* Beside the picture there is room for each name on one line. */
     @media (min-width: 48rem) {
-      .segments {
-        grid-auto-columns: minmax(max-content, 1fr);
+      label {
+        min-width: max-content;
       }
     }
   `,

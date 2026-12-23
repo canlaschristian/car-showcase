@@ -170,7 +170,8 @@ test.describe('the hall', () => {
     // Only the Porsche's: it keeps its light model, the BMW beside it shows its detailed one, and one file fails.
     const porscheHero = '**/models/porsche-911-turbo-1975/**/hero.glb';
     await page.route(porscheHero, (route) => route.abort());
-    await page.goto('/hall');
+    // On High, which a computer that draws on its processor would soon leave.
+    await page.goto('/hall?quality=high');
     await arrival(page);
 
     await expect(page.getByRole('alert')).toContainText('Part of the showroom did not load.');

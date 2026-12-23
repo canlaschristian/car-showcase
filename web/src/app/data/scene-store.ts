@@ -49,8 +49,11 @@ export class SceneStore {
   /** The level that the engine is on. */
   readonly quality = signal<Quality | null>(null);
 
-  /** The level that was chosen in the ?perf panel. Empty: the engine keeps the level that it started on. */
-  readonly chosenQuality = signal<Quality | null>(null);
+  /**
+   * The level that somebody chose: the visitor in the menu "Settings", also on an earlier visit, or a developer in the
+   * address or in the ?perf panel. On "auto" the engine chooses again. Empty: nobody has chosen, and it does so anyway.
+   */
+  readonly chosenQuality = signal<Quality | 'auto' | null>(null);
 
   /**
    * The options that the ?perf panel tries on a car, such as a test paint: all effects that the car shows then.

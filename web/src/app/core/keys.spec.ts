@@ -96,6 +96,20 @@ describe('keyForThePage', () => {
     }
   });
 
+  it('takes no key while a menu is open, which Escape closes first', () => {
+    const button = make('<button data-target>Side</button>');
+    const keys = ['Escape', 'ArrowRight', '1'];
+    // The browser of the unit tests cannot open a menu. In a real one, e2e/settings.spec.ts does.
+    const find = vi.spyOn(document, 'querySelector');
+    find.mockImplementation((selector) => (selector === ':popover-open' ? button : null));
+
+    const whileOpen = keys.filter((key) => press(button, key));
+    find.mockRestore();
+
+    expect(whileOpen).toEqual([]);
+    expect(keys.filter((key) => press(button, key))).toEqual(keys);
+  });
+
   it('leaves the arrows to a widget that moves the focus between its parts', () => {
     for (const role of ['toolbar', 'radiogroup', 'tablist', 'menubar', 'listbox', 'grid', 'tree']) {
       const inside = make(`<div role="${role}"><button data-target>Part</button></div>`);
