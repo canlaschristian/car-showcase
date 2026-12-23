@@ -54,6 +54,7 @@ import { browserClock, FrameClock, FrameLoop } from './render/frame-loop';
 import { FrameMeter } from './render/frame-meter';
 import { Painter, webglPainter } from './render/painter';
 import { createStageKit, StageKit } from './render/stage-kit';
+import { StepDown } from './render/step-down';
 import { watchSize } from './render/watch-size';
 import { AccentLight } from './stage/accent-light';
 import { ContactShadows } from './stage/contact-shadow';
@@ -123,8 +124,10 @@ const PIECES = { shown: 1, loading: 8 };
 
 /** What the engine takes from the browser. Tests hand in their own parts. */
 export interface ShowroomParts {
-  /** The level to start on. */
+  /** The level to stay on. Without one, the engine chooses it (section 2.4 of PLAN.md). */
   quality: Quality;
+  /** Whether the visitor uses a finger and no mouse, as on a phone or a tablet. */
+  touch: boolean;
   /** Draws frame after frame and reports what the frames cost, for the ?perf panel. */
   measure: boolean;
   painter: (canvas: HTMLCanvasElement) => Painter;
@@ -246,10 +249,16 @@ export class ThreeShowroom implements ShowroomEngine {
   /** Sums up the frames of each second. Only when the engine measures, for the ?perf panel. */
   private readonly meter: FrameMeter | null;
 
+  private readonly touch: boolean;
   private level: Quality;
   /** What the level changes: bloom, the glow of the lamps, the detailed car. */
   private kit: StageKit;
   private levelAnnounced = false;
+  /** Whether the engine chooses the level: not when the visitor or the address did, nor while it is measured. */
+  private choosesLevel: boolean;
+  private readonly stepDown: StepDown;
+  /** Whether the frame before was drawn with nothing else to do. Only then its time says how fast the level is. */
+  private steady = false;
   /** Empty while the canvas is hidden. */
   private canvasSize: { width: number; height: number } | null = null;
   private sizeIsNew = false;
@@ -373,8 +382,11 @@ export class ThreeShowroom implements ShowroomEngine {
 
   constructor(canvas: HTMLCanvasElement, parts: Partial<ShowroomParts> = {}) {
     this.canvas = canvas;
-    this.level = parts.quality ?? 'high';
-    this.kit = createStageKit(this.level);
+    this.touch = parts.touch ?? usesFinger();
+    this.level = parts.quality ?? levelOf(this.touch);
+    this.kit = createStageKit(this.level, this.touch);
+    this.choosesLevel = !parts.quality && !parts.measure;
+    this.stepDown = new StepDown(this.level);
     this.deviceRatio = parts.deviceRatio ?? (() => window.devicePixelRatio);
     this.loadModel = parts.loadModel ?? loadGlb;
     this.loadPicture = parts.loadPicture ?? readPicture;
@@ -576,17 +588,24 @@ export class ThreeShowroom implements ShowroomEngine {
     this.lightWalls(false);
   }
 
-  /** Until milestone 10 the engine does not choose a level by itself, so "auto" means High. */
+  /** On "auto" the engine starts on the level of this device again, and drops to a lower one when it is too slow. */
   setQuality(level: Quality | 'auto'): void {
-    this.level = level === 'auto' ? 'high' : level;
-    this.useKit(createStageKit(this.level));
-    // The level may want other detailed cars. The old ones stay until the new ones have come.
-    this.giveUp([...this.coming.keys()]);
+    this.choosesLevel = level === 'auto' && !this.meter;
+    const next = level === 'auto' ? levelOf(this.touch) : level;
+    this.stepDown.startAt(next);
+    this.useLevel(next, level === 'auto' ? 'start' : 'visitor');
+  }
+
+  private useLevel(level: Quality, reason: EngineEvents['quality']['reason']): void {
+    this.level = level;
+    const { car } = this.kit;
+    this.useKit(createStageKit(level, this.touch));
+    if (this.kit.car !== car) {
+      // The level wants other detailed cars. The old ones stay until the new ones have come.
+      this.giveUp([...this.coming.keys()]);
+    }
     this.failed.clear();
-    this.events.emit('quality', {
-      level: this.level,
-      reason: level === 'auto' ? 'start' : 'visitor',
-    });
+    this.events.emit('quality', { level, reason });
   }
 
   on<K extends keyof EngineEvents>(
@@ -1964,6 +1983,14 @@ export class ThreeShowroom implements ShowroomEngine {
    * nothing in it has changed.
    */
   private frame(elapsedMs: number, draws: boolean): void {
+    if (this.choosesLevel && elapsedMs > 0) {
+      const level = this.stepDown.add(elapsedMs, this.steady);
+      if (level) {
+        this.useLevel(level, 'slow');
+      }
+    }
+    this.steady = false;
+    const works = this.chores.waiting > 0;
     // First, so that work for a camera that stands begins after the picture where it came to rest. Behind the loading
     // screen nobody sees the camera move, and the work for the first picture waits for nothing.
     this.chores.go(this.ready ? PIECES.shown : PIECES.loading, !this.ready || this.stands());
@@ -2005,6 +2032,7 @@ export class ThreeShowroom implements ShowroomEngine {
       return;
     }
     this.draw();
+    this.steady = !works && this.chores.waiting === 0 && this.coming.size === 0;
     // The first picture may take long: the visitor arrives when it is there.
     this.arriveWhenLoaded();
     // The camera may have come to a place where the mouse can do something else, or have moved a car under it.
@@ -2168,6 +2196,13 @@ export class ThreeShowroom implements ShowroomEngine {
     };
   }
 }
+
+/** The level that a device starts on: a computer has a mouse and more power than a phone or a tablet. */
+const levelOf = (touch: boolean): Quality => (touch ? 'medium' : 'high');
+
+/** Whether the first thing that this device points with is a finger. A test browser may not know the question. */
+const usesFinger = () =>
+  typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
 /** The folder of a file below /models/, for the files that lie next to it. */
 function folderOf(file: string): string {

@@ -245,8 +245,10 @@ describe('ThreeShowroom', () => {
   /** Every name that a light wall was drawn with, and the size of its wall. */
   let drawn: string[];
 
-  /** Starts the engine with what the page asks for: a level, and whether it measures. */
-  const start = (fromThePage: Partial<Pick<ShowroomParts, 'quality' | 'measure'>> = {}) => {
+  /** Starts the engine with what the page asks for: a level, and whether it measures. And on a computer or a phone. */
+  const start = (
+    fromThePage: Partial<Pick<ShowroomParts, 'quality' | 'measure' | 'touch'>> = {},
+  ) => {
     canvas = document.createElement('canvas');
     engine = new ThreeShowroom(canvas, {
       ...fromThePage,
@@ -458,6 +460,141 @@ describe('ThreeShowroom', () => {
       await load([]);
 
       expect(heard).toEqual(['quality high by start']);
+    });
+
+    it('starts on Medium on a touch device, with the lighter cars', async () => {
+      engine.dispose();
+      start({ touch: true });
+      listen('quality', ({ level, reason }) => `${level} by ${reason}`);
+      canvasIs(390, 664);
+      engine.goTo({ at: 'hall', position: 1 });
+
+      await load([
+        {
+          anchor: 'Bay_01',
+          slug: 'porsche-911-turbo-1975',
+          assetFolder: 'stand-in/v1',
+          wallText: '911 TURBO',
+          effects: [],
+        },
+      ]);
+
+      expect(heard).toEqual(['quality medium by start']);
+      expect(asked).toContain('/models/stand-in/v1/lite.glb');
+      expect(asked).not.toContain('/models/stand-in/v1/hero.glb');
+    });
+
+    describe('on a device that draws too slowly', () => {
+      /** Goes along the hall and back for so long, in frames of this length. A hall that rests draws none. */
+      const walkAbout = async (seconds: number, frameMs: number) => {
+        let position = 0;
+        for (let ms = 0; ms < seconds * 1000; ms += frameMs) {
+          if (window.__showroom!.arrived || clock.waiting === 0) {
+            // The work that follows a landing ends first: its frames say nothing about the level.
+            await work();
+            position = 1 - position;
+            engine.goTo({ at: 'hall', position });
+          }
+          clock.tick(frameMs);
+        }
+      };
+
+      beforeEach(() => listen('quality', ({ level, reason }) => `${level} by ${reason}`));
+
+      it('drops one level after another by itself, and says so', async () => {
+        await inTheHall();
+
+        await walkAbout(3, 50);
+        expect(heard).toEqual(['quality high by start', 'quality medium by slow']);
+        expect(painter.sizes.at(-1)?.pixelRatio).toBe(1);
+
+        // Five seconds have to pass before the next step, which then helps again.
+        for (let second = 0; second < 10 && heard.length < 3; second++) {
+          await walkAbout(1, 40);
+        }
+        await walkAbout(5, 30);
+        expect(heard.slice(2)).toEqual(['quality low by slow']);
+        expect(painter.bloom).toBe(false);
+      });
+
+      it('goes back to the level before when the lower one is not faster', async () => {
+        await inTheHall();
+
+        await walkAbout(30, 33);
+
+        expect(heard).toEqual([
+          'quality high by start',
+          'quality medium by slow',
+          'quality high by slow',
+        ]);
+      });
+
+      it('keeps the level that the visitor chose', async () => {
+        await inTheHall();
+        engine.setQuality('high');
+
+        await walkAbout(10, 50);
+
+        expect(heard).toEqual(['quality high by start', 'quality high by visitor']);
+      });
+
+      it('chooses again by itself when the visitor asks for that', async () => {
+        await inTheHall();
+        engine.setQuality('low');
+
+        engine.setQuality('auto');
+        await walkAbout(3, 50);
+
+        expect(heard).toEqual([
+          'quality high by start',
+          'quality low by visitor',
+          'quality high by start',
+          'quality medium by slow',
+        ]);
+      });
+
+      it('keeps the level that the address asks for', async () => {
+        engine.dispose();
+        start({ quality: 'high' });
+        listen('quality', ({ level, reason }) => `${level} by ${reason}`);
+        await inTheHall();
+
+        await walkAbout(10, 50);
+
+        expect(heard).toEqual(['quality high by start']);
+      });
+
+      it('keeps its level while it measures', async () => {
+        engine.dispose();
+        start({ measure: true });
+        listen('quality', ({ level, reason }) => `${level} by ${reason}`);
+        await inTheHall();
+
+        await walkAbout(10, 50);
+
+        expect(heard).toEqual(['quality high by start']);
+      });
+
+      it('counts no frame while a detailed model is on its way, or while other work waits', async () => {
+        fetchCar = (url) =>
+          url.endsWith('/hero.glb') ? new Promise(() => undefined) : Promise.resolve(madeUpCar());
+        canvasIs(1280, 720);
+        engine.goTo({ at: 'hall', position: 1 });
+        await load([
+          {
+            anchor: 'Bay_01',
+            slug: 'porsche-911-turbo-1975',
+            assetFolder: 'stand-in/v1',
+            wallText: '911 TURBO',
+            effects: [],
+          },
+        ]);
+        expect(window.__showroom!.waiting).toBe(1);
+
+        await walkAbout(5, 50);
+
+        expect(heard).toEqual(['quality high by start']);
+      });
     });
   });
 
