@@ -1,4 +1,4 @@
-import { Component, DestroyRef, inject, untracked } from '@angular/core';
+import { Component, computed, DestroyRef, effect, inject, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { HallDial } from '../../core/hall-dial';
 import { keyForThePage } from '../../core/keys';
@@ -18,14 +18,14 @@ import { Visits } from '../../data/visits';
     <h1 class="for-screen-readers">The hall</h1>
     <a
       class="outside"
-      [class.later]="scene.opening()"
+      [class.later]="opens()"
       routerLink="/"
       aria-label="Longhall, back to the street"
     >
       Longhall
     </a>
-    <app-hall-dial [class.later]="scene.opening()" />
-    @if (scene.opening()) {
+    <app-hall-dial [class.later]="opens()" />
+    @if (opens()) {
       <button type="button" class="button skip" aria-keyshortcuts="Escape" (click)="skip()">
         Skip
       </button>
@@ -82,13 +82,24 @@ import { Visits } from '../../data/visits';
   `,
 })
 export class Hall {
-  protected readonly scene = inject(SceneStore);
+  private readonly scene = inject(SceneStore);
+  private readonly visits = inject(Visits);
+
+  /** Whether the opening plays, or waits for the hall. If the hall did not load, the dial still leads to every car. */
+  protected readonly opens = computed(
+    () => this.scene.opening() && (this.scene.ready() || !this.scene.failed()),
+  );
 
   constructor() {
     // A visitor who comes back stands where they left the hall. The first time that is the doorway.
     const position = untracked(this.scene.standingInHall);
     this.scene.destination.set({ at: 'hall', position });
-    inject(Visits).inTheHall();
+    effect(() => {
+      // Whoever leaves while the hall loads, or in the middle of the opening, sees it from the start the next time.
+      if (this.scene.arrived()?.at === 'hall') {
+        this.visits.inTheHall();
+      }
+    });
     inject(DestroyRef).onDestroy(() => this.scene.destination.set(null));
   }
 
@@ -97,7 +108,7 @@ export class Hall {
   }
 
   protected escape(event: Event): void {
-    if (this.scene.opening() && keyForThePage(event as KeyboardEvent)) {
+    if (this.opens() && keyForThePage(event as KeyboardEvent)) {
       event.preventDefault();
       this.skip();
     }

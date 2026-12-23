@@ -1115,9 +1115,9 @@ export class ThreeShowroom implements ShowroomEngine {
   }
 
   /**
-   * Makes the pictures of light again that show the light walls as they no longer are, one in each piece of work. While
-   * a wall still changes, that is only the two that the visitor sees: that of the bay in front of them and that of the
-   * hall. Once everything has come to rest, it is all of them.
+   * Makes the pictures of light again that show the light walls as they no longer are, one in every second piece of
+   * work. While a wall still changes, that is only the two that the visitor sees: that of the bay in front of them and
+   * that of the hall. Once everything has come to rest, it is all of them.
    */
   private relight(): void {
     this.sinceRelit = 0;
@@ -1128,21 +1128,29 @@ export class ThreeShowroom implements ShowroomEngine {
   }
 
   private *renewLight(stage: Stage): Work {
+    const still = () => !this.glides.moving && !this.wallsMoving();
     try {
-      const stop = this.stopNow(stage);
-      const first = stop === null ? null : (stage.hall.bays.at(stop - 1)?.anchor ?? null);
-      let still: boolean;
       do {
-        still = !this.glides.moving && !this.wallsMoving();
-        for (const which of stage.light.outOfDate(first, still)) {
+        const stop = this.stopNow(stage);
+        const first = stop === null ? null : (stage.hall.bays.at(stop - 1)?.anchor ?? null);
+        const all = still();
+        for (const which of stage.light.outOfDate(first, all)) {
           stage.light.renew(which);
           this.scene.environment = stage.light.ofTheHall;
           this.lendTo(which);
           this.loop.invalidate();
           yield;
+          // The graphics card needs longer for one than a quick screen gives a frame. With one in each frame, what is
+          // left to do would pile up, until a frame comes late.
+          yield;
+          if (all && !still()) {
+            // A wall changes again. When it has come to rest, all of them are made anew.
+            break;
+          }
         }
-        // What came to rest meanwhile left pictures behind that were made on the way.
-      } while (!still && !this.glides.moving && !this.wallsMoving());
+        // The walls may have changed and come to rest meanwhile, also during a flight, for which this work waits. Then
+        // it goes round once more, for the pictures that it had made before.
+      } while (still() && stage.light.outOfDate(null, true).length > 0);
     } finally {
       this.relighting = false;
     }
@@ -1383,8 +1391,12 @@ export class ThreeShowroom implements ShowroomEngine {
     this.enter('entrance');
     this.enter('opening');
     this.opening = { times: new Opening(), from: null };
-    this.endFlying ??= this.loop.keepRunning();
     this.events.emit('opening', 'waiting');
+  }
+
+  /** Whether an opening plays, or can begin: the hall is there, and the canvas shows it. Until then the loop rests. */
+  private opens(): boolean {
+    return this.opening !== null && this.ready && this.canvasSize !== null;
   }
 
   /** @returns Whether an opening was under way. */
@@ -1401,7 +1413,9 @@ export class ThreeShowroom implements ShowroomEngine {
   private openOn(elapsedMs: number, stage: Stage): void {
     const opening = this.opening!;
     if (!opening.from) {
-      opening.from = { shot: this.shot!, covered: { ...this.covered.shown } };
+      // Seen anew: the canvas may have got another shape while the opening waited, as a phone that was turned.
+      const shot = this.shotOf({ at: 'entrance' }, stage);
+      opening.from = { shot, covered: { ...this.covered.shown } };
       this.needle = { from: this.hallPosition, to: this.positionOf(this.place!, stage) };
       this.events.emit('opening', 'playing');
     }
@@ -1871,7 +1885,7 @@ export class ThreeShowroom implements ShowroomEngine {
         this.landed();
       }
     }
-    if (this.opening && stage && this.ready && this.frames >= PICTURES_BEFORE_TIME_COUNTS) {
+    if (stage && this.opens() && this.frames >= PICTURES_BEFORE_TIME_COUNTS) {
       this.openOn(elapsedMs, stage);
     }
     const looks = this.rig === 'entrance' && !!stage?.street.advance(elapsedMs);
@@ -1879,7 +1893,7 @@ export class ThreeShowroom implements ShowroomEngine {
       this.reshow();
     }
     const following = this.followPanel(elapsedMs);
-    if (!this.course && !this.veil && !this.opening && !looks && !following) {
+    if (!this.course && !this.veil && !this.opens() && !looks && !following) {
       this.endFlying?.();
       this.endFlying = null;
     }
@@ -1908,7 +1922,7 @@ export class ThreeShowroom implements ShowroomEngine {
   /**
    * Lets the picture follow the space that the panel takes, a little more with every frame.
    *
-   * @returns Whether it is still on its way.
+   * @returns Whether it still has a part of that way before it, and goes it by itself.
    */
   private followPanel(elapsedMs: number): boolean {
     const { wanted, shown } = this.covered;
@@ -1918,7 +1932,7 @@ export class ThreeShowroom implements ShowroomEngine {
     // A cut moves nothing that the visitor sees: the picture waits for the dark, and then stands in its place. The
     // opening takes the picture there itself.
     if (this.opening || (this.veil && !this.veil.cut)) {
-      return true;
+      return false;
     }
     // The first frame after a rest takes no time, and moves nothing: the glide is still on its way.
     const share = 1 - Math.exp(-elapsedMs / COVER_MS);
@@ -1943,8 +1957,9 @@ export class ThreeShowroom implements ShowroomEngine {
    * nothing in it has changed.
    */
   private frame(elapsedMs: number, draws: boolean): void {
-    // First, so that work for a camera that stands begins after the picture where it came to rest.
-    this.chores.go(this.ready ? PIECES.shown : PIECES.loading, this.stands());
+    // First, so that work for a camera that stands begins after the picture where it came to rest. Behind the loading
+    // screen nobody sees the camera move, and the work for the first picture waits for nothing.
+    this.chores.go(this.ready ? PIECES.shown : PIECES.loading, !this.ready || this.stands());
     // Behind the loading screen nothing is drawn: a picture would hold the browser until the graphics card has
     // everything. And nothing fades that nobody sees.
     const hidden = this.stage !== null && !this.ready;
@@ -1971,6 +1986,9 @@ export class ThreeShowroom implements ShowroomEngine {
         this.endMoving = null;
         this.place = { at: 'hall', position: walk.position };
       }
+    }
+    if (this.opens()) {
+      this.endFlying ??= this.loop.keepRunning();
     }
     if (this.endFlying) {
       this.flyOn(elapsedMs);

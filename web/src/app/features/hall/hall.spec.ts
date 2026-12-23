@@ -78,12 +78,15 @@ describe('Hall', () => {
     expect(links[1].getAttribute('href')).toBe('/cars/bmw-m3-1986');
   });
 
-  it('remembers that the visitor has been here', async () => {
-    const before = TestBed.inject(Visits).beenInTheHall();
+  it('remembers that the visitor has been here, once they stand in the hall and not while it loads', async () => {
+    const visits = TestBed.inject(Visits);
 
     await go('/hall');
+    const loading = visits.beenInTheHall();
+    scene.arrived.set({ at: 'hall', position: 0 });
+    TestBed.tick();
 
-    expect([before, TestBed.inject(Visits).beenInTheHall()]).toEqual([false, true]);
+    expect([loading, visits.beenInTheHall()]).toEqual([false, true]);
   });
 
   describe('while the opening plays', () => {
@@ -103,6 +106,27 @@ describe('Hall', () => {
 
       expect(playing).toEqual([['a', 'app-hall-dial'], 'Skip']);
       expect([later(), skip()]).toEqual([[], null]);
+    });
+
+    it('shows the dial instead when the hall did not load, and waits for the opening again after "Try again"', async () => {
+      const shown = () => [skip() !== null, page().querySelectorAll('.later').length];
+      scene.report({ kind: 'model-failed', detail: 'hall/v1/hall.glb' });
+      await harness.fixture.whenStable();
+      const failed = shown();
+
+      scene.tryAgain();
+      await harness.fixture.whenStable();
+
+      expect(failed).toEqual([false, 0]);
+      expect(shown()).toEqual([true, 2]);
+    });
+
+    it('goes on when only a part of the hall did not load', async () => {
+      scene.ready.set(true);
+      scene.report({ kind: 'model-failed', detail: 'bmw/v1/far.glb' });
+      await harness.fixture.whenStable();
+
+      expect(skip()).not.toBeNull();
     });
 
     it('skips it on a click, and on Escape', () => {

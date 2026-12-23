@@ -127,6 +127,36 @@ test('the opening waits while the visitor looks at another browser tab, and goes
   expect(errors).toEqual([]);
 });
 
+test('a visitor who opens the hall before the engine has come sees the opening once it is there', async ({ page }) => {
+  const errors = errorsOf(page);
+  // The one file that draws comes late, as on a slow line.
+  let come = () => {};
+  const late = new Promise<void>((resolve) => (come = resolve));
+  await page.route(/\.js(\?|$)/, async (route) => {
+    const response = await route.fetch();
+    if ((await response.text()).includes('WebGLRenderer')) await late;
+    await route.fulfill({ response });
+  });
+  await page.goto('/?quality=low');
+
+  await openTheHall(page).click();
+
+  // The way to skip it is there already, before anything can move.
+  await expect(skip(page)).toBeVisible();
+  await expect(dial(page)).toBeHidden();
+  expect(await showroom(page)).toBeFalsy();
+  const frames = await recordFrames(page);
+  come();
+  await standsAt(page, { at: 'hall', position: 0 });
+  // From the street, 30 m before the gate, the camera glided in: without an opening it would stand in the doorway.
+  const metres = (await frames()).flatMap(({ eye }) => (eye ? [eye[2]] : []));
+  expect(metres[0]).toBe(30);
+  expect(metres.filter((z) => z > 1 && z < 29).length).toBeGreaterThan(3);
+  await expect(skip(page)).toHaveCount(0);
+  await expect(dial(page)).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test('whoever has been in the hall starts there the next time, and the name of the showroom leads out', async ({
   page,
 }) => {

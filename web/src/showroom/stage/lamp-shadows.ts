@@ -212,7 +212,7 @@ export class LampShadows {
    * car in that bay. The other bays keep theirs. Its glass, and whatever else lets light through, hides nothing.
    * There are places for five bays, as many as the hall has: a sixth casts none.
    *
-   * @param car In its bay, as it is shown.
+   * @param car The model that casts them, in its bay: the light one, whose outline is that of the detailed one.
    * @param bay The point of the bay. Its floor is the floor.
    * @param lamps The bay's lamps. The first three cast shadows.
    * @param paint Draws a drawing once into a picture of the size that it says, and hands over that picture.

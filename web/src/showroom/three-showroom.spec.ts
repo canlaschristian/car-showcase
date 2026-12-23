@@ -68,6 +68,8 @@ class CountingPainter implements Painter {
     lampColours: number[];
     /** The size of the name on each light wall that the picture showed. */
     nameScales: number[];
+    /** How brightly each of them glowed in it, from 0 to 1, to a tenth. */
+    glows: number[];
   }[] = [];
   /** Every picture painted once, such as the shadows of a car: how large, how many shapes, and whether it was freed. */
   readonly pictures: {
@@ -144,6 +146,9 @@ class CountingPainter implements Painter {
 
   makeLight(lamps: Scene, from: Vector3): Light {
     const bank = lamps.getObjectByName('Lamps') as Mesh | undefined;
+    const walls = lamps.children.filter(
+      (shown): shown is Mesh<PlaneGeometry, ShaderMaterial> => shown.name === 'Light_Wall',
+    );
     const made = {
       lamps: lamps.children.map((lamp) => lamp.name).sort(),
       from: round(from.toArray()),
@@ -154,11 +159,10 @@ class CountingPainter implements Painter {
       texture: new Texture(),
       freed: false,
       freedShapes: [] as string[],
-      nameScales: lamps.children
-        .filter(
-          (shown): shown is Mesh<PlaneGeometry, ShaderMaterial> => shown.name === 'Light_Wall',
-        )
-        .map((wall) => wall.material.uniforms['nameScale'].value as number),
+      nameScales: walls.map((wall) => wall.material.uniforms['nameScale'].value as number),
+      glows: walls.map(
+        (wall) => Math.round((wall.material.uniforms['open'].value as number) * 10) / 10,
+      ),
     };
     for (const shown of lamps.children) {
       if (shown instanceof Mesh) {
@@ -1329,7 +1333,7 @@ describe('ThreeShowroom', () => {
         await load([porsche, bmw]);
         clock.tick();
 
-        // Each bay shows the shadows of the model that came to it last, the detailed one, beside the other bay's.
+        // Each bay shows the shadows of its own car, which its light model has cast, beside the other bay's.
         const kept = painter.pictures.flatMap(({ freed }, index) => (freed ? [] : [index]));
         expect(kept.length).toBe(2);
         const shown = floorShadows();
@@ -2153,18 +2157,19 @@ describe('ThreeShowroom', () => {
         await load([porsche]);
         untilItRests();
 
-        // First the one that the car in front of the visitor mirrors.
-        const [bay, hall] = painter.lights.slice(-2);
+        const lastFrom = (x: number, y: number, z: number) =>
+          painter.lights.filter(({ from }) => from.join(' ') === `${x} ${y} ${z}`).at(-1)!;
+        const bay = lastFrom(3.5, 1.6, -18);
+        const hall = lastFrom(0, 2, -34);
         expect(hall.lamps).toContain('Light_Wall');
         expect(bay.lamps).toContain('Light_Wall');
-        expect(bay.from).toEqual([3.5, 1.6, -18]);
+        expect([bay.glows, hall.glows]).toEqual([[1], [1]]);
         expect(mirroredAt('Bay_01')).toEqual([ABOVE_BAY_01]);
         expect(painter.view?.litBy).toBe(hall.texture);
         // The pictures of the dark wall are freed. The street's stays: the walls hardly reach it.
         expect(
           painter.lights
-            .slice(0, -2)
-            .filter(({ freed }) => !freed)
+            .filter((light) => !light.freed && light !== bay && light !== hall)
             .map(({ from }) => from),
         ).toEqual([[0, 2.5, 6]]);
       });
@@ -2207,6 +2212,26 @@ describe('ThreeShowroom', () => {
           painter.lights[0].from,
           [-3.5, 1.6, -28],
         ]);
+      });
+
+      it('makes one picture of light in a frame at most, and none in the frame after it', async () => {
+        await load([red, bmw]);
+        untilItRests();
+
+        engine.applyEffects(porsche.slug, [wallColour('#F0B400')]);
+        const made: number[] = [];
+        for (let frame = 0; frame < 80; frame++) {
+          const before = painter.lights.length;
+          clock.tick(16);
+          made.push(painter.lights.length - before);
+        }
+
+        const when = made.flatMap((count, frame) => (count > 0 ? [frame] : []));
+        expect(clock.waiting).toBe(0);
+        // Two while the wall glides, twice, and at the end one more, for the other bay.
+        expect(when.length).toBe(7);
+        expect(Math.max(...made)).toBe(1);
+        expect(Math.min(...when.slice(1).map((frame, k) => frame - when[k]))).toBe(2);
       });
 
       it('makes the light on the car again only once, at the end, on Low', async () => {
@@ -4020,6 +4045,91 @@ describe('ThreeShowroom', () => {
         expect(state()).toEqual({ rig: 'hall', gate: 1, arrived: true });
       });
 
+      it('shows every car in its light and with its shadows from its first moment, also then', async () => {
+        engine.dispose();
+        fetchHall = () => Promise.resolve(withBayLamps(madeUpHall()));
+        start();
+        canvasIs(1280, 720);
+        /** How many bays have their picture of light, and how many pictures of the lamps' shadows there are. */
+        const made = () => [
+          painter.lights.filter(({ from, freed }) => from[1] === 1.6 && !freed).length,
+          painter.pictures.length,
+        ];
+        let first: number[] = [];
+        engine.on('opening', (stage) => {
+          if (stage === 'playing') first = made();
+        });
+        engine.goTo({ at: 'entrance' });
+        engine.goTo(hall);
+
+        await load([porsche, bmw]);
+        untilItRests();
+
+        expect(first).toEqual([2, 1]);
+        expect(made()).toEqual(first);
+      });
+
+      it('begins with the street in the shape that the canvas has then', async () => {
+        engine.dispose();
+        let theCarsCome!: () => void;
+        const come = new Promise<void>((resolve) => (theCarsCome = resolve));
+        fetchCar = () => come.then(() => madeUpCar());
+        start();
+        canvasIs(390, 844);
+        const lens = () => window.__showroom!.lens;
+        engine.goTo({ at: 'entrance' });
+        engine.goTo(hall);
+        const loaded = engine.load([porsche, bmw]);
+        await work();
+        const upright = lens();
+
+        // The hall is there, and a phone is turned on its side while the cars still come.
+        canvasIs(844, 390);
+        theCarsCome();
+        await load([porsche, bmw]);
+        await loaded;
+        const playing = { ...state(), lens: lens() };
+        engine.goTo({ at: 'entrance' });
+        untilItRests();
+
+        expect(playing).toEqual({ rig: 'opening', gate: 0, arrived: false, lens: lens() });
+        expect(upright).not.toBe(lens());
+      });
+
+      it.each([
+        ['the hall does not come', () => (fetchHall = () => Promise.reject(new Error('blocked')))],
+        ['the visitor reads a page without the hall meanwhile', () => canvasIs(0, 0)],
+      ])('lets the loop rest while it waits because %s', async (_why, happen) => {
+        engine.dispose();
+        start();
+        canvasIs(1280, 720);
+        listenToTheOpening();
+        engine.goTo({ at: 'entrance' });
+        engine.setCoveredArea({ right: 0, bottom: 200 });
+        untilItRests();
+        // The panel of the street goes with the click.
+        engine.goTo(hall);
+        engine.setCoveredArea({ right: 0, bottom: 0 });
+
+        happen();
+        await load([porsche, bmw]);
+        pass(100);
+
+        expect(clock.waiting).toBe(0);
+        expect(heard).toEqual(['opening waiting']);
+        // It plays as soon as there is something to see.
+        fetchHall = () => Promise.resolve(madeUpHall());
+        canvasIs(1280, 720);
+        await load([porsche, bmw]);
+        untilItRests();
+        expect(heard).toEqual([
+          'opening waiting',
+          'opening playing',
+          'opening over',
+          'arrived hall 0',
+        ]);
+      });
+
       it('stands in the doorway at once when it was skipped before the hall has come', async () => {
         engine.dispose();
         start();
@@ -4059,6 +4169,31 @@ describe('ThreeShowroom', () => {
           'arrived car',
         ]);
       });
+
+      it.each([1, 2, 3, 4, 5, 6, 7, 8])(
+        'leaves the cars in the light of the walls as they are, when the visitor goes to a car %i frames after the last is lit',
+        (after) => {
+          onTheStreet();
+          openTheHall();
+          pass(OPENING.walls.from + OPENING.walls.every + 1100 + 10 * (after - 1));
+
+          // The pictures of light are being made again, one after another, and wait while the camera flies. The walls of
+          // the other cars fade down on the way, until shortly after it has landed.
+          engine.goTo(atPorsche());
+          for (let frame = 0; frame < 100; frame++) {
+            clock.tick(50);
+          }
+
+          expect(clock.waiting).toBe(0);
+          expect(open()).toEqual({ Bay_01: 1, Bay_02: 0 });
+          const inside = painter.lights.filter(({ from, freed }) => from[2] < 0 && !freed);
+          expect(inside.map(({ glows }) => glows)).toEqual([
+            [1, 0],
+            [1, 0],
+            [1, 0],
+          ]);
+        },
+      );
 
       it('can be seen again after the way back to the street', () => {
         onTheStreet();

@@ -1,6 +1,6 @@
 import { computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { Router } from '@angular/router';
-import { BayCar, ShowroomEngine } from '../../showroom/contract';
+import { BayCar, Destination, ShowroomEngine } from '../../showroom/contract';
 import { BuildStore } from '../data/build-store';
 import { CatalogueStore } from '../data/catalogue-store';
 import { effectsOf } from '../data/choices';
@@ -18,6 +18,11 @@ export class SceneBridge {
   private readonly scene = inject(SceneStore);
   private readonly router = inject(Router);
   private readonly engine = signal<ShowroomEngine | null>(null);
+  /** The place that the page asked for last, and the one before it. */
+  private place: Destination | null = null;
+  private before: Destination | null = null;
+  /** The engine that knows the place already. Another one has just come. */
+  private led: ShowroomEngine | null = null;
 
   /** Empty until the catalogue has come. */
   private readonly cars = computed<readonly BayCar[] | null>(() => {
@@ -50,14 +55,13 @@ export class SceneBridge {
       const to = this.scene.destination();
       // A second press of a view button changes no address, but takes the camera back to the view.
       this.scene.viewPresses();
-      if (engine && to) {
-        untracked(() => engine.goTo(to, this.scene.moveStyle()));
+      if (to) {
+        untracked(() => this.lead(engine, to));
       }
     });
     effect(() => {
-      const engine = this.engine();
-      if (engine && this.scene.skips() > 0) {
-        untracked(() => engine.skipOpening());
+      if (this.scene.skips() > 0) {
+        untracked(() => this.skipOpening());
       }
     });
     effect(() => {
@@ -146,5 +150,43 @@ export class SceneBridge {
   /** The engine is about to end, so it gets no command any more. */
   detach(): void {
     this.engine.set(null);
+  }
+
+  /**
+   * Leads the engine to the place that the page asks for. A visitor who is quick opens the hall before the engine has
+   * come: the page then shows the way to skip the opening already, and the engine is led in from the street once it is
+   * here, so that it plays the opening as if it had been there all the time.
+   */
+  private lead(engine: ShowroomEngine | null, to: Destination): void {
+    if (to !== this.place) {
+      this.before = this.place;
+      this.place = to;
+    }
+    const how = this.scene.moveStyle();
+    const opens = this.before?.at === 'entrance' && to.at === 'hall' && how === 'fly';
+    if (!engine) {
+      this.scene.opening.set(opens);
+      return;
+    }
+    if (engine !== this.led) {
+      this.led = engine;
+      // From now on it says so itself. One that draws nothing plays no opening.
+      this.scene.opening.set(false);
+      if (opens) {
+        engine.goTo({ at: 'entrance' }, how);
+      }
+    }
+    engine.goTo(to, how);
+  }
+
+  private skipOpening(): void {
+    const engine = this.engine();
+    if (engine) {
+      engine.skipOpening();
+    } else {
+      // The engine is led straight into the hall.
+      this.before = null;
+      this.scene.opening.set(false);
+    }
   }
 }

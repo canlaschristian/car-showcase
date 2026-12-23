@@ -8,7 +8,7 @@ import { Catalogue, CatalogueRepository } from '../data/catalogue-repository';
 import { SceneStore } from '../data/scene-store';
 import { PREFERS_REDUCED_MOTION } from './reduced-motion';
 import { SceneBridge } from './scene-bridge';
-import { OptionEffect } from '../../showroom/contract';
+import { Destination, OptionEffect } from '../../showroom/contract';
 import { BuildStore } from '../data/build-store';
 import { effectsOf } from '../data/choices';
 
@@ -227,6 +227,61 @@ describe('SceneBridge', () => {
       TestBed.tick();
 
       expect([before, told('skip').length]).toEqual([0, 2]);
+    });
+
+    describe('for a visitor who opens the hall from the street before the engine has come', () => {
+      const go = (to: Destination) => {
+        // One page goes, and the next one comes.
+        scene.destination.set(null);
+        scene.destination.set(to);
+        TestBed.tick();
+      };
+      const openTheHall = () => {
+        go({ at: 'entrance' });
+        go({ at: 'hall', position: 0 });
+      };
+      const theEngineComes = () => {
+        bridge.attach(engine);
+        TestBed.tick();
+        return told('go to');
+      };
+      beforeEach(() => start());
+
+      it('leads the engine in from the street all the same, so that it plays the opening', () => {
+        openTheHall();
+        const waiting = scene.opening();
+
+        expect(waiting).toBe(true);
+        expect(theEngineComes()).toEqual(['go to entrance', 'go to hall 0']);
+        // From now on the engine says whether an opening is under way.
+        expect(scene.opening()).toBe(false);
+      });
+
+      it('leads it straight into the hall when the visitor has skipped the opening meanwhile', () => {
+        openTheHall();
+        scene.skips.update((skips) => skips + 1);
+        TestBed.tick();
+
+        expect(scene.opening()).toBe(false);
+        expect(theEngineComes()).toEqual(['go to hall 0']);
+        expect(told('skip')).toEqual([]);
+      });
+
+      it('leads it to where the visitor has gone meanwhile', () => {
+        openTheHall();
+        go({ at: 'car', slug: 'bmw-m3-1986', view: side });
+
+        expect(scene.opening()).toBe(false);
+        expect(theEngineComes()).toEqual(['go to car bmw-m3-1986 side']);
+      });
+
+      it('knows of no opening for a visitor who asked for less motion', () => {
+        reduced.set(true);
+        openTheHall();
+
+        expect(scene.opening()).toBe(false);
+        expect(theEngineComes()).toEqual(['go to hall 0, cut']);
+      });
     });
 
     it('tells the engine how much of the picture the panels take', () => {

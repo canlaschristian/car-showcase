@@ -6,7 +6,7 @@ export interface StageKit {
   bloom: boolean;
   /** Whether the lamps get a glow of their own instead, which costs far less. */
   paintedGlow: boolean;
-  /** The file of the one detailed car. */
+  /** The file of a detailed model. */
   car: 'hero' | 'lite';
   /**
    * How often the light on the car is made again while its light wall changes colour or fades: a few times on a
