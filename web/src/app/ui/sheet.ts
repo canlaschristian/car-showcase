@@ -26,6 +26,8 @@ interface Limits {
  * screen the parts of the panel lie where the page puts them, as if this element were not there.
  *
  * The page marks the list in it with `#list`, and keeps the space above the open sheet free with a padding around it.
+ * The list must be able to shrink to nothing, so it has no padding above or below: the sheet cuts nothing off, because
+ * something may lie above it that belongs to its panel, such as the card of a save.
  */
 @Component({
   selector: 'app-sheet',
@@ -72,10 +74,6 @@ interface Limits {
       :host(.folded),
       :host(.moving) {
         flex: none;
-      }
-
-      :host(.moving) {
-        overflow: hidden;
       }
 
       .handle {

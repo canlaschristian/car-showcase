@@ -1,5 +1,17 @@
 import { expect, Locator, Page } from '@playwright/test';
-import { arrival, cars, option, save, saved, showroom, standsAt, test, total, withOnly } from './showroom';
+import {
+  arrival,
+  asleep,
+  cars,
+  option,
+  save,
+  saved,
+  showroom,
+  standsAt,
+  test,
+  total,
+  withOnly,
+} from './showroom';
 
 /** An iPhone 14 as Brave shows a page on it: upright, and on its side, where it keeps the page clear of the notch. */
 const upright = { width: 390, height: 664 };
@@ -19,8 +31,10 @@ const edges = (target: Locator) =>
 const scrolled = (page: Page) =>
   page.evaluate(() => ({ by: scrollY, most: document.documentElement.scrollHeight - innerHeight }));
 
-/** A finger that goes from one point to another, as a touch screen reports it. */
-async function swipe(page: Page, from: [number, number], to: [number, number]): Promise<void> {
+type Point = [x: number, y: number];
+
+/** A finger that goes from one point to another, as a touch screen reports it, and stays there until it lets go. */
+async function hold(page: Page, from: Point, to: Point): Promise<() => Promise<void>> {
   const screen = await page.context().newCDPSession(page);
   const at = (share: number) => [
     { x: from[0] + (to[0] - from[0]) * share, y: from[1] + (to[1] - from[1]) * share },
@@ -32,8 +46,16 @@ async function swipe(page: Page, from: [number, number], to: [number, number]): 
   // It rests before it lets go, or a list would fly on.
   await page.waitForTimeout(150);
   await screen.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(1) });
-  await screen.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  await screen.detach();
+  return async () => {
+    await screen.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await screen.detach();
+  };
+}
+
+/** The same, but it lets go at once. */
+async function swipe(page: Page, from: Point, to: Point): Promise<void> {
+  const letGo = await hold(page, from, to);
+  await letGo();
 }
 
 const handle = (page: Page) => page.getByRole('button', { name: 'Options', exact: true });
@@ -174,6 +196,30 @@ test.describe('without the hall', () => {
     // It glides, and ends where it was.
     await expect.poll(async () => (await edges(page.locator('app-sheet'))).top).toBe(top);
     expect(await scrolled(page)).toEqual({ by: 0, most: 0 });
+  });
+
+  test('the card of a save stays above the sheet while a finger pulls it down and up again', async ({ page }) => {
+    await page.route('**/api/v1/builds/*', (route) => route.fulfill(asleep));
+    await page.goto(`${car}/configure`);
+    await save(page).tap();
+    const link = saved(page).getByRole('link', { name: 'The long link works now' });
+    await expect(link).toBeInViewport({ ratio: 1 });
+    const { left, right, top, bottom } = await edges(handle(page));
+    const taken: Point = [(left + right) / 2, (top + bottom) / 2];
+    const below = await edges(total(page));
+
+    for (const by of [60, 200, 500]) {
+      const letGo = await hold(page, taken, [taken[0], Math.min(taken[1] + by, upright.height - 5)]);
+      await expect(link, `${by} px down`).toBeInViewport({ ratio: 1, timeout: 500 });
+      const card = await edges(saved(page));
+      expect(card.bottom, `${by} px down`).toBeLessThan((await edges(handle(page))).top);
+      // Only the list gives way: what lies below it stands still, and the page gets no longer.
+      expect(await edges(total(page)), `${by} px down`).toEqual(below);
+      expect(await scrolled(page), `${by} px down`).toEqual({ by: 0, most: 0 });
+      await letGo();
+      await handle(page).tap();
+      await expect.poll(async () => (await edges(handle(page))).top).toBe(top);
+    }
   });
 
   test('"Try again" lies clear of every panel, on every page and screen', async ({ page }) => {

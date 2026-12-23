@@ -379,12 +379,20 @@ app-save-status::before {
   }
 
   /* Never lower than one row of options needs. In a lower window the page scrolls. Its basis is a length, because the
-     0% of "flex: 1" would count as its whole content here, where the height of the sheet is not fixed. */
+     0% of "flex: 1" would count as its whole content here, where the height of the sheet is not fixed. The space above
+     and below its content is part of the content, so that the list can shrink to nothing under a finger. */
   .choices {
     flex: 1 1 0;
     min-height: 5.25rem;
-    box-sizing: border-box;
-    padding-inline: var(--edge);
+    padding: 0 var(--edge);
+  }
+
+  .choices > :first-child {
+    margin-top: 0.75rem;
+  }
+
+  .choices > :last-child {
+    margin-bottom: 0.75rem;
   }
 
   .moving .choices {
