@@ -16,7 +16,7 @@ The heaviest view is the front of the first car with the whole hall behind it: a
 
 1. Open <https://longhall.dev/?bench>, or add `&quality=low` for Low. On a computer, make the window fill the screen (F11) and leave the mouse still. On a phone, do not touch the screen.
 2. It leads through the showroom by itself for about a minute: the street, the opening, the page and the five views of every car, and the hall again. It stays a second at each stop once the camera stands and every detailed model there has come.
-3. At the end it shows a report. **Copy** puts it on the clipboard, and **Again on High** and **Again on Low** play it once more in a page that opens anew.
+3. At the end it shows a report. **Copy** puts it on the clipboard, and **Again on High**, **Medium** or **Low** plays it once more in a page that opens anew.
 
 `node e2e/measure-bench.mjs [site] [level]` does the same in Edge and prints the report. What it says, for each part of the tour and for all of it:
 
