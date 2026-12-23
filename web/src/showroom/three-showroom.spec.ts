@@ -224,6 +224,8 @@ class CountingPainter implements Painter {
 describe('ThreeShowroom', () => {
   let clock: HandClock;
   let painter: CountingPainter;
+  /** Whether the graphics card has dropped everything at this moment, so that no painter can begin on it. */
+  let cardIsGone = false;
   let engine: ThreeShowroom;
   let canvas: HTMLCanvasElement;
   /** What the page reports when the canvas gets a new size. */
@@ -259,7 +261,12 @@ describe('ThreeShowroom', () => {
     canvas = document.createElement('canvas');
     engine = new ThreeShowroom(canvas, {
       ...fromThePage,
-      painter: () => painter,
+      painter: () => {
+        if (cardIsGone) {
+          throw new Error('Nothing can be made on a graphics card that is gone.');
+        }
+        return painter;
+      },
       clock,
       deviceRatio: () => 1,
       watchSize: (_canvas, report) => {
@@ -4672,6 +4679,66 @@ describe('ThreeShowroom', () => {
         comeBack();
         pass(100);
         expect(painter.painted).toBe(0);
+      });
+
+      it('waits on when the card goes again in the very moment that it comes back', async () => {
+        engine.goTo(hall);
+        untilItRests();
+        listenToTheCard();
+        lose();
+        pass(6000);
+        cardIsGone = true;
+        comeBack();
+        cardIsGone = false;
+
+        const wantsItBack = lose();
+        comeBack();
+        await work();
+        untilItRests();
+
+        expect(wantsItBack).toBe(true);
+        expect(heard).toEqual([
+          'problem context-lost high',
+          'quality medium lost',
+          'arrived hall 0',
+        ]);
+      });
+
+      it('gives it up after the same ten seconds when it came back for a moment only', () => {
+        engine.goTo(hall);
+        untilItRests();
+        listenToTheCard();
+        lose();
+        pass(6000);
+        cardIsGone = true;
+        comeBack();
+        cardIsGone = false;
+
+        pass(4100);
+
+        expect(heard).toEqual(['problem context-lost high', 'problem context-gone high']);
+        expect(lose()).toBe(false);
+        expect(clock.waiting).toBe(0);
+      });
+
+      it('works out the shadows of a car only once, also when the lower level brings another model', async () => {
+        fetchHall = () => Promise.resolve(withBayLamps(madeUpHall()));
+        engine.dispose();
+        painter = new CountingPainter();
+        start({ quality: 'medium' });
+        canvasIs(1280, 720);
+        engine.goTo(atPorsche());
+        await load([porsche]);
+        untilItRests();
+
+        lose();
+        comeBack();
+        await work();
+        untilItRests();
+
+        expect(window.__showroom!.quality).toBe('low');
+        expect(window.__showroom!.models).toContain('stand-in/v1/lite.glb');
+        expect(painter.pictures).toHaveLength(1);
       });
 
       it('keeps the level that the visitor chose meanwhile', async () => {

@@ -550,9 +550,11 @@ export class ThreeShowroom implements ShowroomEngine {
     } finally {
       showLightModels(false);
     }
-    for (const anchor of this.parked.keys()) {
+    for (const [anchor, { far, detailed }] of this.parked) {
       const bay = this.bayAt(anchor);
-      if (bay && !this.shadowed.has(anchor)) {
+      const model = far ?? detailed;
+      if (bay && model && !this.shadowed.has(anchor)) {
+        this.shadowed.set(anchor, folderOf(model.file));
         yield* this.settleIn(anchor, bay);
       }
     }
@@ -569,7 +571,8 @@ export class ThreeShowroom implements ShowroomEngine {
    */
   private lose(): boolean {
     if (this.away) {
-      return false;
+      // It had come back for a moment only.
+      return !this.gone;
     }
     const { level } = this;
     let tell!: () => void;
@@ -606,9 +609,16 @@ export class ThreeShowroom implements ShowroomEngine {
     if (!away || this.gone) {
       return;
     }
+    let painter: Painter;
+    try {
+      painter = this.makePainter();
+    } catch {
+      // It has gone again in this very moment, so the waiting goes on, for no longer than it would have.
+      return;
+    }
     this.away = null;
     away.endWaiting();
-    this.painter = this.makePainter();
+    this.painter = painter;
     this.sizeIsNew = true;
     // Unless the visitor has chosen another level meanwhile.
     const below = this.level === away.level ? levelBelow(away.level) : null;
