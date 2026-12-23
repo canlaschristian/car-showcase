@@ -28,11 +28,10 @@ export default defineConfig({
   // The tests of one file run at the same time too: each is a visitor of its own. GitHub shares them out over several
   // machines (ci.yml).
   fullyParallel: true,
-  // On CI's processor the hall needs 16 to 24 s to arrive, which leaves too little of Playwright's 30 s for
-  // a test that does more there, such as fading the light walls down and up again. GitHub's machines differ:
-  // the test of the keys took 34 to 58 s on most of them, and ran out of 60 s on one where the hall needed
-  // 32.6 s. In milestone 7 the longest test took 58 s on a usual machine, and 96 s on one that took 1.5 to 2.2
-  // times as long for every test that draws. At 2.2 times it would have run out of 120 s.
+  // GitHub's machines draw on their processor, so most of a test is waiting for pictures. On 23 December 2026 the
+  // longest took 60 s there. Two more say themselves that they are slow (`test.slow`) and get three times this limit:
+  // switching the level twice took 186 s, and the tour of all five cars 102 s. In milestone 7 one machine took 1.5 to
+  // 2.2 times as long as the others for every test that draws, which this limit allows for.
   timeout: 180_000,
   // The browsers draw on the processor and leave the API beside them little of it. With all 12 cores busy, answers
   // that take milliseconds took 8 to 21 s on 23 December 2026, and readying the models blocks a page for seconds. So

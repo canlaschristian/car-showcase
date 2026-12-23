@@ -39,8 +39,32 @@ Made by `assets/pipeline/build-car.mjs`. The budgets are those of section 3.6.
 | 2026-12-20 | `porsche-911-turbo-1975/v1/hero.glb` | 2.01 MB | 151,355 | 19 | 4.1 MB, 155,000, 45 |
 | 2026-12-20 | `porsche-911-turbo-1975/v1/lite.glb` | 1.05 MB | 81,563 | 19 | 2.4 MB, 85,000, 45 |
 | 2026-12-20 | `porsche-911-turbo-1975/v1/far.glb` | 0.33 MB | 31,055 | 13 | 0.6 MB, 32,000, 18 |
+| 2026-12-21 | `bmw-m3-1986/v1/hero.glb` | 1.49 MB | 114,455 | 18 | 4.1 MB, 155,000, 45 |
+| 2026-12-21 | `bmw-m3-1986/v1/lite.glb` | 1.01 MB | 79,999 | 18 | 2.4 MB, 85,000, 45 |
+| 2026-12-21 | `bmw-m3-1986/v1/far.glb` | 0.34 MB | 30,000 | 12 | 0.6 MB, 32,000, 18 |
+| 2026-12-23 | `mazda-rx7-1992/v1/hero.glb` | 1.38 MB | 149,998 | 20 | 4.1 MB, 155,000, 45 |
+| 2026-12-23 | `mazda-rx7-1992/v1/lite.glb` | 0.80 MB | 79,997 | 20 | 2.4 MB, 85,000, 45 |
+| 2026-12-23 | `mazda-rx7-1992/v1/far.glb` | 0.27 MB | 29,996 | 14 | 0.6 MB, 32,000, 18 |
+| 2026-12-23 | `audi-r8-2015/v1/hero.glb` | 1.41 MB | 149,992 | 22 | 4.1 MB, 155,000, 45 |
+| 2026-12-23 | `audi-r8-2015/v1/lite.glb` | 0.84 MB | 82,358 | 22 | 2.4 MB, 85,000, 45 |
+| 2026-12-23 | `audi-r8-2015/v1/far.glb` | 0.28 MB | 30,008 | 16 | 0.6 MB, 32,000, 18 |
+| 2026-12-23 | `lancia-delta-integrale-1993/v1/hero.glb` | 1.36 MB | 115,977 | 20 | 4.1 MB, 155,000, 45 |
+| 2026-12-23 | `lancia-delta-integrale-1993/v1/lite.glb` | 0.87 MB | 79,995 | 20 | 2.4 MB, 85,000, 45 |
+| 2026-12-23 | `lancia-delta-integrale-1993/v1/far.glb` | 0.27 MB | 29,998 | 14 | 0.6 MB, 32,000, 18 |
+| 2026-12-22 | `rims/mesh/v1/rim.glb` | 0.13 MB | 3,840 | 1 | 0.4 MB, 12,000, 2 |
+| 2026-12-22 | `rims/turbo/v1/rim.glb` | 0.12 MB | 8,196 | 1 | 0.4 MB, 12,000, 2 |
 
 Since milestone 5 the hall also loads one file of the typeface, for the names on the light walls: `mona-sans-latin-wdth-normal.woff2`, 98,124 bytes (0.10 MB) of the first view's 4.5 MB. Since milestone 7 it is the typeface of the whole page. Measured on 2026-12-22 in Chromium: each page loads this file and no other font, as long as its letters are Latin, and a browser keeps it for a year. A frame costs the same as before, because the wall's picture keeps its size and is drawn once.
+
+**What a visitor downloads**, added up on 2026-12-23 in Edge from the files of `npm run build`, with the code compressed as Cloudflare does it. The first view is what the street needs. The detailed models of the first two cars follow while the visitor looks at it, 3.50 MB on High and 2.07 MB on Low.
+
+| | Hall | Five `far` cars | Code and page | Typeface | Detailed models | Together | Budget |
+|---|---|---|---|---|---|---|---|
+| First view | 0.76 MB | 1.48 MB | 0.35 MB | 0.10 MB | | 2.68 MB | 4.5 MB |
+| Every car visited, High | 0.76 MB | 1.48 MB | 0.35 MB | 0.10 MB | 7.64 MB | 10.33 MB | 26 MB |
+| Every car visited, Low | 0.76 MB | 1.48 MB | 0.35 MB | 0.10 MB | 4.57 MB | 7.26 MB | 26 MB |
+
+Do not measure this on `ng serve`, also not with the production configuration: it writes its source maps into the code, which then looks three times as large.
 
 ## Frames
 
@@ -159,6 +183,17 @@ Since milestone 5 the hall also loads one file of the typeface, for the names on
 | 2026-12-22 | `03fbbc9` | iPhone 14, Brave, Low Power Mode off, battery 22% | Upright, 60 Hz | Low | Front of the BMW | 17.0 / 22.0 ms | | 38 | 95,233 |
 | 2026-12-22 | `03fbbc9` | iPhone 14, Brave, Low Power Mode off, battery 22% | Upright, 60 Hz | Low | Top of the BMW | 17.0 / 17.0 ms | | 38 | 95,233 |
 | 2026-12-22 | `03fbbc9` | iPhone 14, Brave, Low Power Mode off, battery 22% | Upright, 60 Hz | Low | Doorway | 17.0 / 17.0 ms | | 69 | 178,986 |
+| 2026-12-23 | `722e908` | Desktop, AMD Radeon RX 9060 XT, Edge | 1920 × 1080, 179 Hz | High | Outside | 5.6 / 16.8 ms | 1.1 ms | 143 | 375,546 |
+| 2026-12-23 | `722e908` | Desktop, AMD Radeon RX 9060 XT, Edge | 1920 × 1080, 179 Hz | High | Doorway | 5.6 / 11.2 ms | 1.1 ms | 133 | 375,218 |
+| 2026-12-23 | `722e908` | Desktop, AMD Radeon RX 9060 XT, Edge | 1920 × 1080, 179 Hz | High | Front | 5.6 / 5.8 ms | 1.4 ms | 116 | 334,118 |
+| 2026-12-23 | `722e908` | Desktop, AMD Radeon RX 9060 XT, Edge | 1920 × 1080, 179 Hz | High | Front of the BMW | 5.6 / 5.7 ms | 1.1 ms | 113 | 345,728 |
+| 2026-12-23 | `722e908` | Desktop, AMD Radeon RX 9060 XT, Edge | 1920 × 1080, 179 Hz | High | Rear of the Mazda | 5.6 / 5.7 ms | 1.4 ms | 103 | 303,592 |
+| 2026-12-23 | `722e908` | Desktop, AMD Radeon RX 9060 XT, Edge | 1920 × 1080, 179 Hz | High | Front of the Audi | 5.6 / 11.1 ms | 1.1 ms | 81 | 283,313 |
+| 2026-12-23 | `722e908` | Desktop, AMD Radeon RX 9060 XT, Edge | 1920 × 1080, 179 Hz | High | Rear of the Lancia | 5.6 / 5.7 ms | 1.1 ms | 138 | 363,536 |
+| 2026-12-23 | `722e908` | Desktop, AMD Radeon RX 9060 XT, Edge | 1920 × 1080, 179 Hz | Low | Outside | 5.6 / 5.8 ms | 0.4 ms | 128 | 269,795 |
+| 2026-12-23 | `722e908` | Desktop, AMD Radeon RX 9060 XT, Edge | 1920 × 1080, 179 Hz | Low | Doorway | 5.6 / 11.1 ms | 0.4 ms | 118 | 269,467 |
+| 2026-12-23 | `722e908` | Desktop, AMD Radeon RX 9060 XT, Edge | 1920 × 1080, 179 Hz | Low | Front | 5.6 / 5.7 ms | 0.9 ms | 101 | 238,932 |
+| 2026-12-23 | `722e908` | Desktop, AMD Radeon RX 9060 XT, Edge | 1920 × 1080, 179 Hz | Low | Rear of the Lancia | 5.6 / 5.7 ms | 0.8 ms | 123 | 264,747 |
 
 The 180 Hz lines were read through the browser extension, once a second for five seconds at each place. Their frame times stayed the same in all five seconds, and their graphics time is the middle of the five readings.
 
@@ -191,6 +226,8 @@ Edge on this computer, at the size of an upright iPhone 14, draws the same draw 
 The iPhone lines of `03fbbc9` were read on the live site after the first merge of milestone 7, from the panel on the phone's own screen, upright at 100% page zoom, with Low Power Mode off and the phone not charging, from 08:26 to 08:36 while the battery fell from 24 to 22%. *Front* and *Top* are the BMW's views in the configurator, where the options lie below the picture on an upright phone. The iPhone drew 60 frames a second at every place and on both levels. Each place drew exactly the draw calls and triangles of milestone 6: the doorway 84 and 284,737 on High and 69 and 178,986 on Low, the BMW's front view 53 and 129,898 on High and 38 and 95,233 on Low, and its top view the same as its front. So on an upright phone the configurator adds nothing to the picture. The slowest frame took 17 to 24 ms, except once: right after the configurator opened at the BMW's front on High, one frame took 60 ms, and four minutes later the same place gave 21 ms. With `?perf` the engine draws frame after frame, and the battery fell by about 1% a minute. Milestone 3 found 30 frames a second with the battery at 5 to 10%; at 22 to 24% the phone held 60.
 
 These times are from before the page got its new look, which went live with `a34b48c`. On that version the page of the BMW and its configurator were compared on the iPhone, by eye, with Edge's pictures of them at the same size, and looked the same. No times were read then.
+
+**Milestone 9.** The lines of `722e908` show the hall with all five cars, on a production build, read once at each place after it had come to rest. 32 places were read on each level: the street, the doorway, the five stops of the hall and the five views of every car. The table has the street, the doorway and a heavy view of each car. The heaviest of all is the street, which looks through the glass gate along the whole hall: 143 draw calls and 375,546 triangles on High, of the 260 and 500,000 that section 3.6 allows. Up to three cars are detailed now, the one at the visitor's stop and its two neighbours, and still the graphics card works 0.9 to 1.9 ms per frame on High and 0.3 to 2.1 ms on Low. Every place ran at the screen's full 179 Hz.
 
 ## Moves
 
@@ -225,6 +262,10 @@ Since milestone 6 the camera flies from place to place. A move between two views
 | 2026-12-21 | `2905366` | 1920 × 1080, 179 Hz | Low | Every other move | as on High | 5.7 ms | 0 | as on High |
 | 2026-12-21 | `2905366` | 1920 × 1080, 179 Hz | High | Doorway to the Porsche, detailed models 300 ms late | 1006 to 1011 ms | 22.1 to 22.2 ms | 7, 8, 8 and 8 in four runs | 50%, 0.8% |
 | 2026-12-21 | `2905366` | 1920 × 1080, 179 Hz | Low | Doorway to the Porsche, detailed models 300 ms late | 1011 ms, 1005 ms in a second run | 16.7 ms, 11.1 ms in the second run | 3, 1 in the second run | 49%, 0.8% |
+| 2026-12-23 | `722e908` | 1920 × 1080, 179 Hz | High | Doorway to the Porsche, detailed models 300 ms late | 989 to 1011 ms | 5.8 ms in 10 of 13 runs, 11.1 ms in 3 | 0 in 10 of 13 runs, 1, 1 and 2 in the others | 50%, 0.7% |
+| 2026-12-23 | `722e908` | 1920 × 1080, 179 Hz | High | Hall to the Audi, the BMW, the Lancia and the Mazda, detailed models 300 ms late, and back, three runs | 1067 to 1200 ms | 6.2 ms | 0 | 49%, 0.8% |
+| 2026-12-23 | `722e908` | 1920 × 1080, 179 Hz | Low | The same flights to all five cars, and back, one run | 1006 to 1200 ms | 5.7 ms, 11.0 ms once on a way back | 0, 1 on that way back | 49%, 0.8% |
+| 2026-12-23 | `722e908` | 1920 × 1080, 179 Hz | High and Low | Every move above, the models already there | as above | 5.8 ms, 11.1 ms once at the first click on Low | 0, 1 at that click | as above |
 
 **Milestone 6.** The first measurement, at `4beda58`, found one frame of 72 ms early in the first flight to a car on High, which showed 12 pictures twice. The main thread idled through it. A trace showed the graphics process waiting for Dawn, which compiled a shader for the raster of the page: the info card appears as the camera leaves, and the first large rounded border that a browser draws needs a shader of its own. Without the card's rounded border the frame came in time, with an opaque card or a radius of 2 px it did not. So the card and the panel of the configurator have square corners since `5eb9a3d`. Low showed no such frame only because it ran second in the same browser, which had already compiled the shader: in a fresh browser, with the rounded card put back, Low held a frame for 89 ms. Since then each level gets a browser of its own.
 
@@ -238,6 +279,21 @@ At `de666a0`, where each car casts the shadows of its own bay's lamps, the moves
 
 At `2905366`, with the BMW's own model and no other program running, the graphics card's 3D engine at 0.3% before the runs, every move kept its time and its way on both levels and showed every picture once, except at the start of the first flight after the browser had started: one late refresh of 11.0 ms on High and 11.2 ms on Low, the frame in which Angular builds the car page, described above. Low showed it too this time, in its one run. With the detailed models 300 ms late, High showed 7 or 8 pictures twice in four runs, with its longest frame of 22.1 to 22.2 ms when the models appeared, and Low 3 and 1 in two runs, as at `9e1b855` and `41c013d`. So the shadows of each bay's lamps cost the moves nothing, and the pictures shown twice at `de666a0` came from the other program.
 
+**Milestone 9: work in small pieces.** Since `ed130df` a detailed model no longer comes in one go ([ADR 19](adr/0019-detailed-models-for-the-nearest-cars-prepared-in-pieces.md)). A thread of its own unpacks its shapes, and what the graphics card gets, shapes, pictures and shaders, goes there one small piece per frame. The shadows of a car come from its light model, once, while the loading screen still covers the hall, so a detailed model brings no work of that kind any more. With `--late` the script now flies to all five cars. At `2905366` the first flight to the Porsche showed 7 or 8 pictures twice, each time. At `722e908` it showed none in 10 of 13 fresh browsers, and one or two in the other three, while no flight to one of the other four cars showed any. One run earlier that day, at `ed130df`, held a frame for 61.1 ms right after the click, before any model came. It did not come back in the 13 runs.
+
+A single late frame is within what this computer does by itself: see the last paragraph of [the opening](#the-opening).
+
+### The opening
+
+`node e2e/measure-moves.mjs <site> [high|low] --opening` stands on the street, opens the hall as on a first visit, goes back out and opens it again. It counts every frame of the screen from the click until the last light wall is on, 7 s and 1,270 frames at 179 Hz.
+
+| Date | Commit | Screen | Level | Fresh browsers | Longest frame of the first opening | Shown twice in the first opening | The second opening |
+|---|---|---|---|---|---|---|---|
+| 2026-12-23 | `722e908` | 1920 × 1080, 179 Hz | High | 8 | 5.7, 5.7, 5.8, 11.0, 11.1, 11.1, 11.2 and 38.8 ms | 0, 0, 0, 1, 1, 2, 4 and 12 | 11.2 ms at most, 1 shown twice in 2 of 8 |
+| 2026-12-23 | `722e908` | 1920 × 1080, 179 Hz | Low | 2 | 6.1 and 6.2 ms | 0 and 0 | 5.8 ms, 0 |
+
+No frame took 50 ms, the limit of milestone 9, and no frame of the way back to the street came late. The openings without a single late frame show that nothing in the opening has to hold one. Of the others, two came at the click, before anything moves, and three in the last 20 ms, when every wall is on and the pictures of light are made a last time. The rest came at another moment each time. To know what this computer does by itself, the hall was drawn frame after frame for ten times 7 s with nothing going on, on the same day and in the same way: seven times no picture was shown twice, and three times 9, 11 and 29 were, with frames of up to 28, 44 and 94 ms.
+
 ### After landing
 
 The camera stands after landing, but for another 1.1 s the light walls fade and the counter on the card rolls, so a frame that comes late there holds them. Since `c24034c`, `measure-moves.mjs` counts the 1.2 s after each landing as well, with the engine of `2905366`, and `--late` also counts the frame after landing in which the detailed models' work is done.
@@ -250,10 +306,16 @@ The camera stands after landing, but for another 1.1 s the light walls fade and 
 | 2026-12-21 | `c24034c` | 1920 × 1080, 179 Hz | Low | Every move | 5.7 to 5.8 ms | 0 |
 | 2026-12-21 | `c24034c` | 1920 × 1080, 179 Hz | High | Doorway to the Porsche, detailed models 300 ms late | 61.1 ms | 11 |
 | 2026-12-21 | `c24034c` | 1920 × 1080, 179 Hz | Low | Doorway to the Porsche, detailed models 300 ms late | 44.5 ms | 7 |
+| 2026-12-23 | `722e908` | 1920 × 1080, 179 Hz | High | Doorway to the Porsche, detailed models 300 ms late, 13 runs | 5.8 ms in 10 runs, 11.0 to 11.2 ms in 3 | 0 in 10 runs, 1 in 3 |
+| 2026-12-23 | `722e908` | 1920 × 1080, 179 Hz | High | Every other flight to a car and back, detailed models 300 ms late | 6.6 ms | 0 |
+| 2026-12-23 | `722e908` | 1920 × 1080, 179 Hz | Low | The same flights | 5.7 ms, 11.2 ms once | 0, 1 once |
+| 2026-12-23 | `722e908` | 1920 × 1080, 179 Hz | High and Low | Every move, the models already there | 5.8 ms | 0 |
 
 With the models already there, High showed a picture twice up to three times in the second after a landing at a car: while the walls fade it makes the bays' pictures of light again every 250 ms, and three of them in one frame take 11.0 ms. That is within the 16.7 ms of section 3.6, and a screen of 60 Hz would show nothing twice. Low makes them once, when the walls have come to rest, and showed nothing twice. In these runs the moves themselves showed no picture twice on either level, and the late refresh at the start of the first flight did not come.
 
 When the detailed models come during the flight, both cars got theirs, so the frame after landing worked out the soft shadow and the lamp shadows of both bays: 61.1 ms on High and 44.5 ms on Low, during which the walls and the counter stood still. The move itself showed 7 pictures twice on High, in frames of up to 22.2 ms, and 1 on Low. Read again with every call to the graphics card timed, which slows the page a little, the frame after landing took 66 to 75 ms, and the frame in which the models appeared 22 ms: most of it went to sending the models' pictures to the graphics card, 12 to 16 ms in one frame, and to the first use of their shaders, 4 to 10 ms. Two frames of 11 ms before that came late while the model files arrived, with nothing drawn.
+
+Since `ed130df` nothing is left to work out after a landing but the pictures of light, because the light walls change there, and each frame makes one of them at most. So the 61.1 and 44.5 ms are gone: the longest frame after a landing takes 11.2 ms, within the 16.7 ms that milestone 9 asks for.
 
 ### The first way to the configurator
 
@@ -267,6 +329,8 @@ When the detailed models come during the flight, both cars got theirs, so the fr
 | 2026-12-22 | `5a778bf` | 1920 × 1080, 179 Hz | Low | 22.2 ms | 3 |
 | 2026-12-22 | `665ea76`, live site | 1920 × 1080, 179 Hz | High | 16.7 ms | 2 |
 | 2026-12-22 | `665ea76`, live site | 1920 × 1080, 179 Hz | Low | 16.7 ms | 2 |
+| 2026-12-23 | `722e908` | 1920 × 1080, 179 Hz | High | 16.6 to 22.3 ms in 6 fresh browsers, 33.3 ms in a seventh | 2 or 3, 5 in the seventh |
+| 2026-12-23 | `722e908` | 1920 × 1080, 179 Hz | Low | 16.6 to 22.3 ms in 4 fresh browsers | 2 or 3 |
 
 The cause was the one of milestone 6: the first time that a browser draws a new kind of box, the graphics card needs a shader for it, and the picture waits. Two kinds appear first in the panel, and the new look avoids both:
 
@@ -306,8 +370,12 @@ When a light wall changes its colour, every picture of light is made again, beca
 | 2026-12-21 | `54d1123` | 1920 × 1080, 179 Hz | Low | 2 | 5.8 ms | 0, in 2 runs of 2 glides |
 | 2026-12-21 | `41c013d` | 1920 × 1080, 179 Hz | High | 9 | 5.8 ms | 0, in 2 runs of 2 glides |
 | 2026-12-21 | `41c013d` | 1920 × 1080, 179 Hz | Low | 3 | 5.8 ms in 5 runs, 11.1 ms in 1 | 0 in 5 runs of 2 glides, 1 in each glide of the sixth |
+| 2026-12-23 | `722e908`, five cars | 1920 × 1080, 179 Hz | High | 10 | 11.2 ms | 1 or 2 in each of 6 glides |
+| 2026-12-23 | `722e908`, five cars | 1920 × 1080, 179 Hz | Low | 6 | 5.9 to 11.2 ms | 0, 1, 1 and 3 in 4 glides |
 
-A change makes its three pictures in one frame. On High, three times in a glide, no such frame missed its turn. On Low, once at the end of the glide, it missed its turn in one run of six, by one refresh of the screen: within the budget of 16.7 ms of section 3.6. With five cars in milestone 9, a change makes six pictures at once; measure it again then.
+At `41c013d`, with two cars, a change made its three pictures in one frame. On High, three times in a glide, no such frame missed its turn. On Low, once at the end of the glide, it missed its turn in one run of six, by one refresh of the screen: within the budget of 16.7 ms of section 3.6.
+
+With five cars there are six pictures: one for each bay, and one of the hall for its steel and glass. Since `ed130df` a frame makes one of them at most. While the wall changes, which counts on High every 250 ms, those are only the two that the visitor sees, that of the bay in front of them and that of the hall. Once the wall has come to rest, it is all six. So a glide makes 10 on High and 6 on Low, and the longest frame still takes 11.2 ms.
 
 ## Choices
 
@@ -321,8 +389,21 @@ Milestone 7 wants the car to start changing within 100 ms of a click in the conf
 | 2026-12-22 | `03fbbc9`, live site | 1920 × 1080, 179 Hz | Low | 6 to 11 ms | 18 and 24 ms | 201 ms |
 | 2026-12-22 | `5a778bf` | 1920 × 1080, 179 Hz | High | 6 to 12 ms | 19 and 25 ms | 16 ms |
 | 2026-12-22 | `5a778bf` | 1920 × 1080, 179 Hz | Low | 6 to 11 ms | 17 and 26 ms | 14 ms |
+| 2026-12-23 | `722e908`, five cars | 1920 × 1080, 179 Hz | High | 6 to 11 ms | 19 and 27 ms | 37 ms |
+| 2026-12-23 | `722e908`, five cars | 1920 × 1080, 179 Hz | Low | 7 to 11 ms | 18 and 28 ms | 37 ms |
 
-Every choice reached the screen within the first two refreshes after the click, rims seen before as well. A colour glides to its new value in 0.6 s, slowly at first, so the paint reaches the next of the screen's 256 steps of a colour three to five refreshes after the click. The first rims of `dce6c1e` and `5a778bf` came from a server on this computer, as one file of 0.13 MB, so their time says little about a visitor's line. On the live site after the first merge of milestone 7, each level's fresh browser fetched that file from Cloudflare over this computer's line: the rims stood on the wheels 423 ms after the click on High and 201 ms after it on Low, well within the second that the plan allows. All other times stayed as they were. The new look, at `5a778bf`, did not change them either.
+Every choice reached the screen within the first two refreshes after the click, rims seen before as well. A colour glides to its new value in 0.6 s, slowly at first, so the paint reaches the next of the screen's 256 steps of a colour three to five refreshes after the click. The first rims of `dce6c1e` and `5a778bf` came from a server on this computer, as one file of 0.13 MB, so their time says little about a visitor's line. On the live site after the first merge of milestone 7, each level's fresh browser fetched that file from Cloudflare over this computer's line: the rims stood on the wheels 423 ms after the click on High and 201 ms after it on Low, well within the second that the plan allows. All other times stayed as they were. The new look, at `5a778bf`, did not change them either. With five cars, at `722e908`, a choice still shows as quickly. Only the first rims take 20 ms longer, because they too go to the graphics card in small pieces.
+
+## Memory
+
+"Visiting all cars twice uses no more memory the second time" is a line of milestone 9. The engine counts the shapes and the pictures that it has on the graphics card, and `window.__showroom.memory` tells them. Read on 2026-12-23 at `722e908` in Edge, on the graphics card, at rest at each place, on a tour from the doorway to all five cars and back:
+
+| Level | Doorway | Porsche | BMW | Mazda | Audi | Lancia | Back in the doorway |
+|---|---|---|---|---|---|---|---|
+| High, 1280 × 720 | 141 shapes, 96 pictures | 141, 96 | 160, 101 | 163, 98 | 166, 95 | 146, 90 | 141, 96 |
+| Low, 640 × 360 | 142 shapes, 80 pictures | 142, 80 | 162, 85 | 165, 82 | 167, 79 | 147, 74 | 142, 80 |
+
+The second tour gave the same numbers at every place, and so did a third on Low. A detailed model leaves the memory when its car is two bays away or more, but only once the hall is quiet, so that no car changes before the eyes of a visitor who flies away from it. A visitor who hurries through the hall and stays 0.4 s at each car keeps all five until they rest: 204 shapes and 94 pictures on Low. `e2e/tour.spec.ts` checks one such tour on every push.
 
 ## Waking up
 

@@ -87,7 +87,7 @@ jobs:
       matrix:
         part: [1, 2, 3, 4]
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 20 # a part took 4 to 7 on 23 December 2026, and some machines take twice as long as others
     outputs:
       # Each part writes one of them.
       part-1: ${{ steps.page.outputs.part-1 }}

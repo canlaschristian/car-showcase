@@ -129,6 +129,8 @@ Until the first real car is ready, the hall uses the [Khronos Car Concept](https
 | Weight | 1,140 to 1,195 kg | 1,165 to 1,200 kg | 1,280 to 1,300 kg | 1,595 to 1,715 kg | 1,340 to 1,357 kg |
 | Sources | [1](https://www.auto-data.net/en/porsche-911-coupe-type-930-3.0-turbo-260hp-6649), [2](https://www.porsche.com/germany/accessoriesandservice/classic/models/911-g/911-turbo/) | [1](https://auto-data.net/en/bmw-m3-coupe-e30-2.3-200hp-30376), [2](https://www.bmw-m.com/en/topics/magazine-article-pool/bmw-m3-e30-portraet.html) | [1](https://www.auto-data.net/en/mazda-rx-7-iii-fd-wankel-twin-turbo-239hp-11127), [2](https://www.auto-motor-und-sport.de/test/mazda-rx-7-1992/technische-daten/), [3](https://www.encycarpedia.com/us/mazda/92-rx-7-coupe) | [1](https://www.auto-data.net/en/audi-r8-ii-coupe-4s-5.2-fsi-v10-540hp-quattro-s-tronic-21870), [2](https://www.km77.com/coches/audi/r8/2015/coupe/estandar/r8-coupe-52-fsi-v10-540-cv/datos), [3](https://gtspirit.com/2015/02/26/official-2016-audi-r8/) | [1](https://auto-data.net/en/lancia-delta-i-831-facelift-1991-hf-integrale-evo-2.0-16v-215hp-4wd-5072), [2](https://zeperfs.com/fiche881-lancia-delta-hf-integrale-evo-2.htm) |
 
+Source 1 of the Mazda gives it a wheelbase of 2,465 mm. It is 2,425 mm, as source 2 says and as the model has it once it is as long as the real car (milestone 9).
+
 ### 1.7 What was tested while writing this plan
 
 Tests ran in throwaway pages and a throwaway database on 16 and 17 December 2026. Nothing from them is in this repository.
@@ -294,10 +296,10 @@ Feature components read stores and navigate. Components in `ui/` only have input
 | Lamps | The glowing parts of all lamps, `Light_01` and on, are one mesh, each in the colour of its light. A lens is dark outside its beam, with the curve of a Cycles spotlight, and a diffuser glows only to the side it faces |
 | Floor | Matte concrete in its baked light, with the joints in its pictures. It mirrors nothing |
 | Light wall | A plane just in front of the brick behind each car (milestone 5). Its brightness grows with `open`, from 0 to full. Its texture is drawn once on a 2D canvas and holds only shapes: seams, stripes, model name. The colours are values in a small shader, so they fade without sending the texture again (6 ms a frame instead of 30 in the test). The name is measured and scaled to at most 80% of the width. So "INTEGRALE" gets a smaller size than "M3". Where a view of a car or a stop in the hall, the doorway too, shows only part of the wall, as on an upright phone, the name shrinks into that part and moves along the wall, down to 20% of its size (milestone 6). Its light on the floor, the brick and the boards is baked as a layer of its own, which the wall colours and fades |
-| Light on the car | A picture of the hall in its baked light (an environment map), seen from 1.6 m above the floor of the car's bay. In it, the bay's two spotlights are discs 45 cm wide of the same strength, because a lens 12 cm wide covers too few of its pixels to be counted right. Milestone 5 adds the light wall's colour, and rebuilds the picture a few times while the colour changes on a computer, once on a phone. Steel, shades and glass mirror two pictures, the hall from `Probe_Hall` and the street from `Probe_Outside`: a face takes the picture of the box that its mirrored ray goes into first, fitted to that box, dimmed in the channels of the steel. Glass mirrors 4% where it is seen straight on and more at a glancing angle, as real glass does |
-| Car | One car at a time is the detailed one: the car you visit or, in the hall, the nearest one in view. It uses `hero`, or `lite` on phones. All others use `far`, which looks clean only from 10 m away. `hero` replaces `far` as soon as it is ready, best while the camera still moves, because then nobody notices |
+| Light on the car | A picture of the hall in its baked light (an environment map), seen from 1.6 m above the floor of the car's bay. In it, the bay's two spotlights are discs 45 cm wide of the same strength, because a lens 12 cm wide covers too few of its pixels to be counted right. Milestone 5 adds the light wall's colour, and rebuilds the picture a few times while the colour changes on a computer, once on a phone. Since milestone 9 a frame makes one such picture at most, and none while the camera flies. Steel, shades and glass mirror two pictures, the hall from `Probe_Hall` and the street from `Probe_Outside`: a face takes the picture of the box that its mirrored ray goes into first, fitted to that box, dimmed in the channels of the steel. Glass mirrors 4% where it is seen straight on and more at a glancing angle, as real glass does |
+| Car | The detailed cars are the one at the visitor's stop and, once the hall is quiet, its two neighbours (milestone 9, [ADR 19](docs/adr/0019-detailed-models-for-the-nearest-cars-prepared-in-pieces.md)). They use `hero`, or `lite` on phones. All others use `far`, which looks clean only from 10 m away. `hero` replaces `far` as soon as it is ready, best while the camera still moves, because then nobody notices |
 | Accent light | A thin glowing outline on the floor around the car, 4 cm wide and half a metre larger than the car. Made in code, material `Accent_Glow`, brightness 1: as bright as a white wall, which the exposure of 2 inside the hall doubles. At 2.6 the tone mapping turned amber and blue into pale tints of white |
-| Contact shadow | One soft dark texture under each car. From milestone 5, the browser also works out the light of the detailed car's two spotlights and its hanging lamp on the floor, so that the car casts their shadows there, and since milestone 6 the light of each car's own bay, so that every car casts them. No other real-time shadows |
+| Contact shadow | One soft dark texture under each car. From milestone 5, the browser also works out the light of the detailed car's two spotlights and its hanging lamp on the floor, so that the car casts their shadows there, and since milestone 6 the light of each car's own bay, so that every car casts them. Since milestone 9 it does so once for each car, with its light model and behind the loading screen, so that a detailed model brings no shadows to work out. No other real-time shadows |
 | Exposure, bloom and tone mapping | `postprocessing`, all in one pass. The exposure follows the camera: 8 outside and 2 inside, changing in stops from 6 m before the doors to the doorway. Bloom acts only above 2, so only lamps glow |
 
 **Settings that worked in the test:**
@@ -402,6 +404,7 @@ export interface EngineEvents {
   departed: Destination;
   arrived: Destination;
   hallPosition: number;                     // same unit: moves the needle on the dial
+  opening: 'waiting' | 'playing' | 'over';  // waiting for the hall, playing, landed or skipped
   clicked: { thing: 'doors' } | { thing: 'car'; slug: string };   // the engine reports, Angular decides
   quality: { level: Quality; reason: 'start' | 'slow' | 'visitor' };
   problem: { kind: 'missing-target' | 'model-failed' | 'context-lost'; detail: string };
@@ -551,7 +554,7 @@ public sealed record BuildLineDto(string GroupCode, string OptionCode, string La
 **Saving a build**
 
 - The request holds no price. The server works it out: base price plus option prices. A group left out gets the car's default option. The stored build keeps the total and each option's price of that day; the rest of the total is the base price.
-- Answers: 201 the first time, 200 for an identical repeat, 409 when the id exists with other content, 400 naming the code that is wrong, 429 above ten saves a minute, and 503 with `Retry-After: 10` while the database wakes up. When the month's free allowance is used up (SQL error 42119), the 503 comes without `Retry-After`, and the browser stops trying.
+- Answers: 201 the first time, 200 for an identical repeat, 409 when the id exists with other content, 400 naming the code that is wrong, 429 above ten saves a minute, after which the page tries again until the minute is over, and 503 with `Retry-After: 10` while the database wakes up. When the month's free allowance is used up (SQL error 42119), the 503 comes without `Retry-After`, and the browser stops trying.
 - Two identical requests at the same moment: the second one hits the primary key, reads the stored build and returns 200.
 - After a 503 with `Retry-After`, or when no answer comes, the browser sends the same id with the same build again every 10 seconds, even if the visitor has changed something since. A changed build gets a new id the next time *Save* is pressed.
 - A share code has 8 characters from `23456789abcdefghjkmnpqrstuvwxyz` (no 0/o, 1/i/l), made with `RandomNumberGenerator.GetString`. That gives about 850 billion codes. On the rare clash, try a new code.
@@ -633,7 +636,7 @@ m.Entity<OptionEffect>().HasIndex(x => new { x.OptionId, x.TargetKind, x.TargetN
 
 | Group (control) | Option | Price | Effects |
 |---|---|---|---|
-| `paint` (swatch) | `paint-signal-red`, default | 0 | `Body_Paint` colour `#B5121B`; `Light_Wall` colour `#D8232D` |
+| `paint` (swatch) | `paint-signal-red`, default at the Porsche and the Lancia | 0 | `Body_Paint` colour `#B5121B`; `Light_Wall` colour `#D8232D` |
 | | `paint-paper-white` | 0 | `Body_Paint` `#E9EBEE`; `Light_Wall` `#F0B400` |
 | | `paint-night-black` | 0 | `Body_Paint` `#0B0B0D`; `Light_Wall` `#F2F2F2` |
 | | `paint-lagoon-blue` | 650 | `Body_Paint` `#0B4F8A`; `Light_Wall` `#1E78D2` |
@@ -675,7 +678,7 @@ m.Entity<OptionEffect>().HasIndex(x => new { x.OptionId, x.TargetKind, x.TargetN
 **Serving large models fast**
 
 - Files under `/models/` sit in versioned folders and are cached for a year. The rule is in `web/public/_headers`: `/models/*` gets `Cache-Control: public, max-age=31536000, immutable`. So does `/media/*`, where the build puts the typeface under a name that changes with its content.
-- The small `far` cars load first, nearest bay first. `hero` loads when you head for a car or come near it in the hall, its neighbours when the browser is idle.
+- The small `far` cars load first, together with the hall. `hero` loads when you head for a car or come near it in the hall, its neighbours one after another when the hall is quiet. A download that nobody needs any more is given up ([ADR 19](docs/adr/0019-detailed-models-for-the-nearest-cars-prepared-in-pieces.md)).
 - Meshopt shrinks the files themselves, because Cloudflare does not compress GLB on the way.
 - A missing file must answer 404, or the loader fails with a confusing message. Cloudflare sends existing files without running the Worker and hands it every other path. The Worker forwards `/api/`, answers 404 for a path with a file extension, and returns the app for the rest: `env.ASSETS.fetch(new URL('/', request.url))`.
 
@@ -690,7 +693,7 @@ m.Entity<OptionEffect>().HasIndex(x => new { x.OptionId, x.TargetKind, x.TargetN
 
 **A deploy, in order**
 
-1. Test everything. The browser tests also make the catalogue file and build the page, and exactly this tested build goes online.
+1. Test everything. The browser tests also make the catalogue file and build the page, and exactly this tested build goes online. Since milestone 9 four of GitHub's machines share these tests. Each builds the page itself, and nothing goes online unless all four built the same one.
 2. Publish the API image.
 3. Only when a migration or a seed file has changed since the commit that last changed the database: open the database firewall for GitHub's machine, run `--migrate`, and close the firewall again, even after a failure. The database carries that commit as a tag at Azure. A mark in Git would miss a database that was set up again, and a deploy that failed halfway. `--migrate` keeps trying for five minutes, because the database may be asleep and a new firewall rule needs time.
 4. Deploy the API.
@@ -792,14 +795,14 @@ Since milestone 4 ([ADR 12](docs/adr/0012-factory-hall-in-baked-light-on-a-matte
 | `Hall_Frames` | The seven steel frames: one shape, drawn seven times (`EXT_mesh_gpu_instancing`) |
 | `Hall_Steelwork` | The other steel. Its corners and those of the frames carry `_OCCLUSION`: the share of the light around that reaches them |
 | `Hall_Lamps` | The shades and housings of the lamps |
-| `Hall_Windows`, `Door_01` … `Door_04` | The glass of the windows, and the four leaves of the glass gate, each on its hinge |
+| `Hall_Windows`, `Door_01` … `Door_04` | The glass of the windows, and the four leaves of the glass gate. It folds into the hall: on each side the outer leaf turns on the wall, and the inner one on the outer |
 | `Light_01` … `Light_44` | The glowing parts of the lamps, numbered from the doors. Custom properties `watts`, `colour`, `brightness`, `kind`, `shape` (lens or diffuser), `size_m` and `axis`; a lens also has `cone_deg` and `blend`, and a car's two spotlights and its hanging lamp have `bay` |
 | `Trees`, `Sky` | Lime trees, whose leaves are cut out of a picture, and the sky at blue hour |
 | `Bay_01` … `Bay_05` | Empties on the floor where the middle of a car stands. The car is parallel to its wall, nose towards the doors |
 | `Wall_Bay_01` … `Wall_Bay_05` | Empties where milestone 5 puts a light wall. Custom properties `width_m`, `height_m` and `walls_layer`: which of the three layers of the light walls' picture holds its light |
 | `Cam_Outside`, `Cam_Doors`, `Cam_Hall_Start`, `Cam_Hall_End` | Camera points |
 | `Probe_Hall`, `Probe_Outside` | The points from which steel, shades and glass see the hall and the street (milestone 5). Custom properties `box_min` and `box_max`: the box that each picture is fitted to |
-| `Sign_Front` | A point for later: the sign over the gate |
+| `Sign_Front` | The middle of the sign over the gate, which the code makes. Two extra fields, `width_m` and `height_m`, are the space for its letters |
 | The scene | Custom properties `light_map` (the name of the light picture), `light_scale`, `walls_map` (the name of the light walls' picture), `wall_light_scale` and `exposure` |
 
 `hall.py` builds the hall from the numbers of `hall.json`. The main ones:
@@ -950,9 +953,9 @@ export async function buildLevel(doc, level, encoder) {
 | `far.glb` | ≤ 0.6 MB | ≤ 32,000 | ≤ 18 | 0.52 MB, 30,200, 15. Clean from 10 m away; closer, the door gaps show through |
 | Each rim | ≤ 0.4 MB | ≤ 12,000 | ≤ 2 | 0.34 MB, 11,000, 2 |
 | `hall.glb` with its light picture | ≤ 0.8 MB | ≤ 20,000 as drawn | ≤ 30 once the app has merged the lamps into one mesh | 0.70 MB (0.58 + 0.12), 13,971, 27 (milestone 4) |
-| App code, compressed | ≤ 0.5 MB | | | Not tested |
+| App code, compressed | ≤ 0.5 MB | | | 0.35 MB (milestone 9) |
 
-**Whole page.** First view (hall, five `far` cars, code, fonts) ≤ 4.5 MB: the hall's own limit grew from 0.3 to 0.8 MB in milestone 4. After visiting every car ≤ 26 MB. The heaviest view is the front of the first car with the whole hall behind it: ≤ 260 draw calls and ≤ 500,000 triangles on High, ≤ 200 and ≤ 400,000 on Medium. Since milestone 4 the floor mirrors nothing: 81 draw calls and 172,458 triangles with one car on High.
+**Whole page.** First view (hall, five `far` cars, code, fonts) ≤ 4.5 MB: the hall's own limit grew from 0.3 to 0.8 MB in milestone 4. After visiting every car ≤ 26 MB. The heaviest view: ≤ 260 draw calls and ≤ 500,000 triangles on High, ≤ 200 and ≤ 400,000 on Medium. Measured with all five cars in milestone 9: 2.68 MB for the first view and 10.33 MB after every car. The heaviest view is the one from the street through the glass gate, with 143 draw calls and 375,546 triangles on High.
 
 **Frame rate, with bloom and reflections on unless the level says otherwise**
 
@@ -1041,7 +1044,8 @@ One file each in `docs/adr/`, half a page: context, decision, alternatives, cons
 | 16 | Bay positions in the hall file, camera views in the database | 6 |
 | 17 | Signals in three small stores, no NgRx | 7 |
 | 18 | Two kinds of share link, and build ids made by the browser | 8 |
-| 19 | Quality levels, the step-down rule, and WebP or KTX2 | 10 |
+| 19 | Detailed models for the nearest cars, prepared in pieces | 9 |
+| 20 | Quality levels, the step-down rule, and WebP or KTX2 | 10 |
 
 WebGPU is left out because the `postprocessing` library works only with `WebGLRenderer` (and so did Three.js' `Reflector`, which the floor used until milestone 4), and [users report slower frames with many objects](https://discourse.threejs.org/t/webgpurenderer-2x-slower-cpu-and-5-10x-slower-first-frame-than-webglrenderer-on-many-mesh-scenes-r183-same-on-both-backends/91904).
 
@@ -1334,15 +1338,15 @@ Milestone 3 built a hall after the video, and its tag `m3` keeps it. This milest
 - [ ] Plan the downloads: all `far` cars first, `hero` for the car you head to or come near, neighbours when idle. Cancel what is no longer needed.
 - [ ] Spread the work that a model brings over several frames: reading its file and sending its pictures and shaders to the graphics card while the camera moves, and working out its shadows and its light after the camera lands, one bay at a time. Moved here from milestone 6 on 21 December 2026: when the detailed models came during the first flight, the desktop showed 7 pictures twice on High while the camera flew, and the frame after landing took 61 ms on High and 45 ms on Low, which held the fading light walls and the counter.
 - [ ] Free the memory of cars you left two stops ago.
-- [ ] Make the dial fit five names. Side by side they need 476 px at the smallest letters, and the dial of an iPhone 14 is 358 px wide. So below 48rem show, for example, only the name of the car ahead.
+- [ ] Make the dial fit five names. Side by side they need 476 px at the smallest letters, and the dial of an iPhone 14 is 358 px wide. So below 64rem show only the name of the nearest car: at 48rem, 768 px, five names would touch.
 
 **Accepted when**
 
 - Five cars are published, each within budget and fully credited.
 - *Skip* works at any moment. Switching to another browser tab during the opening and back breaks nothing.
-- The first view is still ≤ 4.5 MB, and the desktop shows no frame longer than 50 ms during the opening, and no frame twice.
-- A detailed model that comes during a move shows no picture twice on the desktop while the camera flies, and makes no frame longer than 16.7 ms after it lands.
-- Visiting all cars twice uses no more memory the second time.
+- The first view is still ≤ 4.5 MB, and the desktop shows no frame longer than 50 ms during the opening, and no frame twice. *Measured: 2.68 MB. In eight first openings on High and two on Low the longest frame took 38.8 ms. Five of the ten showed no frame twice, four showed 1 to 4 and one 12, of about 1,270. This computer does that by itself too: a hall that stood still showed frames twice in three of ten stretches of the same length ([numbers](docs/performance.md#the-opening)).*
+- A detailed model that comes during a move shows no picture twice on the desktop while the camera flies, and makes no frame longer than 16.7 ms after it lands. *Measured: none in 10 of 13 first flights on High and in every flight to the other four cars; 1, 1 and 2 in the other three. After landing the longest frame took 11.2 ms ([numbers](docs/performance.md#after-landing)).*
+- Visiting all cars twice uses no more memory the second time. *Measured: exactly the same number of shapes and pictures at every stop ([numbers](docs/performance.md#memory)).*
 
 **Tests:** timeline at its start, after a skip and at its end; cancelled downloads; a browser tour of all five cars.
 
