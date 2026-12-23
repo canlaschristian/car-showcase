@@ -1,5 +1,5 @@
 import { Vector3 } from 'three';
-import { HALL, VIEWS } from './camera.testing';
+import { HALL, VIEWS_IN_BAYS } from './camera.testing';
 import { alongTheHall, aroundTheCar, Path } from './flight';
 import { HallPath } from './hall-path';
 import { LIMITS, Orbit, orbitOf, orbitShot, turned } from './orbit';
@@ -82,7 +82,7 @@ const places: { name: string; shot: Shot; bay: number | null; orbit: Orbit | nul
     orbit: null,
   })),
   ...HALL.bays.flatMap((bay, index) =>
-    VIEWS.map((view) => ({
+    VIEWS_IN_BAYS[index].map((view) => ({
       name: `the ${view.code} view of the car in bay ${index + 1}`,
       shot: orbitShot(bay, orbitOf(view)),
       bay: index,
@@ -130,7 +130,7 @@ describe('the camera in the hall', () => {
   it('stays clear wherever the visitor turns a car by hand, at every distance of the five views', () => {
     const touched: string[] = [];
     for (const [index, bay] of HALL.bays.entries()) {
-      for (const view of VIEWS) {
+      for (const view of VIEWS_IN_BAYS[index]) {
         for (let around = -LIMITS.aroundDeg - 20; around <= LIMITS.aroundDeg + 20; around += 5) {
           for (let up = -10; up <= 90; up += 2.5) {
             const point = orbitShot(bay, turned(orbitOf(view), around, up)).at;
@@ -149,7 +149,7 @@ describe('the camera in the hall', () => {
     const touched: string[] = [];
     let paths = 0;
     for (const [index, bay] of HALL.bays.entries()) {
-      for (const view of VIEWS) {
+      for (const view of VIEWS_IN_BAYS[index]) {
         for (let around = -LIMITS.aroundDeg; around <= LIMITS.aroundDeg; around += 20) {
           for (const up of [LIMITS.lowestDeg, 20, 45, LIMITS.highestDeg]) {
             const orbit = turned(orbitOf(view), around, up);
@@ -176,7 +176,7 @@ describe('the camera in the hall', () => {
   });
 
   it('never rises above 5 m while the visitor turns a car', () => {
-    const heights = VIEWS.flatMap((view) =>
+    const heights = VIEWS_IN_BAYS.flat().flatMap((view) =>
       [3, 30, 60, 80, 90].map((up) => orbitShot(HALL.bays[0], turned(orbitOf(view), 0, up)).at.y),
     );
 

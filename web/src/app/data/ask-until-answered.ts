@@ -24,6 +24,15 @@ export type Waiting =
   /** An error that can pass, so it asks again. */
   | { state: 'unreachable' };
 
+/**
+ * More saves within a minute than the API allows. What the page sends again while the database wakes up counts too, so
+ * the visitor may have pressed "Save" at only three cars. A save that the limit refuses does not count itself, so one
+ * of the next gets through within a minute, and the page still asks.
+ */
+export interface Limit {
+  state: 'limit';
+}
+
 /** Nobody is going to answer now. */
 export type NoAnswer =
   /** The free database sleeps until next month. */
@@ -44,7 +53,8 @@ const waiting = new Set<string>([
   'waking',
   'database-waking',
   'unreachable',
-] satisfies Waiting['state'][]);
+  'limit',
+] satisfies (Waiting | Limit)['state'][]);
 
 /** Whether the page still asks. */
 export const isWaiting = ({ state }: { state: string }) => waiting.has(state);

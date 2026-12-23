@@ -93,6 +93,9 @@ describe('Hall', () => {
           .sort(),
       ).toEqual([
         'Door_01',
+        'Door_02',
+        'Door_03',
+        'Door_04',
         'Floor',
         'Ground',
         'Ground_Far',
@@ -142,7 +145,7 @@ describe('Hall', () => {
         .material as MeshStandardMaterial;
       // A door's frame of the same steel, for which the file gives no shares.
       const frame = new Mesh(new BoxGeometry(0.1, 4, 0.1), steel);
-      frame.name = 'Door_02';
+      frame.name = 'Hall_Frames';
       file.add(frame);
 
       const hall = build(file);
@@ -710,6 +713,16 @@ describe('Hall', () => {
       expect(round(hall.camera.last.toArray())).toEqual([0, 1.9, -46]);
     });
 
+    it('reports a missing leaf of the gate, and opens with the others', () => {
+      const { gate } = build(without(madeUpHall(), 'Door_03'));
+
+      gate.open = 1;
+
+      expect(missing).toEqual(['Door_03']);
+      expect(gate.box.min.x).toBeCloseTo(-4, 5);
+      expect(gate.box.max.x).toBeCloseTo(4, 5);
+    });
+
     it('reports a missing point outside, and stands where the plan puts it', () => {
       const hall = build(without(madeUpHall(), 'Cam_Outside'));
 
@@ -793,6 +806,9 @@ describe('Hall', () => {
       'picture of light',
       "picture of the walls' light",
       'shape of Door_01',
+      'shape of Door_02',
+      'shape of Door_03',
+      'shape of Door_04',
       'shape of Floor',
       'shape of Ground',
       'shape of Ground_Far',

@@ -6,7 +6,7 @@ import {
   MeshStandardMaterial,
   Object3D,
   PerspectiveCamera,
-  Quaternion,
+  Ray,
   Raycaster,
   Scene,
   Texture,
@@ -27,9 +27,11 @@ import {
   lensToFit,
   Screen,
 } from './camera/lens';
+import { Opening } from './camera/opening';
 import { blendOrbits, LIMITS, Orbit, orbitOf, orbitShot, turned } from './camera/orbit';
 import { mayFollow, RigState, stateAt } from './camera/rig';
-import { quaternionOf, Shot, UP } from './camera/shot';
+import { blendShots, looking, quaternionOf, Shot, UP } from './camera/shot';
+import { StreetView } from './camera/street-view';
 import { usePaint } from './cars/paint';
 import { PartIndex } from './cars/part-index';
 import { OWN_RIMS, RimSupply, WheelSlots } from './cars/wheel-slots';
@@ -46,19 +48,22 @@ import { atOnce, Glides, Motion } from './effects/glides';
 import { handlerFor, Targets } from './effects/handlers';
 import { Emitter } from './events';
 import { exposeState, ShowroomState } from './probe';
+import { Chores, Work } from './render/chores';
 import { pixelRatioFor } from './render/drawing-size';
 import { browserClock, FrameClock, FrameLoop } from './render/frame-loop';
 import { FrameMeter } from './render/frame-meter';
-import { Light, Painter, webglPainter } from './render/painter';
+import { Painter, webglPainter } from './render/painter';
 import { createStageKit, StageKit } from './render/stage-kit';
 import { watchSize } from './render/watch-size';
 import { AccentLight } from './stage/accent-light';
 import { ContactShadows } from './stage/contact-shadow';
-import { LampShadows } from './stage/lamp-shadows';
+import { planDetails } from './stage/detail-plan';
 import { freeModel } from './stage/free-model';
+import { drawFrontSign, DrawSign, FrontSign, SIGN_TEXT, signSpec } from './stage/front-sign';
 import { Hall } from './stage/hall';
+import { LampShadows } from './stage/lamp-shadows';
+import { LightPictures } from './stage/light-pictures';
 import { LightWall, wallSpec } from './stage/light-wall';
-import { LightBank } from './stage/lights';
 import { loadGlb, LoadModel, LoadPicture, readPicture } from './stage/load-model';
 import { AS_DRAWN, placeName } from './stage/name-place';
 import { DrawWall, drawWallPattern, NAME_MIDDLE } from './stage/wall-pattern';
@@ -81,11 +86,11 @@ const LIGHT_TO_COME = '/light of the hall';
  */
 const LIGHT_STRENGTH = 1;
 
-/** The lens in the hall, in degrees (section 3.3 of PLAN.md). Every view of a car brings its own. */
+/** The lens in the hall and on the street, in degrees (section 3.3 of PLAN.md). Every view of a car brings its own. */
 const HALL_LENS = 38;
 /**
- * In the hall and outside the camera sees at least this far across, in degrees. On a wide screen 38° high is more,
- * but on an upright phone it would be 23°, and the doorway would show only the front of the first car.
+ * In the hall the camera sees at least this far across, in degrees. On a wide screen 38° high is more, but on an
+ * upright phone it would be 23°, and the doorway would show only the front of the first car.
  */
 const LEAST_ACROSS_DEG = 45;
 
@@ -97,21 +102,24 @@ const OPEN_BEFORE_ARRIVAL_MS = 300;
 const TURN_DEG = { across: 180, down: 90 };
 /** So many notches of the wheel zoom from the lens of a view to the narrowest. */
 const ZOOM_NOTCHES = 10;
-/** In the hall the camera looks at a point this far ahead, in metres. */
-const LOOK_AHEAD_M = 30;
 /**
  * How fast the picture follows a panel that takes more or less of the canvas, in ms: after this long it has come
  * two thirds of the way, and it never jumps.
  */
 const COVER_MS = 120;
 /**
- * So many pictures pass before the time of a new light wall counts: its first one, and the next, which learns how long
- * the first was on the screen. The first can hold the browser for about a second, while the graphics card gets the
- * shaders of the hall ready. Counted, that second would light the wall before anybody sees it.
+ * So many pictures pass before the time of a new light wall counts, or that of the opening: the first one, and the
+ * next, which learns how long the first was on the screen. The first can hold the browser for a while. Counted, that
+ * time would light the wall, or open the gate, before anybody sees it.
  */
-const PICTURES_BEFORE_A_WALL_FADES = 2;
+const PICTURES_BEFORE_TIME_COUNTS = 2;
 /** Closer than this, in CSS pixels, the picture is where the panel wants it. */
 const COVER_NEAR_PX = 0.5;
+/**
+ * So many pieces of work each frame does: a single one, so that a fast screen shows no picture twice, and many behind
+ * the loading screen, where nothing moves.
+ */
+const PIECES = { shown: 1, loading: 8 };
 
 /** What the engine takes from the browser. Tests hand in their own parts. */
 export interface ShowroomParts {
@@ -134,6 +142,8 @@ export interface ShowroomParts {
   loadPicture: LoadPicture;
   /** Draws the shapes of a light wall with the name of its car, once its typeface has come. */
   drawWall: DrawWall;
+  /** Draws the sign over the gate, once its typeface has come. */
+  drawSign: DrawSign;
 }
 
 /** The hall with everything that exists only once it is loaded. */
@@ -143,32 +153,10 @@ interface Stage {
   walk: HallWalk;
   /** A point in the middle of the hall at the height of the eye, and the direction into the hall. */
   middle: { at: Vector3; along: Vector3 };
-  /**
-   * The picture of the hall from Probe_Hall, which its steel, shades and glass mirror, and a car until its bay has a
-   * picture of its own.
-   */
-  hallLight: Picture;
-  /**
-   * The picture of the street from Probe_Outside, which the steel, shades and glass mirror where they face the
-   * street. It is made once: the light walls, deep in the hall, hardly reach it. Null when the file has no point for it.
-   */
-  streetLight: Light | null;
-  /**
-   * The picture of each bay that has had a car, by the bay's name, which the models in the bay mirror: so each car
-   * mirrors its own spotlights and its own light wall.
-   */
-  bayLights: Map<string, BayLight>;
-}
-
-/** The picture of light of a bay, and where it was made: above its car. */
-interface BayLight extends Picture {
-  from: Vector3;
-}
-
-/** A picture of light, and what the light walls showed when it was made: it is made again when they change. */
-interface Picture {
-  light: Light;
-  walls: string;
+  /** The camera outside, before the front. */
+  street: StreetView;
+  /** The pictures of light that everything mirrors. */
+  light: LightPictures;
 }
 
 /** A bay of the hall, by its name, and where the car in it stands. */
@@ -189,12 +177,6 @@ function carViewOf(place: Destination | null) {
     : null;
 }
 
-/** The shot of a camera that stands at a point, turned so: it looks at a point LOOK_AHEAD_M ahead. */
-function looking(at: Vector3, quaternion: Quaternion, lensDeg: number): Shot {
-  const ahead = new Vector3(0, 0, -LOOK_AHEAD_M).applyQuaternion(quaternion);
-  return { at: at.clone(), target: at.clone().add(ahead), lensDeg };
-}
-
 /** Whether two shots show the same picture, to a millimetre and a hundredth of a degree. */
 function sameShot(one: Shot, other: Shot): boolean {
   return (
@@ -210,12 +192,6 @@ function sameShot(one: Shot, other: Shot): boolean {
 
 /** The point of the light wall behind a car: Wall_Bay_01 belongs to the bay Bay_01 (section 3.3 of PLAN.md). */
 const wallPointOf = (bay: string) => bay.replace('Bay_', 'Wall_Bay_');
-
-/**
- * Where the picture of a bay is made: this high above the floor of the bay, about 1 m above the middle of a car,
- * in metres.
- */
-const ABOVE_THE_BAY_M = 1.6;
 
 /** A model that has come, and its file below /models/, for example "stand-in/v1/hero.glb". */
 interface Model {
@@ -263,6 +239,7 @@ export class ThreeShowroom implements ShowroomEngine {
   private readonly loadModel: LoadModel;
   private readonly loadPicture: LoadPicture;
   private readonly drawWall: DrawWall;
+  private readonly drawSign: DrawSign;
   private readonly stopWatching: () => void;
   private readonly stopListening: () => void;
   private readonly hideState: () => void;
@@ -306,6 +283,14 @@ export class ThreeShowroom implements ShowroomEngine {
   private hand: Hand = '';
   /** A cut in progress: how long it has faded, and whether the camera has been moved. Empty without one. */
   private veil: { elapsedMs: number; cut: boolean } | null = null;
+  /**
+   * The opening under way: its times, and the picture of the street that the camera leaves, with the space that the
+   * panel took there. That is empty until the hall can be drawn: the opening waits for it. Empty without an opening.
+   */
+  private opening: {
+    times: Opening;
+    from: { shot: Shot; covered: { right: number; bottom: number } } | null;
+  } | null = null;
   /** How the camera moves: it flies, or it cuts with a short fade for a visitor who asked for less motion. */
   private moveStyle: 'fly' | 'cut' = 'fly';
   /** Ends the frames that follow one another while the camera flies, fades, or follows the panel. */
@@ -331,6 +316,8 @@ export class ThreeShowroom implements ShowroomEngine {
   private readonly walls = new Map<string, { wall: LightWall; text: string; waits: number }>();
   /** The accent light on the floor around each car, by the name of its bay. */
   private readonly accents = new Map<string, AccentLight>();
+  /** The sign over the gate. Empty until its typeface has come. */
+  private sign: FrontSign | null = null;
   /**
    * Whether the ?perf panel faded every light wall up or down. It holds until the next move. Empty: the walls
    * follow the visitor (section 2.4 of PLAN.md).
@@ -340,21 +327,29 @@ export class ThreeShowroom implements ShowroomEngine {
   private endChanging: (() => void) | null = null;
   /** The time since the pictures of light were last made again while a light wall changed. */
   private sinceRelit = 0;
+  /** Whether the pictures of light are being made again, one after another. */
+  private relighting = false;
   /** The soft dark patch under each car. */
   private readonly shadows = new ContactShadows();
-  /** The shadows of the car that came last, under its bay's spotlights and pendant. */
+  /** The shadows of each car under its bay's spotlights and pendant. */
   private readonly lampShadows = new LampShadows();
+  /** The folder of the car that casts the shadows in each bay, by the name of the bay. */
+  private readonly shadowed = new Map<string, string>();
   /** The last work for each bay. The next waits for it, so that no file is fetched twice. */
   private readonly parking = new Map<string, Promise<void>>();
   /**
-   * What waits until the camera stands, because each takes longer than a frame and a fast screen would show a
-   * frame of a move twice meanwhile: the bays whose shown model casts the shadows of their lamps anew, and the bays
-   * whose first car has come and needs the bay's picture of light.
+   * What the graphics card or the processor needs longer for than a fast screen shows a picture: it comes in pieces,
+   * a few in each frame.
    */
-  private readonly waiting = {
-    shadows: new Map<string, Object3D>(),
-    lights: new Map<string, Object3D>(),
-  };
+  private readonly chores: Chores;
+  /** The detailed models on their way, by the name of their bay, each with what gives it up. */
+  private readonly coming = new Map<string, AbortController>();
+  /** The files of detailed models that did not come. They wait for "Try again". */
+  private readonly failed = new Set<string>();
+  /** Whether the hall and the light models are on the graphics card, so that the first picture can be drawn. */
+  private ready = false;
+  /** The way there, once the hall and the light models have come. */
+  private readying: Promise<void> | null = null;
   /** How much of each file has come, for the loading screen. */
   private readonly downloads = new Map<string, { loaded: number; total: number }>();
   /** Ends the frames that follow one another while the visitor moves. Empty while everything stands still. */
@@ -367,8 +362,7 @@ export class ThreeShowroom implements ShowroomEngine {
   /** Where the wheels of a detailed model get the rims of other cars. Nothing comes once the page has closed. */
   private readonly rims: RimSupply = {
     fetch: async (file) => (this.disposed ? null : ((await this.fetchModel(file))?.root ?? null)),
-    prepare: (rim) =>
-      this.disposed ? Promise.resolve() : this.painter.prepare(rim, this.scene, this.camera),
+    prepare: (rim) => this.getReady(rim),
     changed: () => this.loop.invalidate(),
   };
 
@@ -380,9 +374,14 @@ export class ThreeShowroom implements ShowroomEngine {
     this.loadModel = parts.loadModel ?? loadGlb;
     this.loadPicture = parts.loadPicture ?? readPicture;
     this.drawWall = parts.drawWall ?? drawWallPattern;
+    this.drawSign = parts.drawSign ?? drawFrontSign;
     this.painter = (parts.painter ?? webglPainter)(canvas);
     this.painter.setBloom(this.kit.bloom);
-    this.loop = new FrameLoop((elapsedMs) => this.frame(elapsedMs), parts.clock ?? browserClock);
+    this.loop = new FrameLoop(
+      (elapsedMs, draws) => this.frame(elapsedMs, draws),
+      parts.clock ?? browserClock,
+    );
+    this.chores = new Chores(() => this.loop.wake());
     this.meter = parts.measure ? new FrameMeter() : null;
     if (this.meter) {
       this.painter.startTiming();
@@ -401,20 +400,20 @@ export class ThreeShowroom implements ShowroomEngine {
     this.stopListening = listenToVisitor(canvas, {
       push: (by) => this.walk((walk) => walk.push(by)),
       step: (direction) => this.walk((walk) => walk.step(direction)),
-      turning: () => this.rig === 'configuring',
-      turn: (right, down) => this.turn(right, down),
+      turning: () => this.rig === 'configuring' || this.rig === 'entrance',
+      turn: (right, down) =>
+        this.rig === 'entrance' ? this.dragAround(right, down) : this.turn(right, down),
       zoom: (by) => this.zoomBy(by),
       click: (x, y) => this.pick(x, y),
       hold: (holding) => {
         this.holding = holding;
         this.showHand();
-        // What waited for the visitor to let go comes in the next frame.
-        if (!holding) {
-          this.settleNext();
-        }
+        // What waited for the visitor to let go goes on in the next frame.
+        this.loop.wake();
       },
       over: (point) => {
         this.mouse = point;
+        this.lookAround();
         this.showHand();
       },
     });
@@ -424,6 +423,9 @@ export class ThreeShowroom implements ShowroomEngine {
   /** It never fails: what could not be loaded is reported as a "problem", and the next call tries again. */
   async load(cars: readonly BayCar[]): Promise<void> {
     this.cars = cars;
+    this.failed.clear();
+    // The detailed models follow the visitor in every frame, and a hall that stands still has none.
+    this.loop.wake();
     if (!this.levelAnnounced) {
       this.levelAnnounced = true;
       this.events.emit('quality', { level: this.level, reason: 'start' });
@@ -431,19 +433,39 @@ export class ThreeShowroom implements ShowroomEngine {
     if (!this.stage) {
       this.fetching ??= this.fetchHall().finally(() => (this.fetching = null));
     }
-    // The cars come together with the hall, so that the loading screen soon knows how much is to come. The
-    // visitor arrives as soon as every car shows its light model, and the detailed ones follow.
-    const parking = cars.map((car) => this.park(car));
+    // The cars come together with the hall, so that the loading screen soon knows how much is to come, and first the
+    // one that the visitor sees first. These are the light models. The detailed ones follow the visitor (followPlan).
+    const parking = this.nearestFirst(cars).map((car) => this.park(car));
     await Promise.all([this.fetching, ...parking.map(({ shown }) => shown)]);
-    this.arriveWhenLoaded();
+    if (this.stage) {
+      // Behind the loading screen, so that the first picture and the first move find everything there.
+      this.readying ??= this.getReady(this.scene).then(() => {
+        this.ready = true;
+        this.loop.invalidate();
+      });
+      await this.readying;
+    }
     await Promise.all(parking.map(({ done }) => done));
+  }
+
+  /** The cars in the order of their way to the visitor. Each stands where it stands in the list. */
+  private nearestFirst(cars: readonly BayCar[]): readonly BayCar[] {
+    const place = this.place;
+    const at =
+      place?.at === 'car' || place?.at === 'configure'
+        ? cars.findIndex(({ slug }) => slug === place.slug)
+        : place?.at === 'hall'
+          ? place.position - 1
+          : 0;
+    const way = (car: BayCar) => Math.abs(cars.indexOf(car) - at);
+    return [...cars].sort((one, other) => way(one) - way(other));
   }
 
   /**
    * Flies to the place (section 2.4 of PLAN.md): around the car between two of its views, and along the hall
-   * otherwise. The first place is shown at once. A cut, and the way into and out of the hall until its opening comes
-   * in milestone 9, fades down and up again. Asked again for the place where it is, it goes back to the view as it
-   * was before the visitor turned or zoomed it.
+   * otherwise. From the street into the hall it plays the opening. The first place is shown at once. A cut, and every
+   * other way to the street or from it, fades down and up again. Asked again for the place where it is, it goes back to
+   * the view as it was before the visitor turned or zoomed it.
    */
   goTo(destination: Destination, how: 'fly' | 'cut' = this.moveStyle): void {
     const before = this.place;
@@ -454,25 +476,53 @@ export class ThreeShowroom implements ShowroomEngine {
     this.wallsByHand = null;
     this.events.emit('departed', destination);
     this.stopWalking();
-    this.enter('travelling');
 
     const stage = this.stage;
-    if (first || !stage || !this.shot) {
-      this.cutTo(destination);
-    } else if (!this.course && !this.veil && sameShot(this.shot, this.shotOf(destination, stage))) {
-      // Asked for the place where it stands, as it stands: there is nothing to fly, and nothing to fade.
-      this.cutTo(destination);
-    } else if (how === 'cut' || destination.at === 'entrance' || before?.at === 'entrance') {
-      this.fade();
+    const cutShort = this.endOpening();
+    // While the picture fades down on the way to the street, the camera has not left yet.
+    const outside = before?.at === 'entrance' && (!this.veil || this.veil.cut);
+    if (outside && destination.at === 'hall' && how === 'fly') {
+      this.open();
     } else {
-      this.flyTo(destination, stage);
+      this.enter('travelling');
+      if (first || !stage || !this.shot) {
+        this.cutTo(destination);
+      } else if (
+        !this.course &&
+        !this.veil &&
+        !cutShort &&
+        sameShot(this.shot, this.shotOf(destination, stage))
+      ) {
+        // Asked for the place where it stands, as it stands: there is nothing to fly, and nothing to fade.
+        this.cutTo(destination);
+      } else if (
+        how === 'cut' ||
+        cutShort ||
+        destination.at === 'entrance' ||
+        before?.at === 'entrance'
+      ) {
+        this.fade();
+      } else {
+        this.flyTo(destination, stage);
+      }
     }
     this.lightWalls(false);
     this.loop.invalidate();
   }
 
+  /** The rest of the opening goes by behind a short fade: the camera stands in the hall, and every light wall lights up. */
   skipOpening(): void {
-    // The opening follows in milestone 9.
+    if (!this.endOpening()) {
+      return;
+    }
+    this.enter('travelling');
+    if (this.ready) {
+      this.fade();
+    } else {
+      this.cutTo(this.place);
+    }
+    this.lightWalls(false);
+    this.loop.invalidate();
   }
 
   setMoveStyle(how: 'fly' | 'cut'): void {
@@ -526,9 +576,8 @@ export class ThreeShowroom implements ShowroomEngine {
     this.level = level === 'auto' ? 'high' : level;
     this.useKit(createStageKit(this.level));
     // The level may want other detailed cars. The old ones stay until the new ones have come.
-    for (const car of this.cars) {
-      void this.park(car).done;
-    }
+    this.giveUp([...this.coming.keys()]);
+    this.failed.clear();
     this.events.emit('quality', {
       level: this.level,
       reason: level === 'auto' ? 'start' : 'visitor',
@@ -547,6 +596,8 @@ export class ThreeShowroom implements ShowroomEngine {
       return;
     }
     this.disposed = true;
+    this.giveUp([...this.coming.keys()]);
+    this.chores.stop();
     this.loop.stop();
     this.stopWatching();
     this.stopListening();
@@ -572,14 +623,13 @@ export class ThreeShowroom implements ShowroomEngine {
       accent.dispose();
     }
     this.accents.clear();
+    this.sign?.mesh.removeFromParent();
+    this.sign?.dispose();
+    this.sign = null;
     // The shadows too: they all share one shape, which the hall would free once for each of them.
     this.shadows.dispose();
     this.lampShadows.dispose();
-    this.stage?.hallLight.light.dispose();
-    this.stage?.streetLight?.dispose();
-    for (const { light } of this.stage?.bayLights.values() ?? []) {
-      light.dispose();
-    }
+    this.stage?.light.dispose();
     this.stage?.hall.dispose();
     this.stage = null;
     this.painter.dispose();
@@ -605,18 +655,18 @@ export class ThreeShowroom implements ShowroomEngine {
       }
     }
     this.downloads.delete(LIGHT_TO_COME);
-    const [light, wallsLight] = await Promise.all(
+    const [lamps, wallsLight] = await Promise.all(
       pictures.map((picture) => (picture && !this.disposed ? this.fetchPicture(picture) : null)),
     );
     if (this.disposed) {
       // The visitor left the page while a file was on its way.
-      light?.dispose();
+      lamps?.dispose();
       wallsLight?.dispose();
       hall.dispose();
       return;
     }
-    if (light) {
-      hall.useBakedLight(light);
+    if (lamps) {
+      hall.useBakedLight(lamps);
     }
     if (wallsLight) {
       // Without the picture of light it frees this one again.
@@ -632,33 +682,60 @@ export class ThreeShowroom implements ShowroomEngine {
     const { doors, last } = hall.camera;
     const middle = { at: doors.clone(), along: last.clone().sub(doors).setY(0).normalize() };
     // The hall lies on its own floor, whose light Blender baked with the rest: it mirrors nothing.
-    const at = hall.probePoints;
-    const hallLight = {
-      light: this.lightOf(hall, at.hall ?? middleOf(hall)),
-      walls: this.wallsNow(),
-    };
-    const streetLight = at.street ? this.lightOf(hall, at.street) : null;
-    this.stage = { hall, path, walk, middle, hallLight, streetLight, bayLights: new Map() };
-    hall.reflect(hallLight.light.texture, streetLight?.texture ?? null);
+    const light = new LightPictures(
+      hall,
+      () => [...this.walls.values()],
+      (shown, from) => this.painter.makeLight(shown, from),
+    );
+    const { at, quaternion } = hall.outside;
+    const street = new StreetView(at, quaternion, hall.front, HALL_LENS);
+    this.stage = { hall, path, walk, middle, street, light };
     this.scene.add(hall.root);
     this.useKit(this.kit);
-    this.scene.environment = hallLight.light.texture;
+    this.scene.environment = light.ofTheHall;
     this.scene.environmentIntensity = LIGHT_STRENGTH;
 
     if (this.place) {
-      this.putCamera(this.place);
+      // The opening may wait for the hall already. It begins on the street.
+      this.putCamera(this.opening ? { at: 'entrance' } : this.place);
     } else {
       walk.cutTo(this.hallPosition);
       this.walkedTo(walk.position);
     }
+    void this.raiseSign(hall);
+    this.loop.invalidate();
+  }
+
+  /** Puts up the sign over the gate. It waits for its typeface, and the hall does not wait for it. */
+  private async raiseSign(hall: Hall): Promise<void> {
+    const point = hall.anchor('Sign_Front');
+    if (!point) {
+      return;
+    }
+    const spec = signSpec(point);
+    const pattern = await this.drawSign(SIGN_TEXT, spec).catch(() => null);
+    if (!pattern) {
+      return;
+    }
+    const sign = new FrontSign(spec, pattern);
+    if (this.readying) {
+      // It comes after the hall, whose parts are already on their way to the graphics card.
+      await this.getReady(sign.mesh);
+    }
+    if (this.disposed) {
+      sign.dispose();
+      return;
+    }
+    point.add(sign.mesh);
+    this.sign = sign;
     this.loop.invalidate();
   }
 
   /**
-   * Puts a car into its bay: first its light model, and then the detailed one. A call for a bay waits for the one
-   * before it, and then does what is left.
+   * Puts the light model of a car into its bay, and raises its light wall. A call for a bay waits for the one before
+   * it, and then does what is left.
    *
-   * @returns When the light model is shown, or did not come, and when everything is done.
+   * @returns When the light model is shown, or did not come, and when the wall is up as well.
    */
   private park(car: BayCar): { shown: Promise<void>; done: Promise<void> } {
     let showing!: () => void;
@@ -680,35 +757,141 @@ export class ThreeShowroom implements ShowroomEngine {
         : await this.fetchCar(farOf(car.assetFolder));
     // Only the hall knows where the bay is, and it may still be on its way.
     await this.fetching;
-    const bay = this.stage && !this.disposed ? this.stage.hall.anchor(car.anchor) : null;
+    if (far && this.ready) {
+      // After "Try again", when the hall is shown already.
+      await this.getReady(far.root);
+    }
+    const bay = this.bayAt(car.anchor);
     // The wall waits for its typeface, and the car does not wait for the wall.
     const wall = bay && this.stage ? this.raiseWall(car, this.stage.hall) : null;
     if (far) {
       this.put(far, car.anchor, bay);
     }
     shown();
-
-    const wanted = this.fileOf(car.assetFolder);
-    const standing = this.parked.get(car.anchor)?.detailed;
-    if (standing?.file === wanted) {
-      // Asked again, after "Try again": a rim that did not come is fetched once more.
-      standing.wheels?.retry();
-    } else if (bay) {
-      const detailed = await this.fetchCar(wanted);
-      if (detailed && !this.disposed) {
-        // Dressed first, so that the graphics card compiles the shaders of the options that the visitor chose.
-        this.dress(detailed, this.chosen.get(car.slug) ?? car.effects, atOnce);
-        // It may come while the camera moves, and its first picture would stop the move. If it cannot be got ready,
-        // it is shown all the same, and its first picture waits.
-        await this.painter.prepare(detailed.root, this.scene, this.camera).catch(() => undefined);
-        // The rims of another car come with it, so that it does not change once it is shown.
-        await detailed.wheels?.settled();
-      }
-      if (detailed) {
-        this.put(detailed, car.anchor, this.disposed ? null : bay);
-      }
-    }
+    // Asked again, after "Try again": a rim that did not come is fetched once more.
+    this.parked.get(car.anchor)?.detailed?.wheels?.retry();
     await wall;
+  }
+
+  /**
+   * Fetches the detailed models that the visitor needs now, gives up those that nobody needs any more, and frees those
+   * that the visitor has left behind (planDetails). It runs in every frame, because what the visitor needs changes
+   * with every move, and whether the hall is quiet with everything that ends.
+   */
+  private followPlan(): void {
+    const stage = this.stage;
+    const stop = stage && this.ready && !this.disposed ? this.stopNow(stage) : null;
+    if (!stage || stop === null) {
+      return;
+    }
+    const at = new Map(
+      this.cars.flatMap((car): [number, BayCar][] => {
+        const bay = stage.hall.bays.findIndex(({ anchor }) => anchor === car.anchor);
+        return bay < 0 ? [] : [[bay + 1, car]];
+      }),
+    );
+    const those = (which: (car: BayCar) => boolean) =>
+      [...at].flatMap(([position, car]) => (which(car) ? [position] : []));
+    const file = ({ anchor }: BayCar) => this.parked.get(anchor)?.detailed?.file;
+    const wanted = (car: BayCar) => this.fileOf(car.assetFolder);
+    const { fetch, cancel, free } = planDetails(
+      stop,
+      [...at.keys()],
+      {
+        there: those((car) => file(car) === wanted(car)),
+        old: those((car) => file(car) !== undefined && file(car) !== wanted(car)),
+        coming: those(({ anchor }) => this.coming.has(anchor)),
+        failed: those((car) => this.failed.has(wanted(car))),
+      },
+      this.stands() && this.arrived && !this.endChanging && this.chores.waiting === 0,
+    );
+    this.giveUp(cancel.map((position) => at.get(position)!.anchor));
+    for (const position of free) {
+      this.leaveBehind(at.get(position)!.anchor);
+    }
+    for (const position of fetch) {
+      void this.bring(at.get(position)!);
+    }
+  }
+
+  /**
+   * The position of the car that the visitor is at, heads for or comes near: at the doors and outside the first one.
+   * Empty while they pass cars by.
+   */
+  private stopNow(stage: Stage): number | null {
+    const { path, walk } = stage;
+    if (this.endMoving) {
+      const heading = Math.round(walk.heading);
+      return Math.abs(heading - walk.position) > 1 ? null : Math.max(1, heading);
+    }
+    const position = this.place ? this.positionOf(this.place, stage) : this.hallPosition;
+    return Math.min(Math.max(1, Math.round(position)), path.last);
+  }
+
+  /**
+   * Fetches the detailed model of a car, gets it ready while the frames go on, and puts it into its bay, unless it is
+   * given up on the way.
+   */
+  private async bring(car: BayCar): Promise<void> {
+    const file = this.fileOf(car.assetFolder);
+    const way = new AbortController();
+    this.coming.set(car.anchor, way);
+    const model = await this.fetchCar(file, way.signal);
+    if (model && !way.signal.aborted) {
+      // Dressed first, so that the graphics card compiles the shaders of the options that the visitor chose.
+      this.dress(model, this.chosen.get(car.slug) ?? car.effects, atOnce);
+      this.lend(model, car.anchor);
+      await this.getReady(model.root, way.signal);
+      // The rims of another car come with it, so that it does not change once it is shown.
+      await model.wheels?.settled();
+    }
+    if (model) {
+      this.put(model, car.anchor, way.signal.aborted ? null : this.bayAt(car.anchor));
+    } else if (!way.signal.aborted) {
+      this.failed.add(file);
+    }
+    if (this.coming.get(car.anchor) === way) {
+      this.coming.delete(car.anchor);
+    }
+    // Its neighbours may come now.
+    this.loop.wake();
+  }
+
+  /** Gives up the detailed models that are on their way to these bays. */
+  private giveUp(bays: readonly string[]): void {
+    for (const anchor of bays) {
+      this.coming.get(anchor)?.abort();
+      this.coming.delete(anchor);
+    }
+  }
+
+  /** Frees the detailed model in a bay that the visitor has left behind. Its car shows its light model again. */
+  private leaveBehind(anchor: string): void {
+    const { far, detailed } = this.parked.get(anchor) ?? { far: null, detailed: null };
+    if (!far || !detailed) {
+      return;
+    }
+    far.root.visible = true;
+    detailed.root.removeFromParent();
+    this.freeCar(detailed);
+    this.parked.set(anchor, { far, detailed: null });
+    this.loop.invalidate();
+  }
+
+  /** The point of a bay. Empty before the hall is there, and once the page has closed. */
+  private bayAt(anchor: string): Object3D | null {
+    return this.stage && !this.disposed ? this.stage.hall.anchor(anchor) : null;
+  }
+
+  /**
+   * Gets a model, or the whole scene, ready to be drawn without a stop, a piece in each frame. If that fails, it is
+   * shown all the same, and its first picture waits.
+   */
+  private async getReady(model: Object3D, signal?: AbortSignal): Promise<void> {
+    if (!this.disposed) {
+      const work = this.painter.getReady(model, this.scene, this.camera);
+      await this.chores.add(work, 'always', signal).catch(() => false);
+    }
   }
 
   /**
@@ -745,7 +928,7 @@ export class ThreeShowroom implements ShowroomEngine {
       this.walls.set(car.anchor, {
         wall,
         text: car.wallText,
-        waits: PICTURES_BEFORE_A_WALL_FADES,
+        waits: PICTURES_BEFORE_TIME_COUNTS,
       });
       // A wall that comes late glows as the others do. That of the car the camera flies to opens when it arrives.
       if (this.wallGlows(car.anchor, false)) {
@@ -804,17 +987,13 @@ export class ThreeShowroom implements ShowroomEngine {
       // A car that the camera stands at gets a lens that fits it.
       this.reshow();
     }
-    // The shadows follow the model that is shown.
-    if (model.root.visible) {
-      this.waiting.shadows.set(anchor, bay);
-    }
     this.parked.set(anchor, now);
     // A model that comes to a bay that has its picture mirrors it at once. The first waits for the picture.
-    this.mirror(anchor);
-    if (!this.stage?.bayLights.has(anchor)) {
-      this.waiting.lights.set(anchor, bay);
+    this.lend(model, anchor);
+    if (this.shadowed.get(anchor) !== folderOf(model.file)) {
+      this.shadowed.set(anchor, folderOf(model.file));
+      void this.chores.add(this.settleIn(anchor, bay), 'standing');
     }
-    this.settle();
     // The accent light may glide to the colour of a new car in the bay.
     this.keepChanging();
   }
@@ -925,7 +1104,8 @@ export class ThreeShowroom implements ShowroomEngine {
     const every = this.kit.relightEveryMs;
     // While the camera flies, no picture of light is made: one takes longer than a frame on a fast screen, which
     // would then show a frame twice. The move makes them when it lands.
-    if (!this.course && (still || (every !== null && this.sinceRelit >= every))) {
+    const flies = this.course !== null || this.opening !== null;
+    if (!flies && (still || (every !== null && this.sinceRelit >= every))) {
       this.relight();
     }
     if (still) {
@@ -935,46 +1115,45 @@ export class ThreeShowroom implements ShowroomEngine {
   }
 
   /**
-   * Makes a picture of light again where the light walls have changed since it was made: the picture of each bay,
-   * which its cars mirror, and the one that the steel mirrors, so that the columns show a wall's colour (section
-   * 2.4 of PLAN.md). Each picture shows every wall, so a change of one wall makes them all again.
+   * Makes the pictures of light again that show the light walls as they no longer are, one in every second piece of
+   * work. While a wall still changes, that is only the two that the visitor sees: that of the bay in front of them and
+   * that of the hall. Once everything has come to rest, it is all of them.
    */
   private relight(): void {
     this.sinceRelit = 0;
-    const stage = this.stage;
-    if (!stage) {
-      return;
+    if (this.stage && !this.relighting) {
+      this.relighting = true;
+      void this.chores.add(this.renewLight(this.stage), 'standing');
     }
-    const walls = this.wallsNow();
-    const { hall, hallLight, bayLights } = stage;
-    if (hallLight.walls !== walls) {
-      stage.hallLight = {
-        light: this.lightOf(hall, hall.probePoints.hall ?? middleOf(hall)),
-        walls,
-      };
-      hall.reflect(stage.hallLight.light.texture, stage.streetLight?.texture ?? null);
-      this.scene.environment = stage.hallLight.light.texture;
-      hallLight.light.dispose();
-    }
-    for (const [anchor, bayLight] of bayLights) {
-      if (bayLight.walls !== walls) {
-        const light = this.lightOf(hall, bayLight.from, hall.keyDiscs(anchor));
-        bayLights.set(anchor, { ...bayLight, light, walls });
-        this.mirror(anchor);
-        bayLight.light.dispose();
-      }
-    }
-    this.loop.invalidate();
   }
 
-  /** What the light walls show, as far as a picture of light sees it: their names, colours, looks and brightness. */
-  private wallsNow(): string {
-    return [...this.walls.values()]
-      .map(({ wall, text }) => {
-        const looks = wall.shares.map((share) => share.toFixed(2)).join(',');
-        return `${text} ${wall.color.getHexString()} ${looks} ${wall.open.toFixed(2)}`;
-      })
-      .join(' | ');
+  private *renewLight(stage: Stage): Work {
+    const still = () => !this.glides.moving && !this.wallsMoving();
+    try {
+      do {
+        const stop = this.stopNow(stage);
+        const first = stop === null ? null : (stage.hall.bays.at(stop - 1)?.anchor ?? null);
+        const all = still();
+        for (const which of stage.light.outOfDate(first, all)) {
+          stage.light.renew(which);
+          this.scene.environment = stage.light.ofTheHall;
+          this.lendTo(which);
+          this.loop.invalidate();
+          yield;
+          // The graphics card needs longer for one than a quick screen gives a frame. With one in each frame, what is
+          // left to do would pile up, until a frame comes late.
+          yield;
+          if (all && !still()) {
+            // A wall changes again. When it has come to rest, all of them are made anew.
+            break;
+          }
+        }
+        // The walls may have changed and come to rest meanwhile, also during a flight, for which this work waits. Then
+        // it goes round once more, for the pictures that it had made before.
+      } while (still() && stage.light.outOfDate(null, true).length > 0);
+    } finally {
+      this.relighting = false;
+    }
   }
 
   /** The file of a car on the current level. */
@@ -983,8 +1162,8 @@ export class ThreeShowroom implements ShowroomEngine {
   }
 
   /** Fetches a model of a car and dresses it in the paint of the app. One that does not come is reported. */
-  private async fetchCar(file: string): Promise<CarModel | null> {
-    const model = await this.fetchModel(file);
+  private async fetchCar(file: string, signal?: AbortSignal): Promise<CarModel | null> {
+    const model = await this.fetchModel(file, signal);
     if (!model) {
       return null;
     }
@@ -1012,17 +1191,23 @@ export class ThreeShowroom implements ShowroomEngine {
     freeModel(model.root);
   }
 
-  /** Fetches a model. One that does not come is reported, and the answer is empty. */
-  private async fetchModel(file: string): Promise<Model | null> {
+  /** Fetches a model. One that does not come is reported, unless it was given up, and the answer is empty. */
+  private async fetchModel(file: string, signal?: AbortSignal): Promise<Model | null> {
     // The file counts from now on, with its size unknown: the total must not grow while the bar fills.
     this.downloads.set(file, { loaded: 0, total: 0 });
     try {
-      const root = await this.loadModel(MODELS + file, (loaded, total) =>
-        this.downloaded(file, loaded, total),
+      const root = await this.loadModel(
+        MODELS + file,
+        (loaded, total) => this.downloaded(file, loaded, total),
+        signal,
       );
       return { file, root };
     } catch {
-      this.report('model-failed', file);
+      if (signal?.aborted) {
+        this.downloads.delete(file);
+      } else {
+        this.report('model-failed', file);
+      }
       return null;
     }
   }
@@ -1053,82 +1238,32 @@ export class ThreeShowroom implements ShowroomEngine {
   }
 
   /**
-   * A picture of the hall that lights what mirrors it, seen from one point. It shows the hall in its baked light,
-   * lamps included, under its sky and among its trees: so the cars and the steel mirror its walls, its floor and
-   * its ceiling as they are lit, and are lit by them. The light walls are in it as brightly as they glow at that
-   * moment, each in its colour. Steel, shades and glass have no light of their own in that picture, so they are
-   * left out of it. Each lens shows only where its light goes, as seen from that point.
-   *
-   * @param from For the hall and the street, the points of the file. For a bay, above its car.
-   * @param spotlights For a bay, its spotlights as discs, and the lamps they stand in for, which are off meanwhile.
+   * Lets a model mirror the picture of its bay, as strongly as the scene lights: until the bay has a picture, it
+   * mirrors the scene's, that of the hall. A model shows the hall's picture and a bay's with the same shader, so a new
+   * picture only needs to be bound.
    */
-  private lightOf(
-    hall: Hall,
-    from: Vector3,
-    spotlights: { discs: LightBank; keys: number[] } | null = null,
-  ): Light {
-    const shown = new Scene();
-    const walls = [...this.walls.values()].map(({ wall }) => wall);
-    for (const part of [...hall.bakedParts, ...hall.skyParts, hall.lamps.mesh]) {
-      shown.add(copyOf(part));
-    }
-    for (const wall of walls) {
-      shown.add(copyOf(wall.mesh));
-    }
-    // The picture shows each wall as it stands in the hall, with its name in the middle as it was drawn, whatever part
-    // of the wall the camera sees now.
-    const putBack = walls.map((wall) => wall.nameAsDrawn());
-    const levels = spotlights?.keys.map((key) => hall.lamps.level(key)) ?? [];
-    spotlights?.keys.forEach((key) => hall.lamps.set(key, 0));
-    if (spotlights) {
-      shown.add(spotlights.discs.mesh);
-    }
-    try {
-      return this.painter.makeLight(shown, from);
-    } finally {
-      spotlights?.keys.forEach((key, index) => hall.lamps.set(key, levels[index]));
-      spotlights?.discs.dispose();
-      putBack.forEach((back) => back());
-    }
+  private lend(model: CarModel, anchor: string): void {
+    const light = this.stage?.light.ofBay(anchor) ?? null;
+    model.root.traverse((part) => {
+      if (!(part instanceof Mesh)) {
+        return;
+      }
+      for (const material of [part.material].flat()) {
+        if (material instanceof MeshStandardMaterial) {
+          material.envMap = light;
+          material.envMapIntensity = LIGHT_STRENGTH;
+        }
+      }
+    });
   }
 
-  /**
-   * Makes the picture of a bay, once, for every model of every car that it will hold, and lets the models in the bay
-   * mirror it. Seen from above its car, the bay's spotlights shine at it, and the car gets their light: from the
-   * middle of the floor they face away, and give the car none. So each car mirrors its own spotlights and its own
-   * light wall, and not those of the car that came last.
-   */
-  private lightTheBay(anchor: string, bay: Object3D): void {
-    const stage = this.stage;
-    if (!stage || stage.bayLights.has(anchor)) {
-      return;
-    }
-    const from = bay.getWorldPosition(new Vector3()).add(new Vector3(0, ABOVE_THE_BAY_M, 0));
-    const light = this.lightOf(stage.hall, from, stage.hall.keyDiscs(anchor));
-    stage.bayLights.set(anchor, { from, light, walls: this.wallsNow() });
-    this.mirror(anchor);
-  }
-
-  /**
-   * Lets the models in a bay mirror the bay's picture, as strongly as the scene lights: until the bay has a picture,
-   * they mirror the scene's, that of the hall. A model shows the hall's picture and a bay's with the same shader, so
-   * a new picture only needs to be bound.
-   */
-  private mirror(anchor: string): void {
-    const light = this.stage?.bayLights.get(anchor)?.light.texture ?? null;
+  /** Lets both models in a bay mirror its new picture. */
+  private lendTo(anchor: string): void {
     const { far, detailed } = this.parked.get(anchor) ?? { far: null, detailed: null };
     for (const model of [far, detailed]) {
-      model?.root.traverse((part) => {
-        if (!(part instanceof Mesh)) {
-          return;
-        }
-        for (const material of [part.material].flat()) {
-          if (material instanceof MeshStandardMaterial) {
-            material.envMap = light;
-            material.envMapIntensity = LIGHT_STRENGTH;
-          }
-        }
-      });
+      if (model) {
+        this.lend(model, anchor);
+      }
     }
   }
 
@@ -1144,16 +1279,19 @@ export class ThreeShowroom implements ShowroomEngine {
   }
 
   /**
-   * The visitor arrives once the hall is there and the camera stands: not while the picture is still empty, nor
-   * while it moves or fades.
+   * The visitor arrives once the hall is ready to be drawn and the camera stands: not while the picture is still empty,
+   * nor while it moves or fades.
+   *
+   * @param opened The opening that has just landed: the light walls then light up one after another, at its times.
    */
-  private arriveWhenLoaded(): void {
-    if (!this.stage || !this.place || this.arrived || this.disposed || this.course || this.veil) {
+  private arriveWhenLoaded(opened: Opening | null = null): void {
+    const moves = this.course ?? this.veil ?? this.opening;
+    if (!this.ready || !this.place || this.arrived || this.disposed || moves) {
       return;
     }
     this.arrived = true;
     this.enter(stateAt(this.place));
-    this.lightWalls(true);
+    this.lightWalls(true, opened);
     this.events.emit('arrived', this.place);
   }
 
@@ -1220,8 +1358,9 @@ export class ThreeShowroom implements ShowroomEngine {
   }
 
   /**
-   * Puts the camera at a place at once, as a visitor finds it there: not turned and not zoomed. Before the hall
-   * is there, nobody knows where it ends: the camera goes there when the hall comes.
+   * Puts the camera at a place at once, as a visitor finds it there: not turned and not zoomed. The gate is closed for
+   * whoever stands on the street, and open for everybody inside. Before the hall is there, nobody knows where it ends:
+   * the camera goes there when the hall comes.
    */
   private putCamera(place: Destination | null): void {
     this.course = null;
@@ -1236,9 +1375,69 @@ export class ThreeShowroom implements ShowroomEngine {
       this.setNeedle(this.positionOf(place, stage));
     }
     if (stage) {
+      stage.hall.gate.open = place?.at === 'entrance' ? 0 : 1;
+      stage.street.settle();
       this.show(this.shotOf(place, stage));
     }
     this.placeNames('at once');
+  }
+
+  /**
+   * The way in from the street. It begins once the hall can be drawn: until then the camera stays outside, before the
+   * closed gate.
+   */
+  private open(): void {
+    // Whoever is quick asks for it before the picture of the street has faded up.
+    this.enter('entrance');
+    this.enter('opening');
+    this.opening = { times: new Opening(), from: null };
+    this.events.emit('opening', 'waiting');
+  }
+
+  /** Whether an opening plays, or can begin: the hall is there, and the canvas shows it. Until then the loop rests. */
+  private opens(): boolean {
+    return this.opening !== null && this.ready && this.canvasSize !== null;
+  }
+
+  /** @returns Whether an opening was under way. */
+  private endOpening(): boolean {
+    const opens = this.opening !== null;
+    this.opening = null;
+    if (opens) {
+      // The picture did not follow the panel while the opening waited, and the loop may rest. Now it follows again.
+      this.endFlying ??= this.loop.keepRunning();
+      this.events.emit('opening', 'over');
+    }
+    return opens;
+  }
+
+  /** Moves the opening on: the gate, and the camera on its way through it. */
+  private openOn(elapsedMs: number, stage: Stage): void {
+    const opening = this.opening!;
+    if (!opening.from) {
+      // Seen anew: the canvas may have got another shape while the opening waited, as a phone that was turned.
+      const shot = this.shotOf({ at: 'entrance' }, stage);
+      opening.from = { shot, covered: { ...this.covered.shown } };
+      this.needle = { from: this.hallPosition, to: this.positionOf(this.place!, stage) };
+      this.events.emit('opening', 'playing');
+    }
+    const { times, from } = opening;
+    times.advance(elapsedMs);
+    stage.hall.gate.open = times.gate;
+    this.setNeedle(MathUtils.lerp(this.needle.from, this.needle.to, times.glide));
+    // The panel of the street has gone. The picture takes its place on the way, and does not hurry there.
+    const { wanted } = this.covered;
+    this.covered.shown = {
+      right: MathUtils.lerp(from.covered.right, wanted.right, times.glide),
+      bottom: MathUtils.lerp(from.covered.bottom, wanted.bottom, times.glide),
+    };
+    this.show(blendShots(from.shot, this.shotOf(this.place, stage), times.glide));
+    if (times.landed) {
+      this.endOpening();
+      // While the walls are still dark, and the panel of the street no longer takes a part of the picture.
+      this.placeNames('at once');
+      this.landed(times);
+    }
   }
 
   /** A cut: the picture fades down, the camera moves, and the picture fades up again. */
@@ -1329,7 +1528,7 @@ export class ThreeShowroom implements ShowroomEngine {
   /** The shot of a place: outside, at a hall position, or at a view of a car with a lens that fits the car. */
   private shotOf(place: Destination | null, stage: Stage): Shot {
     if (place?.at === 'entrance') {
-      return looking(stage.hall.outside.at, stage.hall.outside.quaternion, this.hallLens());
+      return stage.street.shot(this.screen(this.covered.shown));
     }
     if (place?.at === 'car' || place?.at === 'configure') {
       const bay = this.bayOf(place.slug, stage);
@@ -1346,7 +1545,7 @@ export class ThreeShowroom implements ShowroomEngine {
     return looking(pose.at, pose.quaternion, this.hallLens());
   }
 
-  /** The lens of the hall and the street: 38° high, and wider where that would see less than 45° across. */
+  /** The lens of the hall: 38° high, and wider where that would see less than 45° across. */
   private hallLens(): number {
     const { width, height } = this.screen({ right: 0, bottom: 0 });
     const across = Math.tan(MathUtils.degToRad(LEAST_ACROSS_DEG) / 2);
@@ -1382,17 +1581,22 @@ export class ThreeShowroom implements ShowroomEngine {
     this.camera.quaternion.copy(quaternionOf(shot));
   }
 
-  /** Shows again where the camera stands at a car, after the canvas or the panel changed: with a lens that fits. */
+  /**
+   * Shows again where the camera stands, after the canvas or the panel changed, with a lens that fits: at a car and on
+   * the street. In the hall the lens follows the shape of the canvas alone.
+   */
   private reshow(): void {
-    if (this.course || (this.veil && !this.veil.cut)) {
+    if (this.course || this.opening || (this.veil && !this.veil.cut)) {
       return;
     }
     const bay = this.atCar && this.stage ? this.bayOf(this.atCar.slug, this.stage) : null;
     if (bay) {
       this.show(orbitShot(bay.place, this.carOrbit(bay)));
       this.loop.invalidate();
+    } else if (this.place?.at === 'entrance' && this.stage) {
+      this.show(this.shotOf(this.place, this.stage));
+      this.loop.invalidate();
     } else if (!this.atCar && this.shot) {
-      // In the hall and outside the lens follows the shape of the canvas.
       this.show({ ...this.shot, lensDeg: this.hallLens() });
     }
     this.placeNames('at once');
@@ -1507,6 +1711,30 @@ export class ThreeShowroom implements ShowroomEngine {
     this.loop.invalidate();
   }
 
+  /** On the street the camera goes a little with the mouse, unless the visitor asked for less motion. */
+  private lookAround(): void {
+    const { mouse, canvasSize, stage } = this;
+    if (this.rig !== 'entrance' || this.moveStyle === 'cut' || !mouse || !canvasSize || !stage) {
+      return;
+    }
+    stage.street.lookFrom(
+      (mouse.x / canvasSize.width) * 2 - 1,
+      1 - (mouse.y / canvasSize.height) * 2,
+    );
+    this.endFlying ??= this.loop.keepRunning();
+  }
+
+  /**
+   * On the street a finger moves the picture with it, so the camera goes the other way, and higher when the finger goes
+   * down, as in the configurator. A mouse needs no drag: the camera goes with it.
+   */
+  private dragAround(right: number, down: number): void {
+    if (this.stage && !this.mouse && this.moveStyle === 'fly') {
+      this.stage.street.lookBy(-2 * right, 2 * down);
+      this.endFlying ??= this.loop.keepRunning();
+    }
+  }
+
   /** Zooms in the configurator: from the lens of the view down to 20° (section 2.4 of PLAN.md). */
   private zoomBy(notches: number): void {
     const bay = this.atCar && this.stage ? this.bayOf(this.atCar.slug, this.stage) : null;
@@ -1518,12 +1746,32 @@ export class ThreeShowroom implements ShowroomEngine {
     this.loop.invalidate();
   }
 
-  /** A click on a car: the engine reports it, and the page decides where to go. */
+  /** A click on a car, or on the gate from the street: the engine reports it, and the page decides where to go. */
   private pick(x: number, y: number): void {
     const slug = this.carAt(x, y);
     if (slug) {
       this.events.emit('clicked', { thing: 'car', slug });
+    } else if (this.onGate(x, y)) {
+      this.events.emit('clicked', { thing: 'doors' });
     }
+  }
+
+  /** Whether a point of the canvas shows the closed gate, for a visitor who stands on the street. */
+  private onGate(x: number, y: number): boolean {
+    const gate = this.rig === 'entrance' ? this.stage?.hall.gate : null;
+    return !!gate && !!this.rayAt(x, y)?.intersectsBox(gate.box);
+  }
+
+  /** From the camera through a point of the canvas, as the camera drew the last picture. */
+  private rayAt(x: number, y: number): Ray | null {
+    if (!this.canvasSize) {
+      return null;
+    }
+    const { width, height } = this.canvasSize;
+    const caster = new Raycaster();
+    // The point on the canvas, from -1 to 1 across and up.
+    caster.setFromCamera(new Vector2((x / width) * 2 - 1, 1 - (y / height) * 2), this.camera);
+    return caster.ray;
   }
 
   /**
@@ -1531,18 +1779,15 @@ export class ThreeShowroom implements ShowroomEngine {
    * car. Empty where there is none, and in the configurator and on the way, where a click picks no car.
    */
   private carAt(x: number, y: number): string | null {
-    if ((this.rig !== 'hall' && this.rig !== 'at-car') || !this.canvasSize) {
+    const ray = this.rig === 'hall' || this.rig === 'at-car' ? this.rayAt(x, y) : null;
+    if (!ray) {
       return null;
     }
-    const { width, height } = this.canvasSize;
-    const ray = new Raycaster();
-    // The point on the canvas, from -1 to 1 across and up, as the camera drew the picture that the visitor saw.
-    ray.setFromCamera(new Vector2((x / width) * 2 - 1, 1 - (y / height) * 2), this.camera);
     let nearest: { slug: string; distance: number } | null = null;
     for (const car of this.cars) {
       const box = this.boxes.get(car.anchor);
-      const hit = box ? ray.ray.intersectBox(box, new Vector3()) : null;
-      const distance = hit?.distanceTo(ray.ray.origin) ?? Infinity;
+      const hit = box ? ray.intersectBox(box, new Vector3()) : null;
+      const distance = hit?.distanceTo(ray.origin) ?? Infinity;
       if (distance < (nearest?.distance ?? Infinity)) {
         nearest = { slug: car.slug, distance };
       }
@@ -1561,7 +1806,8 @@ export class ThreeShowroom implements ShowroomEngine {
 
   /**
    * The hand is open where a drag walks along the hall or turns the car, and closed while it does. It points at a
-   * car that a click opens, which is not the one where the camera stands. Everywhere else there is only the arrow.
+   * car that a click opens, which is not the one where the camera stands, and from the street at the gate. Everywhere
+   * else there is only the arrow.
    */
   private handNow(): Hand {
     const drags = this.rig === 'hall' || this.rig === 'configuring';
@@ -1569,7 +1815,8 @@ export class ThreeShowroom implements ShowroomEngine {
       return 'grabbing';
     }
     const car = this.mouse && this.carAt(this.mouse.x, this.mouse.y);
-    if (car && car !== this.atCar?.slug) {
+    const gate = this.mouse && this.onGate(this.mouse.x, this.mouse.y);
+    if (gate || (car && car !== this.atCar?.slug)) {
       return 'pointer';
     }
     return drags ? 'grab' : '';
@@ -1577,15 +1824,19 @@ export class ThreeShowroom implements ShowroomEngine {
 
   /**
    * Fades the light walls by the rule of section 2.4 of PLAN.md: in the hall all of them glow; when the camera
-   * leaves for a car, the walls of the others fade down, and the car's own opens as the camera arrives.
+   * leaves for a car, the walls of the others fade down, and the car's own opens as the camera arrives. For whoever
+   * stands on the street they are dark, until the opening has landed.
    *
    * @param arriving Whether the camera arrives at its place now.
+   * @param opened The opening that has just landed: the walls light up one after another, at its times.
    */
-  private lightWalls(arriving: boolean): void {
+  private lightWalls(arriving: boolean, opened: Opening | null = null): void {
+    const bays = this.stage?.hall.bays ?? [];
     for (const [anchor, { wall }] of this.walls) {
       const glows = this.wallGlows(anchor, arriving);
       if (glows !== null) {
-        wall.fade(glows ? 'up' : 'down');
+        const fromTheDoors = bays.findIndex((bay) => bay.anchor === anchor);
+        wall.fade(glows ? 'up' : 'down', opened?.untilWall(fromTheDoors) ?? 0);
       }
     }
     this.keepChanging();
@@ -1597,6 +1848,9 @@ export class ThreeShowroom implements ShowroomEngine {
       return this.wallsByHand;
     }
     const place = this.place;
+    if (place?.at === 'entrance' || this.opening) {
+      return false;
+    }
     if (place?.at !== 'car' && place?.at !== 'configure') {
       return true;
     }
@@ -1604,8 +1858,9 @@ export class ThreeShowroom implements ShowroomEngine {
     return anchor !== own ? false : arriving || this.arrived ? true : null;
   }
 
-  /** Moves the camera on: a move, a cut, and the picture that follows the panel. */
+  /** Moves the camera on: a move, a cut, the opening, a look around, and the picture that follows the panel. */
   private flyOn(elapsedMs: number): void {
+    const stage = this.stage;
     const veil = this.veil;
     if (veil) {
       veil.elapsedMs += elapsedMs;
@@ -1632,16 +1887,26 @@ export class ThreeShowroom implements ShowroomEngine {
         this.landed();
       }
     }
+    if (stage && this.opens() && this.frames >= PICTURES_BEFORE_TIME_COUNTS) {
+      this.openOn(elapsedMs, stage);
+    }
+    const looks = this.rig === 'entrance' && !!stage?.street.advance(elapsedMs);
+    if (looks) {
+      this.reshow();
+    }
     const following = this.followPanel(elapsedMs);
-    if (!this.course && !this.veil && !following) {
+    if (!this.course && !this.veil && !this.opens() && !looks && !following) {
       this.endFlying?.();
       this.endFlying = null;
-      this.settleNext();
     }
   }
 
-  /** The move has ended, and the camera stands at its place. */
-  private landed(): void {
+  /**
+   * The move has ended, and the camera stands at its place.
+   *
+   * @param opened The opening, when that was the move.
+   */
+  private landed(opened: Opening | null = null): void {
     this.course = null;
     this.around = null;
     this.atCar = carViewOf(this.place);
@@ -1653,22 +1918,23 @@ export class ThreeShowroom implements ShowroomEngine {
     if (!this.glides.moving && !this.wallsMoving()) {
       this.relight();
     }
-    this.arriveWhenLoaded();
+    this.arriveWhenLoaded(opened);
   }
 
   /**
    * Lets the picture follow the space that the panel takes, a little more with every frame.
    *
-   * @returns Whether it is still on its way.
+   * @returns Whether it still has a part of that way before it, and goes it by itself.
    */
   private followPanel(elapsedMs: number): boolean {
     const { wanted, shown } = this.covered;
     if (shown.right === wanted.right && shown.bottom === wanted.bottom) {
       return false;
     }
-    // A cut moves nothing that the visitor sees: the picture waits for the dark, and then stands in its place.
-    if (this.veil && !this.veil.cut) {
-      return true;
+    // A cut moves nothing that the visitor sees: the picture waits for the dark, and then stands in its place. The
+    // opening takes the picture there itself.
+    if (this.opening || (this.veil && !this.veil.cut)) {
+      return false;
     }
     // The first frame after a rest takes no time, and moves nothing: the glide is still on its way.
     const share = 1 - Math.exp(-elapsedMs / COVER_MS);
@@ -1688,10 +1954,18 @@ export class ThreeShowroom implements ShowroomEngine {
     return next.right !== wanted.right || next.bottom !== wanted.bottom;
   }
 
-  private frame(elapsedMs: number): void {
-    // What waited for the camera to stand comes before anything moves on, after the picture where it stood still.
-    this.settle();
-    if (this.endChanging) {
+  /**
+   * One frame: what waits is done a piece at a time, then everything moves on, and then the picture is drawn, unless
+   * nothing in it has changed.
+   */
+  private frame(elapsedMs: number, draws: boolean): void {
+    // First, so that work for a camera that stands begins after the picture where it came to rest. Behind the loading
+    // screen nobody sees the camera move, and the work for the first picture waits for nothing.
+    this.chores.go(this.ready ? PIECES.shown : PIECES.loading, !this.ready || this.stands());
+    // Behind the loading screen nothing is drawn: a picture would hold the browser until the graphics card has
+    // everything. And nothing fades that nobody sees.
+    const hidden = this.stage !== null && !this.ready;
+    if (this.endChanging && !hidden) {
       this.change(elapsedMs);
     }
     const walk = this.stage?.walk;
@@ -1713,19 +1987,32 @@ export class ThreeShowroom implements ShowroomEngine {
         this.endMoving();
         this.endMoving = null;
         this.place = { at: 'hall', position: walk.position };
-        this.settleNext();
       }
+    }
+    if (this.opens()) {
+      this.endFlying ??= this.loop.keepRunning();
     }
     if (this.endFlying) {
       this.flyOn(elapsedMs);
     }
+    this.followPlan();
+    if (!draws || hidden) {
+      return;
+    }
     this.draw();
+    // The first picture may take long: the visitor arrives when it is there.
+    this.arriveWhenLoaded();
     // The camera may have come to a place where the mouse can do something else, or have moved a car under it.
     this.showHand();
     const second = this.meter?.add(elapsedMs);
     if (second) {
       this.events.emit('measured', { ...second, ...this.painter.cost() });
     }
+  }
+
+  /** Whether the camera stands and the visitor does not hold the canvas: then no work can make a move stutter. */
+  private stands(): boolean {
+    return !this.endFlying && !this.endMoving && !this.holding;
   }
 
   private draw(): void {
@@ -1755,46 +2042,42 @@ export class ThreeShowroom implements ShowroomEngine {
   }
 
   /**
-   * Does what waits until the camera stands and the visitor lets go of the canvas: in the frame after the one where
-   * it came to rest, so that no picture of a move or a drag waits for it. A model that comes while the camera moves is shown at once, because then nobody
-   * notices (section 2.4 of PLAN.md), and the shadows of the model that it replaces stand in for its own until then.
+   * What a car brings to its bay besides itself, worked out once, when its first model has come: the soft shadow under
+   * it, the shadows of the bay's lamps, and the bay's picture of light, which every later car in the bay mirrors too.
+   * The light model has the outline of the detailed one, so nothing is left to do when that one comes.
    */
-  private settle(): void {
-    if (this.endFlying || this.endMoving || this.holding || this.disposed || !this.stage) {
+  private *settleIn(anchor: string, bay: Object3D): Work {
+    const { far, detailed } = this.parked.get(anchor) ?? { far: null, detailed: null };
+    const root = (far ?? detailed)?.root;
+    const stage = this.stage;
+    if (!root || !stage) {
       return;
     }
-    const { hall } = this.stage;
-    for (const [anchor, bay] of this.waiting.shadows) {
-      const { far, detailed } = this.parked.get(anchor) ?? { far: null, detailed: null };
-      const shown = detailed ?? far;
-      if (shown) {
-        // The soft shadow is measured out of the bay, so that the model has the bay's directions. The shadows of
-        // the bay's lamps fall from the model as it stands in its bay.
-        bay.remove(shown.root);
-        this.shadows.lay(bay, shown.root);
-        bay.add(shown.root);
-        bay.updateWorldMatrix(true, true);
-        this.lampShadows.cast(
-          shown.root,
-          bay,
-          hall.bayLamps(anchor),
-          ({ scene, camera, width, height }) =>
-            this.painter.paintPicture(scene, camera, width, height),
-        );
-      }
-    }
-    this.waiting.shadows.clear();
-    for (const [anchor, bay] of this.waiting.lights) {
-      this.lightTheBay(anchor, bay);
-    }
-    this.waiting.lights.clear();
-  }
-
-  /** Asks for one more frame when work waits for the camera, which has just come to rest. */
-  private settleNext(): void {
-    if (this.waiting.shadows.size > 0 || this.waiting.lights.size > 0) {
-      this.loop.invalidate();
-    }
+    // One of the two is hidden while the other is shown, and a hidden car casts none.
+    const { visible } = root;
+    // The soft shadow is measured out of the bay, so that the model has the bay's directions. The shadows of the bay's
+    // lamps fall from the model as it stands in its bay.
+    root.visible = true;
+    bay.remove(root);
+    this.shadows.lay(bay, root);
+    bay.add(root);
+    root.visible = visible;
+    this.loop.invalidate();
+    yield;
+    root.visible = true;
+    bay.updateWorldMatrix(true, true);
+    this.lampShadows.cast(
+      root,
+      bay,
+      stage.hall.bayLamps(anchor),
+      ({ scene, camera, width, height }) => this.painter.paintPicture(scene, camera, width, height),
+    );
+    root.visible = visible;
+    this.loop.invalidate();
+    yield;
+    stage.light.addBay(anchor, bay);
+    this.lendTo(anchor);
+    this.loop.invalidate();
   }
 
   /** The model files in the picture: of each car the one that is shown. */
@@ -1841,12 +2124,14 @@ export class ThreeShowroom implements ShowroomEngine {
       eye: this.shot
         ? this.shot.at.toArray().map((value) => Math.round(value * 1000) / 1000)
         : null,
+      gate: this.stage ? Math.round(this.stage.hall.gate.open * 100) / 100 : null,
       lens: Math.round((this.shot?.lensDeg ?? this.hallLens()) * 10) / 10,
       covered: this.coveredAsShown(),
       quality: this.level,
       frames: this.frames,
       memory: this.painter.memory(),
       models: this.models(),
+      waiting: this.coming.size + this.chores.waiting,
       colors: this.colors(),
       // By their bay: the walls go up in the order in which their names are drawn.
       walls: [...this.walls.entries()]
@@ -1869,27 +2154,7 @@ export class ThreeShowroom implements ShowroomEngine {
   }
 }
 
-/**
- * The middle of the hall's floor at the height of the eye, where the picture that the steel mirrors is made when the
- * file has no point for it.
- */
-function middleOf(hall: Hall): Vector3 {
-  return hall.ground.getCenter(new Vector3()).setY(hall.camera.doors.y);
-}
-
 /** The folder of a file below /models/, for the files that lie next to it. */
 function folderOf(file: string): string {
   return file.slice(0, file.lastIndexOf('/') + 1);
-}
-
-/**
- * A second object for the same mesh, where the mesh stands in the hall, because an object can only be in one
- * scene. Both share shape and material, so the copy costs no memory.
- */
-function copyOf(mesh: Mesh): Mesh {
-  const copy = new Mesh(mesh.geometry, mesh.material);
-  copy.name = mesh.name;
-  mesh.updateWorldMatrix(true, false);
-  mesh.matrixWorld.decompose(copy.position, copy.quaternion, copy.scale);
-  return copy;
 }

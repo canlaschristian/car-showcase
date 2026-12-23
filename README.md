@@ -1,6 +1,6 @@
 # Longhall
 
-A 3D car showroom in the browser, built with Angular, Three.js, ASP.NET Core and SQL Server. Work in progress: the site lists five cars with their figures, options and prices. The 3D hall comes next.
+A 3D car showroom in the browser, built with Angular, Three.js, ASP.NET Core and SQL Server. On <https://longhall.dev> you walk from the street into a hall with five cars, choose the paint, the rims and the lights of each, and share what you built. What is still to come is speed on phones, accessibility and the launch.
 
 - [PLAN.md](PLAN.md): what gets built, in eleven milestones
 - [docs/adr](docs/adr): the decisions and their reasons

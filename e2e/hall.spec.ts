@@ -1,11 +1,11 @@
-import { expect, test } from '@playwright/test';
-import { arrival, errorsOf, hallAtRest, onLow, recordFrames, showroom } from './showroom';
+import { expect } from '@playwright/test';
+import { arrival, errorsOf, hallAtRest, modelsAt, onLow, recordFrames, showroom, test } from './showroom';
 
 // CI machines draw without a graphics card. A small picture on the Low level keeps that quick.
 test.use({ viewport: { width: 640, height: 360 } });
 
 test.describe('the hall', () => {
-  test('is drawn with both cars, and the engine reports that it arrived there', async ({
+  test('is drawn with all five cars, and the engine reports that it arrived there', async ({
     page,
   }) => {
     const errors = errorsOf(page);
@@ -16,8 +16,8 @@ test.describe('the hall', () => {
     expect(state.place).toEqual({ at: 'hall', position: 0 });
     expect(state.quality).toBe('low');
     expect(state.frames).toBeGreaterThan(0);
-    // The light model of each car comes first, and Low brings the lighter detailed one after it. A picture of
-    // light that did not come would be a problem.
+    // The light model of each car comes first, and after it the detailed ones of the two next to the doors, on Low
+    // the lighter ones. A picture of light that did not come would be a problem.
     await expect
       .poll(async () => (await showroom(page))?.models)
       .toEqual(onLow);
@@ -79,17 +79,20 @@ test.describe('the hall', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/hall?quality=low');
     await arrival(page);
+    const eye = async () => (await showroom(page))?.eye;
+    const place = async () => (await showroom(page))?.place;
+    const atTheDoors = await eye();
     const frames = await recordFrames(page);
 
+    // The engine names the new place as soon as the picture fades down, and the camera goes there in the dark.
     await page.keyboard.press('ArrowUp');
-    await expect
-      .poll(async () => (await showroom(page))?.place)
-      .toEqual({ at: 'hall', position: 1 });
+    await expect.poll(place).toEqual({ at: 'hall', position: 1 });
+    await expect.poll(eye).not.toEqual(atTheDoors);
+    const atTheFirstCar = await eye();
     await page.mouse.move(320, 180);
     await page.mouse.wheel(0, 100);
-    await expect
-      .poll(async () => (await showroom(page))?.place)
-      .toEqual({ at: 'hall', position: 2 });
+    await expect.poll(place).toEqual({ at: 'hall', position: 2 });
+    await expect.poll(eye).not.toEqual(atTheFirstCar);
 
     // The camera stood at the doors, at the first car and at the second: never anywhere between them.
     const eyes = new Set((await frames()).map(({ eye }) => JSON.stringify(eye)));
@@ -164,7 +167,7 @@ test.describe('the hall', () => {
   test('keeps the light car when the detailed one does not come, and fetches it again on a click', async ({
     page,
   }) => {
-    // Only the Porsche's: one car keeps its light model, the other shows its detailed one, and one file fails.
+    // Only the Porsche's: it keeps its light model, the BMW beside it shows its detailed one, and one file fails.
     const porscheHero = '**/models/porsche-911-turbo-1975/**/hero.glb';
     await page.route(porscheHero, (route) => route.abort());
     await page.goto('/hall');
@@ -173,11 +176,7 @@ test.describe('the hall', () => {
     await expect(page.getByRole('alert')).toContainText('Part of the showroom did not load.');
     await expect
       .poll(async () => (await showroom(page))?.models)
-      .toEqual([
-        'bmw-m3-1986/v1/hero.glb',
-        'hall/v3/hall.glb',
-        'porsche-911-turbo-1975/v1/far.glb',
-      ]);
+      .toEqual(modelsAt(1, 'hero').map((file) => file.replace(/^(porsche.+)hero/, '$1far')));
     expect((await showroom(page))?.problems).toEqual([
       'model-failed: porsche-911-turbo-1975/v1/hero.glb',
     ]);
@@ -187,11 +186,7 @@ test.describe('the hall', () => {
 
     await expect
       .poll(async () => (await showroom(page))?.models)
-      .toEqual([
-        'bmw-m3-1986/v1/hero.glb',
-        'hall/v3/hall.glb',
-        'porsche-911-turbo-1975/v1/hero.glb',
-      ]);
+      .toEqual(modelsAt(1, 'hero'));
     await expect(page.getByRole('alert')).toHaveCount(0);
   });
 

@@ -1,15 +1,34 @@
-import { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { CanActivateFn, Router, Routes } from '@angular/router';
 import { NotFound } from './core/not-found';
+import { Visits } from './data/visits';
 import { CarPage } from './features/car/car-page';
 import { Configurator } from './features/configurator/configurator';
 import { Credits } from './features/credits/credits';
+import { Entrance } from './features/entrance/entrance';
 import { Hall } from './features/hall/hall';
 import { SavedBuild } from './features/saved-build/saved-build';
 
+/**
+ * Whoever has been in the hall before starts there, when they come to the site. Within the site the address of the
+ * street leads to the street, for them too.
+ */
+const startsInTheHallAgain: CanActivateFn = ({ queryParams }) => {
+  const router = inject(Router);
+  return router.navigated || !inject(Visits).beenInTheHall()
+    ? true
+    : router.createUrlTree(['/hall'], { queryParams });
+};
+
 /** The address decides where the visitor is (section 2.3 of PLAN.md). */
 export const routes: Routes = [
-  // Until the opening of milestone 9 the visitor starts in the hall.
-  { path: '', redirectTo: 'hall', pathMatch: 'full' },
+  {
+    path: '',
+    pathMatch: 'full',
+    component: Entrance,
+    canActivate: [startsInTheHallAgain],
+    title: 'Longhall',
+  },
   { path: 'hall', component: Hall, title: 'The hall · Longhall' },
   { path: 'cars/:slug', component: CarPage },
   { path: 'cars/:slug/configure', component: Configurator },

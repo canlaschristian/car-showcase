@@ -11,6 +11,8 @@ export interface ShowroomState {
   rig: RigState;
   /** Where the camera stands, in metres. Empty until the hall is there. */
   eye: number[] | null;
+  /** How far the glass gate is open, from 0 to 1. Empty until the hall is there. */
+  gate: number | null;
   /** The lens in degrees of the free part of the picture. */
   lens: number;
   /**
@@ -27,6 +29,11 @@ export interface ShowroomState {
    * other cars that a car wears, such as "rims/mesh/v1/rim.glb".
    */
   models: string[];
+  /**
+   * How much is still on its way: detailed models, and work that is done a piece at a time. 0 once the hall has all
+   * that it needs where the visitor is.
+   */
+  waiting: number;
   /**
    * The colours that the options of each car give its materials, in the model that its bay shows: by the car's slug,
    * then by the name of the material, such as "Body_Paint", as a screen shows them. A colour that glides changes from

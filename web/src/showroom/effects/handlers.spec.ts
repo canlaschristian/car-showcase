@@ -252,21 +252,25 @@ describe('ModelSwapHandler', () => {
   const handler = handlerFor('model-swap');
   const rims = (assetPath: string) => effect('model-swap', 'slot', 'Wheel_Slots', { assetPath });
 
-  it('hands the rim of the option to the four wheels', () => {
+  it('hands the rim of the option to the four wheels, which say whether they can wear it', () => {
     const fitted: string[] = [];
+    const onWheels = (wearIt: boolean): Targets => ({
+      materials: () => [],
+      wheels: {
+        fit: (rim) => {
+          fitted.push(rim);
+          return wearIt;
+        },
+      },
+    });
 
-    handler.apply(
-      rims('rims/mesh/v1/rim.glb'),
-      { materials: () => [], wheels: { fit: (rim) => fitted.push(rim) } },
-      atOnce,
-    );
-    handler.apply(
-      rims('self'),
-      { materials: () => [], wheels: { fit: (rim) => fitted.push(rim) } },
-      atOnce,
-    );
+    const answers = [
+      handler.apply(rims('rims/mesh/v1/rim.glb'), onWheels(true), atOnce),
+      handler.apply(rims('self'), onWheels(false), atOnce),
+    ];
 
     expect(fitted).toEqual(['rims/mesh/v1/rim.glb', 'self']);
+    expect(answers).toEqual([true, false]);
   });
 
   it('does nothing for a model without wheels of its own, as the light model', () => {
@@ -284,7 +288,7 @@ describe('the answer of a handler', () => {
     objects: (name) => parts.objects(name),
     wall: { color: new Color(), look: () => undefined },
     accent: { color: new Color(), glow: { intensity: 1 } },
-    wheels: { fit: () => undefined },
+    wheels: { fit: () => true },
     pictures: { lay: () => undefined },
   };
   /** The light model of a car: one shape, which has neither wheels nor pictures of options. */

@@ -28,8 +28,8 @@ const numbered = (name: string, number: number) => `${name}_${String(number).pad
  * part carries: the hall's walls and floor, the roof, the front and the street, and the far ground. Its walls,
  * ceiling, front, ground, the workshops across the street and the far ground
  * and floor have the coordinates of that picture, "uv1", and photos of their own: bricks and the joints of the
- * floor. Its steel, its lamps' shades and its glass door have neither, and three lamps of two brightnesses hang
- * above the cars on the right.
+ * floor. Its steel, its lamps' shades and the four leaves of its glass gate have neither, and three lamps of two
+ * brightnesses hang above the cars on the right. Over the gate is the point of its sign.
  */
 export function madeUpHall(): Group {
   const hall = new Group();
@@ -164,13 +164,16 @@ export function madeUpHall(): Group {
     // A plane faces +Z. Turned like this it faces down.
     lamp.rotation.x = Math.PI / 2;
   });
-  part(
-    'Door_01',
-    new BoxGeometry(2.4, 4.6, 0.04),
-    // As the loader makes a material that the file says to blend: see-through, and hiding nothing behind it.
-    look('Hall_Glass', '#C9D3D6', 0.05, { transparent: true, opacity: 0.12, depthWrite: false }),
-    [-2.4, 2.3, 0.3],
+  // As the loader makes a material that the file says to blend: see-through, and hiding nothing behind it.
+  const glass = look('Hall_Glass', '#C9D3D6', 0.05, {
+    transparent: true,
+    opacity: 0.12,
+    depthWrite: false,
+  });
+  [-3, -1, 1, 3].forEach((x, leaf) =>
+    part(numbered('Door', leaf + 1), new BoxGeometry(2, 4.8, 0.06), glass, [x, 2.4, 0.3]),
   );
+  point('Sign_Front', [0, 9.65, 0.6], { width_m: 7, height_m: 1 });
   for (let bay = 1; bay <= 5; bay++) {
     const side = bay % 2 ? 1 : -1;
     const z = -18 - 10 * (bay - 1);

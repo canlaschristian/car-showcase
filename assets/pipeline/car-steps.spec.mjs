@@ -191,6 +191,15 @@ describe('the level "far"', () => {
     ]);
   });
 
+  it('leaves out the glass over the lamps, which would hide them, because all glass is opaque here', async () => {
+    const car = await madeUpCar();
+    const glass = node(car, 'Windows');
+    const over = car.createNode('LampGlass_Front').setMesh(glass.getMesh().clone());
+    scene(car).addChild(over);
+
+    expect(countTriangles(await buildLevel(car, LEVELS.far, sharp))).toBe(countTriangles(built));
+  });
+
   it('needs one draw call for each material', () => {
     expect(drawCalls(built)).toBe(8);
   });

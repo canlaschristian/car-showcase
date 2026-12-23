@@ -85,7 +85,7 @@ const strip =
     }
     if (outsideOnly) {
       for (const n of nodes(doc)) {
-        if (n.getName().startsWith('Interior_')) n.setMesh(null);
+        if (/^(Interior|LampGlass)_/.test(n.getName())) n.setMesh(null);
       }
     }
   };

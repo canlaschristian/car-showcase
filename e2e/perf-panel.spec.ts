@@ -1,14 +1,29 @@
-import { expect, Page, test } from '@playwright/test';
-import { arrival, errorsOf, hallAtRest, onLow, showroom, standard } from './showroom';
+import { expect, Page } from '@playwright/test';
+import {
+  arrival,
+  cars,
+  errorsOf,
+  hallAtRest,
+  modelsAt,
+  showroom,
+  standard,
+  standsAt,
+  test,
+  withOnly,
+} from './showroom';
 
 // CI machines draw without a graphics card. A small picture keeps that quick.
 test.use({ viewport: { width: 640, height: 360 } });
 
-/** The model files in the picture on each level. */
-const models = {
-  high: ['bmw-m3-1986/v1/hero.glb', 'hall/v3/hall.glb', 'porsche-911-turbo-1975/v1/hero.glb'],
-  low: onLow,
-};
+/** With ?perf the hall draws frame after frame, slowly without a graphics card. So it gets only the cars it needs. */
+const two = cars.slice(0, 2);
+test.beforeEach(({ page }) => withOnly(page, two));
+/** The model files in the picture with these two, on Low. */
+const twoOnLow = modelsAt(1, 'lite', two);
+
+/** The model files in the picture on each level, with only the Porsche in the hall. */
+const porsche = cars.slice(0, 1);
+const models = { high: modelsAt(1, 'hero', porsche), low: modelsAt(1, 'lite', porsche) };
 
 /** With ?perf the engine draws frame after frame. A few more, and everything new is on the graphics card. */
 async function fewMoreFrames(page: Page): Promise<void> {
@@ -21,9 +36,7 @@ async function fewMoreFrames(page: Page): Promise<void> {
 /**
  * Clicks a level in the panel, and waits until the engine is on it, with the car of that level. The click goes
  * straight to the button. Playwright's own click first checks over several frames that the button stands still and
- * is not covered, and needs 12 to 14 frames in all: more than the switch itself, which needs 8 to 10. The other
- * tests click the panel as a visitor does. A minute leaves room for a machine of GitHub's that draws twice as
- * slowly as the others.
+ * is not covered, and needs 12 to 14 frames in all. The other tests click the panel as a visitor does.
  */
 async function switchTo(page: Page, level: 'high' | 'low'): Promise<void> {
   await page
@@ -31,27 +44,21 @@ async function switchTo(page: Page, level: 'high' | 'low'): Promise<void> {
     .getByRole('button', { name: level === 'high' ? 'High' : 'Low' })
     .dispatchEvent('click');
   await expect
-    .poll(
-      async () => {
-        const state = await showroom(page);
-        return [state?.quality, state?.models];
-      },
-      { timeout: 60_000 },
-    )
+    .poll(async () => {
+      const state = await showroom(page);
+      return [state?.quality, state?.models];
+    })
     .toEqual([level, models[level]]);
 }
 
 test.describe('the ?perf panel', () => {
-  test('switches ten times between High and Low, and the graphics card holds as much as before', async ({
-    page,
-  }) => {
+  test('switches to High and back twice, and the graphics card holds as much as before', async ({ page }) => {
     // Without a graphics card ?perf draws frame after frame, each in 0.15 to 0.2 s on a fast processor and in
-    // several times as long on GitHub's. Each switch fetches the other car and puts it on the graphics card in
-    // between. With Playwright's click this test took 1.1 to 1.8 minutes on GitHub in milestone 4, and 2.1 to more
-    // than 4 in milestone 5, whose frames cost more. Sent straight to the button, the click saves about half of each
-    // switch. In milestone 7 the test took 3.2 and 3.7 minutes, and ran out of 6 on a machine that took 1.5 to 2.2
-    // times as long for every test that draws. 10 minutes leave room for such a machine.
-    test.setTimeout(600_000);
+    // several times as long on GitHub's. Each switch fetches another model and puts it on the graphics card in
+    // between, one piece in a frame. So one car has to do here: with two, a switch took more than a minute on a slow
+    // machine of GitHub's. That the neighbours' models are freed as well, the tour of all five cars shows.
+    test.slow();
+    await withOnly(page, porsche);
     const errors = errorsOf(page);
     await page.goto('/hall?perf&quality=low');
     await arrival(page);
@@ -59,16 +66,15 @@ test.describe('the ?perf panel', () => {
       .poll(async () => (await showroom(page))?.models)
       .toEqual(models.low);
     // The count starts after a first round, so that whatever the first visit to High leaves on the graphics
-    // card for both levels is not counted as memory that was not given back.
+    // card for both levels is not counted as memory that was not given back. It is exact: one shape or picture that
+    // stayed behind would show after one more round. Milestones 3 to 8 switched ten times.
     await switchTo(page, 'high');
     await switchTo(page, 'low');
     await fewMoreFrames(page);
     const before = (await showroom(page))?.memory;
 
-    for (let round = 1; round <= 5; round++) {
-      await switchTo(page, 'high');
-      await switchTo(page, 'low');
-    }
+    await switchTo(page, 'high');
+    await switchTo(page, 'low');
     await fewMoreFrames(page);
 
     expect((await showroom(page))?.memory).toEqual(before);
@@ -78,7 +84,7 @@ test.describe('the ?perf panel', () => {
   test('fits the widest name of 16 characters to 80% of the width of its wall', async ({ page }) => {
     await page.goto('/hall?perf&quality=low');
     await arrival(page);
-    await hallAtRest(page, models.low);
+    await hallAtRest(page, twoOnLow);
 
     await page
       .getByRole('group', { name: 'Wall text of the Porsche 911 Turbo' })
@@ -96,7 +102,7 @@ test.describe('the ?perf panel', () => {
   test('fades the light walls down and up again', async ({ page }) => {
     await page.goto('/hall?perf&quality=low');
     await arrival(page);
-    await hallAtRest(page, models.low);
+    await hallAtRest(page, twoOnLow);
     const walls = page.getByRole('group', { name: 'Light walls' });
     const brightness = async () => (await showroom(page))?.walls.map(({ open }) => open);
 
@@ -144,7 +150,7 @@ test.describe('the ?perf panel', () => {
       .toEqual({ at: 'hall', position: 0 });
   });
 
-  test('cuts to the point outside, before the doors', async ({ page }) => {
+  test('goes out to the street', async ({ page }) => {
     const errors = errorsOf(page);
     await page.goto('/hall?perf&quality=low');
     await arrival(page);
@@ -154,13 +160,9 @@ test.describe('the ?perf panel', () => {
       .getByRole('button', { name: 'Outside' })
       .click();
 
-    await expect
-      .poll(async () => {
-        const state = await showroom(page);
-        return [state?.place, state?.arrived];
-      })
-      .toEqual([{ at: 'entrance' }, true]);
-    // The hall's file has the point outside, so the engine misses nothing.
+    await standsAt(page, { at: 'entrance' });
+    await expect(page).toHaveURL('/');
+    // The hall's file has the point outside, the gate and the place of the sign, so the engine misses nothing.
     expect((await showroom(page))?.problems).toEqual([]);
     expect(errors).toEqual([]);
   });

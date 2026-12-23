@@ -64,4 +64,23 @@ describe('Dial', () => {
 
     expect(marked).toEqual([null, 'Porsche 911 Turbo', 'BMW M3']);
   });
+
+  it('gives a narrow screen one name: that of the nearest car, which at the doors is the first', async () => {
+    const named = () =>
+      [...element().querySelectorAll('.named')].map((stop) => stop.textContent?.trim());
+    const shown = [named()];
+
+    // Halfway between two cars neither is ahead, and the name of the last one stays.
+    for (const position of [1.5, 1.6, 3]) {
+      await show(position);
+      shown.push(named());
+    }
+
+    expect(shown).toEqual([
+      ['Porsche 911 Turbo'],
+      ['Porsche 911 Turbo'],
+      ['BMW M3'],
+      ['Mazda RX-7'],
+    ]);
+  });
 });

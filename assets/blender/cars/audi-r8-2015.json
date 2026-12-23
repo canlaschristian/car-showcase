@@ -1,0 +1,105 @@
+{
+  "car": "Audi R8 V10 Coupé (2015) by wallon, from the glTF that Sketchfab made of it (assets/SOURCES.md)",
+  "delete": {
+    "parts": [
+      { "part": "Hood.003", "why": "the wide front arches of a body kit; the maker's own lie under them" },
+      { "part": "Doors.016", "why": "the wide rear arches of the kit" },
+      { "part": "Doors.018", "why": "the side skirts of the kit" },
+      { "part": "Front Bumper.005", "why": "the front lip with fins of the kit" },
+      { "part": "custom hood.001", "why": "the vents in the bonnet, which the maker never fitted" }
+    ],
+    "faces": [
+      {
+        "part": "HoneyComb.004",
+        "box": [[-14, 8.2, 2.0], [14, 9, 3]],
+        "why": "the rear corner of the grilles in the sides, which the kit covered where it pokes through the paint"
+      }
+    ],
+    "materials": {}
+  },
+  "sides": [
+    "Cylinder.006", "Cylinder.003", "Circle.004", "Circle.003",
+    "rear wheels.009", "rear wheels.007", "rear wheels.010", "rear wheels.008"
+  ],
+  "close": [
+    { "part": "custom hood", "box": [[2.7, -25.9, 0.5], [7.9, -16.9, 4]], "why": "where the left vent was" },
+    { "part": "custom hood", "box": [[-7.9, -25.9, 0.5], [-2.7, -16.9, 4]], "why": "where the right vent was" }
+  ],
+  "tuck": [
+    {
+      "part": "Plane.011",
+      "below": -6.0,
+      "box": [[-12.3, -26.6, -6.2], [12.3, 30, 9]],
+      "why": "the car's floor, which reached down to the lip and the skirts of the kit"
+    }
+  ],
+  "thin": [
+    { "part": "HoneyComb", "ratio": 0.25, "why": "the grilles under the tail lights" },
+    { "part": "HoneyComb.001", "ratio": 0.25, "why": "the grilles beside the nose" },
+    { "part": "HoneyComb.002", "ratio": 0.3, "why": "the grille in the nose" },
+    { "part": "HoneyComb.003", "ratio": 0.12, "why": "the strip behind the rear window" },
+    { "part": "HoneyComb.004", "ratio": 0.3, "why": "the grilles in the sides" },
+    { "part": "rear wheels.010", "ratio": 0.35, "why": "the front calipers, behind the spokes" },
+    { "part": "rear wheels.008", "ratio": 0.35, "why": "the rear calipers, behind the spokes" }
+  ],
+  "size": {
+    "wheelbase_m": 2.65,
+    "length_m": 4.426,
+    "source": "https://www.auto-data.net/en/audi-r8-ii-coupe-4s-5.2-fsi-v10-540hp-quattro-s-tronic-21870",
+    "not_in_size": []
+  },
+  "wheels": {
+    "materials": { "rim": "material", "tyre": "tire" },
+    "FL": { "part": "Cylinder.006_L", "rim": "Circle.004_L", "disc": "rear wheels.009_L", "caliper": "rear wheels.010_L" },
+    "FR": { "part": "Cylinder.006_R", "rim": "Circle.004_R", "disc": "rear wheels.009_R", "caliper": "rear wheels.010_R" },
+    "RL": { "part": "Cylinder.003_L", "rim": "Circle.003_L", "disc": "rear wheels.007_L", "caliper": "rear wheels.008_L" },
+    "RR": { "part": "Cylinder.003_R", "rim": "Circle.003_R", "disc": "rear wheels.007_R", "caliper": "rear wheels.008_R" },
+    "factory": {
+      "front": { "track_m": 1.638, "tyre_m": [0.654, 0.245] },
+      "rear": { "track_m": 1.599, "tyre_m": [0.689, 0.295] },
+      "source": "https://www.auto-data.net/en/audi-r8-ii-coupe-4s-5.2-fsi-v10-540hp-quattro-s-tronic-21870",
+      "why": "245/35 R 19 and 295/35 R 19. The author's wheels are 704 and 728 mm high, 341 and 353 mm wide, and lean by 3.5°"
+    }
+  },
+  "brakes": {
+    "disc_material": "Disc_Metal",
+    "disc": { "color": "#8A8B8D", "metallic": 1, "roughness": 0.45 },
+    "caliper": { "color": "#1A1B1E", "roughness": 0.4 }
+  },
+  "inside": ["Cylinder.007", "Circle.006", "Plane.010", "Cube.018", "roof"],
+  "lamp_glass": ["Cube.004", "Front Bumper.004", "back tail light.011"],
+  "materials": {
+    "body": { "name": "Body_Paint", "plain": { "color": "#B5121B", "roughness": 0.35 } },
+    "glass": { "name": "Glass", "plain": { "color": "#060607", "roughness": 0.05, "alpha": 0.35 } },
+    "chrome": { "name": "Trim_Chrome", "plain": { "color": "#CFCFCF", "metallic": 1, "roughness": 0.12 } },
+    "black": { "name": "Trim_Dark", "plain": { "color": "#3A3A3C", "metallic": 1, "roughness": 0.3 } },
+    "pure_black": { "name": "Trim_Black", "plain": { "color": "#0B0B0C", "roughness": 0.5 } },
+    "matte_black": { "name": "Interior", "plain": { "color": "#141415", "roughness": 0.85 } },
+    "secondary": { "name": "Trim_Engine", "plain": { "color": "#55565A", "metallic": 1, "roughness": 0.45 } },
+    "carbon_fiber": { "name": "Trim_Carbon" },
+    "license_plate": { "name": "Plate", "plain": { "color": "#E6E6E1", "roughness": 0.45 } },
+    "material": { "name": "Rim_Metal", "plain": { "color": "#4B4B4D", "metallic": 1, "roughness": 0.3 } },
+    "tire": { "name": "Tyre_Rubber", "unlink": ["Metallic", "Roughness", "Occlusion"], "Metallic": 0, "Roughness": 0.85 },
+    "white_lights": { "name": "Lamp_White", "plain": { "color": "#E8E8E6", "roughness": 0.3 } },
+    "red_lights": { "name": "Lamp_Red", "plain": { "color": "#8E0F0F", "roughness": 0.3 } }
+  },
+  "material_names": [
+    "Body_Paint", "Glass", "Trim_Chrome", "Trim_Dark", "Trim_Black", "Interior", "Trim_Engine", "Trim_Carbon", "Plate",
+    "Rim_Metal", "Tyre_Rubber", "Lamp_White", "Lamp_Red", "Disc_Metal", "Caliper_Paint"
+  ],
+  "lamps": {
+    "material": "Lamp_White",
+    "glow": [
+      {
+        "name": "Headlight",
+        "material": "Headlight_Glow",
+        "parts": ["Cube.002", "Cube.007", "Cube.009", "Cube.013", "Front Bumper.008"]
+      },
+      { "name": "Taillight", "material": "Taillight_Glow", "lens": "Lamp_Red", "parts": ["back tail light.008"] }
+    ]
+  },
+  "cover": [
+    { "picture": "tire_normal", "what": "the tyre maker's name and the tyre's size, raised, outside", "ring": [429.5, 448.5, 300, 392], "fill": "flat" },
+    { "picture": "tire_normal", "what": "the same, inside", "ring": [1607.5, 1580.5, 300, 392], "fill": "flat" }
+  ]
+}

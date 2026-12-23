@@ -98,8 +98,13 @@ export class WheelSlots implements WheelTarget {
     return this.showing;
   }
 
-  /** Shows the rims of a file, once it has come and is ready, or the car's own for "self". */
-  fit(rim: string): void {
+  /**
+   * Shows the rims of a file, once it has come and is ready, or the car's own for "self".
+   *
+   * @returns Whether all four wheels have rims of their own, whose place another rim can take. A wheel without keeps
+   *   what it has.
+   */
+  fit(rim: string): boolean {
     this.wanted = rim;
     if (rim === OWN_RIMS || this.worn.has(rim)) {
       this.show(rim);
@@ -111,6 +116,7 @@ export class WheelSlots implements WheelTarget {
     ) {
       this.coming.set(rim, this.bring(rim));
     }
+    return this.wheels.length === WHEELS.length;
   }
 
   /**

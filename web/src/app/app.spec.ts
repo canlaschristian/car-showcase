@@ -9,11 +9,18 @@ import { BuildStore } from './data/build-store';
 import { catalogue } from './data/catalogue.testing';
 import { CatalogueRepository } from './data/catalogue-repository';
 import { PAGE_COMMIT } from './data/page-commit';
+import { SceneStore } from './data/scene-store';
+import { Visits } from './data/visits';
 
 describe('App', () => {
   const load = vi.fn();
 
-  beforeEach(() => load.mockReset().mockReturnValue(of(catalogue)));
+  beforeEach(() => {
+    localStorage.clear();
+    load.mockReset().mockReturnValue(of(catalogue));
+  });
+
+  afterAll(() => localStorage.clear());
 
   const open = async (address: string) => {
     TestBed.configureTestingModule({
@@ -31,12 +38,36 @@ describe('App', () => {
   };
   let settled: () => Promise<unknown>;
 
-  it('opens in the hall, until the opening of milestone 9 comes', async () => {
+  it('opens on the street before the hall, with one headline and one button', async () => {
     const page = await open('/');
 
-    expect(TestBed.inject(Router).url).toBe('/hall');
+    expect(TestBed.inject(Router).url).toBe('/');
+    expect(TestBed.inject(Title).getTitle()).toBe('Longhall');
+    expect(page.querySelectorAll('h1')).toHaveLength(1);
+    expect([...page.querySelectorAll('main .button')].map((link) => link.textContent)).toEqual([
+      'Open the hall',
+    ]);
+  });
+
+  it('opens in the hall for whoever has been there before, and keeps what the address asks for', async () => {
+    new Visits().inTheHall();
+
+    const page = await open('/?quality=low');
+
+    expect(TestBed.inject(Router).url).toBe('/hall?quality=low');
     expect(page.querySelector('h1')?.textContent).toBe('The hall');
-    expect(page.textContent).toContain('BMW M3');
+  });
+
+  it('leads out to the street on a click on the name of the showroom, also after a visit to the hall', async () => {
+    const page = await open('/hall');
+
+    [...page.querySelectorAll<HTMLAnchorElement>('main a')]
+      .find(({ textContent }) => textContent.includes('Longhall'))
+      ?.click();
+    await settled();
+
+    expect(TestBed.inject(Router).url).toBe('/');
+    expect(TestBed.inject(SceneStore).destination()).toEqual({ at: 'entrance' });
   });
 
   it('says on every page who is behind it, and which version is live', async () => {
@@ -98,7 +129,7 @@ describe('App', () => {
 
   it('says when the cars did not load, and tries again on a click', async () => {
     load.mockReturnValueOnce(throwError(() => new Error('no network')));
-    const page = await open('/');
+    const page = await open('/hall');
     expect(page.querySelector('[role=alert]')?.textContent).toContain('The cars did not load.');
 
     page.querySelector('button')?.click();

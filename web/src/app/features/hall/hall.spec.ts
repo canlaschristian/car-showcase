@@ -7,12 +7,14 @@ import { routes } from '../../app.routes';
 import { catalogue } from '../../data/catalogue.testing';
 import { CatalogueRepository } from '../../data/catalogue-repository';
 import { SceneStore } from '../../data/scene-store';
+import { Visits } from '../../data/visits';
 
 describe('Hall', () => {
   let harness: RouterTestingHarness;
   let scene: SceneStore;
 
   beforeEach(async () => {
+    localStorage.clear();
     TestBed.configureTestingModule({
       providers: [
         provideRouter(routes),
@@ -23,11 +25,19 @@ describe('Hall', () => {
     scene = TestBed.inject(SceneStore);
   });
 
+  afterEach(() => localStorage.clear());
+
   const go = async (address: string) => {
     await harness.navigateByUrl(address);
     await harness.fixture.whenStable();
   };
   const page = () => harness.routeNativeElement as HTMLElement;
+  const skip = () => page().querySelector<HTMLButtonElement>('button.skip');
+  const press = (key: string, more: KeyboardEventInit = {}) => {
+    const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...more });
+    document.body.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
 
   it('asks for the hall, and starts in the doorway', async () => {
     await go('/hall');
@@ -66,5 +76,77 @@ describe('Hall', () => {
       'Mazda RX-7',
     ]);
     expect(links[1].getAttribute('href')).toBe('/cars/bmw-m3-1986');
+  });
+
+  it('remembers that the visitor has been here, once they stand in the hall and not while it loads', async () => {
+    const visits = TestBed.inject(Visits);
+
+    await go('/hall');
+    const loading = visits.beenInTheHall();
+    scene.arrived.set({ at: 'hall', position: 0 });
+    TestBed.tick();
+
+    expect([loading, visits.beenInTheHall()]).toEqual([false, true]);
+  });
+
+  describe('while the opening plays', () => {
+    beforeEach(async () => {
+      await go('/hall');
+      scene.opening.set(true);
+      await harness.fixture.whenStable();
+    });
+
+    it('shows only the way to skip it, and the dial and the way out again once it is over', async () => {
+      const later = () =>
+        [...page().querySelectorAll('.later')].map(({ localName }) => localName).sort();
+      const playing = [later(), skip()?.textContent.trim()];
+
+      scene.opening.set(false);
+      await harness.fixture.whenStable();
+
+      expect(playing).toEqual([['a', 'app-hall-dial'], 'Skip']);
+      expect([later(), skip()]).toEqual([[], null]);
+    });
+
+    it('shows the dial instead when the hall did not load, and waits for the opening again after "Try again"', async () => {
+      const shown = () => [skip() !== null, page().querySelectorAll('.later').length];
+      scene.report({ kind: 'model-failed', detail: 'hall/v1/hall.glb' });
+      await harness.fixture.whenStable();
+      const failed = shown();
+
+      scene.tryAgain();
+      await harness.fixture.whenStable();
+
+      expect(failed).toEqual([false, 0]);
+      expect(shown()).toEqual([true, 2]);
+    });
+
+    it('goes on when only a part of the hall did not load', async () => {
+      scene.ready.set(true);
+      scene.report({ kind: 'model-failed', detail: 'bmw/v1/far.glb' });
+      await harness.fixture.whenStable();
+
+      expect(skip()).not.toBeNull();
+    });
+
+    it('skips it on a click, and on Escape', () => {
+      const before = scene.skips();
+
+      skip()?.click();
+      const clicked = scene.skips();
+      const taken = press('Escape');
+
+      expect([before, clicked, scene.skips()]).toEqual([0, 1, 2]);
+      expect(taken).toBe(true);
+    });
+
+    it('leaves Escape to the browser when nothing plays, or with another key', async () => {
+      const withAlt = press('Escape', { altKey: true });
+      scene.opening.set(false);
+      await harness.fixture.whenStable();
+      const later = press('Escape');
+
+      expect([withAlt, later, scene.skips()]).toEqual([false, false, 0]);
+    });
   });
 });

@@ -8,20 +8,21 @@
  * the camera stays, as between a car's page and its configurator, it counts the late frames of the 1.2 s after the
  * click: the page changes then, and what it draws for the first time can hold the picture.
  *
- *   node e2e/measure-moves.mjs [site] [high|low] [--late]
+ *   node e2e/measure-moves.mjs [site] [high|low] [--late | --opening]
  *
- * Without a site it measures http://localhost:4200, and without a level both levels. With --late it measures only
- * the first move, while the detailed models come: the page gets them 300 ms after the click, as a visitor who goes
- * to a car at once would on a slow line. Measure a production build:
- * Angular's development mode adds work to every frame. Each level gets a fresh browser, as a first visit has: the
- * first time that a browser draws something new it compiles a shader for it, which can hold a frame for 70 ms. The
- * window fills the screen that it opens on, and the script
- * finds that screen's speed from the frames of a picture that stands still. Leave the mouse and the keys alone for
- * the minute that it runs.
+ * Without a site it measures http://localhost:4200, and without a level both levels. With --late it flies to each of
+ * the five cars while its detailed model comes: the page gets it 300 ms after the click, as a visitor on a slower line
+ * would. With --opening it stands on the street instead, plays the opening as on a first visit, goes back out and
+ * plays it again: there it counts every frame from the click until the last light wall is on. Measure a production
+ * build: Angular's development mode adds work to every frame. Each level gets a fresh browser, as a first visit has:
+ * the first time that a browser draws something new it compiles a shader for it, which can hold a frame for 70 ms.
+ * The window fills the screen that it opens on, and the script finds that screen's speed from the frames of a picture
+ * that stands still. Leave the mouse and the keys alone for the minute that it runs.
  */
 import { chromium } from "@playwright/test";
 
 const late = process.argv.includes("--late");
+const opening = process.argv.includes("--opening");
 const [site = "http://localhost:4200", level] = process.argv.slice(2).filter((arg) => !arg.startsWith("--"));
 const levels = level ? [level] : ["high", "low"];
 /** How long after the click on the first car its detailed model comes, with --late. */
@@ -33,9 +34,12 @@ const AFTER_CLICK_MS = 1200;
 
 const VIEWS = "app-configurator [role=group] button";
 
-/** The moves in the order that a visitor makes them: an element to click, found by selector and text, or a key. */
+/**
+ * The moves in the order that a visitor makes them: an element to click, found by its selector and how its text
+ * begins, or a key.
+ */
 const ALL_MOVES = [
-  { name: "doorway to the Porsche", click: ["app-hall-dial a", "Porsche 911 Turbo"] },
+  { name: "doorway to the Porsche", click: ["app-hall-dial a", "Porsche"] },
   { name: "Porsche to the BMW", click: ["app-car-page a[rel=next]"] },
   { name: "BMW to the Porsche", click: ["app-car-page a[rel=prev]"] },
   { name: "car page to configurator", click: ["app-car-page a.configure"] },
@@ -49,21 +53,41 @@ const ALL_MOVES = [
   { name: "BMW to the doorway", click: ["app-car-page a.back"] },
   { name: "a step along the hall", key: "ArrowUp" },
 ];
-const MOVES = late
-  ? [{ ...ALL_MOVES[0], name: "doorway to the Porsche, late model" }]
-  : ALL_MOVES;
+/**
+ * Always to a car that the engine has no detailed model of: at the doorway it has those of the Porsche and the BMW, and
+ * at a car those of its neighbours. So the first is held back, and the BMW comes after the Audi.
+ */
+const LATE_MOVES = [
+  { name: "hall to the Porsche", click: ["app-hall-dial a", "Porsche"] },
+  { name: "back to the hall", click: ["app-car-page a.back"] },
+  { name: "hall to the Audi", click: ["app-hall-dial a", "Audi"] },
+  { name: "Audi to the BMW", click: ["app-hall-dial a", "BMW"] },
+  { name: "back to the hall", click: ["app-car-page a.back"] },
+  { name: "hall to the Lancia", click: ["app-hall-dial a", "Lancia"] },
+  { name: "Lancia to the Mazda", click: ["app-hall-dial a", "Mazda"] },
+];
+/** With the time after the click in which every frame counts. The opening takes 7 s. */
+const OPENING_MOVES = [
+  { name: "the opening", click: ["app-entrance a.button"], countMs: 7200 },
+  { name: "back to the street", click: ["app-hall a.outside"], countMs: 600 },
+  { name: "the opening again", click: ["app-entrance a.button"], countMs: 7200 },
+  { name: "back to the street again", click: ["app-hall a.outside"], countMs: 600 },
+];
+const MOVES = opening ? OPENING_MOVES : late ? LATE_MOVES : ALL_MOVES;
 
 /**
- * Holds the detailed models back until the page lets them come: their files are fetched at once, and handed over
- * then, so that they come at that moment.
+ * Lets each detailed model come 300 ms after the page has asked for it, and the first, which the page asks for as soon
+ * as the hall is there, 300 ms after the first click: its file is fetched at once, and handed over then.
  */
 async function holdDetailedModels(page) {
   let letThemCome;
   const held = new Promise((resolve) => (letThemCome = resolve));
   await page.route(/\/models\/.+\/(hero|lite)\.glb$/, async (route) => {
+    const asked = new Promise((resolve) => setTimeout(resolve, LATE_MS));
     const response = await route.fetch();
-    await held;
-    await route.fulfill({ response });
+    await Promise.all([held, asked]);
+    // The engine may have given it up meanwhile.
+    await route.fulfill({ response }).catch(() => undefined);
   });
   return letThemCome;
 }
@@ -119,6 +143,25 @@ function lateFrames(frames, refresh, since, words) {
     }
   }
   return found;
+}
+
+/** Every frame of so long after the click: how late it came, and whether the engine drew a new picture for it. */
+function analyseWhole(frames, from, countMs, refresh) {
+  const before = frames.filter((frame) => frame.t < from).at(-1);
+  const run = [before, ...frames.filter((frame) => frame.t >= from && frame.t <= from + countMs)];
+  const found = lateFrames(run, refresh, from, "the click");
+  const first = run.findIndex((frame, k) => k > 0 && frame.drawn > run[k - 1].drawn);
+  const last = run.findLastIndex((frame, k) => k > 0 && frame.drawn > run[k - 1].drawn);
+  const drawing = run.slice(first, last + 1);
+  return {
+    ...found,
+    waitMs: run[first].t - from,
+    ms: run[last].t - from,
+    frames: drawing.length,
+    notDrawn: drawing
+      .filter((frame, k) => k > 0 && frame.drawn === drawing[k - 1].drawn)
+      .map(({ t }) => `${(t - from).toFixed(0)} ms`),
+  };
 }
 
 /** What one move did, from the frames between its start and the start of the next. */
@@ -178,7 +221,10 @@ function analyse(frames, from, to, refresh) {
     const part = (t - shown[k - 1].t) / (shown[k].t - shown[k - 1].t);
     return (way[k - 1] + part * (way[k] - way[k - 1])) / total;
   };
+  /** When another model stood in a bay, after the start of the move. */
+  const models = run.filter((frame, k) => frame.models !== (run[k - 1] ?? before).models).map(({ t }) => t - start);
   return {
+    models: models.filter((t) => t < ms),
     waitMs: run[first].t - from,
     ms,
     frames: shown.length - 1,
@@ -206,7 +252,7 @@ for (const level of levels) {
   const cdp = await context.newCDPSession(page);
   const { windowId } = await cdp.send("Browser.getWindowForTarget");
   await cdp.send("Browser.setWindowBounds", { windowId, bounds: { windowState: "fullscreen" } });
-  await page.goto(`${site}/hall?quality=${level}`);
+  await page.goto(`${site}/${opening ? "" : "hall"}?quality=${level}`);
   await page.waitForFunction(() => window.__showroom?.arrived === true, null, { timeout: 60_000 });
   await rest(page, 2000);
   await page.evaluate(record);
@@ -221,7 +267,7 @@ for (const level of levels) {
       const found = await page.evaluate(
         ([name, selector, text]) => {
           const element = [...document.querySelectorAll(selector)].find(
-            (each) => text === undefined || each.textContent.trim() === text,
+            (each) => text === undefined || each.textContent.trim().startsWith(text),
           );
           if (!element) {
             return false;
@@ -252,12 +298,29 @@ for (const level of levels) {
     () => `${innerWidth} × ${innerHeight} at ${devicePixelRatio}, level ${window.__showroom.quality}`,
   );
   console.log(`\n${site} on ${level}: ${screen}, screen ${(1000 / refresh).toFixed(1)} Hz (${refresh.toFixed(2)} ms)`);
+  let allTwice = 0;
+  let allLandingTwice = 0;
+  if (opening) {
+    marks.forEach((mark, k) => {
+      const { countMs } = MOVES[k];
+      const { longest, twice, gaps, waitMs, ms, frames: drawn, notDrawn } = analyseWhole(frames, mark.t, countMs, refresh);
+      console.log(
+        `  ${mark.name.padEnd(26)} first picture after ${waitMs.toFixed(0)} ms, last after ${ms.toFixed(0)} ms: ${drawn} frames, ` +
+          `the longest ${longest.toFixed(1)} ms, ${twice} pictures shown twice, ${notDrawn.length} frames without a new one` +
+          (notDrawn.length > 0 ? ` (after ${notDrawn.slice(0, 5).join(", ")})` : ""),
+      );
+      gaps.forEach((gap) => console.log(`      a frame of ${gap}`));
+    });
+    if (errors.length > 0) {
+      console.log(`  errors on the page: ${errors.join("; ")}`);
+    }
+    await browser.close();
+    continue;
+  }
   console.log(
     "  move                              wait   time  frames  longest  twice  not drawn  way    first fifth  last fifth" +
       "  after landing: longest  twice",
   );
-  let allTwice = 0;
-  let allLandingTwice = 0;
   marks.forEach((mark, k) => {
     const result = analyse(frames, mark.t, marks[k + 1]?.t ?? Infinity, refresh);
     if (result.stayed) {
@@ -282,6 +345,10 @@ for (const level of levels) {
     );
     for (const gap of [...result.gaps, ...result.landing.gaps]) {
       console.log(`      a frame of ${gap}`);
+    }
+    if (late && !mark.name.startsWith("back")) {
+      const came = result.models.map((t) => `${t.toFixed(0)} ms`).join(", ");
+      console.log(`      the detailed model stood in its bay ${came ? `after ${came}` : "only after the landing"}`);
     }
   });
   console.log(`  pictures shown twice during the moves: ${allTwice}, in the 1.2 s after landing: ${allLandingTwice}`);

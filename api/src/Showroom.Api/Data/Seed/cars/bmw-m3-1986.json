@@ -26,8 +26,8 @@
     { "code": "top", "label": "Top", "azimuthDeg": 0, "elevationDeg": 80, "distanceM": 4.6, "targetHeightM": 0.4, "fovDeg": 55 }
   ],
   "options": [
-    { "code": "paint-signal-red", "price": 0, "isDefault": true },
-    { "code": "paint-paper-white", "price": 0 },
+    { "code": "paint-signal-red", "price": 0 },
+    { "code": "paint-paper-white", "price": 0, "isDefault": true },
     { "code": "paint-night-black", "price": 0 },
     { "code": "paint-lagoon-blue", "price": 650 },
     { "code": "finish-gloss", "price": 0, "isDefault": true },

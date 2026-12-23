@@ -14,7 +14,7 @@ A downloaded car is too heavy for a web page: the Khronos car that stands in for
 
 - **`gltf-transform optimize`** runs a fixed chain with one setting for the whole file. It joins meshes across parts, which loses the names the app needs, and it makes one file, not three.
 - **Draco** compresses only the shapes, and its decoder is a further 286 KB of WebAssembly plus 59 KB of code, fetched while loading. Meshopt's decoder is 29 KB and part of the engine.
-- **KTX2 pictures** stay compressed on the graphics card and so need less of its memory, but the files are larger than WebP, and they need a decoder of their own. Milestone 10 decides between WebP and KTX2 for phones (ADR 19).
+- **KTX2 pictures** stay compressed on the graphics card and so need less of its memory, but the files are larger than WebP, and they need a decoder of their own. Milestone 10 decides between WebP and KTX2 for phones (ADR 20).
 
 ## Consequences
 

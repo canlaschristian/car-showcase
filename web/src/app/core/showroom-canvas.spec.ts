@@ -9,6 +9,7 @@ import { routes } from '../app.routes';
 import { catalogue } from '../data/catalogue.testing';
 import { Catalogue, CatalogueRepository } from '../data/catalogue-repository';
 import { PAGE_COMMIT } from '../data/page-commit';
+import { SceneStore } from '../data/scene-store';
 import { START_ENGINE, StartEngine } from './showroom-engine';
 
 describe('ShowroomCanvas', () => {
@@ -203,6 +204,17 @@ describe('ShowroomCanvas', () => {
       await say('departed', { at: 'hall', position: 2 });
 
       expect(bar()).toBeNull();
+    });
+
+    it('stands in the part of the picture that no panel covers', async () => {
+      await open('/hall');
+
+      TestBed.inject(SceneStore).cover(Symbol('panel'), { right: 380, bottom: 60 });
+      await app.whenStable();
+
+      const { paddingRight, paddingBottom } =
+        bar()!.closest<HTMLElement>('app-showroom-canvas')!.style;
+      expect([paddingRight, paddingBottom]).toEqual(['380px', '60px']);
     });
 
     it('is not shown on a page without the hall', async () => {

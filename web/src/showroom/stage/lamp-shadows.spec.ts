@@ -195,6 +195,18 @@ describe('LampShadows', () => {
     expect(round([...new Set(corners.map(([, y]) => y))]).sort()).toEqual([0, 1]);
   });
 
+  it('leaves out the glass of a light model, which is not see-through, by its name', () => {
+    const { bay, car } = bayWithCar({ glass: true });
+    const pane = car.children[1] as Mesh<BoxGeometry, MeshStandardMaterial>;
+    pane.material = new MeshStandardMaterial({ name: 'Glass' });
+    const { shapes, paint } = painting();
+
+    new LampShadows().cast(car, bay, [KEY], paint);
+
+    // The cube alone, as above.
+    expect(shapes[0].geometry.getIndex()?.count).toBe(36);
+  });
+
   it('casts the car from points across each lamp: as many for each, on a disc as wide as the lamp, across its axis', () => {
     const { bay, car } = bayWithCar();
     const { shapes, paint } = painting();

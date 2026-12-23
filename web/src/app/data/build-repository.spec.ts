@@ -92,8 +92,18 @@ describe('BuildRepository', () => {
       expect(seen.map(({ state }) => state)).toEqual(['asking', 'unreachable', 'saved']);
     });
 
+    it('waits for its turn when more than ten saves came within a minute', () => {
+      request().flush({}, problem(429));
+      vi.advanceTimersByTime(10 * second);
+      request().flush({}, problem(429));
+      vi.advanceTimersByTime(10 * second);
+
+      request().flush(saved, { headers: fromTheApi });
+
+      expect(seen.map(({ state }) => state)).toEqual(['asking', 'limit', 'limit', 'saved']);
+    });
+
     it.each([
-      ['more than ten saves came within a minute', 429, {}, { state: 'limit' }],
       ['the month of the free database is used up', 503, {}, { state: 'used-up' }],
       [
         'the car cannot have an option',

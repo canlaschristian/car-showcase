@@ -17,6 +17,7 @@ import {
   Vector3,
 } from 'three';
 import { Exposure, exposureAt, exposureOf } from './exposure';
+import { Gate } from './gate';
 import { asGlass } from './glass';
 import { paintedGlow } from './glow';
 import { BayLamp, LampShadows } from './lamp-shadows';
@@ -49,6 +50,9 @@ const BAKED_PARTS = [
   'Neighbours',
 ] as const;
 
+/** The leaves of the glass gate, as somebody on the street sees them from left to right. */
+const LEAVES = ['Door_01', 'Door_02', 'Door_03', 'Door_04'];
+
 /** The parts of the hall's inside, on which the light walls throw their light. */
 const INSIDE_PARTS = ['Floor', 'Hall_Shell', 'Hall_Ceiling'];
 
@@ -69,6 +73,7 @@ const CAMERA_OF_THE_PLAN = {
 const OUTSIDE_OF_THE_PLAN = { at: [0, 1.7, 18], upDeg: 5 } as const;
 
 const HALL_OF_THE_PLAN = new Box3(new Vector3(-8, 0, -68.2), new Vector3(8, 8.6, 0));
+const FRONT_OF_THE_PLAN = new Box3(new Vector3(-8.75, 0, 0), new Vector3(8.75, 11.6, 0.6));
 
 const byName = (a: Object3D, b: Object3D) => a.name.localeCompare(b.name);
 
@@ -214,6 +219,10 @@ export class Hall {
   readonly outside: { at: Vector3; quaternion: Quaternion };
   /** The box of the floor. The picture that lights the cars is taken from its middle. */
   readonly ground: Box3;
+  /** The box of the front, which the camera on the street keeps in the picture. */
+  readonly front: Box3;
+  /** The glass gate in the front, closed as the file has it. */
+  readonly gate: Gate;
   /**
    * The picture of light that the file names, next to hall.glb, and the number that bake.py divided the light
    * by, so that the picture could hold it. Empty when the file names none.
@@ -272,6 +281,8 @@ export class Hall {
       }
     }
     this.ground = this.boxOf('Floor') ?? this.boxOf('Hall_Shell') ?? HALL_OF_THE_PLAN.clone();
+    this.front = this.boxOf('Hall_Outside') ?? FRONT_OF_THE_PLAN.clone();
+    this.gate = new Gate(LEAVES.flatMap((name) => this.anchor(name) ?? []));
     this.dimSteel();
     // The edge of a leaf is cut where its picture turns clear. With this, each of the samples of a pixel is cut
     // on its own, so that the edge is as smooth as that of any other shape, and not a staircase.
