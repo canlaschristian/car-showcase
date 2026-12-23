@@ -2,7 +2,15 @@ import { expect, test } from '@playwright/test';
 import { brokenRules, cars, option, radio, total } from './showroom';
 
 /** A browser that may not draw in 3D, as one with a blocked graphics card. The page shows still pictures then. */
-test.use({ launchOptions: { args: ['--disable-3d-apis'] } });
+test.use({
+  launchOptions: ({ browserName }, use) => use(browserName === 'chromium' ? { args: ['--disable-3d-apis'] } : {}),
+});
+// Only Chromium has a switch for that.
+test.beforeEach(async ({ page, browserName }) => {
+  if (browserName !== 'chromium') {
+    await page.addInitScript(() => (HTMLCanvasElement.prototype.getContext = () => null));
+  }
+});
 
 const note = 'This browser cannot draw in 3D (no WebGL 2). The picture does not follow your choices.';
 

@@ -63,14 +63,14 @@ test.describe('on a touch screen', () => {
     // The car of a phone, on Medium as on Low.
     await expect.poll(async () => (await showroom(page))?.models).toEqual(modelsAt(1, 'lite', porsche));
 
-    // A step to and fro in the hall, over and over. Without a graphics card every picture of it takes too long.
+    // A step to and fro in the hall, over and over. Without a graphics card every picture of it takes too long. The
+    // page tells itself of a mouse wheel, because in Safari's engine Playwright gives a phone none.
     let way = 1;
     const walk = async () => {
       way = -way;
-      await page.mouse.wheel(0, 30 * way);
+      await page.locator('canvas').dispatchEvent('wheel', { deltaY: 30 * way });
       return levels();
     };
-    await page.mouse.move(160, 120);
     await expect.poll(walk, { intervals: [250] }).toEqual(['medium', 'low']);
 
     await settings(page).tap();

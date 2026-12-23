@@ -33,8 +33,11 @@ const scrolled = (page: Page) =>
 
 type Point = [x: number, y: number];
 
+const isSafari = (page: Page) => page.context().browser()?.browserType().name() === 'webkit';
+
 /** A finger that goes from one point to another, as a touch screen reports it, and stays there until it lets go. */
 async function hold(page: Page, from: Point, to: Point): Promise<() => Promise<void>> {
+  test.skip(isSafari(page), "In Safari's engine Playwright's fingers can only tap.");
   const screen = await page.context().newCDPSession(page);
   const at = (share: number) => [
     { x: from[0] + (to[0] - from[0]) * share, y: from[1] + (to[1] - from[1]) * share },
@@ -295,13 +298,15 @@ test('a whole configuration and its save take taps alone, all within reach of th
     expect(await isWithinReach(target)).toBe(true);
     await target.tap();
   };
-  /** What the list does not show yet comes with strokes of the thumb. */
+  /** What the list does not show yet comes with strokes of the thumb, in Safari's engine by itself. */
   const choose = async (name: string) => {
-    const list = await edges(page.locator('.choices'));
+    const choices = page.locator('.choices');
+    const list = await edges(choices);
     const missing = async () => (await edges(option(page, name))).bottom - list.bottom;
     for (let strokes = 0; strokes < 6 && (await missing()) > 0; strokes++) {
       const by = Math.min((await missing()) + 24, list.bottom - list.top - 20);
-      await swipe(page, [195, list.bottom - 10], [195, list.bottom - 10 - by]);
+      if (isSafari(page)) await choices.evaluate((element, way) => element.scrollBy(0, way), by);
+      else await swipe(page, [195, list.bottom - 10], [195, list.bottom - 10 - by]);
     }
     await tap(option(page, name));
   };

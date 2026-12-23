@@ -169,8 +169,10 @@ test('everything in the configurator works by keyboard, and a screen reader hear
   // Tab goes to the chosen option of a group, and the arrows choose another, as in every group of radio buttons.
   // They stay in the group: they do not take the visitor to the neighbouring car.
   await tabTo(page, radio(page, 'Signal red'));
-  await page.keyboard.press('ArrowLeft');
-  await expect(radio(page, 'Lagoon blue')).toBeFocused();
+  for (const paint of ['Paper white', 'Night black', 'Lagoon blue']) {
+    await page.keyboard.press('ArrowRight');
+    await expect(radio(page, paint)).toBeFocused();
+  }
   await expect(radio(page, 'Lagoon blue')).toBeChecked();
   await expect(announced).toHaveText('Total $148,650');
   await page.keyboard.press('Tab');

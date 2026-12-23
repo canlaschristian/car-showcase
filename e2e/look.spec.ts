@@ -404,9 +404,13 @@ test.describe('the places', () => {
   }
 
   // "Save" makes the line about the build appear, and its words change while the visitor waits for the database.
-  test('the options and "Save" keep their place, whatever the page says about a saved build', async ({ page }) => {
+  test('the options and "Save" keep their place, whatever the page says about a saved build', async ({
+    page,
+    browserName,
+  }) => {
     const sizes = { laptop, 'an iPad held upright': { width: 768, height: 954 }, phone };
-    await page.context().grantPermissions(['clipboard-write']);
+    // Safari's engine asks for no such permission: there the click is enough.
+    if (browserName === 'chromium') await page.context().grantPermissions(['clipboard-write']);
     for (const [size, viewport] of Object.entries(sizes)) {
       await page.setViewportSize(viewport);
       await open(page, `${car}/configure`);
@@ -892,7 +896,11 @@ test.describe('the signs', () => {
 
   // Its own few colours take the place of the page's there, and it draws no shadows. So what a colour or a shadow says
   // needs another sign.
-  test('in the high contrast mode of Windows every control can be seen, and what is chosen too', async ({ page }) => {
+  test('in the high contrast mode of Windows every control can be seen, and what is chosen too', async ({
+    page,
+    browserName,
+  }) => {
+    test.skip(browserName === 'webkit', 'Safari does not run on Windows.');
     for (const colorScheme of ['dark', 'light'] as const) {
       await page.emulateMedia({ forcedColors: 'active', colorScheme });
       for (const address of ['/', '/hall', car, `${car}/configure`, '/credits', '/garage']) {

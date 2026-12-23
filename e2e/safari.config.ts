@@ -1,16 +1,14 @@
 import { defineConfig, devices } from '@playwright/test';
 import chromium from './playwright.config';
 
-/** The page that runs already, or nothing: then the tests start the whole site, as playwright.config.ts does. */
-const site = process.env['SITE'];
-
-/** The browser tests in Playwright's build of Safari's engine. */
+/** The same tests in Safari's engine, which every browser on an iPhone uses. */
 export default defineConfig({
   ...chromium,
-  workers: 2,
-  timeout: 120_000,
-  expect: { timeout: 45_000 },
-  reporter: [['list'], ['html', { open: 'never' }]],
-  webServer: site ? undefined : chromium.webServer,
-  use: { ...devices['Desktop Safari'], baseURL: site ?? chromium.use?.baseURL, trace: 'retain-on-failure' },
+  use: {
+    ...devices['Desktop Safari'],
+    // As in Chromium: four times as many pixels take four times as long without a graphics card.
+    deviceScaleFactor: 1,
+    baseURL: chromium.use?.baseURL,
+    trace: 'retain-on-failure',
+  },
 });
