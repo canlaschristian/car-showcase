@@ -4182,6 +4182,36 @@ describe('ThreeShowroom', () => {
         expect(state()).toEqual({ rig: 'hall', gate: 1, arrived: true });
       });
 
+      it('does not count how long the first picture of a hall took that it had to wait for', async () => {
+        engine.dispose();
+        start();
+        canvasIs(1280, 720);
+        engine.goTo({ at: 'entrance' });
+        // The empty scene is drawn more than once meanwhile, as the picture follows the panel of the street.
+        engine.setCoveredArea({ right: 0, bottom: 200 });
+        untilItRests();
+        expect(painter.painted).toBeGreaterThan(2);
+        engine.goTo(hall);
+        const loaded = engine.load([porsche, bmw]);
+        for (let frame = 0; frame < 100 && !painter.view!.shapes.length; frame++) {
+          await settle();
+          clock.tick(0);
+        }
+        expect(painter.view!.shapes).not.toEqual([]);
+
+        // The first picture of the hall holds a slow phone for so long.
+        clock.tick(1500);
+        const after = { ...state(), from: painter.view!.from };
+        pass(100);
+        const later = window.__showroom!.gate;
+        await load([porsche, bmw]);
+        await loaded;
+
+        expect(after).toEqual({ rig: 'opening', gate: 0, arrived: false, from: [0, 1.7, 24] });
+        expect(later).toBeGreaterThan(0);
+        expect(later).toBeLessThan(0.05);
+      });
+
       it('shows every car in its light and with its shadows from its first moment, also then', async () => {
         engine.dispose();
         fetchHall = () => Promise.resolve(withBayLamps(madeUpHall()));

@@ -109,9 +109,9 @@ const ZOOM_NOTCHES = 10;
  */
 const COVER_MS = 120;
 /**
- * So many pictures pass before the time of a new light wall counts, or that of the opening: the first one, and the
- * next, which learns how long the first was on the screen. The first can hold the browser for a while. Counted, that
- * time would light the wall, or open the gate, before anybody sees it.
+ * So many pictures of the hall pass before the time of a new light wall counts, or that of the opening: the first one,
+ * and the next, which learns how long the first was on the screen. The first can hold the browser for a while. Counted,
+ * that time would light the wall, or open the gate, before anybody sees it.
  */
 const PICTURES_BEFORE_TIME_COUNTS = 2;
 /** Closer than this, in CSS pixels, the picture is where the panel wants it. */
@@ -368,7 +368,9 @@ export class ThreeShowroom implements ShowroomEngine {
   private readonly downloads = new Map<string, { loaded: number; total: number }>();
   /** Ends the frames that follow one another while the visitor moves. Empty while everything stands still. */
   private endMoving: (() => void) | null = null;
+  /** The pictures drawn so far, and those of them that showed the hall. Before it comes, the scene is empty. */
   private frames = 0;
+  private hallFrames = 0;
   private readonly problems: string[] = [];
   /** What the options looked for in vain. */
   private readonly missing = new Set<string>();
@@ -1911,7 +1913,7 @@ export class ThreeShowroom implements ShowroomEngine {
         this.landed();
       }
     }
-    if (stage && this.opens() && this.frames >= PICTURES_BEFORE_TIME_COUNTS) {
+    if (stage && this.opens() && this.hallFrames >= PICTURES_BEFORE_TIME_COUNTS) {
       this.openOn(elapsedMs, stage);
     }
     const looks = this.rig === 'entrance' && !!stage?.street.advance(elapsedMs);
@@ -2077,6 +2079,9 @@ export class ThreeShowroom implements ShowroomEngine {
     this.painter.setExposure(exposure * this.brightness());
     this.painter.paint(this.scene, this.camera);
     this.frames++;
+    if (this.stage) {
+      this.hallFrames++;
+    }
   }
 
   private report(kind: EngineEvents['problem']['kind'], detail: string): void {
