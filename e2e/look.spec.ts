@@ -494,10 +494,16 @@ test.describe('the places', () => {
           for (const link of links) {
             const name = link.textContent!.trim();
             const box = link.getBoundingClientRect();
-            const there = document.elementFromPoint((box.left + box.right) / 2, (box.top + box.bottom) / 2);
-            if (there?.closest('a') !== link) wrong.push(`the mouse does not reach ${name}`);
-            // As large as WCAG 2.5.8 asks for: 24 px.
-            if (box.width < 24 || box.height < 24) wrong.push(`${name} is too small to hit`);
+            // WCAG 2.5.8 asks for a square of 24 px. The name of a neighbour may lie over the rest, but not over that.
+            const middle = (box.left + box.right) / 2;
+            const free = (top: number) =>
+              [-11.5, 0, 11.5].every((x) =>
+                [0.5, 12, 23.5].every(
+                  (y) => document.elementFromPoint(middle + x, top + y)?.closest('a') === link,
+                ),
+              );
+            const tops = Array.from({ length: Math.max(0, Math.floor(box.height - 23)) }, (_, k) => box.top + k);
+            if (!tops.some(free)) wrong.push(`${name} has no 24 px to hit`);
           }
           return { names: names.map(({ name }) => name), links: links.length, wrong };
         });

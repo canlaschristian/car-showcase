@@ -86,7 +86,8 @@ export interface DialStop {
     }
 
     /* Five names need about 60rem side by side. Below that the car ahead has one, and each other car has only its
-       tick, which takes a finger from halfway to its neighbours and as high as a finger is. */
+       tick, which takes a finger from halfway to its neighbours. A long name lies over the ticks beside it, so their
+       place goes down almost to the footer's text: that leaves a finger 34 px beside a name, and 56 px elsewhere. */
     @media (max-width: 63.99rem) {
       li {
         display: flex;
@@ -101,8 +102,8 @@ export interface DialStop {
 
       li:not(.named) a {
         position: absolute;
-        inset: auto 0 -0.5rem;
-        height: 2.75rem;
+        inset: auto 0 -1.25rem;
+        height: 3.5rem;
         padding: 0;
       }
 
