@@ -34,6 +34,27 @@ function graphicsCard(): string {
   return name;
 }
 
+/**
+ * When the first words of this page showed, which on the street are the headline, and how much had come over the line
+ * by then. Almost nothing means that this browser had the page from an earlier visit. Empty where a browser cannot tell.
+ */
+function firstWords(): readonly string[] {
+  const [words] = performance.getEntriesByName('first-contentful-paint');
+  if (!words) {
+    return [];
+  }
+  const files = ['navigation', 'resource'].flatMap(
+    (type) => performance.getEntriesByType(type) as PerformanceResourceTiming[],
+  );
+  const loaded = files
+    .filter(({ responseEnd }) => responseEnd <= words.startTime)
+    .reduce((sum, { transferSize }) => sum + transferSize, 0);
+  return [
+    `First words after ${(words.startTime / 1000).toFixed(1)} s, ` +
+      `with ${(loaded / 1e6).toFixed(2)} MB loaded until then`,
+  ];
+}
+
 const LEVELS: readonly { code: Quality; name: string }[] = [
   { code: 'high', name: 'High' },
   { code: 'medium', name: 'Medium' },
@@ -180,6 +201,7 @@ export class Bench {
           `on a page of ${innerWidth} × ${innerHeight} at ${devicePixelRatio}` +
           (this.scene.moveStyle() === 'cut' ? ', with less motion' : ''),
         ...this.device(),
+        ...firstWords(),
       ]),
     );
   }
