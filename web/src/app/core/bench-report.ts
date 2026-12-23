@@ -4,8 +4,11 @@ import { BenchResults, FrameTimes, Most } from './bench-tour';
 const row = (name: string, median: string, slowest: string, worst: string, late: string) =>
   name.padEnd(17) + median.padStart(8) + slowest.padStart(6) + worst.padStart(7) + late.padStart(6);
 
+/** From a second on without a decimal, so that the longest leaves a space before it. */
+const time = (ms: number) => ms.toFixed(ms < 1000 ? 1 : 0);
+
 const rowOf = (name: string, { medianMs, slowestMs, worstMs, late }: FrameTimes) =>
-  row(name, medianMs.toFixed(1), slowestMs.toFixed(1), worstMs.toFixed(1), String(late));
+  row(name, time(medianMs), time(slowestMs), time(worstMs), String(late));
 
 /**
  * The numbers of a ?bench tour in plain text, which a visitor can copy from a phone and paste anywhere.

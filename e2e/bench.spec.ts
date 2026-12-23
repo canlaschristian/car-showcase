@@ -21,7 +21,8 @@ test('the tour of ?bench leads from the street to every view and back, and shows
   await expect(report).toBeVisible({ timeout: 300_000 });
   const text = (await report.textContent())!;
   for (const part of ['Street', 'Opening', '911 TURBO', 'Hall', 'All']) {
-    expect(text).toMatch(new RegExp(`^${part} +\\d+\\.\\d +\\d+\\.\\d +\\d+\\.\\d +\\d+$`, 'm'));
+    // The median, the slowest 5%, the worst frame, and how many were late.
+    expect(text).toMatch(new RegExp(`^${part}( +[\\d.]+){3} +\\d+$`, 'm'));
   }
   expect(text).toMatch(/^Low, 640 × 360 pixels on a page of 640 × 360 at 1, with less motion$/m);
   await expect(page).toHaveURL('/hall');

@@ -50,6 +50,14 @@ describe('benchReport', () => {
     expect(Math.max(...table.map(({ length }) => length))).toBeLessThanOrEqual(46);
   });
 
+  it('keeps the columns apart where a frame took seconds, as on a computer without a graphics card', () => {
+    const slow = { ...times, medianMs: 450, slowestMs: 1116.6, worstMs: 12_345.6 };
+
+    expect(lines({ ...results, parts: [{ part: '911 TURBO', ...slow }] })[3]).toBe(
+      '911 TURBO           450.0  1117  12346    14',
+    );
+  });
+
   it('leaves out what this browser could not measure, and what did not happen', () => {
     const text = benchReport(
       { ...results, loading: null, most: { ...results.most, graphicsMs: null } },
