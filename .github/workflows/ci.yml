@@ -81,19 +81,19 @@ jobs:
         run: az bicep build --file api/azure.bicep --stdout > /dev/null
 
   # Without a graphics card every test with the hall is slow, so four machines share the browser tests. Two more run
-  # them in Safari's engine, which every browser on an iPhone uses and which needs half as long here.
+  # them in Safari's engine, which every browser on an iPhone uses.
   browser:
     name: ${{ matrix.browser }} (${{ matrix.part }})
     strategy:
       fail-fast: false # what fails in one part says nothing about the others
       matrix:
         include:
-          - { browser: chromium, tests: test, part: 1/4 }
-          - { browser: chromium, tests: test, part: 2/4 }
-          - { browser: chromium, tests: test, part: 3/4 }
-          - { browser: chromium, tests: test, part: 4/4 }
-          - { browser: safari, tests: 'test:safari', part: 1/2 }
-          - { browser: safari, tests: 'test:safari', part: 2/2 }
+          - { browser: chromium, part: 1/4, tests: npm test -- }
+          - { browser: chromium, part: 2/4, tests: npm test -- }
+          - { browser: chromium, part: 3/4, tests: npm test -- }
+          - { browser: chromium, part: 4/4, tests: npm test -- }
+          - { browser: safari, part: 1/2, tests: npx playwright test --config safari.config.ts }
+          - { browser: safari, part: 2/2, tests: npx playwright test --config safari.config.ts }
     runs-on: ubuntu-24.04
     timeout-minutes: 20 # a part took 3 to 10 on 23 December 2026: some machines need twice as long as others
     outputs:
@@ -130,10 +130,20 @@ jobs:
         working-directory: web
       - run: npm ci
         working-directory: e2e
+      # In Playwright's own image, because the engine needs 221 MB of libraries. Ubuntu's server handed them out in less
+      # than a minute or in up to 14.
+      - name: Start Safari's engine
+        if: matrix.browser == 'safari'
+        working-directory: e2e
+        run: |
+          version=$(node --print "require('@playwright/test/package.json').version")
+          docker run --detach --name safari --init --network host --user pwuser --volume "$PWD:/e2e:ro" --workdir /e2e \
+            "mcr.microsoft.com/playwright:v$version-noble" npx playwright run-server --port 3000
+          echo "PW_TEST_CONNECT_WS_ENDPOINT=ws://localhost:3000/" >> "$GITHUB_ENV"
       - run: dotnet build api/src/Showroom.Api
       - name: Wait until SQL Server answers
         run: timeout 90 bash -c 'until docker exec sql /opt/mssql-tools18/bin/sqlcmd -C -U sa -Q "SELECT 1" > /dev/null 2>&1; do sleep 1; done'
-      - run: npm run ${{ matrix.tests }} -- --shard=${{ matrix.part }}
+      - run: ${{ matrix.tests }} --shard=${{ matrix.part }}
         working-directory: e2e
       - name: Write down which page was tested
         id: page
