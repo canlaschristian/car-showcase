@@ -8,15 +8,26 @@
  * build adds work to every frame. Without a level it plays High. A run takes about a minute. Each gets a fresh browser,
  * as a first visit has, whose window fills the screen that it opens on. Leave the mouse and the keys alone meanwhile,
  * and close every other program that uses the graphics card, such as a game.
+ *
+ * The browser gets an empty profile, a folder of its own, because every visitor's browser has one. Without it, as
+ * Playwright usually starts it, Edge has yet to prepare the shader for a moving layer when the camera flies to the
+ * Lancia, and shows one frame of 28 to 33 ms there that says nothing about this page (docs/performance.md, "Tours").
  */
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { chromium } from "@playwright/test";
 
 const [site = "http://localhost:4201", level = "high"] = process.argv.slice(2).filter((arg) => !arg.startsWith("--"));
 const runs = Number(process.argv.find((arg) => arg.startsWith("--runs="))?.slice("--runs=".length) ?? 1);
 
 for (let run = 1; run <= runs; run++) {
-  const browser = await chromium.launch({ channel: "msedge", headless: false });
-  const context = await browser.newContext({ viewport: null });
+  const profile = await mkdtemp(join(tmpdir(), "longhall-bench-"));
+  const context = await chromium.launchPersistentContext(profile, {
+    channel: "msedge",
+    headless: false,
+    viewport: null,
+  });
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -24,13 +35,6 @@ for (let run = 1; run <= runs; run++) {
   const cdp = await context.newCDPSession(page);
   const { windowId } = await cdp.send("Browser.getWindowForTarget");
   await cdp.send("Browser.setWindowBounds", { windowId, bounds: { windowState: "fullscreen" } });
-  // A letter that turns, as every browser that somebody uses has shown one before. An empty one prepares a shader for
-  // its first moving layer, which held the flight to the Lancia for 28 ms, and that says nothing about this page.
-  await page.setContent(`<style>
-    @keyframes turn { to { transform: rotate(1turn) } }
-    p { width: 2em; font: 90px serif; animation: turn 1s linear infinite }
-  </style><p>O.</p>`);
-  await page.waitForTimeout(700);
   await page.goto(`${site}/?bench&quality=${level}`);
   const report = page.locator("app-bench pre");
   await report.waitFor({ timeout: 300_000 });
@@ -38,5 +42,7 @@ for (let run = 1; run <= runs; run++) {
   if (errors.length > 0) {
     console.log(`Errors on the page: ${errors.join("; ")}`);
   }
-  await browser.close();
+  await context.close();
+  // Edge may write into it for a moment after its window has gone.
+  await rm(profile, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
 }
