@@ -3246,6 +3246,39 @@ describe('ThreeShowroom', () => {
       expect(painter.view?.from).toEqual([0, 1.9, -6]);
     });
 
+    // With the place the page changes too, and a phone needs about 0.1 s to build the new one.
+    for (const [late, before] of [
+      ['first', []],
+      ['second', [16]],
+    ] as const) {
+      it(`sets off without a jump when the new page holds the ${late} picture back, as on a phone`, () => {
+        engine.goTo(atPorsche());
+        untilItRests();
+        const start = painter.camera!.position.clone();
+        const way = start.distanceTo(new Vector3(...BMW_SIDE));
+
+        engine.goTo(atBmw());
+        // The first frame after a rest only starts the clock.
+        clock.tick();
+        before.forEach((ms) => clock.tick(ms));
+        const waiting = painter.camera!.position.clone();
+        clock.tick(120);
+
+        const step = painter.camera!.position.distanceTo(waiting) / way;
+        expect(step).toBeGreaterThan(0);
+        expect(step).toBeLessThan(0.07);
+      });
+    }
+
+    it('flies no longer on a computer that needs 0.1 s for every picture', () => {
+      engine.goTo(atPorsche());
+      frames(100);
+
+      engine.goTo(atBmw());
+
+      expect(frames(100).find(({ arrived }) => arrived)?.ms).toBeLessThanOrEqual(1200);
+    });
+
     describe('when the panel comes after the move began, as on a phone, and the visitor goes on', () => {
       // The page measures its panel once it has drawn it, a frame after it asked for the place. The engine then
       // widens the lens of the move on the way, so that the car fits what the panel leaves free.

@@ -128,6 +128,12 @@ const PIECES = { shown: 1, loading: 8 };
  * that needs longer for every picture, a move would never end.
  */
 const LATE_FRAME_MS = 100;
+/**
+ * For the first frames of a move the same limit is one frame of a 60 Hz screen, in ms. With the place the page changes
+ * too, and a phone needs about 0.1 s to build the new one: the camera would make a quarter of its way in the picture
+ * after that.
+ */
+const FIRST_FRAMES = { count: 2, ms: 17 };
 /** When the browser has not brought the graphics card back after so long, in ms, it does not bring it back at all. */
 const CARD_BACK_WITHIN_MS = 10_000;
 
@@ -407,6 +413,8 @@ export class ThreeShowroom implements ShowroomEngine {
   private hallFrames = 0;
   /** How long the last frame took that did not follow a rest, in ms. */
   private lastFrameMs = 0;
+  /** How many of the next frames still belong to the start of a move. */
+  private firstFrames = 0;
   private readonly problems: string[] = [];
   /** What the options looked for in vain. */
   private readonly missing = new Set<string>();
@@ -669,6 +677,7 @@ export class ThreeShowroom implements ShowroomEngine {
     this.place = destination;
     this.arrived = false;
     this.wallsByHand = null;
+    this.firstFrames = FIRST_FRAMES.count;
     this.events.emit('departed', destination);
     this.stopWalking();
 
@@ -2190,8 +2199,7 @@ export class ThreeShowroom implements ShowroomEngine {
       }
     }
     this.steady = false;
-    const movesMs = Math.min(elapsedMs, Math.max(LATE_FRAME_MS, this.lastFrameMs));
-    this.lastFrameMs = elapsedMs || this.lastFrameMs;
+    const movesMs = this.stepOf(elapsedMs);
     const works = this.chores.waiting > 0;
     // First, so that work for a camera that stands begins after the picture where it came to rest. Behind the loading
     // screen nobody sees the camera move, and the work for the first picture waits for nothing.
@@ -2253,6 +2261,19 @@ export class ThreeShowroom implements ShowroomEngine {
       this.events.emit('frame', { ms: elapsedMs, loading: this.loadingFor > 0 });
     }
     this.loadingFor = this.coming.size > 0 ? 2 : Math.max(0, this.loadingFor - 1);
+  }
+
+  /** How far a frame that took so long moves things on, in ms: a single late one less far, so that nothing jumps. */
+  private stepOf(elapsedMs: number): number {
+    // The first frame after a rest only starts the clock.
+    if (elapsedMs === 0) {
+      return 0;
+    }
+    const late = this.firstFrames > 0 ? FIRST_FRAMES.ms : LATE_FRAME_MS;
+    const step = Math.min(elapsedMs, Math.max(late, this.lastFrameMs));
+    this.firstFrames = Math.max(0, this.firstFrames - 1);
+    this.lastFrameMs = elapsedMs;
+    return step;
   }
 
   /** Whether the camera stands and the visitor does not hold the canvas: then no work can make a move stutter. */
