@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { BrowserContext, expect, Page, test as base } from '@playwright/test';
 
 /**
@@ -78,6 +79,14 @@ export const total = (page: Page) => page.locator('[aria-live="polite"]', { hasT
 export const save = (page: Page) => page.getByRole('button', { name: 'Save', exact: true });
 /** What the page says about the saved build, with its link. */
 export const saved = (page: Page) => page.locator('app-save-status');
+
+/** The rules of accessibility that the page breaks now, of all those that axe can check. */
+export async function brokenRules(page: Page): Promise<string[]> {
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
+    .analyze();
+  return violations.map(({ id, nodes }) => `${id}: ${nodes.map(({ target }) => target.join(' ')).join(', ')}`);
+}
 
 /** What the 3D engine tells about itself as window.__showroom (section 2.10 of PLAN.md). */
 export interface ShowroomState {

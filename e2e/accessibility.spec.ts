@@ -1,0 +1,54 @@
+import { expect } from '@playwright/test';
+import { arrival, brokenRules, cars, test, withOnly } from './showroom';
+
+/**
+ * Every page, by the rules of accessibility that axe can check, on a desktop and on a phone held upright. The
+ * configurator with a saved build, a short link and the pages without 3D have the same check in their own files.
+ */
+const phone = { width: 390, height: 664 };
+test.use({ viewport: { width: 1366, height: 650 } });
+
+for (const address of ['/', '/hall', `/cars/${cars[0].slug}`, `/cars/${cars[0].slug}/configure`]) {
+  test(`${address} breaks no rule of accessibility over the 3D picture`, async ({ page }) => {
+    // Fewer cars, so that the picture comes sooner without a graphics card.
+    await withOnly(page, cars.slice(0, 2));
+    await page.goto(`${address}?quality=low`);
+    await arrival(page);
+    expect(await brokenRules(page)).toEqual([]);
+
+    await page.setViewportSize(phone);
+    expect(await brokenRules(page)).toEqual([]);
+
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible();
+    expect(await brokenRules(page)).toEqual([]);
+  });
+}
+
+for (const address of ['/credits', '/cars/nothing', '/nothing']) {
+  test(`${address} breaks no rule of accessibility`, async ({ page }) => {
+    await page.goto(address);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    expect(await brokenRules(page)).toEqual([]);
+
+    await page.setViewportSize(phone);
+    expect(await brokenRules(page)).toEqual([]);
+  });
+}
+
+test('the page breaks no rule of accessibility while the hall loads, and when it does not come', async ({ page }) => {
+  let answer: () => void = () => undefined;
+  const late = new Promise<void>((resolve) => (answer = resolve));
+  await page.route('**/models/**', async (route) => {
+    await late;
+    await route.abort();
+  });
+
+  await page.goto('/hall');
+  await expect(page.getByRole('progressbar')).toBeVisible();
+  expect(await brokenRules(page)).toEqual([]);
+
+  answer();
+  await expect(page.getByRole('alert')).toContainText('The hall did not load.');
+  expect(await brokenRules(page)).toEqual([]);
+});

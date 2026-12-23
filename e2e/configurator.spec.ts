@@ -1,8 +1,8 @@
-import AxeBuilder from '@axe-core/playwright';
 import { expect, Locator, Page } from '@playwright/test';
 import {
   asleep,
   blurCheaply,
+  brokenRules,
   errorsOf,
   option,
   radio,
@@ -218,13 +218,7 @@ test('the configurator breaks none of the rules of accessibility that axe checks
   await save(page).click();
   await expect(saved(page)).toContainText('Saved on');
 
-  const { violations } = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
-    .analyze();
-
-  expect(
-    violations.map(({ id, nodes }) => `${id}: ${nodes.map(({ target }) => target.join(' ')).join(', ')}`),
-  ).toEqual([]);
+  expect(await brokenRules(page)).toEqual([]);
 });
 
 test('a paint that the data adds shows in the panel and paints the car, without a change of code', async ({

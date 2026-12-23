@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { cars, option, radio, total } from './showroom';
+import { brokenRules, cars, option, radio, total } from './showroom';
 
 /** A browser that may not draw in 3D, as one with a blocked graphics card. The page shows still pictures then. */
 test.use({ launchOptions: { args: ['--disable-3d-apis'] } });
@@ -51,6 +51,7 @@ test('without 3D the configurator works as ever, except for the views', async ({
   // The words of the picture are those of the car that it shows.
   await expect(page.getByRole('img', { name: 'Paint: Signal red' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Specifications' })).toBeAttached();
+  expect(await brokenRules(page)).toEqual([]);
   await expect(page.getByRole('group', { name: 'Views' })).toHaveCount(0);
 });
 
