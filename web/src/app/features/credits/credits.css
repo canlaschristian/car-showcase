@@ -21,6 +21,11 @@ ul {
   list-style: none;
 }
 
+/* The models come a moment after the page. Until then the footer waits below the screen, or they would push it away. */
+ul:empty {
+  min-height: 100dvh;
+}
+
 li {
   max-width: 70ch;
   padding: 1.5rem 0;

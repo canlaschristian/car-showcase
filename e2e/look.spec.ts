@@ -187,6 +187,22 @@ test.describe('the type', () => {
 });
 
 test.describe('the places', () => {
+  /** The catalogue stays on its way until the function that comes back is called. */
+  const holdTheCatalogue = async (page: Page) => {
+    let letItGo!: () => void;
+    const held = new Promise<void>((resolve) => (letItGo = resolve));
+    await page.route('**/catalogue/catalogue.json', async (route) => {
+      await held;
+      await route.continue();
+    });
+    return async () => {
+      const come = page.waitForResponse('**/catalogue/catalogue.json');
+      letItGo();
+      await come;
+      await page.unroute('**/catalogue/catalogue.json');
+    };
+  };
+
   test('the frame has its place from the first moment on, while the page still waits for the catalogue', async ({
     page,
   }) => {
@@ -194,12 +210,7 @@ test.describe('the places', () => {
     for (const viewport of [laptop, phone]) {
       await page.setViewportSize(viewport);
       for (const address of ['/', '/hall', car, `${car}/configure`, shortLink]) {
-        let letItCome!: () => void;
-        const held = new Promise<void>((resolve) => (letItCome = resolve));
-        await page.route('**/catalogue/catalogue.json', async (route) => {
-          await held;
-          await route.continue();
-        });
+        const letTheCatalogueCome = await holdTheCatalogue(page);
         const frame = async () => {
           await page.evaluate(() => document.fonts.ready);
           // Two pictures later the page shows whatever has just come.
@@ -211,18 +222,30 @@ test.describe('the places', () => {
         await expect(page.getByText('Loading', { exact: true }), address).toBeVisible();
         const early = await frame();
 
-        const come = page.waitForResponse('**/catalogue/catalogue.json');
-        letItCome();
-        await come;
+        await letTheCatalogueCome();
         await expect(page.getByRole('heading', { level: 1 })).toBeAttached();
         const late = await frame();
         if (JSON.stringify(late) !== JSON.stringify(early)) {
           moved.push(`${address} at ${viewport.width} px: ${JSON.stringify(early)} to ${JSON.stringify(late)}`);
         }
-        await page.unroute('**/catalogue/catalogue.json');
       }
     }
     expect(moved).toEqual([]);
+  });
+
+  test('the models of the Credits page push nothing out of sight when they come', async ({ page }) => {
+    const footer = page.locator('app-root > footer');
+    for (const viewport of [laptop, phone]) {
+      await page.setViewportSize(viewport);
+      const letTheCatalogueCome = await holdTheCatalogue(page);
+      await page.goto('/credits');
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      await expect(footer).not.toBeInViewport();
+
+      await letTheCatalogueCome();
+      await expect(page.getByRole('heading', { level: 2 }).first()).toBeVisible();
+      await expect(footer).not.toBeInViewport();
+    }
   });
 
   test.use({ viewport: laptop });
