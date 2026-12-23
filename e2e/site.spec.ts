@@ -64,6 +64,28 @@ test.describe('a page whose program is gone, as the old one is that may still co
     await expect(words).toHaveText('This page did not load. Reload it in a minute.');
     expect(pages).toBe(0);
   });
+
+  test('leaves it to the visitor at once in a browser that stores nothing, where it could not count its tries', async ({
+    page,
+  }) => {
+    await page.addInitScript(() =>
+      Object.defineProperty(window, 'sessionStorage', {
+        get: () => {
+          throw new DOMException('Access is denied for this document.', 'SecurityError');
+        },
+      }),
+    );
+    await stopTheTime(page);
+    await page.route(program, (route) => route.fulfill({ status: 404 }));
+
+    await page.goto('/credits');
+
+    await expect(page.getByRole('alert')).toHaveText('This page did not load. Reload it in a minute.');
+    let pages = 0;
+    page.on('framenavigated', () => pages++);
+    await page.clock.fastForward(30_000);
+    expect(pages).toBe(0);
+  });
 });
 
 test('a script of somebody else that does not come changes nothing, as the one that Cloudflare can add', async ({

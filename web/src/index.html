@@ -42,9 +42,16 @@
           if (!target.matches?.(own) || window.incomplete) return;
           window.incomplete = true;
           const now = Date.now();
-          let since = Number(sessionStorage.getItem('longhall.incomplete-since'));
-          if (now - since > 60000)
-            sessionStorage.setItem('longhall.incomplete-since', (since = now));
+          let since = 0;
+          try {
+            since = Number(sessionStorage.getItem('longhall.incomplete-since'));
+            if (now - since > 60000) {
+              sessionStorage.setItem('longhall.incomplete-since', now);
+              since = now;
+            }
+          } catch {
+            // A browser that stores nothing cannot tell how often it has tried, so the visitor reloads.
+          }
           const again = now - since < 30000;
           if (again) setTimeout(() => location.reload(), 3000);
           const words = document.createElement('p');
