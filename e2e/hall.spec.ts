@@ -1,5 +1,16 @@
 import { expect } from '@playwright/test';
-import { arrival, errorsOf, hallAtRest, modelsAt, onLow, recordFrames, showroom, test } from './showroom';
+import {
+  arrival,
+  cars,
+  errorsOf,
+  hallAtRest,
+  modelsAt,
+  onLow,
+  recordFrames,
+  showroom,
+  test,
+  withOnly,
+} from './showroom';
 
 // CI machines draw without a graphics card. A small picture on the Low level keeps that quick.
 test.use({ viewport: { width: 640, height: 360 } });
@@ -189,6 +200,20 @@ test.describe('the hall', () => {
       .poll(async () => (await showroom(page))?.models)
       .toEqual(modelsAt(1, 'hero'));
     await expect(page.getByRole('alert')).toHaveCount(0);
+  });
+
+  test('comes although the thread that unpacks its models answers nothing', async ({ page }) => {
+    // As on a phone that has ended the thread because its memory was short. Nothing tells the page.
+    await page.addInitScript(() => {
+      window.Worker = class extends Worker {
+        postMessage() {}
+      };
+    });
+    await withOnly(page, cars.slice(0, 1));
+
+    await page.goto('/hall?quality=low');
+
+    expect((await arrival(page)).problems).toEqual([]);
   });
 
   test('says when the 3D engine did not come, and fetches it again on a click', async ({
