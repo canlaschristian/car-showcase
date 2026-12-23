@@ -1,7 +1,7 @@
 # Longhall: a 3D car showroom in the browser
 
 Project plan and step-by-step build plan, written 17 December 2026.
-**Status:** [milestone 1](#milestone-1-a-page-an-api-and-a-database-online), [milestone 2](#milestone-2-the-catalogue), [milestone 3](#milestone-3-the-hall), [milestone 4](#milestone-4-a-hall-of-your-own), [milestone 5](#milestone-5-the-first-real-car-in-its-bay), [milestone 6](#milestone-6-camera-and-navigation), [milestone 7](#milestone-7-the-configurator) and [milestone 8](#milestone-8-save-and-share) are built and online. Next: [milestone 9](#milestone-9-all-five-cars-and-the-opening).
+**Status:** [milestone 1](#milestone-1-a-page-an-api-and-a-database-online), [milestone 2](#milestone-2-the-catalogue), [milestone 3](#milestone-3-the-hall), [milestone 4](#milestone-4-a-hall-of-your-own), [milestone 5](#milestone-5-the-first-real-car-in-its-bay), [milestone 6](#milestone-6-camera-and-navigation), [milestone 7](#milestone-7-the-configurator), [milestone 8](#milestone-8-save-and-share) and [milestone 9](#milestone-9-all-five-cars-and-the-opening) are built and online. Next: [milestone 10](#milestone-10-speed-phones-accessibility).
 
 Longhall, at <https://longhall.dev>, is a dark hall you travel through in the browser. Five real cars stand in their own bays, each in front of a glowing wall with its name in huge letters. You stop at one, change its paint, wheels and lights, watch the price follow, and share the result with a link. Cars, options and prices come from an ASP.NET Core API with SQL Server.
 
@@ -111,7 +111,7 @@ All five models were marked CC Attribution 4.0 and downloadable in December 2026
 | 4 | Audi R8 V10 (2015) | [wallon](https://sketchfab.com/3d-models/e17e438f076f4427a58d93aa779edaed) | 447,000 | Describes the work and invites any use | The same. The page names no year or version. The model is a modified second-generation car without the fixed wing of the V10 plus, so the figures are those of the V10 |
 | 5 | Lancia Delta HF Integrale Evo 2 (1993) | [TARANTULA](https://sketchfab.com/3d-models/85614131e0dc4613a948472aaa935fc7) | 150,000 | Modelled in Blender, textured in Substance, changes allowed with credit | The author mentions hidden hints at another car in the model. Remove them |
 
-Three of the models are not as the cars left the factory. The Mazda and the Audi stand on wide wheels that lean inwards, and the Audi also has a bonnet with vents and a front lip with fins. The Lancia carries rally parts: four extra lamps, mud flaps and an aerial. The figures below describe the factory cars. When you prepare these three in [milestone 9](#milestone-9-all-five-cars-and-the-opening), decide which of these parts stay.
+Three of the models did not come as the cars left the factory. The Mazda and the Audi stood on wide wheels that leaned inwards, and the Audi also had a wide body kit, a bonnet with vents and a front lip with fins. The Lancia carried rally parts: four extra lamps, mud flaps, an aerial and a roll cage. The figures below describe the factory cars, so [milestone 9](#milestone-9-all-five-cars-and-the-opening) brought all three back to that look, as far as the models allow. What is still the authors' own: the rims of all three, the front lip and the rear wing of the Mazda, and the raised roof wing and the 241 mm wide tyres of the Lancia. [assets/SOURCES.md](assets/SOURCES.md) lists every change.
 
 Substitutes if one fails the checks: [Ford Mustang Shelby GT500](https://sketchfab.com/3d-models/0eaa7a16796540f29461ddae05ecdeb3) or [Lotus Elise](https://sketchfab.com/3d-models/75e9045ac1af4cdbb69318108c81edfd).
 
@@ -1063,7 +1063,7 @@ WebGPU is left out because the `postprocessing` library works only with `WebGLRe
 | 6 | Camera and navigation | 16 | 20 | 90 | 18 | 9 | 6 |
 | 7 | The configurator | 21 | 16 | 106 | 22 | 11 | 8 |
 | 8 | Save and share | 11 | 11 | 117 | 24 | 12 | 8 |
-| 9 | All five cars and the opening | 17 | | 134 | 27 | 14 | 9 |
+| 9 | All five cars and the opening | 17 | 17 | 134 | 27 | 14 | 9 |
 | 10 | Speed, phones, accessibility | 18 | | 152 | 31 | 16 | 11 |
 | 11 | Launch | 11 | | 163 | 33 | 17 | 11 |
 
@@ -1330,15 +1330,15 @@ Milestone 3 built a hall after the video, and its tag `m3` keeps it. This milest
 
 **Tasks**
 
-- [ ] Prepare and publish the Mazda, the Audi and the Lancia, one at a time, as the BMW in milestone 6: Claude runs the stages in Blender, and **you** look at each car's pictures before it is published. Tune their views, and give neighbouring bays different default paints.
-- [ ] Add the sign over the gate at `Sign_Front`, the headline and the *Open the hall* button. The front and the street came with milestone 4.
-- [ ] Swing the four leaves of the glass gate, `Door_01` to `Door_04`, open on their hinges. A click on the gate or on the button starts the opening.
-- [ ] Fit the front to the screen, as milestone 6 fits a car: on an upright phone the lens widens until the whole gate and both tall windows show. In milestone 4's pictures from the iPhone, the view from the street cuts off the sides of the front.
-- [ ] Put the opening on one timeline of about 7 seconds, as [the brief](docs/hall-brief.md#the-first-picture-and-the-opening) describes: the gate opens, the camera glides in, the dial appears, and last the five light walls light up one after another, each in the colour of its car's paint. The lamps are on from the start, and the exposure follows the camera, as it does since milestone 4. The glide gathers speed for 0.8 s and then brakes evenly until it lands: on this way of 24 m, a move like those of milestone 6 would start with a jerk and creep for its last second and a half. *Skip* is there from the first moment. Returning visitors start in the hall.
-- [ ] Plan the downloads: all `far` cars first, `hero` for the car you head to or come near, neighbours when idle. Cancel what is no longer needed.
-- [ ] Spread the work that a model brings over several frames: reading its file and sending its pictures and shaders to the graphics card while the camera moves, and working out its shadows and its light after the camera lands, one bay at a time. Moved here from milestone 6 on 21 December 2026: when the detailed models came during the first flight, the desktop showed 7 pictures twice on High while the camera flew, and the frame after landing took 61 ms on High and 45 ms on Low, which held the fading light walls and the counter.
-- [ ] Free the memory of cars you left two stops ago.
-- [ ] Make the dial fit five names. Side by side they need 476 px at the smallest letters, and the dial of an iPhone 14 is 358 px wide. So below 64rem show only the name of the nearest car: at 48rem, 768 px, five names would touch.
+- [x] Prepare and publish the Mazda, the Audi and the Lancia, one at a time, as the BMW in milestone 6: Claude runs the stages in Blender, and **you** look at each car's pictures before it is published. Tune their views, and give neighbouring bays different default paints.
+- [x] Add the sign over the gate at `Sign_Front`, the headline and the *Open the hall* button. The front and the street came with milestone 4.
+- [x] Swing the four leaves of the glass gate, `Door_01` to `Door_04`, open on their hinges. A click on the gate or on the button starts the opening.
+- [x] Fit the front to the screen, as milestone 6 fits a car: on an upright phone the lens widens until the whole gate and both tall windows show. In milestone 4's pictures from the iPhone, the view from the street cuts off the sides of the front.
+- [x] Put the opening on one timeline of about 7 seconds, as [the brief](docs/hall-brief.md#the-first-picture-and-the-opening) describes: the gate opens, the camera glides in, the dial appears, and last the five light walls light up one after another, each in the colour of its car's paint. The lamps are on from the start, and the exposure follows the camera, as it does since milestone 4. The glide gathers speed for 0.8 s and then brakes evenly until it lands: on this way of 24 m, a move like those of milestone 6 would start with a jerk and creep for its last second and a half. *Skip* is there from the first moment. Returning visitors start in the hall.
+- [x] Plan the downloads: all `far` cars first, `hero` for the car you head to or come near, neighbours when idle. Cancel what is no longer needed.
+- [x] Spread the work that a model brings over several frames: reading its file and sending its pictures and shaders to the graphics card while the camera moves, and working out its shadows and its light after the camera lands, one bay at a time. Moved here from milestone 6 on 21 December 2026: when the detailed models came during the first flight, the desktop showed 7 pictures twice on High while the camera flew, and the frame after landing took 61 ms on High and 45 ms on Low, which held the fading light walls and the counter.
+- [x] Free the memory of cars you left two stops ago.
+- [x] Make the dial fit five names. Side by side they need 476 px at the smallest letters, and the dial of an iPhone 14 is 358 px wide. So below 64rem show only the name of the nearest car: at 48rem, 768 px, five names would touch.
 
 **Accepted when**
 
@@ -1362,7 +1362,7 @@ Milestone 3 built a hall after the video, and its tag `m3` keeps it. This milest
 - [ ] Add the Medium level, the starting choice, the step-down rule and the menu.
 - [ ] Before a phone starts on Low by itself, keep the black stone guards behind the Porsche's front wheels black in `lite.glb`, in a new version of its files: lite may move a surface by about 9 mm, more than a guard lies above the paint, so the red shows through in spots.
 - [ ] Compare WebP and KTX2 on the phone: memory, and stutter when a car loads. Keep the better one.
-- [ ] Build the phone layout: the panel becomes a sheet from below, dragging turns the car, and the page does not scroll along. The footer shrinks to one line with a link to the Credits page, because on an upright iPhone 14 it covers a third of the hall. Check upright and sideways.
+- [ ] Build the phone layout: the panel becomes a sheet from below, dragging turns the car, and the page does not scroll along. The footer shrinks to one line with a link to the Credits page, because on an upright iPhone 14 it covers a third of the hall. Sideways, the page of an iPhone 14 is 750 px wide, so the card of a car's page still lies below the picture as on an upright phone, and covers the car. Check upright and sideways.
 - [ ] Survive a lost graphics context, which phones do under memory pressure: restore at a lower level, or explain and offer a reload.
 - [ ] Without WebGL 2, show one still picture per car with the full panel, prices and specifications. Take the pictures in the app itself (three-quarter view, default paint), and say on the page that they do not follow the choices.
 - [ ] Give the canvas a text description that follows the visitor. **You:** check with a screen reader (NVDA is free), at 200% zoom and with reduced motion.
