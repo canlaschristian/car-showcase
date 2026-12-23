@@ -5,6 +5,11 @@ import { CarDto } from '../data/api/models';
 const STAY_MS = 1000;
 /** It leaves a stop after so long all the same, where the line is slow or something never comes. */
 const LONGEST_MS = 30_000;
+/**
+ * The first picture of the street is worked out behind the loading screen and can hold the browser for a while. So many
+ * frames tell only of that: the one before it, and the next, which learns how long it took.
+ */
+const COVERED_FRAMES = 2;
 /** A frame that takes so many times the median missed its turn: the screen showed the picture before it once more. */
 const LATE = 1.5;
 
@@ -94,9 +99,10 @@ function timesOf(frames: readonly { ms: number }[], lateMs: number): FrameTimes 
   };
 }
 
-/** One run of the tour: it says when to go on, and counts every frame from the first picture of the street on. */
+/** One run of the tour: it says when to go on, and counts every frame once the first picture of the street shows. */
 export class BenchRun {
   private at = 0;
+  private covered = COVERED_FRAMES;
   /** How long it has been at this stop, with the way there, and how long nothing has moved or come there. */
   private here = { ms: 0, quietMs: 0 };
   private readonly frames: { part: string; ms: number; loading: boolean }[] = [];
@@ -130,8 +136,9 @@ export class BenchRun {
       return null;
     }
     const there = place !== null && stop.reached(place);
-    if (!there && this.frames.length === 0) {
-      // The page still loads.
+    if (this.covered > 0) {
+      // The loading screen is still there.
+      this.covered -= there ? 1 : 0;
       return null;
     }
     this.frames.push({ part: stop.part, ms, loading });
