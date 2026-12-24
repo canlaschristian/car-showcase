@@ -35,9 +35,17 @@ type Point = [x: number, y: number];
 
 const isSafari = (page: Page) => page.context().browser()?.browserType().name() === 'webkit';
 
-/** A finger that goes from one point to another, as a touch screen reports it, and stays there until it lets go. */
+/**
+ * A finger that goes from one point to another, as a touch screen reports it, and stays there until it lets go. In
+ * Safari's engine Playwright's fingers can only tap, so there it is the mouse.
+ */
 async function hold(page: Page, from: Point, to: Point): Promise<() => Promise<void>> {
-  test.skip(isSafari(page), "In Safari's engine Playwright's fingers can only tap.");
+  if (isSafari(page)) {
+    await page.mouse.move(...from);
+    await page.mouse.down();
+    await page.mouse.move(...to, { steps: 8 });
+    return () => page.mouse.up();
+  }
   const screen = await page.context().newCDPSession(page);
   const at = (share: number) => [
     { x: from[0] + (to[0] - from[0]) * share, y: from[1] + (to[1] - from[1]) * share },
@@ -181,6 +189,8 @@ test.describe('without the hall', () => {
       for (const part of always) await expect(part).toBeInViewport({ ratio: 1 });
     };
     const pull = async (by: number) => {
+      // It takes the handle where it stands, and not where it was on its way.
+      await expect.poll(() => page.locator('app-sheet').evaluate((sheet) => sheet.getAnimations().length)).toBe(0);
       const { left, right, top, bottom } = await edges(handle(page));
       const [x, y] = [(left + right) / 2, (top + bottom) / 2];
       await swipe(page, [x, y], [x, y + by]);
@@ -213,6 +223,7 @@ test.describe('without the hall', () => {
 
     for (const by of [60, 200, 500]) {
       const letGo = await hold(page, taken, [taken[0], Math.min(taken[1] + by, upright.height - 5)]);
+      await expect.poll(async () => (await edges(handle(page))).top, `${by} px down`).toBeGreaterThan(top);
       await expect(link, `${by} px down`).toBeInViewport({ ratio: 1, timeout: 500 });
       const card = await edges(saved(page));
       expect(card.bottom, `${by} px down`).toBeLessThan((await edges(handle(page))).top);
@@ -250,6 +261,7 @@ test.describe('in a window so low that the page can scroll', () => {
   test.use({ viewport: { width: 320, height: 380 } });
 
   test('a finger on the picture turns the car, and the page stays where it is', async ({ page }) => {
+    test.skip(isSafari(page), "In Safari's engine Playwright's fingers can only tap, and a mouse scrolls no page.");
     await withOnly(page, cars.slice(0, 1));
     await page.goto(`${car}/configure?quality=low`);
     const { eye } = await arrival(page);
