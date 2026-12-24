@@ -526,11 +526,15 @@ app-save-status::before {
     line-height: 1;
   }
 
+  /* The arrow is all that such a button shows. Safari before 17.4 knows no words for screen readers behind the stroke, and
+     would show none: so it stands here twice. */
   [rel='prev']::before {
+    content: '‹';
     content: '‹' / '';
   }
 
   [rel='next']::before {
+    content: '›';
     content: '›' / '';
   }
 }
