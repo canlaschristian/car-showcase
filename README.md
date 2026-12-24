@@ -63,7 +63,7 @@ So a new paint is an entry in [a seed file](api/src/Showroom.Api/Data/Seed/optio
 | First words on that iPhone over LTE | after 0.5 s |
 | First view, with the hall and all five cars | 2.7 MB |
 | Every car seen in full detail | 10.3 MB, and 7.2 MB on a phone |
-| Lighthouse, on six pages | 100 for accessibility, best practices and SEO |
+| Lighthouse, on seven pages | 100 for accessibility, best practices and SEO |
 
 [docs/performance.md](docs/performance.md) says how each number was measured. No laptop has been measured yet.
 

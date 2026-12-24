@@ -1,7 +1,7 @@
 # Longhall: a 3D car showroom in the browser
 
 Project plan and step-by-step build plan, written 17 December 2026.
-**Status:** [milestone 1](#milestone-1-a-page-an-api-and-a-database-online), [milestone 2](#milestone-2-the-catalogue), [milestone 3](#milestone-3-the-hall), [milestone 4](#milestone-4-a-hall-of-your-own), [milestone 5](#milestone-5-the-first-real-car-in-its-bay), [milestone 6](#milestone-6-camera-and-navigation), [milestone 7](#milestone-7-the-configurator), [milestone 8](#milestone-8-save-and-share), [milestone 9](#milestone-9-all-five-cars-and-the-opening) and [milestone 10](#milestone-10-speed-phones-accessibility) are built and online. Next: [milestone 11](#milestone-11-launch).
+**Status:** [milestone 1](#milestone-1-a-page-an-api-and-a-database-online), [milestone 2](#milestone-2-the-catalogue), [milestone 3](#milestone-3-the-hall), [milestone 4](#milestone-4-a-hall-of-your-own), [milestone 5](#milestone-5-the-first-real-car-in-its-bay), [milestone 6](#milestone-6-camera-and-navigation), [milestone 7](#milestone-7-the-configurator), [milestone 8](#milestone-8-save-and-share), [milestone 9](#milestone-9-all-five-cars-and-the-opening), [milestone 10](#milestone-10-speed-phones-accessibility) and [milestone 11](#milestone-11-launch) are built and online. That is version 1.0, the whole plan. What could come next stands under [After launch](#after-launch).
 
 Longhall, at <https://longhall.dev>, is a dark hall you travel through in the browser. Five real cars stand in their own bays, each in front of a glowing wall with its name in huge letters. You stop at one, change its paint, wheels and lights, watch the price follow, and share the result with a link. Cars, options and prices come from an ASP.NET Core API with SQL Server.
 
@@ -23,7 +23,7 @@ Build one milestone at a time, each on its own branch and in its own Claude Code
 
 > Read PLAN.md: "Rules for every milestone", sections 1 to 4, and milestone N. Write a task list for milestone N, with the tests for each task, and show it to me before you build anything. Do not start work from a later milestone.
 
-Split a long milestone into one session per task. Merge the branch when everything you can check on your own machine passes. The merge deploys, so check the lines that need the live site after it. A milestone is done when every acceptance line is ticked with evidence: a passing test, a number or a screenshot. Then tag the commit (`m1` to `m11`) and write down the hours it really took. Milestone 1 builds the deploy itself, so it needs several merges.
+Split a long milestone into one session per task. Merge the branch when everything you can check on your own machine passes. The merge deploys, so check the lines that need the live site after it. A milestone is done when every acceptance line is ticked with evidence: a passing test, a number or a screenshot. Then tag the commit (`m1` to `m10`, and `v1.0.0` for the last one) and write down the hours it really took. Milestone 1 builds the deploy itself, so it needs several merges.
 
 Tasks marked **You** need your accounts, your eyes or your hands. Claude Code can do the others, and you review them.
 
@@ -1102,9 +1102,9 @@ WebGPU is left out because the `postprocessing` library works only with `WebGLRe
 | 8 | Save and share | 11 | 11 | 117 | 24 | 12 | 8 |
 | 9 | All five cars and the opening | 17 | 17 | 134 | 27 | 14 | 9 |
 | 10 | Speed, phones, accessibility | 18 | 18 | 152 | 31 | 16 | 11 |
-| 11 | Launch | 11 | | 163 | 33 | 17 | 11 |
+| 11 | Launch | 11 | about 8 | 160 | 32 | 16 | 11 |
 
-These are your hours: deciding, reviewing, accounts, Blender, testing on devices. The time Claude Code needs to write the code is small next to them and is not counted. They are estimates, so compare them with the hours you really spent after milestones 2 and 5, and adjust the rest. Milestone 4 took 3 hours from milestone 9: the front and the street are built, and there are no blades to open. Milestone 5 loses its blades too, but gains the light of the light walls on the room and on the floor near the car, so it keeps its 25. After milestone 5, milestones 1 to 5 had taken 70 of the 105 hours planned. Milestones 2, 4 and 5, where you decided, prepared a car in Blender and reviewed pictures as the rest asks of you, took 50 of 60. So milestones 6 to 11 keep 80% of their hours, 99 of 124, and *Total* counts the real hours of the milestones that are done. Milestone 6 timed the BMW: at your request Claude ran its stages in Blender, in 1 min 48 s, after about 45 minutes of work on its recipe and on the script, and you looked at the pictures. So the three cars of milestone 9 no longer cost you 3 to 5 hours each, and milestone 9 drops from 22 to 17 hours.
+These are your hours: deciding, reviewing, accounts, Blender, testing on devices. The time Claude Code needs to write the code is small next to them and is not counted. They are estimates, so compare them with the hours you really spent after milestones 2 and 5, and adjust the rest. Milestone 4 took 3 hours from milestone 9: the front and the street are built, and there are no blades to open. Milestone 5 loses its blades too, but gains the light of the light walls on the room and on the floor near the car, so it keeps its 25. After milestone 5, milestones 1 to 5 had taken 70 of the 105 hours planned. Milestones 2, 4 and 5, where you decided, prepared a car in Blender and reviewed pictures as the rest asks of you, took 50 of 60. So milestones 6 to 11 keep 80% of their hours, 99 of 124, and *Total* counts the real hours of the milestones that are done. Milestone 6 timed the BMW: at your request Claude ran its stages in Blender, in 1 min 48 s, after about 45 minutes of work on its recipe and on the script, and you looked at the pictures. So the three cars of milestone 9 no longer cost you 3 to 5 hours each, and milestone 9 drops from 22 to 17 hours. In the end all eleven took about 160 hours, where the column *Hours* adds up to 199.
 
 **You can show the site on a computer from the end of milestone 7:** two real cars, fully configurable, with a working link. Phones follow in milestone 10. Milestone 8 adds the part that shows most .NET skill. If time runs short, cut in this order: the fifth car, the fourth car, accent light. The end wall is part of the hall since milestone 4. Three cars are enough for the MVP.
 
@@ -1423,19 +1423,19 @@ Milestone 3 built a hall after the video, and its tag `m3` keeps it. This milest
 
 **Tasks**
 
-- [ ] Write the README and the case study ([section 7](#7-showing-it)). **You:** record the video.
-- [ ] Write the About page: what it is, what inspired it (with a link to Bayline), how it was built, and the not-affiliated text.
-- [ ] **You:** test the link preview in LinkedIn and in a chat app.
-- [ ] **You:** check every credit, licence, badge and figure once more.
-- [ ] **You:** watch three people use the site without helping them. Fix what stops them.
-- [ ] Clone the repository into an empty folder and follow your own README.
-- [ ] Tag `v1.0.0`.
+- [x] Write the README and the case study ([section 7](#7-showing-it)). **You:** record the video. A program took it instead, picture by picture from the live site, as it takes the moving picture of the README, so that nothing in it jerks.
+- [x] Write the About page: what it is, what inspired it (with a link to Bayline), how it was built, and the not-affiliated text.
+- [x] **You:** test the link preview in LinkedIn and in a chat app.
+- [x] **You:** check every credit, licence, badge and figure once more.
+- [x] **You:** watch three people use the site without helping them. Fix what stops them. Nobody got stuck, so there was nothing to fix.
+- [x] Clone the repository into an empty folder and follow your own README.
+- [x] Tag `v1.0.0`.
 
 **Accepted when**
 
-- Three people each configured and saved a car without help.
-- The README shows a moving picture and the live link without scrolling, and a fresh clone runs in under 15 minutes.
-- All links on the Credits page and in the README work.
+- Three people each configured and saved a car without help. *They did, as you reported on 24 December 2026. The links to their cars were not kept.*
+- The README shows a moving picture and the live link without scrolling, and a fresh clone runs in under 15 minutes. *Measured: 87 seconds, with nothing downloaded before.*
+- All links on the Credits page and in the README work. *The weekly check asks each of them.*
 
 **Tests:** link check in CI, for the links inside the repository; a weekly check of the links to other sites; a weekly test of the live site that opens the hall and a car but not the configurator, so the database can sleep. GitHub stops scheduled runs after 60 days without activity in the repository.
 
@@ -1503,6 +1503,8 @@ A 75-second screen recording, without sound or with quiet music you are allowed 
 | 47–55 | Save, then open the link on a phone |
 | 55–70 | Split screen: one row in SQL Server, the car that changes because of it, then the API page |
 | 70–75 | Address and repository |
+
+The film of 24 December 2026 follows this table: 74 s, without sound. Its phone shows the real page in a phone's layout, drawn on a computer. The film is not in git, because it has 39 MB.
 
 The README has the paint change as a GIF of 7.2 seconds, which `e2e/paint-picture.mjs` takes. It stays a GIF, although other formats are smaller, because GitHub gives a reader a button to stop a GIF, and nothing else that moves. On GitHub the README begins below the list of files, so links to it end in `#readme`. [GitHub's limit is 10 MB](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/attaching-files) for pictures, and for videos on the free plan.
 
