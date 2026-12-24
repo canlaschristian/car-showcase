@@ -64,6 +64,13 @@ test('from car to car the focus stays and the name is read out, and other pages 
   await expect(heading(page, 'Configure the BMW M3')).toBeFocused();
   await expect(spoken(page)).toHaveText('');
 
+  // The arrows lead on from the heading too, although it lies in the panel, whose options use them.
+  await page.keyboard.press('ArrowLeft');
+  await expect(spoken(page)).toHaveText('Porsche 911 Turbo, car 1 of 3.');
+  await expect(heading(page, 'Configure the Porsche 911 Turbo')).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(spoken(page)).toHaveText('BMW M3, car 2 of 3.');
+
   await next.focus();
   await page.keyboard.press('Enter');
   await expect(heading(page, 'Configure the Mazda RX-7')).toBeAttached();

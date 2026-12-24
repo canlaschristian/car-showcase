@@ -5,6 +5,7 @@ import { provideRouter, Router, withComponentInputBinding } from '@angular/route
 import { RouterTestingHarness } from '@angular/router/testing';
 import { of, Subject } from 'rxjs';
 import { routes } from '../../app.routes';
+import { PageFocus } from '../../core/page-focus';
 import { PREFERS_REDUCED_MOTION } from '../../core/reduced-motion';
 import { CarDto, OptionDto } from '../../data/api/models';
 import { BuildStore } from '../../data/build-store';
@@ -71,10 +72,8 @@ describe('Configurator', () => {
     TestBed.inject(BuildStore)
       .choices()
       .find(({ group }) => group.code === 'paint')?.option.code;
-  const press = async (key: string) => {
-    document.body.dispatchEvent(
-      new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
-    );
+  const press = async (key: string, on: EventTarget = document.body) => {
+    on.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
     await harness.fixture.whenStable();
   };
 
@@ -194,6 +193,18 @@ describe('Configurator', () => {
     expect(
       [...page().querySelectorAll('.neighbours [aria-disabled=true]')].map((each) => words(each)),
     ).toEqual(['Previous car']);
+  });
+
+  it('opens the neighbouring car also while its heading has the focus, as on every way in', async () => {
+    TestBed.inject(PageFocus);
+    await go('/cars/bmw-m3-1986');
+    await go('/cars/bmw-m3-1986/configure?v=rear');
+    const focused = document.activeElement!;
+
+    await press('ArrowLeft', focused);
+
+    expect(words(focused)).toBe('Configure the Porsche 911 Turbo');
+    expect(router.url).toBe('/cars/porsche-911-turbo-1975/configure?v=rear&o=paint-signal-red');
   });
 
   it('goes back to the car with Escape, and with its link', async () => {
