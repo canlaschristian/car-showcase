@@ -46,7 +46,7 @@ Some files are made by a program. Make them again after such a change:
 | Page and Worker, and every link inside the repository | in `web/`: `npm run lint`, `npm test` and `npm run build` |
 | Model scripts on made-up models, and the hall file in git | in `assets/pipeline/`: `npm run lint` and `npm test` |
 | The finished models, by the rules of section 3.7 of the plan | in `assets/pipeline/`: `node check-models.mjs` |
-| Everything together in a browser | in `e2e/`: `npm test`. It starts the real Worker and the API by itself, and needs about 7 minutes, because its browser draws without the graphics card. Stop an API that you started yourself first: on Windows it locks the files that the test's build writes. |
+| Everything together in a browser | in `e2e/`: `npm test`. It starts the real Worker and the API by itself, and needs 7 to 10 minutes, because its browser draws without the graphics card. Stop an API that you started yourself first: on Windows it locks the files that the test's build writes. |
 
 Two more checks look at what is online, and GitHub runs them every Monday ([weekly.yml](.github/workflows/weekly.yml), [runbook](docs/runbook.md#when-the-weekly-check-writes-an-e-mail)). None of them wakes the database:
 
