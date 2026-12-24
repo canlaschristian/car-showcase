@@ -1098,7 +1098,7 @@ WebGPU is left out because the `postprocessing` library works only with `WebGLRe
 | 7 | The configurator | 21 | 16 | 106 | 22 | 11 | 8 |
 | 8 | Save and share | 11 | 11 | 117 | 24 | 12 | 8 |
 | 9 | All five cars and the opening | 17 | 17 | 134 | 27 | 14 | 9 |
-| 10 | Speed, phones, accessibility | 18 | | 152 | 31 | 16 | 11 |
+| 10 | Speed, phones, accessibility | 18 | 18 | 152 | 31 | 16 | 11 |
 | 11 | Launch | 11 | | 163 | 33 | 17 | 11 |
 
 These are your hours: deciding, reviewing, accounts, Blender, testing on devices. The time Claude Code needs to write the code is small next to them and is not counted. They are estimates, so compare them with the hours you really spent after milestones 2 and 5, and adjust the rest. Milestone 4 took 3 hours from milestone 9: the front and the street are built, and there are no blades to open. Milestone 5 loses its blades too, but gains the light of the light walls on the room and on the floor near the car, so it keeps its 25. After milestone 5, milestones 1 to 5 had taken 70 of the 105 hours planned. Milestones 2, 4 and 5, where you decided, prepared a car in Blender and reviewed pictures as the rest asks of you, took 50 of 60. So milestones 6 to 11 keep 80% of their hours, 99 of 124, and *Total* counts the real hours of the milestones that are done. Milestone 6 timed the BMW: at your request Claude ran its stages in Blender, in 1 min 48 s, after about 45 minutes of work on its recipe and on the script, and you looked at the pictures. So the three cars of milestone 9 no longer cost you 3 to 5 hours each, and milestone 9 drops from 22 to 17 hours.
