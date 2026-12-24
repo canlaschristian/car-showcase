@@ -20,6 +20,7 @@ Two things make it hard to choose the right level before the first picture:
 - **It never goes up by itself.**
 - **The visitor has the last word.** *Settings* in the footer has *Automatic* and the three levels. The browser keeps the choice for the next visit, and no slow frame changes it.
 - **A graphics card that has dropped the picture** gets it back one level lower, because the usual reason is its memory.
+- **The pictures in the models stay WebP.** KTX2 would keep them compressed on the graphics card too, at a quarter of the memory: about 40 MB less of the 94 MB that all pictures take at most on a phone on Medium. That is worked out from their sizes, because no KTX2 version was built. But an iPhone 14 never ran out of memory, also not with the 178 MB of High, and while a car loads it hardly stutters ([numbers](../performance.md#tours)): in a whole tour over Wi-Fi 5 such frames came late, the longest after 38 ms. For that saving every visitor would load about 0.25 MB more, the program that unpacks KTX2, and larger models. The baked light would lose its soft gradients, so it would have to stay WebP anyway.
 
 ## Alternatives
 
@@ -32,4 +33,5 @@ Two things make it hard to choose the right level before the first picture:
 
 - **There are three pictures to look after** instead of one. Every browser test names its level in the address (`quality=`), and one checks the step down with frames that are really late.
 - **A device that is too slow** shows its first seconds on a level that is too high, and the visitor sees the change. A computer that saves its battery shows three changes in its first 10 s, down to Low and back to High.
-- **When to think again:** when laptops step down as a rule. Then a computer without a graphics card of its own should start on Medium, if the browser can tell them apart by then.
+- **When to think again about the levels:** when laptops step down as a rule. Then a computer without a graphics card of its own should start on Medium, if the browser can tell them apart by then.
+- **When to think again about KTX2:** when phones drop the picture in normal use, or when more cars or larger pictures are to stand in the hall at once.
