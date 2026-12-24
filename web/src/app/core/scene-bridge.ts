@@ -139,6 +139,7 @@ export class SceneBridge {
       // Only a step in the hall moves the visitor's place there. In a flight the needle goes on alone.
       if (this.scene.arrived()?.at === 'hall') {
         this.scene.standingInHall.set(position);
+        this.scene.walked.set(true);
       }
     });
     engine.on('quality', ({ level, reason }) => {

@@ -58,6 +58,9 @@ export class SceneStore {
   /** Where the visitor last stood in the hall, as a hall position. The page of the hall returns there. */
   readonly standingInHall = signal(0);
 
+  /** Whether the visitor has taken a step in the hall since they opened the page. Until then the hall says how. */
+  readonly walked = signal(false);
+
   /** The level that the engine is on. */
   readonly quality = signal<Quality | null>(null);
 

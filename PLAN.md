@@ -49,7 +49,7 @@ Copy these into `CLAUDE.md` in milestone 1.
 
 1. **Arrives outside, at blue hour.** An old brick workshop, turned into a showroom, stands across a forecourt. Its lamps are on, and the lit hall shows through its glass gate. One headline, one sentence that says what is special here, and one button: *Open the hall*. A line under it names the maker and leads to the About page.
 2. **Opens it.** The four leaves of the glass gate swing open, and the camera glides in. Then the light walls behind the cars light up, one bay after the other, each in the colour of its car's paint, with the model names in huge type.
-3. **Travels the hall.** Steel frames every 10 m, white-limed brick, a concrete floor in pools of light, cars on alternating sides in front of their light walls. Scrolling, dragging or the arrow keys move the camera. A dial along the bottom shows which car is ahead.
+3. **Travels the hall.** Steel frames every 10 m, white-limed brick, a concrete floor in pools of light, cars on alternating sides in front of their light walls. Scrolling, dragging or the arrow keys move the camera, and in the doorway a line says so until the first step. A dial along the bottom shows which car is ahead. A click on a car, on its light wall or on its name goes there.
 4. **Stops at a car.** The walls of the other cars fade down. A card shows the maker, the power counting up, three figures and *Configure*. Going on to the next car, its wall lights up as the camera arrives.
 5. **Configures it.** The picture shifts to make room for a panel: paint, finish, rims, calipers, headlights, tail lights, accent light and light wall, each option with its name and what it costs, then the specifications and a summary: base price, every chosen option with its price, and the total. View buttons (three-quarter, front, side, rear, top) and *Previous / Next car* are always at hand.
 6. **Shares it.** *Save* returns a short link that reopens the same car, options and view.
@@ -342,7 +342,7 @@ Draw a frame only when something changed: a running animation, a moving camera, 
 |---|---|---|
 | `Entrance` | Look around a little, click the doors or the button | `Opening`, `Travelling` |
 | `Opening` | Skip | `Hall`, `Travelling` |
-| `Hall` | Scroll, drag, use the arrow keys or the dial, click a car | `Travelling` |
+| `Hall` | Scroll, drag, use the arrow keys or the dial, click a car or its light wall | `Travelling` |
 | `Travelling` | Choose a new destination. It starts from where the camera is now, so nothing jumps | `Entrance`, `Hall`, `AtCar`, `Configuring` |
 | `AtCar` | Open the configurator, move on | `Travelling` |
 | `Configuring` | Turn the car by dragging, zoom, use the view buttons | `Travelling` |

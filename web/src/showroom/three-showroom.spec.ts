@@ -4990,6 +4990,7 @@ describe('ThreeShowroom', () => {
     describe('the hand of the mouse', () => {
       const porscheCar = new Vector3(3.5, 0.6, -18);
       const bmwCar = new Vector3(-3.5, 0.6, -28);
+      const bmwWall = new Vector3(-7.6, 3.8, -28);
       const floor = new Vector3(0, 0, -12);
       /** The cursor, after the mouse did this at a point of the hall. */
       const hand = (type: string, point: Vector3) => {
@@ -5013,6 +5014,17 @@ describe('ThreeShowroom', () => {
           hand('pointermove', bmwCar),
           hand('pointermove', floor),
         ]).toEqual(['grab', 'grabbing', 'grabbing', 'pointer', 'pointer', 'grab']);
+      });
+
+      it('points at the light wall of a car in the hall, but not at a car, where that wall is dark', () => {
+        engine.goTo({ at: 'hall', position: 1 });
+        untilItRests();
+        const inTheHall = hand('pointermove', bmwWall);
+
+        engine.goTo(atPorsche(threeQuarter));
+        untilItRests();
+
+        expect([inTheHall, hand('pointermove', bmwWall)]).toEqual(['pointer', '']);
       });
 
       it('points only at another car while the camera stands at one, where a drag moves nothing', () => {
@@ -5098,6 +5110,30 @@ describe('ThreeShowroom', () => {
         click(new Vector3(0, 0, -12));
 
         expect(heard).toEqual(['clicked porsche-911-turbo-1975', 'clicked bmw-m3-1986']);
+      });
+
+      it('takes a click on the light wall of a car in the hall for one on the car', () => {
+        engine.goTo({ at: 'hall', position: 1 });
+        untilItRests();
+
+        click(new Vector3(7.6, 3.8, -18));
+        click(new Vector3(-7.6, 3.8, -28));
+        // Beside the wall of the first car, which is 8.8 m wide.
+        click(new Vector3(7.6, 3.8, -23));
+
+        expect(heard).toEqual(['clicked porsche-911-turbo-1975', 'clicked bmw-m3-1986']);
+      });
+
+      it('reports the car that stands before the light wall of another one', async () => {
+        await load([porsche, bmw, { ...porsche, anchor: 'Bay_03', slug: 'mazda-rx7-1992' }]);
+        engine.goTo({ at: 'hall', position: 0 });
+        untilItRests();
+
+        // The way from the doorway to the foot of the third wall goes through the first car, and above it to its top.
+        click(new Vector3(7.6, 0.1, -34));
+        click(new Vector3(7.6, 4.5, -34));
+
+        expect(heard).toEqual(['clicked porsche-911-turbo-1975', 'clicked mazda-rx7-1992']);
       });
 
       it('reports a click on another car while the camera stands at one, and none in the configurator', () => {

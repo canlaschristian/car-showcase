@@ -382,6 +382,20 @@ test.describe('in a window so low that the page can scroll', () => {
   });
 });
 
+test('the hall says to swipe, until a finger has led on to the first car', async ({ page }) => {
+  const line = page.getByText('Swipe to walk through the hall');
+  await withOnly(page, cars.slice(0, 1));
+  await page.goto('/hall?quality=low');
+  await arrival(page);
+  await expect(line).toBeInViewport({ ratio: 1 });
+  await expect(page.getByText('Scroll, drag or press')).toBeHidden();
+
+  await swipe(page, [300, 400], [240, 400]);
+
+  await expect(line).toHaveCount(0);
+  await standsAt(page, { at: 'hall', position: 1 });
+});
+
 test('the folded sheet gives the car more room, and the camera takes it', async ({ page }) => {
   await withOnly(page, cars.slice(0, 1));
   await page.goto(`${car}/configure?quality=low`);

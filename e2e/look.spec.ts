@@ -1,5 +1,5 @@
 import { expect, Locator, Page, Route } from '@playwright/test';
-import { save, saved, test } from './showroom';
+import { contrastOver, misplaced, save, saved, test } from './showroom';
 
 /**
  * The rules of the page's look (section 2.3 of PLAN.md). They are checked in a browser, because only a browser works
@@ -532,37 +532,17 @@ test.describe('the places', () => {
       await page.setViewportSize({ width, height });
       await expect(again).toBeInViewport({ ratio: 1 });
 
+      const short = width < 768 || height <= 512;
+      const parts = {
+        headline: 'app-entrance h1',
+        'the sentence under it': 'app-entrance .idea',
+        button: 'app-entrance a.button',
+        'the line about the maker': 'app-entrance .maker',
+        'the words about the hall': 'app-showroom-canvas [role=alert]',
+        'the legal text': `body footer ${short ? '.short' : '.long'}`,
+      };
       // The words follow the panel with the next picture of the page.
-      await expect
-        .poll(
-          () =>
-            page.evaluate(() => {
-              const parts = Object.entries({
-                headline: 'app-entrance h1',
-                'the sentence under it': 'app-entrance .idea',
-                button: 'app-entrance a.button',
-                'the line about the maker': 'app-entrance .maker',
-                'the words about the hall': 'app-showroom-canvas [role=alert]',
-                'the legal text': `body footer ${innerWidth < 768 || innerHeight <= 512 ? '.short' : '.long'}`,
-              }).map(([name, selector]) => ({ name, box: document.querySelector(selector)!.getBoundingClientRect() }));
-              const found = parts
-                .filter(({ box }) => box.left < 0 || box.top < 0 || box.right > innerWidth || box.bottom > innerHeight)
-                .map(({ name }) => `${name} leaves the window`);
-              for (const [k, one] of parts.entries()) {
-                for (const other of parts.slice(k + 1)) {
-                  const apart =
-                    one.box.right <= other.box.left ||
-                    other.box.right <= one.box.left ||
-                    one.box.bottom <= other.box.top ||
-                    other.box.bottom <= one.box.top;
-                  if (!apart) found.push(`${one.name} lies on ${other.name}`);
-                }
-              }
-              return found;
-            }),
-          { message: size },
-        )
-        .toEqual([]);
+      await expect.poll(() => misplaced(page, parts), { message: size }).toEqual([]);
       const scrolls = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
       expect(scrolls, `${size} scrolls`).toBe(0);
     }
@@ -723,10 +703,7 @@ test.describe('the places', () => {
   });
 
   // The lamps over the cars light the floor behind it. No point of the floor there is brighter than this colour.
-  test('the last line stands out from the floor of the hall also where that is brightest', async ({
-    page,
-    context,
-  }) => {
+  test('the last line stands out from the floor of the hall also where that is brightest', async ({ page }) => {
     await open(page, '/hall');
     await page.addStyleTag({
       content: `
@@ -734,33 +711,10 @@ test.describe('the places', () => {
         body { background: rgb(140, 118, 92) !important }
         footer * { color: transparent !important; text-decoration-color: transparent !important }`,
     });
-    const reader = await context.newPage();
     for (const [width, height] of [[390, 664], [320, 568], [430, 932], [750, 331], [1366, 650]]) {
       await page.setViewportSize({ width, height });
-      const words = page.locator('footer').locator(width === 1366 ? '.long' : '.short > span');
-      for (const clip of await Promise.all((await words.all()).map((one) => one.boundingBox()))) {
-        const picture = await page.screenshot({ clip: clip! });
-        const contrast = await reader.evaluate(async (source) => {
-          const image = new Image();
-          image.src = source;
-          await image.decode();
-          const canvas = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height });
-          const draw = canvas.getContext('2d')!;
-          draw.drawImage(image, 0, 0);
-          const points = draw.getImageData(0, 0, image.width, image.height).data;
-          // As WCAG 2 works it out, between the grey of the words and the brightest point behind them.
-          const light = (colour: ArrayLike<number>) =>
-            [0.2126, 0.7152, 0.0722].reduce((sum, share, k) => {
-              const value = colour[k] / 255;
-              return sum + share * (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
-            }, 0.05);
-          let brightest = 0;
-          for (let k = 0; k < points.length; k += 4) {
-            brightest = Math.max(brightest, light(points.subarray(k, k + 3)));
-          }
-          return light([154, 163, 173]) / brightest;
-        }, `data:image/png;base64,${picture.toString('base64')}`);
-        expect(contrast, `${width} × ${height}`).toBeGreaterThan(4.5);
+      for (const words of await page.locator(`footer ${width === 1366 ? '.long' : '.short > span'}`).all()) {
+        expect(await contrastOver(page, words, [154, 163, 173]), `${width} × ${height}`).toBeGreaterThan(4.5);
       }
     }
   });
