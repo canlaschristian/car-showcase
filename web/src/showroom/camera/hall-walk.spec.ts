@@ -214,7 +214,7 @@ describe('HallWalk', () => {
       expect(walk.position).toBeLessThan(0.25);
     });
 
-    it('leave the camera under a finger that rests, and lead on once it lets go', () => {
+    it('leave the camera under a finger that rests, and lead on as soon as it lets go', () => {
       walk.push(0.3);
       wait(walk, 1500, FRAME_MS, true);
       expect(walk.position).toBeCloseTo(0.3, 3);
@@ -223,8 +223,37 @@ describe('HallWalk', () => {
       wait(walk, 1500, FRAME_MS, true);
       expect(walk.position).toBeCloseTo(0.5, 3);
 
+      walk.letGo();
+      expect(walk.heading).toBe(1);
+
       wait(walk, 2000);
       expect(walk.position).toBe(1);
+      expect(walk.moving).toBe(false);
+    });
+
+    it('go one car on with each of several quick flicks, and back with one the other way', () => {
+      const flick = (by: number) => {
+        walk.push(by);
+        wait(walk, 80, FRAME_MS, true);
+        walk.letGo();
+        wait(walk, 90);
+      };
+
+      [0.2, 0.2, 0.2, 0.2].forEach(flick);
+      expect(walk.heading).toBe(4);
+
+      flick(-0.2);
+      wait(walk, 2000);
+      expect(walk.position).toBe(3);
+    });
+
+    it('lead nowhere when a finger lets go that has hardly moved', () => {
+      walk.push(0.03);
+      wait(walk, 80, FRAME_MS, true);
+      walk.letGo();
+      wait(walk, 2000);
+
+      expect(walk.position).toBe(0);
       expect(walk.moving).toBe(false);
     });
 

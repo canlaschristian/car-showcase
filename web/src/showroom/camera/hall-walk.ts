@@ -1,4 +1,4 @@
-/** After this long without scrolling a movement has ended, and the walk heads for a car, in milliseconds. */
+/** After this long without scrolling a movement of the wheel has ended, and the walk heads for a car, in milliseconds. */
 const PAUSE_MS = 160;
 /** A movement shorter than this leads nowhere, in positions: a hand that only rests on a touchpad moves a little. */
 const RESTING = 0.05;
@@ -74,6 +74,13 @@ export class HallWalk {
     this.quietFor = 0;
   }
 
+  /** The finger or the button let go, which ends a movement at once: the next one may follow within the pause. */
+  letGo(): void {
+    if (this.quietFor !== null) {
+      this.endMovement();
+    }
+  }
+
   /** An arrow key: head for the next whole position in that direction. */
   step(direction: 1 | -1): void {
     const from = direction > 0 ? Math.floor(this.goal) : Math.ceil(this.goal);
@@ -111,8 +118,7 @@ export class HallWalk {
     if (this.quietFor !== null && !held) {
       this.quietFor += elapsedMs;
       if (this.quietFor >= PAUSE_MS) {
-        this.quietFor = null;
-        this.goal = this.whereItLeads();
+        this.endMovement();
       }
     }
     if (!this.glides || (this.at === this.goal && this.speed === 0)) {
@@ -131,6 +137,11 @@ export class HallWalk {
       this.speed = 0;
     }
     return true;
+  }
+
+  private endMovement(): void {
+    this.quietFor = null;
+    this.goal = this.whereItLeads();
   }
 
   /**

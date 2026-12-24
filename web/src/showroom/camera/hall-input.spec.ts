@@ -110,6 +110,21 @@ describe('listenToVisitor', () => {
       expect(heard).toEqual(['push 0.25']);
     });
 
+    it('counts a notch as a notch on a Mac, which reports a tenth of a line for a slow one', () => {
+      const tenth = 6554 / 65536;
+      const turn = (deltaY: number, deltaMode = 0) =>
+        canvas.dispatchEvent(new WheelEvent('wheel', { deltaY, deltaMode, cancelable: true }));
+
+      // Chrome and Safari count 40 pixels for a line there, and Firefox counts in lines.
+      turn(tenth * 40);
+      turn(tenth * -40);
+      turn(tenth, 1);
+      // A quick one can report more than a notch elsewhere.
+      turn(tenth * 40 * 50);
+
+      expect(heard).toEqual(['push 0.25', 'push -0.25', 'push 0.25', 'push 0.5']);
+    });
+
     it('follows the small steps of a touchpad', () => {
       canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: 4, cancelable: true }));
 

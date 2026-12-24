@@ -2,6 +2,13 @@
 const NOTCH_PX = 100;
 /** A browser that counts in lines reports three of them for a notch. */
 const LINE_PX = NOTCH_PX / 3;
+/**
+ * What a slow notch reports on a Mac, in lines: a tenth of one, in the 65,536ths in which macOS counts. A quick one
+ * reports more. A touchpad reports no such number, and the maps of MapLibre tell a wheel from a touchpad by it too.
+ */
+const MAC_NOTCH_LINES = 6554 / 65_536;
+/** Browsers that count in pixels report so many of them for a line of a Mac. */
+const MAC_LINE_PX = 40;
 const NOTCHES_TO_THE_NEXT_CAR = 4;
 /** How many cars a drag across the whole canvas passes. */
 const CARS_ACROSS_THE_CANVAS = 2;
@@ -83,7 +90,9 @@ export function listenToVisitor(canvas: HTMLCanvasElement, visitor: Visitor): ()
       visitor.zoom((-event.deltaY * perUnit) / NOTCH_PX);
     } else {
       const by = goesSideways(event.deltaX, event.deltaY) ? event.deltaX : event.deltaY;
-      visitor.push((by * perUnit) / NOTCH_PX / NOTCHES_TO_THE_NEXT_CAR);
+      const least = turnsAMacsWheel(by, event.deltaMode) ? 1 : 0;
+      const notches = Math.max(least, Math.abs(by * perUnit) / NOTCH_PX);
+      visitor.push((Math.sign(by) * notches) / NOTCHES_TO_THE_NEXT_CAR);
     }
   };
   const down = (event: PointerEvent) => {
@@ -198,6 +207,11 @@ export function listenToVisitor(canvas: HTMLCanvasElement, visitor: Visitor): ()
  */
 function goesSideways(across: number, down: number): boolean {
   return Math.abs(across) > Math.abs(down);
+}
+
+/** Whether the wheel of a mouse on a Mac reports this. */
+function turnsAMacsWheel(by: number, deltaMode: number): boolean {
+  return (deltaMode === 1 ? by : by / MAC_LINE_PX) % MAC_NOTCH_LINES === 0;
 }
 
 /** The distance between two points on the screen. */

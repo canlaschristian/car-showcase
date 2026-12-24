@@ -5299,15 +5299,35 @@ describe('ThreeShowroom', () => {
       expect(clock.waiting).toBe(0);
     });
 
-    it('waits while a finger rests on the picture, and goes on to the next car once it lets go', () => {
-      const finger = (type: string, x: number) =>
-        canvas.dispatchEvent(
-          new PointerEvent(type, { pointerId: 1, isPrimary: true, clientX: x, clientY: 360 }),
-        );
-
+    const finger = (type: string, x: number) =>
+      canvas.dispatchEvent(
+        new PointerEvent(type, { pointerId: 1, isPrimary: true, clientX: x, clientY: 360 }),
+      );
+    const canvasTakesFingers = () => {
       Object.defineProperty(canvas, 'clientWidth', { value: 1280 });
       Object.defineProperty(canvas, 'clientHeight', { value: 720 });
       canvas.setPointerCapture = () => undefined;
+    };
+
+    it('goes one car on with each flick of a finger, also when they follow quickly', () => {
+      canvasTakesFingers();
+
+      // Each goes a fifth of the way to the next car, with a tenth of a second between two of them.
+      for (let flick = 0; flick < 3; flick++) {
+        finger('pointerdown', 640);
+        finger('pointermove', 512);
+        clock.tick(50);
+        finger('pointerup', 512);
+        clock.tick(50);
+        clock.tick(50);
+      }
+      untilItRests();
+
+      expect(window.__showroom?.hallPosition).toBe(3);
+    });
+
+    it('waits while a finger rests on the picture, and goes on to the next car once it lets go', () => {
+      canvasTakesFingers();
 
       // A fifth of the way to the next car, and then the finger rests for two seconds.
       finger('pointerdown', 640);

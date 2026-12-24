@@ -480,6 +480,9 @@ export class ThreeShowroom implements ShowroomEngine {
       click: (x, y) => this.pick(x, y),
       hold: (holding) => {
         this.holding = holding;
+        if (!holding) {
+          this.stage?.walk.letGo();
+        }
         this.showHand();
         // What waited for the visitor to let go goes on in the next frame.
         this.loop.wake();
