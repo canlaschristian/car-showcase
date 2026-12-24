@@ -225,6 +225,7 @@ web/                        Angular workspace
   public/stills/            one picture per car for devices without 3D
   tools/make-catalogue.mjs  saves the API's answers as the catalogue file
   tools/check-live.mjs      waits until the page and the API of a commit are online
+  tools/check-links.mjs     looks for links that lead nowhere, here and on other sites
   worker/index.ts           Cloudflare Worker
 api/
   src/Showroom.Api/         Catalogue/ Builds/ Credits/ Pricing/ Data/ Reference/ Security/ Status/
@@ -239,9 +240,9 @@ assets/
   SOURCES.md                where each model came from
 shared/openapi.json         description of the API, written by the build. The web client is made from it
 shared/price-cases.json     price examples used by the API tests and the web tests
-e2e/                        Playwright tests
-docs/                       adr/, hall-brief.md, performance.md, runbook.md
-.github/workflows/          ci.yml, deploy.yml
+e2e/                        Playwright tests, and the scripts that measure in a real browser and take its pictures
+docs/                       adr/, case-study.md, hall-brief.md, performance.md, pictures/ (for the README), runbook.md
+.github/workflows/          ci.yml, deploy.yml, weekly.yml
 ```
 
 The API is one project with a folder per feature, not four layered projects. Seven small endpoints do not need more. An architecture test keeps `Pricing/` free of EF Core and web types.
@@ -727,6 +728,8 @@ GitHub signs in to Azure without a stored password (OIDC), and the API signs in 
 | Engine | Vitest, without a browser | Camera maths, state changes, effect handlers, quality rule |
 | Agreement between parts | Node scripts in CI | Same prices on both sides, client matches the API, every effect target exists in the car files, file budgets |
 | Whole site | Playwright, in Chromium and since milestone 10 also in Safari's engine | Main journeys, keyboard only, with the API blocked, without WebGL 2, a picture that the graphics card drops, the accessibility of every page (axe), and what the page weighs |
+| Links | A Node script | Every link inside the repository leads to a file or a heading, on every push. Links to other sites are asked once a week, because one that is down for an hour must not stop a deploy |
+| The site online, once a week | Playwright in both engines, without waking the database | The hall, a car and the pages to read open, with no error in the browser and no call of the API |
 
 **The 3D part is tested through its state, not through screenshots.** Every build exposes `window.__showroom` with the current place, view, quality and material colours, and tests wait until those match. It can only be read. There is no separate build for tests, because the build that the browser tests use is the one that goes online. CI machines have no graphics card, so Chromium needs `--use-gl=angle --use-angle=swiftshader-webgl --enable-unsafe-swiftshader`, a small window and the Low level. Pictures are compared by eye on a real machine.
 
@@ -1434,7 +1437,7 @@ Milestone 3 built a hall after the video, and its tag `m3` keeps it. This milest
 - The README shows a moving picture and the live link without scrolling, and a fresh clone runs in under 15 minutes.
 - All links on the Credits page and in the README work.
 
-**Tests:** link check in CI; a weekly test of the live site that opens the hall and a car but not the configurator, so the database can sleep. GitHub stops scheduled runs after 60 days without activity in the repository.
+**Tests:** link check in CI, for the links inside the repository; a weekly check of the links to other sites; a weekly test of the live site that opens the hall and a car but not the configurator, so the database can sleep. GitHub stops scheduled runs after 60 days without activity in the repository.
 
 **Deployed:** version 1.0 on its own domain.
 
@@ -1501,11 +1504,11 @@ A 75-second screen recording, without sound or with quiet music you are allowed 
 | 55–70 | Split screen: one row in SQL Server, the car that changes because of it, then the API page |
 | 70–75 | Address and repository |
 
-For the README, cut the paint change to 6–8 seconds and save it as a GIF. [GitHub's limit is 10 MB](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/attaching-files) for pictures, and for videos on the free plan.
+The README has the paint change as a GIF of 7.2 seconds, which `e2e/paint-picture.mjs` takes. It stays a GIF, although other formats are smaller, because GitHub gives a reader a button to stop a GIF, and nothing else that moves. On GitHub the README begins below the list of files, so links to it end in `#readme`. [GitHub's limit is 10 MB](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/attaching-files) for pictures, and for videos on the free plan.
 
 ### 7.3 Case study
 
-Fill in the gaps with your own measurements. Keep it to one page.
+Written in [docs/case-study.md](docs/case-study.md). This was its outline, with gaps for the measurements. One of its hard parts is no longer true: since milestone 4 the floor mirrors nothing ([ADR 12](docs/adr/0012-factory-hall-in-baked-light-on-a-matte-floor.md)). The case study tells of the light of 78 lamps in one picture instead, and of the car that arrives while the camera flies ([ADR 19](docs/adr/0019-detailed-models-for-the-nearest-cars-prepared-in-pieces.md)).
 
 > **Longhall: a car configurator where every option is data**
 >
