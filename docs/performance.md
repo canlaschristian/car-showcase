@@ -139,6 +139,7 @@ Lighthouse 13.6 from the developer tools of Edge 159, first on the built page wi
 |---|---|---|---|---|---|
 | 2026-12-24 | `83f523e` | The street, the hall, a car, its configurator, the Credits page and an unknown address, each as a phone and as a desktop | 100 | 100 | 100 |
 | 2026-12-24 | `fe7f599`, live site | The same twelve | 100 | 100 | 100 |
+| 2026-12-24 | `f5cf07d`, live site | The same twelve, and the About page in both ways | 100 | 100 | 100 |
 
 Lighthouse sees only what a program can see. What a screen reader says, and whether the words can be read over the 3D picture, a person has to try.
 
