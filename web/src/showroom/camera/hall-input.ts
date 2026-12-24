@@ -41,8 +41,8 @@ export interface Visitor {
 
 /**
  * Turns what the visitor does into moves: the wheel, a drag with the mouse or a finger, two fingers, a click and
- * the arrow keys. In the hall, scrolling down and pushing the picture up or to the left lead into the hall, as on a
- * page. In the configurator a drag turns the car, and the wheel or two fingers zoom.
+ * the arrow keys. In the hall, scrolling down or to the right and pushing the picture up or to the left lead into the
+ * hall, as on a page. In the configurator a drag turns the car, and the wheel or two fingers zoom.
  *
  * @returns A function that stops the listening.
  */
@@ -78,12 +78,12 @@ export function listenToVisitor(canvas: HTMLCanvasElement, visitor: Visitor): ()
     event.preventDefault();
     const perUnit =
       event.deltaMode === 1 ? LINE_PX : event.deltaMode === 2 ? canvas.clientHeight : 1;
-    const notches = (event.deltaY * perUnit) / NOTCH_PX;
     if (visitor.turning()) {
       // As in a map: the wheel turned away from the visitor zooms in.
-      visitor.zoom(-notches);
+      visitor.zoom((-event.deltaY * perUnit) / NOTCH_PX);
     } else {
-      visitor.push(notches / NOTCHES_TO_THE_NEXT_CAR);
+      const by = goesSideways(event.deltaX, event.deltaY) ? event.deltaX : event.deltaY;
+      visitor.push((by * perUnit) / NOTCH_PX / NOTCHES_TO_THE_NEXT_CAR);
     }
   };
   const down = (event: PointerEvent) => {
@@ -127,13 +127,14 @@ export function listenToVisitor(canvas: HTMLCanvasElement, visitor: Visitor): ()
     if (!held || event.pointerId !== held.id) {
       return;
     }
+    const sideways = goesSideways(event.clientX - held.x, event.clientY - held.y);
     const right = (event.clientX - held.x) / canvas.clientWidth;
     const lower = (event.clientY - held.y) / canvas.clientHeight;
     held = { id: held.id, x: event.clientX, y: event.clientY };
     if (visitor.turning()) {
       visitor.turn(right, lower);
     } else {
-      visitor.push(-(right + lower) * CARS_ACROSS_THE_CANVAS);
+      visitor.push(-(sideways ? right : lower) * CARS_ACROSS_THE_CANVAS);
     }
   };
   const release = (event: PointerEvent) => {
@@ -189,6 +190,14 @@ export function listenToVisitor(canvas: HTMLCanvasElement, visitor: Visitor): ()
     canvas.removeEventListener('pointercancel', release);
     window.removeEventListener('keydown', key);
   };
+}
+
+/**
+ * Whether a movement goes further to the side than up or down. Only the larger one of the two leads along the hall: a
+ * swipe to the left leads on and one down leads back, so a crooked swipe would cancel itself if both counted.
+ */
+function goesSideways(across: number, down: number): boolean {
+  return Math.abs(across) > Math.abs(down);
 }
 
 /** The distance between two points on the screen. */

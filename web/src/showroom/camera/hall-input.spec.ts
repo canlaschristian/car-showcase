@@ -116,6 +116,20 @@ describe('listenToVisitor', () => {
       expect(heard).toEqual(['push 0.01']);
     });
 
+    it('leads on with a swing to the side too, as the dial suggests on a touchpad', () => {
+      canvas.dispatchEvent(new WheelEvent('wheel', { deltaX: 100, cancelable: true }));
+      canvas.dispatchEvent(new WheelEvent('wheel', { deltaX: -3, deltaMode: 1, cancelable: true }));
+
+      expect(heard).toEqual(['push 0.25', 'push -0.25']);
+    });
+
+    it('goes by the larger of its two directions, so that a crooked swing does not cancel itself', () => {
+      canvas.dispatchEvent(new WheelEvent('wheel', { deltaX: 100, deltaY: -60, cancelable: true }));
+      canvas.dispatchEvent(new WheelEvent('wheel', { deltaX: 60, deltaY: -100, cancelable: true }));
+
+      expect(heard).toEqual(['push 0.25', 'push -0.25']);
+    });
+
     it('does not scroll the page as well', () => {
       const turn = new WheelEvent('wheel', { deltaY: 100, cancelable: true });
 
@@ -156,6 +170,15 @@ describe('listenToVisitor', () => {
       pointer('pointermove', 300, 100);
 
       expect(heard).toEqual(['push 0.5']);
+    });
+
+    it('goes by the larger of its two directions, so that a crooked swipe does not cancel itself', () => {
+      pointer('pointerdown', 300, 100);
+      // 100 px to the left and 60 px down, and then 75 px down and 40 px to the left.
+      pointer('pointermove', 200, 160);
+      pointer('pointermove', 160, 235);
+
+      expect(heard).toEqual(['push 0.5', 'push -0.5']);
     });
 
     it('needs a pressed button: a pointer that only passes moves nothing', () => {
@@ -241,6 +264,12 @@ describe('listenToVisitor', () => {
       canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: 200, cancelable: true }));
 
       expect(heard).toEqual(['zoom 1', 'zoom -2']);
+    });
+
+    it('does not zoom with a swing to the side', () => {
+      canvas.dispatchEvent(new WheelEvent('wheel', { deltaX: 100, deltaY: 0, cancelable: true }));
+
+      expect(heard).toEqual(['zoom 0']);
     });
 
     it('zooms in when two fingers spread, and out when they pinch', () => {

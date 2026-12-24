@@ -5253,14 +5253,39 @@ describe('ThreeShowroom', () => {
       expect(heard.at(-1)).toBe('hallPosition 1');
     });
 
-    it('glides on to the nearer position when the wheel stops, and then stands still', () => {
-      wheel(300);
+    it('goes on to the next car after a single notch of the wheel, and then stands still', () => {
+      wheel(100);
       untilItRests();
 
       expect(painter.view?.from).toEqual([0, 1.9, -6]);
       expect(window.__showroom?.hallPosition).toBe(1);
       expect(window.__showroom?.place).toEqual({ at: 'hall', position: 1 });
       expect(clock.waiting).toBe(0);
+    });
+
+    it('waits while a finger rests on the picture, and goes on to the next car once it lets go', () => {
+      const finger = (type: string, x: number) =>
+        canvas.dispatchEvent(
+          new PointerEvent(type, { pointerId: 1, isPrimary: true, clientX: x, clientY: 360 }),
+        );
+
+      Object.defineProperty(canvas, 'clientWidth', { value: 1280 });
+      Object.defineProperty(canvas, 'clientHeight', { value: 720 });
+      canvas.setPointerCapture = () => undefined;
+
+      // A fifth of the way to the next car, and then the finger rests for two seconds.
+      finger('pointerdown', 640);
+      finger('pointermove', 512);
+      for (let frame = 0; frame < 120; frame++) {
+        clock.tick();
+      }
+
+      expect(window.__showroom?.hallPosition).toBeCloseTo(0.2, 3);
+
+      finger('pointerup', 512);
+      untilItRests();
+
+      expect(window.__showroom?.hallPosition).toBe(1);
     });
 
     it('draws nothing more once the visitor stands still', () => {

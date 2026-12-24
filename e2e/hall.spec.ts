@@ -139,20 +139,22 @@ test.describe('the hall', () => {
     expect((await showroom(page))?.hallPosition).toBe(0);
   });
 
-  test('follows the mouse wheel over the picture, through the text that lies on top of it', async ({
+  test('goes one car on with every notch of the mouse wheel, through the text that lies on top of the picture', async ({
     page,
   }) => {
     await page.goto('/hall?quality=low');
     await arrival(page);
+    const place = async () => (await showroom(page))?.place;
 
     // The middle of the picture, where the page's title and text lie over the canvas.
     await page.mouse.move(320, 180);
-    await page.mouse.wheel(0, 300);
+    for (const position of [1, 2, 3]) {
+      await page.mouse.wheel(0, 100);
+      await expect.poll(place).toEqual({ at: 'hall', position });
+    }
 
-    // Three quarters of the way to the first car: the camera glides on to it.
-    await expect
-      .poll(async () => (await showroom(page))?.place)
-      .toEqual({ at: 'hall', position: 1 });
+    await page.mouse.wheel(0, -100);
+    await expect.poll(place).toEqual({ at: 'hall', position: 2 });
   });
 
   test('opens the page of a car that the visitor clicks in the picture', async ({ page }) => {

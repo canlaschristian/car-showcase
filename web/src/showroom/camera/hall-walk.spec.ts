@@ -2,10 +2,28 @@ import { HallWalk } from './hall-walk';
 
 const FRAME_MS = 1000 / 60;
 
-/** Lets time pass in frames of a 60 Hz screen. */
-function wait(walk: HallWalk, ms: number, frame = FRAME_MS): void {
+/** Lets time pass in frames of a 60 Hz screen, while the visitor holds the picture or not. */
+function wait(walk: HallWalk, ms: number, frame = FRAME_MS, held = false): void {
   for (let passed = 0; passed < ms; passed += frame) {
-    walk.advance(frame);
+    walk.advance(frame, held);
+  }
+}
+
+/** Turns the wheel: so many notches, each a quarter of the way to the next car, so far apart in time. */
+function notches(walk: HallWalk, count: number, msApart: number): void {
+  for (let notch = 0; notch < Math.abs(count); notch++) {
+    walk.push(Math.sign(count) * 0.25);
+    wait(walk, msApart);
+  }
+}
+
+/** One swing of two fingers on a touchpad: it starts at once, dies away for 0.6 s and adds up to this many cars. */
+function swing(walk: HallWalk, cars: number): void {
+  const strengths = Array.from({ length: 36 }, (_, frame) => Math.exp(-frame / 9));
+  const together = strengths.reduce((sum, strength) => sum + strength);
+  for (const strength of strengths) {
+    walk.push((cars * strength) / together);
+    walk.advance(FRAME_MS);
   }
 }
 
@@ -105,7 +123,7 @@ describe('HallWalk', () => {
       expect(walk.position).toBe(5);
     });
 
-    it('let the camera glide on to the nearer position when the visitor stops', () => {
+    it('let the camera glide on to a car when the visitor stops between two of them', () => {
       walk.push(0.6);
       wait(walk, 2000);
 
@@ -113,23 +131,101 @@ describe('HallWalk', () => {
       expect(walk.moving).toBe(false);
     });
 
-    it('let it glide back when the position behind is nearer', () => {
-      walk.push(0.4);
-      wait(walk, 2000);
+    it('lead on to the next car, and back, with a single notch', () => {
+      notches(walk, 1, 2000);
+      expect(walk.position).toBe(1);
 
+      notches(walk, -1, 2000);
       expect(walk.position).toBe(0);
     });
 
-    it('let the camera follow where the visitor scrolls, and not yet the nearer position', () => {
+    it('go one car on with each notch of a wheel that is turned slowly', () => {
+      notches(walk, 4, 250);
+      wait(walk, 2000);
+
+      expect(walk.position).toBe(4);
+    });
+
+    it('count quick notches as one movement, four of them for each car, the same forth and back', () => {
+      notches(walk, 6, 60);
+      wait(walk, 2000);
+      expect(walk.position).toBe(2);
+
+      walk.cutTo(5);
+      notches(walk, -6, 60);
+      wait(walk, 2000);
+      expect(walk.position).toBe(3);
+    });
+
+    it.each([
+      { cars: 0.3, reached: 1 },
+      { cars: 0.7, reached: 1 },
+      { cars: 0.85, reached: 1 },
+      { cars: 1.1, reached: 1 },
+      { cars: 1.6, reached: 2 },
+    ])(
+      'go $reached on with a swing on a touchpad that is $cars long, also when the camera is there first',
+      ({ cars, reached }) => {
+        swing(walk, cars);
+        wait(walk, 2000);
+
+        expect(walk.position).toBe(reached);
+      },
+    );
+
+    it('add up over two swings on a touchpad', () => {
+      swing(walk, 0.7);
+      wait(walk, 400);
+      swing(walk, 0.7);
+      wait(walk, 2000);
+
+      expect(walk.position).toBe(2);
+    });
+
+    it('move nothing when a hand only rests on the touchpad', () => {
+      walk.push(0.03);
+      wait(walk, 2000);
+
+      expect(walk.position).toBe(0);
+      expect(walk.moving).toBe(false);
+    });
+
+    it('go to the next car in their direction from a place between two of them', () => {
+      walk.cutTo(1.5);
+      walk.push(0.25);
+      wait(walk, 2000);
+      expect(walk.position).toBe(2);
+
+      walk.cutTo(1.5);
+      walk.push(-0.25);
+      wait(walk, 2000);
+      expect(walk.position).toBe(1);
+    });
+
+    it('let the camera follow where the visitor scrolls, and not yet the next position', () => {
       walk.push(0.3);
       wait(walk, 100);
       walk.push(0.1);
       wait(walk, 100);
 
-      // On the way to 0.4. Heading for 0, the nearer position, it would be back below 0.1 by now.
+      // On the way to 0.4. Heading for 1, the next position, it would be beyond 0.25 by now.
       expect(walk.position).toBeGreaterThan(0.1);
       expect(walk.advance(FRAME_MS)).toBe(true);
-      expect(walk.position).toBeGreaterThan(0.1);
+      expect(walk.position).toBeLessThan(0.25);
+    });
+
+    it('leave the camera under a finger that rests, and lead on once it lets go', () => {
+      walk.push(0.3);
+      wait(walk, 1500, FRAME_MS, true);
+      expect(walk.position).toBeCloseTo(0.3, 3);
+
+      walk.push(0.2);
+      wait(walk, 1500, FRAME_MS, true);
+      expect(walk.position).toBeCloseTo(0.5, 3);
+
+      wait(walk, 2000);
+      expect(walk.position).toBe(1);
+      expect(walk.moving).toBe(false);
     });
 
     it('change where a glide that is under way ends, without a jump', () => {

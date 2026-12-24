@@ -1,5 +1,7 @@
-/** After this long without scrolling the walk heads for the nearer whole position, in milliseconds. */
+/** After this long without scrolling a movement has ended, and the walk heads for a car, in milliseconds. */
 const PAUSE_MS = 160;
+/** A movement shorter than this leads nowhere, in positions: a hand that only rests on a touchpad moves a little. */
+const RESTING = 0.05;
 /**
  * How strongly the spring pulls the camera to where the visitor wants to be, per second. The camera is at
  * full speed after 1 / SPRING seconds, a seventh of a second, and needs about a second from one car to the next.
@@ -18,7 +20,8 @@ const SLOW_ENOUGH = NEAR_ENOUGH * SPRING;
  * Where the visitor is in the hall, and how scrolling, dragging and the arrow keys move them. It knows nothing
  * of Three.js: it only keeps one number, the hall position. The wheel and the finger move the goal, and the
  * camera follows it like a weight on a spring: it starts gently, is soon at full speed and lands softly. When the
- * visitor stops between two positions, the goal becomes the nearer one. An arrow key makes it the next one.
+ * visitor stops between two positions, the goal becomes a whole one, at least one on from where the movement began:
+ * so a single notch of the wheel leads to the next car. An arrow key does too.
  */
 export class HallWalk {
   private at = 0;
@@ -26,6 +29,8 @@ export class HallWalk {
   private speed = 0;
   /** Where the camera is heading. */
   private goal = 0;
+  /** Where it was heading when the visitor began to scroll or drag. */
+  private began = 0;
   /** Milliseconds since the visitor last scrolled or dragged. Empty when no rounding of the goal waits for it. */
   private quietFor: number | null = null;
 
@@ -62,6 +67,9 @@ export class HallWalk {
 
   /** The wheel or the finger moved: the goal moves as far, and the camera follows. */
   push(by: number): void {
+    if (this.quietFor === null) {
+      this.began = this.goal;
+    }
     this.goal = this.clamp(this.goal + by);
     this.quietFor = 0;
   }
@@ -96,14 +104,15 @@ export class HallWalk {
   /**
    * One frame later.
    *
+   * @param held Whether the visitor still holds the picture, with a button or a finger: then a pause ends nothing.
    * @returns Whether the visitor has moved.
    */
-  advance(elapsedMs: number): boolean {
-    if (this.quietFor !== null) {
+  advance(elapsedMs: number, held = false): boolean {
+    if (this.quietFor !== null && !held) {
       this.quietFor += elapsedMs;
       if (this.quietFor >= PAUSE_MS) {
         this.quietFor = null;
-        this.goal = this.glides ? Math.round(this.goal) : this.wholeStepTo(this.goal);
+        this.goal = this.whereItLeads();
       }
     }
     if (!this.glides || (this.at === this.goal && this.speed === 0)) {
@@ -125,15 +134,19 @@ export class HallWalk {
   }
 
   /**
-   * Without the glide nothing moves while the visitor scrolls. So the shortest scroll goes on to the next
-   * position, and a longer one as many positions as it asked for.
+   * The whole position that a movement leads to once it has ended: the next one in its direction, or one further on
+   * where it went further. It counts from where the movement began and not from where the camera is by now: a long
+   * swing on a touchpad has taken the camera past the middle when it ends, and would lead back or a car too far.
    */
-  private wholeStepTo(goal: number): number {
-    const from = Math.round(this.at);
-    const by = goal - from;
-    return by === 0
-      ? from
-      : this.clamp(from + Math.sign(by) * Math.max(1, Math.round(Math.abs(by))));
+  private whereItLeads(): number {
+    const by = this.goal - this.began;
+    if (Math.abs(by) < RESTING) {
+      return this.began;
+    }
+    const direction = Math.sign(by);
+    const next = direction > 0 ? Math.floor(this.began) + 1 : Math.ceil(this.began) - 1;
+    const beyond = Math.max(0, Math.round((this.goal - next) * direction));
+    return this.clamp(next + direction * beyond);
   }
 
   private clamp(position: number): number {

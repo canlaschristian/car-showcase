@@ -2212,7 +2212,7 @@ export class ThreeShowroom implements ShowroomEngine {
     }
     const walk = this.stage?.walk;
     if (walk && this.endMoving) {
-      if (walk.advance(movesMs)) {
+      if (walk.advance(movesMs, this.holding)) {
         this.walkedTo(walk.position);
       }
       const jump = walk.jump;
