@@ -25,7 +25,7 @@ export interface ShowroomState {
   frames: number;
   memory: { geometries: number; textures: number };
   /**
-   * The model files in the picture, sorted, for example "porsche-911-turbo-1975/v1/hero.glb", with the rims of
+   * The model files in the picture, sorted, for example "porsche-911-turbo-1975/v2/hero.glb", with the rims of
    * other cars that a car wears, such as "rims/mesh/v1/rim.glb".
    */
   models: string[];

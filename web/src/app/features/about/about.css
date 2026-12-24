@@ -1,0 +1,8 @@
+p:not(.lead) {
+  margin: 0 0 1rem;
+  line-height: 1.6;
+}
+
+.part p:last-child {
+  margin-bottom: 0;
+}

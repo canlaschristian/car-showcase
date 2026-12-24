@@ -170,14 +170,15 @@ export class LightPictures {
     return probePoints.hall ?? ground.getCenter(new Vector3()).setY(camera.doors.y);
   }
 
-  /** What the light walls show, as far as a picture of light sees it: their names, colours, looks and brightness. */
+  /**
+   * What the light walls show, as far as a picture of light sees it: their names, colours, looks and brightness, as
+   * exact numbers. Rounded, a picture made in the last moment of a fade would count as one of the finished wall, and
+   * stay.
+   */
   private wallsNow(): string {
-    return this.walls()
-      .map(({ wall, text }) => {
-        const looks = wall.shares.map((share) => share.toFixed(2)).join(',');
-        return `${text} ${wall.color.getHexString()} ${looks} ${wall.open.toFixed(2)}`;
-      })
-      .join(' | ');
+    return JSON.stringify(
+      this.walls().map(({ wall, text }) => [text, wall.color.toArray(), wall.shares, wall.open]),
+    );
   }
 
   /**

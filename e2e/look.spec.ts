@@ -15,7 +15,7 @@ const car = '/cars/porsche-911-turbo-1975';
 /** Its page waits for the build, because in these tests nobody answers. */
 const shortLink = '/b/7kq2m9xt';
 /** The street comes first: whoever has been in the hall starts there the next time. */
-const pages = ['/', '/hall', car, `${car}/configure`, shortLink, '/credits', '/cars/nothing'];
+const pages = ['/', '/hall', car, `${car}/configure`, shortLink, '/about', '/credits', '/cars/nothing'];
 /** What a browser leaves the page on a small laptop, and on an iPhone 14 held upright. */
 const laptop = { width: 1366, height: 650 };
 const phone = { width: 390, height: 664 };
@@ -123,7 +123,7 @@ test.describe('the type', () => {
     page,
   }) => {
     const sizes = [{ ...laptop, least: 90 }, { ...phone, least: 44 }, { width: 320, height: 568, least: 36 }];
-    for (const address of ['/credits', '/garage', '/cars/nothing']) {
+    for (const address of ['/about', '/credits', '/garage', '/cars/nothing']) {
       for (const { least, ...viewport } of sizes) {
         await page.setViewportSize(viewport);
         await open(page, address);
@@ -671,7 +671,7 @@ test.describe('the places', () => {
     }
   });
 
-  test('the legal text over the picture takes one line, with Credits and Settings at its right end', async ({
+  test('the legal text over the picture takes one line, with About, Credits and Settings at its right end', async ({
     page,
   }) => {
     await open(page, '/hall');
@@ -680,32 +680,61 @@ test.describe('the places', () => {
       target.evaluate((element) => Math.round(element.getBoundingClientRect().height / 18));
 
     expect(await lines(footer.getByText('Longhall is a non-commercial portfolio project.'))).toBe(1);
+    // Only a page to read has room for it.
+    await expect(footer.getByText('Commit')).toBeHidden();
+    const [about, credits] = [
+      await footer.getByRole('link', { name: 'About' }).boundingBox(),
+      await footer.getByRole('link', { name: 'Credits' }).boundingBox(),
+    ];
     const settings = await footer.getByRole('button', { name: 'Settings' }).boundingBox();
+    expect(about!.x + about!.width).toBeLessThan(credits!.x);
+    expect(credits!.x + credits!.width).toBeLessThan(settings!.x);
     // The frame of the page keeps 40 px free at its edges.
     expect(Math.round(settings!.x + settings!.width)).toBe(laptop.width - 40);
     expect(await lines(footer)).toBeLessThanOrEqual(3);
   });
 
-  // The first is the iPhone 14 held upright, and the second the same one on its side. Below 375 px the text takes two
+  // The first is the iPhone 14 held upright, and the second the same one on its side. Below 344 px the text takes two
   // rows of the same height.
   test('on a phone the legal text is short, in one line as high as a finger', async ({ page }) => {
     await open(page, '/hall');
     const footer = page.getByRole('contentinfo');
-    for (const [width, height] of [[390, 664], [750, 331], [375, 667], [844, 390], [320, 568]]) {
+    for (const [width, height] of [[390, 664], [750, 331], [344, 882], [844, 390], [320, 568]]) {
       await page.setViewportSize({ width, height });
       const box = async (target: Locator) => (await target.boundingBox())!;
 
-      const text = await box(footer.getByText('Non-commercial, not affiliated with any car maker.'));
+      const text = await box(footer.getByText('Not affiliated with any car maker.', { exact: true }));
       const ways = [
+        await box(footer.getByRole('link', { name: 'About' })),
         await box(footer.getByRole('link', { name: 'Credits' })),
         await box(footer.getByRole('button', { name: 'Settings' })),
       ];
 
       const size = `${width} × ${height}`;
       expect(Math.round((await box(footer)).height), size).toBe(44);
-      expect(Math.round(text.height), size).toBe(width < 375 ? 36 : 18);
-      expect(ways.map((way) => Math.round(way.height)), size).toEqual([44, 44]);
+      expect(Math.round(text.height), size).toBe(width < 344 ? 36 : 18);
+      expect(ways.map((way) => Math.round(way.height)), size).toEqual([44, 44, 44]);
       expect(text.x + text.width, size).toBeLessThan(ways[0].x);
+    }
+  });
+
+  // There the text would get so little room beside the three ways that it broke after each word.
+  test('at a zoom of 200% on a phone the legal text has a line of its own above the ways', async ({ page }) => {
+    await open(page, '/hall');
+    const footer = page.getByRole('contentinfo');
+    for (const [width, height] of [[195, 332], [180, 320]]) {
+      await page.setViewportSize({ width, height });
+      const box = async (target: Locator) => (await target.boundingBox())!;
+
+      const text = await box(footer.getByText('Not affiliated with any car maker.', { exact: true }));
+      const about = await box(footer.getByRole('link', { name: 'About' }));
+      const settings = await box(footer.getByRole('button', { name: 'Settings' }));
+
+      expect(Math.round(text.height), `${width} px`).toBe(18);
+      expect(text.y + text.height, `${width} px`).toBeLessThanOrEqual(about.y);
+      expect(about.y, `${width} px`).toBe(settings.y);
+      // No higher than before there were three of them, when it took 72 px on the smaller one.
+      expect((await box(footer)).height, `${width} px`).toBeLessThanOrEqual(72);
     }
   });
 });
@@ -786,6 +815,7 @@ test.describe('the signs', () => {
       'Next car': page.getByRole('link', { name: 'Next car BMW M3' }),
       'Back to the hall': page.getByRole('link', { name: 'Back to the hall' }),
       'a name on the dial': page.locator('app-dial').getByRole('link', { name: 'BMW M3' }),
+      About: inFooter(page, 'About'),
       Credits: inFooter(page, 'Credits'),
     }),
     // Lagoon blue, so that "Standard options" has something to do.
@@ -806,6 +836,11 @@ test.describe('the signs', () => {
       'the short link': saved(page).getByRole('link'),
       Copy: page.getByRole('button', { name: 'Copy the link' }),
       Close: page.getByRole('button', { name: 'Close' }),
+    }),
+    '/about': (page) => ({
+      'Back to the hall': page.getByRole('link', { name: 'Back to the hall' }),
+      'what inspired it': page.getByRole('link', { name: 'Bayline' }),
+      'the case study': page.getByRole('link', { name: 'case study' }),
     }),
     '/credits': (page) => ({
       'Back to the hall': page.getByRole('link', { name: 'Back to the hall' }),
@@ -903,7 +938,7 @@ test.describe('the signs', () => {
     test.skip(browserName === 'webkit', 'Safari does not run on Windows.');
     for (const colorScheme of ['dark', 'light'] as const) {
       await page.emulateMedia({ forcedColors: 'active', colorScheme });
-      for (const address of ['/', '/hall', car, `${car}/configure`, '/credits', '/garage']) {
+      for (const address of ['/', '/hall', car, `${car}/configure`, '/about', '/credits', '/garage']) {
         await openWhole(page, address);
         if (address === '/hall') await page.getByRole('button', { name: 'Settings' }).click();
         const faults = await page.evaluate(() => {

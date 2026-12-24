@@ -1,0 +1,72 @@
+name: Weekly
+
+# What can break while nobody changes anything here: the site online, the API at Azure, and the pages of others that
+# the site links to. GitHub writes an e-mail when a run fails, and stops these runs after 60 days without a commit
+# (docs/runbook.md).
+on:
+  schedule:
+    - cron: '23 3 * * 1' # Mondays. On the full hour GitHub is busy and starts late.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # The hall, a car and the pages to read. The database sleeps on.
+  site:
+    name: Live site (${{ matrix.browser }})
+    strategy:
+      fail-fast: false # what fails in one browser says nothing about the other
+      matrix:
+        browser: [chromium, safari]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: e2e
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+      - run: npm ci
+      - run: npx playwright install chromium --only-shell
+        if: matrix.browser == 'chromium'
+      # In Playwright's own image, as in ci.yml.
+      - name: Start Safari's engine
+        if: matrix.browser == 'safari'
+        run: |
+          version=$(node --print "require('@playwright/test/package.json').version")
+          docker run --detach --name safari --init --network host --user pwuser --volume "$PWD:/e2e:ro" --workdir /e2e \
+            "mcr.microsoft.com/playwright:v$version-noble" npx playwright run-server --port 3000
+          timeout 60 bash -c 'until curl --silent --output /dev/null http://localhost:3000; do sleep 1; done'
+          echo "PW_TEST_CONNECT_WS_ENDPOINT=ws://localhost:3000/" >> "$GITHUB_ENV"
+      - run: npx playwright test --config live.config.ts --project ${{ matrix.browser }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: playwright-report-${{ matrix.browser }}
+          path: e2e/playwright-report/
+          retention-days: 14
+
+  links:
+    name: API and links
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      # A deploy takes 10 to 17 minutes, and right after a merge it is still running.
+      - name: Check that page and API are of the newest commit, without waking the database
+        run: node web/tools/check-live.mjs https://longhall.dev "$GITHUB_SHA" --seconds 1200
+      - name: Ask the pages of others that a visitor can reach from here
+        if: ${{ !cancelled() }}
+        run: node web/tools/check-links.mjs --outside

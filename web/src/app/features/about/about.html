@@ -1,0 +1,69 @@
+<a class="back" routerLink="/hall">Back to the hall</a>
+<h1 class="page-title">About</h1>
+<p class="lead">A car showroom in the browser, in which every choice is a row in a database.</p>
+
+<div class="parts">
+  <section class="part">
+    <h2>What it is</h2>
+    <p>
+      Longhall is an old brick workshop at blue hour, turned into a showroom. You walk in from the
+      street, stop at a car, choose its paint, rims and lights, watch the price follow, and share
+      the result with a link.
+    </p>
+    <p>
+      Made by <a href="https://github.com/canlaschristian">Christian Canlas</a> as a non-commercial
+      portfolio project. Nothing here is for sale, and the prices are invented. The figures of the
+      cars are real, and the configurator links to their source.
+    </p>
+  </section>
+
+  <section class="part">
+    <h2>What inspired it</h2>
+    <p>
+      <a href="https://github.com/alagappan567/bayline-showcase">Bayline</a> by Alagappan SP: a hall
+      in the browser that opens before you, where the light wall behind each car takes the colour of
+      its paint. Longhall borrows these ideas. None of its code, text or pictures is used, and the
+      workshop, its street and its light are a design of their own.
+    </p>
+  </section>
+
+  <section class="part">
+    <h2>How it was built</h2>
+    <p>
+      The page is made with Angular and the hall with Three.js. The cars, their options and their
+      prices come from an ASP.NET Core API with SQL Server. A paint is a few rows there: the part of
+      the car that changes, its new colour, its price, and the colour of the wall behind the car. A
+      new one takes no code.
+    </p>
+    <p>
+      The light of the hall's 78 lamps was worked out once, in Blender, and saved as a picture. So a
+      phone can show it too. The cars are the work of artists who share them under a free licence.
+      The <a routerLink="/credits">Credits page</a> names each of them.
+    </p>
+    <p>
+      The database is a free one, and it sleeps when nobody needs it. The hall opens without it.
+      Only
+      <i>Save</i> and short links have to wait until it is awake, which can take two minutes.
+    </p>
+    <p>
+      I built it with Claude Code, which wrote most of the code. I made the decisions, chose the
+      design, prepared car models in Blender with Claude's scripts, and tested it on real devices.
+      The code, the plan and the reasons are on
+      <a href="https://github.com/canlaschristian/car-showcase#readme">GitHub</a>, and the
+      <a href="https://github.com/canlaschristian/car-showcase/blob/main/docs/case-study.md">
+        case study</a
+      >
+      tells what was hard.
+    </p>
+  </section>
+
+  <section class="part">
+    <h2>The cars and their makers</h2>
+    <p>
+      Longhall is not affiliated with or endorsed by any car maker. The names of makers and models
+      only say which car is shown. If something here is yours and should not be here, write to the
+      <a href="https://github.com/canlaschristian/car-showcase/issues">Issues page</a> on GitHub,
+      and it comes down.
+    </p>
+  </section>
+</div>

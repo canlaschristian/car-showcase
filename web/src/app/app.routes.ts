@@ -2,6 +2,7 @@ import { inject } from '@angular/core';
 import { CanActivateFn, Router, Routes } from '@angular/router';
 import { NotFound } from './core/not-found';
 import { Visits } from './data/visits';
+import { About } from './features/about/about';
 import { CarPage } from './features/car/car-page';
 import { Configurator } from './features/configurator/configurator';
 import { Credits } from './features/credits/credits';
@@ -33,6 +34,7 @@ export const routes: Routes = [
   { path: 'cars/:slug', component: CarPage },
   { path: 'cars/:slug/configure', component: Configurator },
   { path: 'b/:code', component: SavedBuild, title: 'A saved build · Longhall' },
+  { path: 'about', component: About, title: 'About · Longhall' },
   { path: 'credits', component: Credits, title: 'Credits · Longhall' },
   { path: '**', component: NotFound, title: 'Longhall' },
 ];

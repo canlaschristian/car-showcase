@@ -11,7 +11,7 @@ import { CatalogueStore } from '../../data/catalogue-store';
   selector: 'app-credits',
   imports: [RouterLink],
   templateUrl: './credits.html',
-  styleUrl: './credits.css',
+  styleUrls: ['../../ui/page-to-read.css', './credits.css'],
 })
 export class Credits {
   private readonly catalogue = inject(CatalogueStore);
