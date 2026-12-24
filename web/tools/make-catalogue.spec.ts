@@ -1,9 +1,9 @@
 import { execFile } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 const showroom = {
@@ -52,12 +52,15 @@ afterEach(() => {
   rmSync(folder, { recursive: true });
 });
 
-function make(env: NodeJS.ProcessEnv = {}): Promise<{ exitCode: number; output: string }> {
+function make(
+  env: NodeJS.ProcessEnv = {},
+  ...args: string[]
+): Promise<{ exitCode: number; output: string }> {
   const api = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   return new Promise((done) => {
     execFile(
       process.execPath,
-      ['tools/make-catalogue.mjs', api, '--out', file],
+      ['tools/make-catalogue.mjs', api, '--out', file, ...args],
       { cwd: `${import.meta.dirname}/..`, env: { ...process.env, ...env } },
       (error, stdout, stderr) =>
         done({ exitCode: error ? Number(error.code) : 0, output: stdout + stderr }),
@@ -100,14 +103,45 @@ describe('the script that makes the catalogue file', () => {
     expect(existsSync(file)).toBe(false);
   });
 
-  it('says how to start the API when nobody answers', async () => {
+  /** The API is not running. */
+  function stop() {
     const address = server.address();
     server.close();
     server.address = () => address;
+  }
+
+  it('says how to start the API when nobody answers', async () => {
+    stop();
 
     const { exitCode, output } = await make();
 
     expect(exitCode).toBe(1);
     expect(output).toContain('dotnet run --project api/src/Showroom.Api');
+  });
+
+  describe('before every start of the page', () => {
+    it('makes the file that a fresh clone does not have', async () => {
+      expect((await make({}, '--if-missing')).exitCode).toBe(0);
+
+      expect(JSON.parse(readFileSync(file, 'utf8')).cars).toEqual([porsche, bmw]);
+    });
+
+    it('leaves a file alone that is there, and needs no API for that', async () => {
+      stop();
+      mkdirSync(dirname(file));
+      writeFileSync(file, 'made before');
+
+      expect(await make({}, '--if-missing')).toEqual({ exitCode: 0, output: '' });
+
+      expect(readFileSync(file, 'utf8')).toBe('made before');
+    });
+
+    it('is what npm start does first', () => {
+      const { scripts } = JSON.parse(
+        readFileSync(join(import.meta.dirname, '../package.json'), 'utf8'),
+      );
+
+      expect(scripts.prestart).toBe('node tools/make-catalogue.mjs --if-missing');
+    });
   });
 });

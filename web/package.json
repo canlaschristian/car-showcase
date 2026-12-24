@@ -2,6 +2,7 @@
   "name": "longhall",
   "version": "0.0.0",
   "scripts": {
+    "prestart": "node tools/make-catalogue.mjs --if-missing",
     "start": "ng serve",
     "build": "ng build",
     "catalogue": "node tools/make-catalogue.mjs",

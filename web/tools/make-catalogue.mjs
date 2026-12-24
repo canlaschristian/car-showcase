@@ -3,7 +3,9 @@
 //
 //   npm run catalogue
 //
+// With --if-missing it leaves a file alone that is there. "npm start" does that first, because a fresh clone has none.
 // An API that runs as it does online answers only to the Worker. The variable WORKER_SECRET opens it.
+import { existsSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,8 +18,12 @@ const { positionals, values: options } = parseArgs({
       type: 'string',
       default: fileURLToPath(new URL('../public/catalogue/catalogue.json', import.meta.url)),
     },
+    'if-missing': { type: 'boolean', default: false },
   },
 });
+if (options['if-missing'] && existsSync(options.out)) {
+  process.exit();
+}
 const api = positionals[0] ?? 'http://localhost:5080';
 const secret = process.env.WORKER_SECRET;
 
