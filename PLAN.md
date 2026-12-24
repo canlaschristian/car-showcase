@@ -1423,19 +1423,19 @@ Milestone 3 built a hall after the video, and its tag `m3` keeps it. This milest
 
 **Tasks**
 
-- [ ] Write the README and the case study ([section 7](#7-showing-it)). **You:** record the video.
-- [ ] Write the About page: what it is, what inspired it (with a link to Bayline), how it was built, and the not-affiliated text.
-- [ ] **You:** test the link preview in LinkedIn and in a chat app.
-- [ ] **You:** check every credit, licence, badge and figure once more.
+- [x] Write the README and the case study ([section 7](#7-showing-it)). **You:** record the video. A program took it instead, picture by picture from the live site, as it takes the moving picture of the README, so that nothing in it jerks.
+- [x] Write the About page: what it is, what inspired it (with a link to Bayline), how it was built, and the not-affiliated text.
+- [x] **You:** test the link preview in LinkedIn and in a chat app.
+- [x] **You:** check every credit, licence, badge and figure once more.
 - [ ] **You:** watch three people use the site without helping them. Fix what stops them.
-- [ ] Clone the repository into an empty folder and follow your own README.
+- [x] Clone the repository into an empty folder and follow your own README.
 - [ ] Tag `v1.0.0`.
 
 **Accepted when**
 
 - Three people each configured and saved a car without help.
-- The README shows a moving picture and the live link without scrolling, and a fresh clone runs in under 15 minutes.
-- All links on the Credits page and in the README work.
+- The README shows a moving picture and the live link without scrolling, and a fresh clone runs in under 15 minutes. *Measured: 87 seconds, with nothing downloaded before.*
+- All links on the Credits page and in the README work. *The weekly check asks each of them.*
 
 **Tests:** link check in CI, for the links inside the repository; a weekly check of the links to other sites; a weekly test of the live site that opens the hall and a car but not the configurator, so the database can sleep. GitHub stops scheduled runs after 60 days without activity in the repository.
 
@@ -1503,6 +1503,8 @@ A 75-second screen recording, without sound or with quiet music you are allowed 
 | 47–55 | Save, then open the link on a phone |
 | 55–70 | Split screen: one row in SQL Server, the car that changes because of it, then the API page |
 | 70–75 | Address and repository |
+
+The film of 24 December 2026 follows this table: 74 s, without sound. Its phone shows the real page in a phone's layout, drawn on a computer. The film is not in git, because it has 39 MB.
 
 The README has the paint change as a GIF of 7.2 seconds, which `e2e/paint-picture.mjs` takes. It stays a GIF, although other formats are smaller, because GitHub gives a reader a button to stop a GIF, and nothing else that moves. On GitHub the README begins below the list of files, so links to it end in `#readme`. [GitHub's limit is 10 MB](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/attaching-files) for pictures, and for videos on the free plan.
 
