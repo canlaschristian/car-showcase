@@ -82,7 +82,7 @@ const MOVES = opening ? OPENING_MOVES : late ? LATE_MOVES : ALL_MOVES;
 async function holdDetailedModels(page) {
   let letThemCome;
   const held = new Promise((resolve) => (letThemCome = resolve));
-  await page.route(/\/models\/.+\/(hero|lite)\.glb$/, async (route) => {
+  await page.route(/\/models\/.+\/(hero|lite)\.glb(\.gz)?$/, async (route) => {
     const asked = new Promise((resolve) => setTimeout(resolve, LATE_MS));
     const response = await route.fetch();
     await Promise.all([held, asked]);

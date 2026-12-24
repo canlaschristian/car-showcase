@@ -5,6 +5,7 @@
     "prestart": "node tools/make-catalogue.mjs --if-missing",
     "start": "ng serve",
     "build": "ng build",
+    "postbuild": "node tools/pack-models.mjs",
     "catalogue": "node tools/make-catalogue.mjs",
     "client": "ng-openapi-gen",
     "test": "ng test --watch=false && vitest run --config vitest.node.config.ts",

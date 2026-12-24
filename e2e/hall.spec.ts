@@ -249,7 +249,7 @@ test.describe('the hall', () => {
     page,
   }) => {
     // Only the Porsche's: it keeps its light model, the BMW beside it shows its detailed one, and one file fails.
-    const porscheHero = '**/models/porsche-911-turbo-1975/**/hero.glb';
+    const porscheHero = '**/models/porsche-911-turbo-1975/**/hero.glb*';
     await page.route(porscheHero, (route) => route.abort());
     // On High, which a computer that draws on its processor would soon leave.
     await page.goto('/hall?quality=high');

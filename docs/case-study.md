@@ -10,7 +10,7 @@ I build business applications with .NET, Angular and SQL Server, and I had never
 - **A car that arrived while you walked** held the picture for 133 ms, because everything that the graphics card needs for it was made ready in one frame. Now a second thread unpacks its model, and the rest is done in small pieces, one in each frame. A fast screen used to repeat 29 frames at that moment. Now it repeats none on most ways to a car, and at most two.
 - **78 lamps** are too many for a phone. So Blender works out their light once, and the page gets it as one picture of 0.12 MB.
 
-**The result.** 180 frames a second on a desktop with a Radeon RX 9060 XT, as many as its screen shows, and 55 to 58 of 60 on an iPhone 14. The first view is 2.7 MB. More than 1,800 automated tests run on every push. It costs $0 a month, and $12 a year for the domain. [How each number was measured](performance.md).
+**The result.** 180 frames a second on a desktop with a Radeon RX 9060 XT, as many as its screen shows, and 55 to 58 of 60 on an iPhone 14. The first view is 2.2 MB. More than 1,800 automated tests run on every push. It costs $0 a month, and $12 a year for the domain. [How each number was measured](performance.md).
 
 ## Questions
 

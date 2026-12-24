@@ -14,7 +14,7 @@ interface Weight {
 
 /**
  * Weighs every file that the page loads from now on. Cloudflare compresses text, mostly better than gzip does it here.
- * The models, the pictures and the typeface are compressed already.
+ * The build packs the models (web/tools/pack-models.mjs), and the pictures and the typeface are compressed already.
  */
 function weigh(page: Page): () => Promise<Weight[]> {
   const files: Promise<Weight>[] = [];
@@ -38,18 +38,18 @@ test('the first view, the program and a visit to every car weigh no more than th
   await standsAt(page, { at: 'entrance' });
 
   // The detailed models come later, while the visitor looks at the street.
-  const files = (await weighed()).filter(({ path }) => !/\/(hero|lite)\.glb$/.test(path));
+  const files = (await weighed()).filter(({ path }) => !/\/(hero|lite)\.glb\.gz$/.test(path));
   const code = files.filter(({ path }) => !/^\/(models|media)\//.test(path));
   // Nothing is missing, or the sum would say nothing.
   const paths = files.map(({ path }) => path).join(' ');
-  for (const part of ['hall.glb', 'light.webp', 'walls.webp', '.woff2', 'catalogue.json', '/main-', '/styles-']) {
+  for (const part of ['hall.glb.gz', 'light.webp', 'walls.webp', '.woff2', 'catalogue.json', '/main-', '/styles-']) {
     expect(paths).toContain(part);
   }
-  expect(files.filter(({ path }) => path.endsWith('/far.glb'))).toHaveLength(cars.length);
+  expect(files.filter(({ path }) => path.endsWith('/far.glb.gz'))).toHaveLength(cars.length);
 
   const detailed = await Promise.all(
     cars.map(async (car): Promise<Weight> => {
-      const path = `/models/${car.files}/hero.glb`;
+      const path = `/models/${car.files}/hero.glb.gz`;
       const response = await request.get(path);
       expect(response.status(), path).toBe(200);
       return { path, bytes: (await response.body()).length };
