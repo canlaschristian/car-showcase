@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, Page, test } from '@playwright/test';
 import { apiAddress, commit } from './playwright.config';
 
 const shortCommit = commit.slice(0, 7);
@@ -19,7 +19,133 @@ test.describe('the start page', () => {
   });
 });
 
+test.describe('a page whose program is gone, as the old one is that may still come right after a deploy', () => {
+  const program = /\/main-[^/]*\.js$/;
+
+  // The page's clock can only jump ahead. So it stops at a moment that no slow computer has reached by then.
+  const stopTheTime = async (page: Page) => {
+    await page.clock.install({ time: '2026-12-24T08:00:00' });
+    await page.clock.pauseAt('2026-12-24T09:00:00');
+  };
+
+  test('says so, and loads itself again until the new one comes', async ({ page }) => {
+    let gone = true;
+    let pages = 0;
+    page.on('request', (request) => request.isNavigationRequest() && pages++);
+    await page.route(program, (route) => (gone ? route.fulfill({ status: 404 }) : route.continue()));
+    await stopTheTime(page);
+
+    await page.goto('/credits');
+    await expect(page.getByRole('alert')).toHaveText('This page did not load completely. It tries again in a moment.');
+    gone = false;
+    await page.clock.resume();
+
+    await expect(page.getByRole('heading', { name: 'Credits' })).toBeVisible();
+    expect(pages).toBe(2);
+  });
+
+  test('gives up after half a minute, and leaves it to the visitor', async ({ page }) => {
+    await stopTheTime(page);
+    await page.route(program, (route) => route.fulfill({ status: 404 }));
+    const words = page.getByRole('alert');
+
+    await page.goto('/credits');
+    for (let seconds = 0; seconds < 30; seconds += 3) {
+      await expect(words).toHaveText('This page did not load completely. It tries again in a moment.');
+      const next = page.waitForEvent('framenavigated');
+      await page.clock.fastForward(3_000);
+      await next;
+    }
+
+    await expect(words).toHaveText('This page did not load. Reload it in a minute.');
+    let pages = 0;
+    page.on('framenavigated', () => pages++);
+    await page.clock.fastForward(30_000);
+    await expect(words).toHaveText('This page did not load. Reload it in a minute.');
+    expect(pages).toBe(0);
+  });
+
+  test('leaves it to the visitor at once in a browser that stores nothing, where it could not count its tries', async ({
+    page,
+  }) => {
+    await page.addInitScript(() =>
+      Object.defineProperty(window, 'sessionStorage', {
+        get: () => {
+          throw new DOMException('Access is denied for this document.', 'SecurityError');
+        },
+      }),
+    );
+    await stopTheTime(page);
+    await page.route(program, (route) => route.fulfill({ status: 404 }));
+
+    await page.goto('/credits');
+
+    await expect(page.getByRole('alert')).toHaveText('This page did not load. Reload it in a minute.');
+    let pages = 0;
+    page.on('framenavigated', () => pages++);
+    await page.clock.fastForward(30_000);
+    expect(pages).toBe(0);
+  });
+});
+
+test('a script of somebody else that does not come changes nothing, as the one that Cloudflare can add', async ({
+  page,
+}) => {
+  await page.route('/credits', async (route) => {
+    const answer = await route.fetch();
+    const foreign = '<script type="module" src="https://elsewhere.test/count.js"></script>';
+    await route.fulfill({ response: answer, body: (await answer.text()).replace('</body>', `${foreign}</body>`) });
+  });
+  let pages = 0;
+  page.on('request', (request) => request.isNavigationRequest() && pages++);
+  const refused = page.waitForEvent('console', (message) => message.text().includes('elsewhere.test'));
+  await page.clock.install();
+
+  await page.goto('/credits');
+  await refused;
+
+  await expect(page.getByRole('heading', { name: 'Credits' })).toBeVisible();
+  await page.clock.fastForward(10_000);
+  await expect(page.getByRole('heading', { name: 'Credits' })).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  expect(pages).toBe(1);
+});
+
 test.describe('the Worker', () => {
+  test('tells the browser with every page what the page may load, and that no other site may show it', async ({
+    request,
+  }) => {
+    for (const address of ['/', '/credits', '/cars/bmw-m3-1986/configure?v=side']) {
+      const headers = (await request.get(address)).headers();
+
+      expect(headers, address).toMatchObject({
+        'content-security-policy': expect.stringMatching(/default-src 'none';.*frame-ancestors 'none'/),
+        'x-content-type-options': 'nosniff',
+        'referrer-policy': 'strict-origin-when-cross-origin',
+        'strict-transport-security': 'max-age=31536000; includeSubDomains',
+        'cross-origin-opener-policy': 'same-origin',
+        'permissions-policy': expect.stringContaining('camera=()'),
+      });
+    }
+  });
+
+  test('lets browsers keep the program for a year, because a new version of it is another file', async ({ page }) => {
+    const files: string[] = [];
+    page.on('response', (response) => {
+      if (/\.(js|css)$/.test(new URL(response.url()).pathname)) {
+        files.push(`${new URL(response.url()).pathname} ${response.headers()['cache-control']}`);
+      }
+    });
+
+    await page.goto('/credits');
+    await expect(page.getByRole('heading', { name: 'Credits' })).toBeVisible();
+
+    expect(files.length).toBeGreaterThanOrEqual(2);
+    for (const file of files) {
+      expect(file).toMatch(/^\/(main|chunk|styles)-[\w-]{8}\.(js|css) public, max-age=31536000, immutable$/);
+    }
+  });
+
   test('answers 404 for a missing model, also in the address bar', async ({ page, request }) => {
     expect((await request.get('/models/missing.glb')).status()).toBe(404);
     expect((await page.goto('/models/missing.glb'))?.status()).toBe(404);
@@ -117,6 +243,8 @@ test.describe('the Worker', () => {
     const response = await request.get('/api/v1/status');
 
     expect(await response.json()).toEqual({ api: 'ok', database: 'ok', commit: shortCommit });
+    // No browser shall take an answer of the API for a page or a script.
+    expect(response.headers()['x-content-type-options']).toBe('nosniff');
   });
 
   test('passes on the description of the API', async ({ request }) => {

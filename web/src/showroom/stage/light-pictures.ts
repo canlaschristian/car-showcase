@@ -4,14 +4,17 @@ import { Hall } from './hall';
 import { LightWall } from './light-wall';
 import { LightBank } from './lights';
 
-/** A picture of light, and what the light walls showed when it was made: it is made again when they change. */
+/**
+ * A picture of light, and what the light walls showed when it was made: it is made again when they change. Empty: the
+ * graphics card has dropped the picture.
+ */
 interface Picture {
   light: Light;
-  walls: string;
+  walls: string | null;
 }
 
-/** The picture of light of a bay, and where it was made: above its car. */
-interface BayPicture extends Picture {
+/** The picture of light of a bay, or of the street, and where it was made: that of a bay above its car. */
+interface PlacedPicture extends Picture {
   from: Vector3;
 }
 
@@ -26,8 +29,9 @@ export interface ShownWall {
  * in metres.
  */
 const ABOVE_THE_BAY_M = 1.6;
-/** Stands for the picture of the hall among the names of the bays. */
+/** Stand for the pictures of the hall and of the street among the names of the bays. */
 const HALL = '';
+const STREET = 'the street';
 
 /**
  * The pictures of the lit hall that light what mirrors them (section 2.4 of PLAN.md): one for the steel, the shades and
@@ -40,10 +44,11 @@ export class LightPictures {
   private inside: Picture;
   /**
    * The picture of the street from Probe_Outside, which the steel, shades and glass mirror where they face the
-   * street. It is made once: the light walls, deep in the hall, hardly reach it. Null when the file has no point for it.
+   * street. The light walls, deep in the hall, hardly reach it, so it is made again only when it is lost. Null when the
+   * file has no point for it.
    */
-  private readonly street: Light | null;
-  private readonly bays = new Map<string, BayPicture>();
+  private street: PlacedPicture | null;
+  private readonly bays = new Map<string, PlacedPicture>();
 
   /**
    * @param walls The light walls that stand in the hall now.
@@ -54,9 +59,9 @@ export class LightPictures {
     private readonly walls: () => readonly ShownWall[],
     private readonly make: (scene: Scene, from: Vector3) => Light,
   ) {
-    this.inside = { light: this.draw(this.middle()), walls: this.wallsNow() };
+    this.inside = this.drawFrom(this.middle());
     const { street } = hall.probePoints;
-    this.street = street ? this.draw(street) : null;
+    this.street = street ? { from: street, ...this.drawFrom(street) } : null;
     this.reflect();
   }
 
@@ -83,44 +88,69 @@ export class LightPictures {
     this.bays.set(anchor, { from, ...this.drawBay(anchor, from) });
   }
 
+  /** The graphics card has dropped every picture: each is to be made again, whatever the light walls show. */
+  lose(): void {
+    for (const picture of this.all()) {
+      picture.walls = null;
+    }
+  }
+
+  /** Whether the graphics card has dropped a picture that is not made again yet. */
+  get lost(): boolean {
+    return this.all().some(({ walls }) => walls === null);
+  }
+
   /**
-   * The pictures that show the light walls as they no longer are, by the names of their bays, and "" for that of the
-   * hall: first that of the bay that the visitor looks at, then that of the hall, so that the columns show a wall's
-   * colour, and then those of the other bays.
+   * The pictures that show the light walls as they no longer are, or that are lost, by the names of their bays, and with
+   * a name of its own for that of the hall and that of the street: first that of the bay that the visitor looks at, then
+   * that of the hall, so that the columns show a wall's colour, and then those of the other bays.
    *
    * @param first The bay that the visitor looks at.
-   * @param others Whether to name the other bays too.
+   * @param others Whether to name the other bays too. One whose picture is lost is always named.
    */
   outOfDate(first: string | null, others: boolean): string[] {
-    const walls = this.wallsNow();
-    const bays = [...this.bays.keys()].filter((anchor) => this.bays.get(anchor)!.walls !== walls);
+    const now = this.wallsNow();
+    const bays = [...this.bays].filter(([, { walls }]) => walls !== now);
     return [
-      ...bays.filter((anchor) => anchor === first),
-      ...(this.inside.walls === walls ? [] : [HALL]),
-      ...bays.filter((anchor) => others && anchor !== first),
+      ...bays.filter(([anchor]) => anchor === first).map(([anchor]) => anchor),
+      ...(this.inside.walls === now ? [] : [HALL]),
+      ...(this.street?.walls === null ? [STREET] : []),
+      ...bays
+        .filter(([anchor, { walls }]) => anchor !== first && (others || walls === null))
+        .map(([anchor]) => anchor),
     ];
   }
 
   /** Makes a picture again, by the name that `outOfDate` gave it, and frees the old one. */
   renew(which: string): void {
-    const bay = this.bays.get(which);
-    const { light: old } = bay ?? this.inside;
-    if (bay) {
-      this.bays.set(which, { from: bay.from, ...this.drawBay(which, bay.from) });
-    } else {
-      this.inside = { light: this.draw(this.middle()), walls: this.wallsNow() };
+    const old = (which === STREET ? this.street : this.bays.get(which)) ?? this.inside;
+    if (which === HALL) {
+      this.inside = this.drawFrom(this.middle());
       this.reflect();
+    } else if (which === STREET) {
+      const { from } = this.street!;
+      this.street = { from, ...this.drawFrom(from) };
+      this.reflect();
+    } else {
+      const { from } = this.bays.get(which)!;
+      this.bays.set(which, { from, ...this.drawBay(which, from) });
     }
-    old.dispose();
+    old.light.dispose();
   }
 
   dispose(): void {
-    this.inside.light.dispose();
-    this.street?.dispose();
-    for (const { light } of this.bays.values()) {
+    for (const { light } of this.all()) {
       light.dispose();
     }
     this.bays.clear();
+  }
+
+  private all(): Picture[] {
+    return [this.inside, ...(this.street ? [this.street] : []), ...this.bays.values()];
+  }
+
+  private drawFrom(from: Vector3): Picture {
+    return { light: this.draw(from), walls: this.wallsNow() };
   }
 
   private drawBay(anchor: string, from: Vector3): Picture {
@@ -128,7 +158,7 @@ export class LightPictures {
   }
 
   private reflect(): void {
-    this.hall.reflect(this.ofTheHall, this.street?.texture ?? null);
+    this.hall.reflect(this.ofTheHall, this.street?.light.texture ?? null);
   }
 
   /**

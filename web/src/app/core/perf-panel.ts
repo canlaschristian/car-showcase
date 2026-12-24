@@ -1,4 +1,4 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, DOCUMENT, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { Quality } from '../../showroom/contract';
 import { CarDto, CarViewDto, OptionDto } from '../data/api/models';
@@ -8,8 +8,8 @@ import { SceneStore } from '../data/scene-store';
 
 /**
  * The developer panel of "?perf" (section 3.6 of PLAN.md). It shows what the frames cost, switches the level,
- * opens every view of every car and the street, tries the paints of each car and names on its light wall, and fades
- * the light walls. A view is an address like any other, and so are the hall and the street.
+ * opens every view of every car and the street, tries the paints of each car and names on its light wall, fades the
+ * light walls and drops the picture. A view is an address like any other, and so are the hall and the street.
  */
 @Component({
   selector: 'app-perf-panel',
@@ -83,6 +83,9 @@ import { SceneStore } from '../data/scene-store';
         <button type="button" (click)="goTo('/hall')">Hall</button>
         <button type="button" (click)="goTo('/')">Outside</button>
       </div>
+      <div role="group" aria-label="Graphics card">
+        <button type="button" (click)="dropPicture()">Drop the picture</button>
+      </div>
     </section>
   `,
   styles: `
@@ -152,10 +155,11 @@ export class PerfPanel {
   protected readonly scene = inject(SceneStore);
   private readonly catalogue = inject(CatalogueStore);
   private readonly router = inject(Router);
+  private readonly document = inject(DOCUMENT);
 
-  /** Medium follows in milestone 10, together with the rule that steps down by itself. */
   protected readonly levels: readonly { value: Quality; label: string }[] = [
     { value: 'high', label: 'High' },
+    { value: 'medium', label: 'Medium' },
     { value: 'low', label: 'Low' },
   ];
 
@@ -188,6 +192,17 @@ export class PerfPanel {
   /** From the street into the hall this plays the opening. */
   protected goTo(address: '/' | '/hall'): void {
     void this.router.navigateByUrl(address);
+  }
+
+  /**
+   * Lets the graphics card drop everything that it holds for the page, as a phone's does that runs out of memory. The
+   * browser brings it back 2 s later.
+   */
+  protected dropPicture(): void {
+    const canvas = this.document.querySelector('canvas');
+    const card = canvas?.getContext('webgl2')?.getExtension('WEBGL_lose_context');
+    card?.loseContext();
+    setTimeout(() => card?.restoreContext(), 2000);
   }
 
   protected ms(value: number): string {

@@ -21,12 +21,14 @@ import { BuildStore } from '../../data/build-store';
 import { LatestCar } from '../../data/catalogue-repository';
 import { CatalogueStore } from '../../data/catalogue-store';
 import { PAGE_COMMIT } from '../../data/page-commit';
+import { Preferences } from '../../data/preferences';
 import { SceneStore } from '../../data/scene-store';
 import { viewOf } from '../../data/views';
 import { dayOf } from '../../ui/day';
 import { FigurePipe } from '../../ui/figure-pipe';
 import { PricePipe } from '../../ui/price-pipe';
 import { SegmentedControl } from '../../ui/segmented-control';
+import { Sheet } from '../../ui/sheet';
 import { SwatchGroup } from '../../ui/swatch-group';
 import { Toggle } from '../../ui/toggle';
 import { SaveStatus } from './save-status';
@@ -65,6 +67,7 @@ const listed = (words: readonly string[]) =>
     RouterLink,
     NotFound,
     Covers,
+    Sheet,
     SwatchGroup,
     SegmentedControl,
     Toggle,
@@ -80,7 +83,8 @@ export class Configurator {
   private readonly build = inject(BuildStore);
   private readonly catalogue = inject(CatalogueStore);
   private readonly pageCommit = inject(PAGE_COMMIT);
-  private readonly scene = inject(SceneStore);
+  private readonly preferences = inject(Preferences);
+  protected readonly scene = inject(SceneStore);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
 
@@ -121,6 +125,8 @@ export class Configurator {
   protected readonly neighbours = computed(() => this.catalogue.neighbours(this.slug()));
   /** In the order of the database, which is the order of the keys 1 to 5. */
   protected readonly views = computed(() => this.car()?.views ?? []);
+  /** Those to choose from. A browser that cannot draw in 3D shows a picture, and that has only one. */
+  protected readonly offered = computed(() => (this.scene.canDraw() ? this.views() : []));
   /** The view of the address, or the first one when the address names none that the car has. */
   protected readonly view = computed(
     () => this.views().find(({ code }) => code === this.v()) ?? this.views()[0],
@@ -192,6 +198,7 @@ export class Configurator {
       this.scene.destination.set(
         car && view ? { at: 'configure', slug: car.card.slug, view } : null,
       );
+      this.scene.placeComes.set(this.catalogue.state() === 'loading');
       title.setTitle(
         car ? `Configure the ${car.card.make} ${car.card.model} · Longhall` : 'Longhall',
       );
@@ -207,6 +214,7 @@ export class Configurator {
     });
     inject(DestroyRef).onDestroy(() => {
       this.scene.destination.set(null);
+      this.scene.placeComes.set(false);
       this.build.close();
     });
   }
@@ -246,14 +254,18 @@ export class Configurator {
   }
 
   /**
-   * The keys 1 to 5 show the views, the arrows open the neighbouring car, and Escape goes back to the car. In the
-   * panel the arrows stay with the browser: they move between the options of a group, or scroll the panel.
+   * The keys 1 to 5 show the views, unless the visitor has switched them off, the arrows open the neighbouring car, and
+   * Escape goes back to the car. In the panel the arrows stay with the browser: they move between the options of a
+   * group, or scroll the panel.
    */
   protected key(event: KeyboardEvent): void {
     if (!keyForThePage(event)) {
       return;
     }
-    const chosen = /^[1-9]$/.test(event.key) ? this.views()[Number(event.key) - 1] : undefined;
+    const chosen =
+      this.preferences.numberKeys() && /^[1-9]$/.test(event.key)
+        ? this.offered()[Number(event.key) - 1]
+        : undefined;
     const inPanel =
       event.target instanceof Node && !!this.panel()?.nativeElement.contains(event.target);
     const step = inPanel ? undefined : CAR_STEPS[event.key];

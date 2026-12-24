@@ -1,9 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import { Title } from '@angular/platform-browser';
-import { provideRouter, Router } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
+import { NEVER, of, Subject, throwError } from 'rxjs';
+import { NullShowroom } from '../showroom/null-showroom';
 import { App } from './app';
 import { routes } from './app.routes';
+import { START_ENGINE } from './core/showroom-engine';
 import { BuildDto, CreditDto } from './data/api/models';
 import { BuildStore } from './data/build-store';
 import { catalogue } from './data/catalogue.testing';
@@ -25,9 +27,10 @@ describe('App', () => {
   const open = async (address: string) => {
     TestBed.configureTestingModule({
       providers: [
-        provideRouter(routes),
-        { provide: CatalogueRepository, useValue: { load } },
+        provideRouter(routes, withComponentInputBinding()),
+        { provide: CatalogueRepository, useValue: { load, latest: () => NEVER } },
         { provide: PAGE_COMMIT, useValue: '3ff66f4' },
+        { provide: START_ENGINE, useValue: () => Promise.resolve(new NullShowroom()) },
       ],
     });
     const app = TestBed.createComponent(App);
@@ -70,6 +73,47 @@ describe('App', () => {
     expect(TestBed.inject(SceneStore).destination()).toEqual({ at: 'entrance' });
   });
 
+  describe.each(['/cars/bmw-m3-1986', '/cars/bmw-m3-1986/configure'])('at %s', (address) => {
+    let catalogueComes: Subject<typeof catalogue>;
+    let opened: Promise<HTMLElement>;
+    const overHall = () => document.querySelector('.over-hall') !== null;
+    const says = (words: string) => document.body.textContent.includes(words);
+
+    beforeEach(async () => {
+      catalogueComes = new Subject();
+      load.mockReturnValue(catalogueComes);
+      opened = open(address);
+      await vi.waitFor(() => expect(says('Loading')).toBe(true));
+    });
+
+    it('lies over the hall from the first moment on, before the catalogue tells where', async () => {
+      const scene = TestBed.inject(SceneStore);
+      expect([overHall(), scene.destination()]).toEqual([true, null]);
+
+      catalogueComes.next(catalogue);
+      catalogueComes.complete();
+      await opened;
+
+      expect([overHall(), scene.destination()?.at]).toEqual([true, expect.any(String)]);
+    });
+
+    it('leaves the hall when the visitor does not wait for it', async () => {
+      await TestBed.inject(Router).navigateByUrl('/credits');
+
+      await vi.waitFor(() => expect(overHall()).toBe(false));
+      expect(document.querySelector('h1')?.textContent).toBe('Credits');
+      catalogueComes.complete();
+    });
+
+    it('looks like a page to read when the catalogue does not come', async () => {
+      catalogueComes.error(new Error('offline'));
+      await opened;
+
+      expect(says('The cars did not load.')).toBe(true);
+      expect(overHall()).toBe(false);
+    });
+  });
+
   it('says on every page who is behind it, and which version is live', async () => {
     const footer = (await open('/')).querySelector('footer');
 
@@ -80,6 +124,20 @@ describe('App', () => {
       'https://github.com/canlaschristian/car-showcase/issues',
     );
     expect(footer?.textContent).toContain('3ff66f4');
+  });
+
+  it('says it in one line where a small screen shows the hall, which CSS decides', async () => {
+    const footer = (await open('/')).querySelector('footer');
+
+    expect(footer?.querySelector('.short')?.textContent.trim()).toBe(
+      'Non-commercial, not affiliated with any car maker.',
+    );
+  });
+
+  it('has its settings in the footer of every page', async () => {
+    const page = await open('/');
+
+    expect(page.querySelector('footer app-settings button')?.textContent.trim()).toBe('Settings');
   });
 
   it('credits on every page the models that stand for no car of their own, with source and licence', async () => {

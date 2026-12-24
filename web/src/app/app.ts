@@ -2,6 +2,7 @@ import { Component, computed, inject } from '@angular/core';
 import { RouterLink, RouterOutlet } from '@angular/router';
 import { Bench } from './core/bench';
 import { PerfPanel } from './core/perf-panel';
+import { Settings } from './core/settings';
 import { ShowroomCanvas } from './core/showroom-canvas';
 import { BuildStore } from './data/build-store';
 import { CatalogueStore } from './data/catalogue-store';
@@ -11,8 +12,8 @@ import { SceneStore } from './data/scene-store';
 /** The frame around every page. */
 @Component({
   selector: 'app-root',
-  imports: [RouterLink, RouterOutlet, ShowroomCanvas, PerfPanel, Bench],
-  host: { '[class.over-hall]': 'scene.destination() !== null' },
+  imports: [RouterLink, RouterOutlet, ShowroomCanvas, Settings, PerfPanel, Bench],
+  host: { '[class.over-hall]': 'scene.overHall()' },
   template: `
     <app-showroom-canvas />
     <div class="light-strip"></div>
@@ -27,12 +28,13 @@ import { SceneStore } from './data/scene-store';
       <router-outlet />
     </main>
     <footer>
-      <p>
+      <p class="long">
         Longhall is a non-commercial portfolio project. It is not affiliated with or endorsed by any
         car maker. Names only identify the cars. Prices are invented. Complaints: the
-        <a href="https://github.com/canlaschristian/car-showcase/issues">Issues page</a> of the
-        repository.
+        <a href="https://github.com/canlaschristian/car-showcase/issues">Issues page</a> on GitHub.
       </p>
+      <!-- In its place where a small screen shows the hall. The whole text stands on the Credits page. -->
+      <p class="short">Non-commercial, not affiliated with any car maker.</p>
       @for (credit of catalogue.sharedCredits(); track credit.sourceUrl) {
         <p class="credit">
           3D model: <a [href]="credit.sourceUrl">{{ credit.title }}</a> by {{ credit.author }},
@@ -40,7 +42,14 @@ import { SceneStore } from './data/scene-store';
           {{ credit.changesMade }}
         </p>
       }
-      <p><a routerLink="/credits">Credits</a> · Commit {{ commit }}</p>
+      <div class="ways">
+        <span class="commit">Commit {{ commit }}</span>
+        <a routerLink="/credits">Credits</a>
+        <!-- They are all about the 3D picture. -->
+        @if (scene.canDraw()) {
+          <app-settings />
+        }
+      </div>
     </footer>
     @if (scene.measuring() && scene.destination()) {
       <app-perf-panel />
@@ -57,6 +66,8 @@ import { SceneStore } from './data/scene-store';
       --edge: clamp(1.5rem, 7vw, 7rem);
 
       display: grid;
+      /* Never wider than the window: what does not fit wraps, because the page does not scroll sideways. */
+      grid-template-columns: minmax(0, 1fr);
       grid-template-rows: auto 1fr auto;
       box-sizing: border-box;
       min-height: 100dvh;
@@ -97,6 +108,23 @@ import { SceneStore } from './data/scene-store';
     footer p {
       max-width: 70ch;
       margin: 0 0 0.75rem;
+    }
+
+    .ways {
+      display: flex;
+      gap: 0.875rem;
+      white-space: nowrap;
+    }
+
+    /* In two rows where one is too narrow. Over the hall it stays in one, because the text beside it gives way. */
+    :host(:not(.over-hall)) .ways {
+      flex-wrap: wrap;
+    }
+
+    /* Both are for the picture: its short text has little room, and its settings change nothing elsewhere. */
+    .short,
+    :host(:not(.over-hall)) app-settings {
+      display: none;
     }
 
     /* Over the hall the picture is the page. So the frame takes less room and lets clicks through to it. */
@@ -143,27 +171,61 @@ import { SceneStore } from './data/scene-store';
       margin: 0;
     }
 
-    /* On a phone the text would need one more line, which pushes the page up. */
-    @media (max-width: 47.99rem) {
-      :host(.over-hall) footer {
-        font-stretch: 95%;
-      }
-    }
-
-    /* In one row, with the way to Credits at its right end. */
+    /* In one row, with the ways to Credits and to the settings at its right end. */
     @media (min-width: 40rem) {
       :host(.over-hall) footer {
         display: flex;
         justify-content: space-between;
-        column-gap: 2rem;
+        column-gap: 1.5rem;
       }
 
       :host(.over-hall) footer p {
         max-width: none;
       }
+    }
 
-      :host(.over-hall) footer p:last-child {
-        flex: none;
+    /* The high contrast mode of Windows may have black letters. */
+    @media (forced-colors: active) {
+      :host(.over-hall) footer {
+        background: Canvas;
+      }
+    }
+
+    /* On a phone, upright or on its side, the picture needs the room: one line, as high as a finger. Where the screen
+       is too narrow for its text, that takes two rows of the same height. */
+    @media (max-width: 47.99rem), (max-height: 32rem) {
+      :host(.over-hall) footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        column-gap: 0.75rem;
+        min-height: 2.75rem;
+        padding-block: 0;
+        font-stretch: 87%;
+      }
+
+      :host(.over-hall) :is(.long, .credit, .commit) {
+        display: none;
+      }
+
+      :host(.over-hall) .short {
+        display: block;
+      }
+
+      :host(.over-hall) .ways {
+        gap: 0.25rem;
+        margin-right: -0.375rem;
+      }
+
+      :host(.over-hall) .ways > a {
+        padding: 0.8125rem 0.375rem;
+      }
+    }
+
+    /* A phone at a zoom of 150% or more. */
+    @media (max-width: 17.99rem) {
+      :host(.over-hall) footer {
+        font-stretch: 75%;
       }
     }
   `,

@@ -18,14 +18,16 @@ export interface StageKit {
 /**
  * Returns bloom and car detail as one matching set per quality level. One function is enough: the levels differ
  * in numbers, not in what they do.
+ *
+ * @param touch Whether this is a phone or a tablet, which has less memory than a computer.
  */
-export function createStageKit(level: Quality): StageKit {
+export function createStageKit(level: Quality, touch: boolean): StageKit {
   const low = level === 'low';
-  // Medium gets its own set in milestone 10, with the phones.
+  const light = low || (touch && level === 'medium');
   return {
     bloom: !low,
     paintedGlow: low,
-    car: low ? 'lite' : 'hero',
-    relightEveryMs: low ? null : 250,
+    car: light ? 'lite' : 'hero',
+    relightEveryMs: light ? null : 250,
   };
 }

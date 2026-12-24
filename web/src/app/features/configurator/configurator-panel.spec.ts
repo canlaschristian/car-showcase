@@ -319,6 +319,18 @@ describe('The panel of the configurator', () => {
       expect(link().href).toBe(`${location.origin}/b/7kq2m9xt`);
     });
 
+    it('says which view the link opens while the visitor looks at another one', async () => {
+      await go(`${PORSCHE}?v=side&o=paint-lagoon-blue`);
+      await press(save());
+      await answer({ state: 'saved', build: saved });
+
+      await press(button('Front'));
+      expect(says()).toBe('Saved on 3 November 2026 at $140,600. The link opens the view Side.');
+
+      await press(button('Side'));
+      expect(says()).toBe('Saved on 3 November 2026 at $140,600.');
+    });
+
     it('goes away when the visitor closes it, and comes back with the button', async () => {
       await go(`${PORSCHE}?v=side&o=paint-lagoon-blue`);
       await press(save());

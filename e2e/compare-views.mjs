@@ -120,7 +120,8 @@ const browser = await chromium.launch({
   ],
 });
 try {
-  const page = await browser.newPage({ viewport: SIZE, deviceScaleFactor: 1 });
+  // Without the content policy, which would forbid the page to read the pictures that are measured in it.
+  const page = await browser.newPage({ viewport: SIZE, deviceScaleFactor: 1, bypassCSP: true });
   await page.goto(`${site}/hall?perf`);
   await page.waitForFunction(() => window.__showroom?.arrived === true, null, {
     timeout: 180_000,

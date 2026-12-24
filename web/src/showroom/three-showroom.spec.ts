@@ -183,14 +183,21 @@ class CountingPainter implements Painter {
     return { texture: made.texture, dispose: () => (made.freed = true) };
   }
 
-  /** Every model that was made ready to be drawn, or begun, with the scene and the camera it is drawn with. */
-  readonly prepared: { model: Object3D; scene: Scene; camera: Camera }[] = [];
+  /**
+   * Every model that was made ready to be drawn, or begun, with the scene and the camera it is drawn with, and the files
+   * of cars in it: a hidden one is not made ready.
+   */
+  readonly prepared: { model: Object3D; scene: Scene; camera: Camera; cars: string[] }[] = [];
   /** How many pieces that takes for a model, and how many of all models are done. */
   pieces = 1;
   piecesDone = 0;
 
   *getReady(model: Object3D, scene: Scene, camera: Camera): Work {
-    this.prepared.push({ model, scene, camera });
+    const cars: string[] = [];
+    model.traverseVisible(({ name }) => {
+      if (name.endsWith('.glb')) cars.push(name);
+    });
+    this.prepared.push({ model, scene, camera, cars: cars.sort() });
     for (let piece = 0; piece < this.pieces; piece++) {
       this.piecesDone++;
       yield;
@@ -217,6 +224,8 @@ class CountingPainter implements Painter {
 describe('ThreeShowroom', () => {
   let clock: HandClock;
   let painter: CountingPainter;
+  /** Whether the graphics card has dropped everything at this moment, so that no painter can begin on it. */
+  let cardIsGone = false;
   let engine: ThreeShowroom;
   let canvas: HTMLCanvasElement;
   /** What the page reports when the canvas gets a new size. */
@@ -245,12 +254,19 @@ describe('ThreeShowroom', () => {
   /** Every name that a light wall was drawn with, and the size of its wall. */
   let drawn: string[];
 
-  /** Starts the engine with what the page asks for: a level, and whether it measures. */
-  const start = (fromThePage: Partial<Pick<ShowroomParts, 'quality' | 'measure'>> = {}) => {
+  /** Starts the engine with what the page asks for: a level, and whether it measures. And on a computer or a phone. */
+  const start = (
+    fromThePage: Partial<Pick<ShowroomParts, 'quality' | 'measure' | 'touch'>> = {},
+  ) => {
     canvas = document.createElement('canvas');
     engine = new ThreeShowroom(canvas, {
       ...fromThePage,
-      painter: () => painter,
+      painter: () => {
+        if (cardIsGone) {
+          throw new Error('Nothing can be made on a graphics card that is gone.');
+        }
+        return painter;
+      },
       clock,
       deviceRatio: () => 1,
       watchSize: (_canvas, report) => {
@@ -458,6 +474,142 @@ describe('ThreeShowroom', () => {
       await load([]);
 
       expect(heard).toEqual(['quality high by start']);
+    });
+
+    it('starts on Medium on a touch device, with the lighter cars', async () => {
+      engine.dispose();
+      start({ touch: true });
+      listen('quality', ({ level, reason }) => `${level} by ${reason}`);
+      canvasIs(390, 664);
+      engine.goTo({ at: 'hall', position: 1 });
+
+      await load([
+        {
+          anchor: 'Bay_01',
+          slug: 'porsche-911-turbo-1975',
+          assetFolder: 'stand-in/v1',
+          wallText: '911 TURBO',
+          effects: [],
+        },
+      ]);
+
+      expect(heard).toEqual(['quality medium by start']);
+      expect(asked).toContain('/models/stand-in/v1/lite.glb');
+      expect(asked).not.toContain('/models/stand-in/v1/hero.glb');
+    });
+
+    describe('on a device that draws too slowly', () => {
+      /** Goes along the hall and back for so long, in frames of this length. A hall that rests draws none. */
+      const walkAbout = async (seconds: number, frameMs: number) => {
+        let position = 0;
+        for (let ms = 0; ms < seconds * 1000; ms += frameMs) {
+          if (window.__showroom!.arrived || clock.waiting === 0) {
+            // The work that follows a landing ends first: its frames say nothing about the level.
+            await work();
+            position = 1 - position;
+            engine.goTo({ at: 'hall', position });
+          }
+          clock.tick(frameMs);
+        }
+      };
+
+      beforeEach(() => listen('quality', ({ level, reason }) => `${level} by ${reason}`));
+
+      it('drops one level after another by itself, and says so', async () => {
+        await inTheHall();
+
+        await walkAbout(3, 50);
+        expect(heard).toEqual(['quality high by start', 'quality medium by slow']);
+        expect(painter.sizes.at(-1)?.pixelRatio).toBe(1);
+
+        // Five seconds have to pass before the next step, which then helps again.
+        for (let second = 0; second < 10 && heard.length < 3; second++) {
+          await walkAbout(1, 40);
+        }
+        await walkAbout(5, 30);
+        expect(heard.slice(2)).toEqual(['quality low by slow']);
+        expect(painter.bloom).toBe(false);
+      });
+
+      it('goes back to the level that it came from when no lower one is faster', async () => {
+        await inTheHall();
+
+        await walkAbout(30, 33);
+
+        expect(heard).toEqual([
+          'quality high by start',
+          'quality medium by slow',
+          'quality low by slow',
+          'quality high by slow',
+        ]);
+      });
+
+      it('keeps the level that the visitor chose', async () => {
+        await inTheHall();
+        engine.setQuality('high');
+
+        await walkAbout(10, 50);
+
+        expect(heard).toEqual(['quality high by start', 'quality high by visitor']);
+      });
+
+      it('chooses again by itself when the visitor asks for that', async () => {
+        await inTheHall();
+        engine.setQuality('low');
+
+        engine.setQuality('auto');
+        await walkAbout(3, 50);
+
+        expect(heard).toEqual([
+          'quality high by start',
+          'quality low by visitor',
+          'quality high by start',
+          'quality medium by slow',
+        ]);
+      });
+
+      it('keeps the level that the address asks for', async () => {
+        engine.dispose();
+        start({ quality: 'high' });
+        listen('quality', ({ level, reason }) => `${level} by ${reason}`);
+        await inTheHall();
+
+        await walkAbout(10, 50);
+
+        expect(heard).toEqual(['quality high by start']);
+      });
+
+      it('keeps its level while it measures', async () => {
+        engine.dispose();
+        start({ measure: true });
+        listen('quality', ({ level, reason }) => `${level} by ${reason}`);
+        await inTheHall();
+
+        await walkAbout(10, 50);
+
+        expect(heard).toEqual(['quality high by start']);
+      });
+
+      it('counts no frame while a detailed model is on its way, or while other work waits', async () => {
+        fetchCar = (url) =>
+          url.endsWith('/hero.glb') ? new Promise(() => undefined) : Promise.resolve(madeUpCar());
+        canvasIs(1280, 720);
+        engine.goTo({ at: 'hall', position: 1 });
+        await load([
+          {
+            anchor: 'Bay_01',
+            slug: 'porsche-911-turbo-1975',
+            assetFolder: 'stand-in/v1',
+            wallText: '911 TURBO',
+            effects: [],
+          },
+        ]);
+        expect(window.__showroom!.waiting).toBe(1);
+
+        await walkAbout(5, 50);
+
+        expect(heard).toEqual(['quality high by start']);
+      });
     });
   });
 
@@ -1476,7 +1628,7 @@ describe('ThreeShowroom', () => {
         // As it is drawn: in the scene of the hall, through the camera of the visitor.
         const { scene, camera } = painter;
         const model = painter.scene?.getObjectByName('stand-in/v1/hero.glb');
-        expect(painter.prepared.at(-1)).toEqual({ model, scene, camera });
+        expect(painter.prepared.at(-1)).toMatchObject({ model, scene, camera });
       });
 
       it('gets nothing ready for the graphics card once the page has closed it', async () => {
@@ -2147,6 +2299,8 @@ describe('ThreeShowroom', () => {
         engine.setLightWalls(false);
         engine.applyEffects(porsche.slug, [wallColour('#F0B400')]);
         clock.tick();
+        // This one might be a single late one, which counts for less.
+        clock.tick(1000);
         clock.tick(1000);
         expect(walls().map(({ color }) => color)).toEqual(['#f0b400']);
         clock.tick(1000);
@@ -3092,6 +3246,42 @@ describe('ThreeShowroom', () => {
       expect(painter.view?.from).toEqual([0, 1.9, -6]);
     });
 
+    // With the place the page changes too, and a phone needs about 0.1 s to build the new one.
+    for (const [late, before, pictures] of [
+      ['first picture', 16, [120]],
+      ['second picture', 16, [16, 120]],
+      ['first two pictures', 16, [120, 120]],
+      ['first picture and work held those before', 120, [120]],
+    ] as const) {
+      it(`sets off without a jump when the new page holds the ${late}, as on a phone`, () => {
+        engine.goTo(atPorsche());
+        frames(before);
+        const path = [painter.camera!.position.clone()];
+
+        engine.goTo(atBmw());
+        // The first frame after a rest only starts the clock.
+        clock.tick();
+        for (const ms of pictures) {
+          clock.tick(ms);
+          path.push(painter.camera!.position.clone());
+        }
+
+        const way = path[0].distanceTo(new Vector3(...BMW_SIDE));
+        const steps = path.slice(1).map((at, k) => at.distanceTo(path[k]) / way);
+        expect(Math.min(...steps)).toBeGreaterThan(0);
+        expect(Math.max(...steps)).toBeLessThan(0.07);
+      });
+    }
+
+    it('flies two pictures longer on a computer that needs 0.1 s for each, and no more', () => {
+      engine.goTo(atPorsche());
+      frames(100);
+
+      engine.goTo(atBmw());
+
+      expect(frames(100).find(({ arrived }) => arrived)?.ms).toBe(1200);
+    });
+
     describe('when the panel comes after the move began, as on a phone, and the visitor goes on', () => {
       // The page measures its panel once it has drawn it, a frame after it asked for the place. The engine then
       // widens the lens of the move on the way, so that the car fits what the panel leaves free.
@@ -3856,6 +4046,31 @@ describe('ThreeShowroom', () => {
         expect(open()).toEqual({ Bay_01: 0, Bay_02: 0 });
       });
 
+      it('goes on from where it was after a single late frame, instead of jumping', () => {
+        onTheStreet();
+        openTheHall();
+        pass(1500);
+        const before = painter.view!.from[2];
+
+        clock.tick(600);
+
+        // At this speed the camera comes about 1 m closer in 0.1 s. In 0.6 s it would jump almost to the gate.
+        const way = before - painter.view!.from[2];
+        expect(way).toBeGreaterThan(0.5);
+        expect(way).toBeLessThan(1.5);
+      });
+
+      it('takes two pictures longer on a computer that needs half a second for each, and no more', () => {
+        onTheStreet();
+        openTheHall();
+
+        for (let picture = 0; picture < 12; picture++) {
+          clock.tick(500);
+        }
+
+        expect(state()).toEqual({ rig: 'hall', gate: 1, arrived: true });
+      });
+
       it('opens the gate, glides into the doorway, and lights the walls one after another', () => {
         onTheStreet();
         listenToTheOpening();
@@ -4043,6 +4258,36 @@ describe('ThreeShowroom', () => {
           'arrived hall 0',
         ]);
         expect(state()).toEqual({ rig: 'hall', gate: 1, arrived: true });
+      });
+
+      it('does not count how long the first picture of a hall took that it had to wait for', async () => {
+        engine.dispose();
+        start();
+        canvasIs(1280, 720);
+        engine.goTo({ at: 'entrance' });
+        // The empty scene is drawn more than once meanwhile, as the picture follows the panel of the street.
+        engine.setCoveredArea({ right: 0, bottom: 200 });
+        untilItRests();
+        expect(painter.painted).toBeGreaterThan(2);
+        engine.goTo(hall);
+        const loaded = engine.load([porsche, bmw]);
+        for (let frame = 0; frame < 100 && !painter.view!.shapes.length; frame++) {
+          await settle();
+          clock.tick(0);
+        }
+        expect(painter.view!.shapes).not.toEqual([]);
+
+        // The first picture of the hall holds a slow phone for so long.
+        clock.tick(1500);
+        const after = { ...state(), from: painter.view!.from };
+        pass(100);
+        const later = window.__showroom!.gate;
+        await load([porsche, bmw]);
+        await loaded;
+
+        expect(after).toEqual({ rig: 'opening', gate: 0, arrived: false, from: [0, 1.7, 24] });
+        expect(later).toBeGreaterThan(0);
+        expect(later).toBeLessThan(0.05);
       });
 
       it('shows every car in its light and with its shadows from its first moment, also then', async () => {
@@ -4280,6 +4525,419 @@ describe('ThreeShowroom', () => {
         }
 
         expect(Math.max(...made)).toBe(0);
+      });
+    });
+
+    describe('when the graphics card drops everything, as a phone does that runs out of memory', () => {
+      const hall: Destination = { at: 'hall', position: 0 };
+      /** What the browser says then. The answer tells whether the engine asks it to bring the card back. */
+      const lose = () => {
+        const lost = new Event('webglcontextlost', { cancelable: true });
+        canvas.dispatchEvent(lost);
+        return lost.defaultPrevented;
+      };
+      /** What the new painter had made when it drew its first picture. */
+      let atFirst: { sent: number; lights: number; shadows: number } | null;
+      /** The browser gives back the canvas, empty, and from now on a new painter draws on it. */
+      const comeBack = () => {
+        const next = new CountingPainter();
+        const paint = next.paint.bind(next);
+        atFirst = null;
+        next.paint = (scene, camera) => {
+          atFirst ??= {
+            sent: next.prepared.length,
+            lights: lightsOf(next).length,
+            shadows: next.pictures.length,
+          };
+          paint(scene, camera);
+        };
+        painter = next;
+        canvas.dispatchEvent(new Event('webglcontextrestored'));
+      };
+      /** Where the pictures of light were made that something still mirrors. */
+      const lightsOf = ({ lights }: CountingPainter) =>
+        lights
+          .filter(({ freed }) => !freed)
+          .map(({ from }) => from.join(' '))
+          .sort();
+      /** Whether everything in the picture mirrors a picture of light that this painter made. */
+      const mirrorsOnly = ({ scene, lights }: CountingPainter) => {
+        const mirrored = new Set([scene!.environment]);
+        scene!.traverse((part) => {
+          for (const material of part instanceof Mesh ? [part.material].flat() : []) {
+            if (material instanceof MeshStandardMaterial && material.envMap) {
+              mirrored.add(material.envMap);
+            }
+          }
+        });
+        const made = lights.filter(({ freed }) => !freed).map(({ texture }) => texture);
+        return [...mirrored].every((picture) => made.includes(picture!));
+      };
+      const listenToTheCard = () => {
+        listen('problem', ({ kind, detail }) => `${kind} ${detail}`);
+        listen('quality', ({ level, reason }) => `${level} ${reason}`);
+        listen('arrived', place);
+      };
+      /** Lets so much time pass, in frames of 10 ms. */
+      const pass = (ms: number) => {
+        for (let passed = 0; passed < ms; passed += 10) {
+          clock.tick(10);
+        }
+      };
+      /** A page that has just opened, with the hall and the cars still to come. */
+      const startAnew = (to: Destination) => {
+        engine.dispose();
+        painter = new CountingPainter();
+        start();
+        canvasIs(1280, 720);
+        engine.goTo(to);
+        listenToTheCard();
+      };
+
+      it('says so, and asks nothing of it until it is back', () => {
+        engine.goTo(atPorsche());
+        untilItRests();
+        listenToTheCard();
+        const { painted, lights, prepared } = painter;
+        const [made, sent] = [lights.length, prepared.length];
+
+        const wantsItBack = lose();
+        canvasIs(900, 700);
+        engine.goTo(atBmw());
+        pass(500);
+
+        expect(wantsItBack).toBe(true);
+        expect(heard).toEqual(['problem context-lost high']);
+        expect(painter.disposed).toBe(1);
+        expect([painter.painted, lights.length, prepared.length]).toEqual([painted, made, sent]);
+        expect(window.__showroom).toMatchObject({
+          arrived: false,
+          problems: ['context-lost: high'],
+        });
+      });
+
+      it('sends everything to it again, one level lower, before it shows the first picture', async () => {
+        fetchHall = () => Promise.resolve(withBayLamps(madeUpHall()));
+        startAnew(atPorsche());
+        await load([porsche, bmw]);
+        untilItRests();
+        // The neighbour comes in detail too.
+        await work();
+        untilItRests();
+        const { view, pictures } = painter;
+        const lights = lightsOf(painter);
+        heard = [];
+
+        lose();
+        comeBack();
+        await work();
+        untilItRests();
+
+        expect(heard).toEqual(['problem context-lost high', 'quality medium lost', 'arrived car']);
+        expect(painter.prepared.map(({ model }) => model === painter.scene)).toEqual([true]);
+        // The hall, the street and the two bays, and the bay whose lamps the file names.
+        expect(atFirst).toEqual({ sent: 1, lights: 4, shadows: 1 });
+        expect(lightsOf(painter)).toEqual(lights);
+        expect(painter.pictures).toHaveLength(pictures.length);
+        expect(mirrorsOnly(painter)).toBe(true);
+        expect(painter.sizes).toEqual([{ width: 1280, height: 720, pixelRatio: 1 }]);
+        expect(painter.bloom).toBe(true);
+        expect({ ...painter.view, litBy: null }).toEqual({ ...view, litBy: null });
+      });
+
+      it('sends the light models too that wait behind the detailed ones, for a visitor who walks on', async () => {
+        startAnew(atPorsche());
+        await load([porsche]);
+        untilItRests();
+        const shown = () => {
+          const files: string[] = [];
+          painter.scene!.traverseVisible(({ name }) => {
+            if (name.endsWith('.glb')) files.push(name);
+          });
+          return files;
+        };
+        const before = shown();
+
+        lose();
+        comeBack();
+        await work();
+        untilItRests();
+
+        expect(before).toEqual(['stand-in/v1/hero.glb']);
+        expect(painter.prepared[0].cars).toEqual(['stand-in/v1/far.glb', 'stand-in/v1/hero.glb']);
+        expect(shown()).toEqual(before);
+      });
+
+      it('goes down a level each time, tries the lowest one twice, and then says that it is gone', async () => {
+        engine.goTo(hall);
+        listenToTheCard();
+        const wanted: boolean[] = [];
+        const levels: string[] = [];
+
+        for (let loss = 0; loss < 4; loss++) {
+          wanted.push(lose());
+          comeBack();
+          await work();
+          untilItRests();
+          levels.push(window.__showroom!.quality);
+        }
+
+        expect(wanted).toEqual([true, true, true, false]);
+        expect(levels).toEqual(['medium', 'low', 'low', 'low']);
+        expect(heard.filter((what) => what.startsWith('problem'))).toEqual([
+          'problem context-lost high',
+          'problem context-lost medium',
+          'problem context-lost low',
+          'problem context-gone low',
+        ]);
+        expect(painter.painted).toBe(0);
+        expect(clock.waiting).toBe(0);
+      });
+
+      it('gives it up when it is not back within ten seconds, without those in another tab', () => {
+        engine.goTo(hall);
+        untilItRests();
+        listenToTheCard();
+        lose();
+
+        clock.tick(10);
+        pass(6000);
+        clock.hide(60_000);
+        clock.tick(10);
+        pass(3900);
+        const early = [...heard];
+        pass(200);
+
+        expect(early).toEqual(['problem context-lost high']);
+        expect(heard).toEqual(['problem context-lost high', 'problem context-gone high']);
+        expect(clock.waiting).toBe(0);
+        // Too late: the page shows something else by now.
+        comeBack();
+        pass(100);
+        expect(painter.painted).toBe(0);
+      });
+
+      it('waits on when the card goes again in the very moment that it comes back', async () => {
+        engine.goTo(hall);
+        untilItRests();
+        listenToTheCard();
+        lose();
+        pass(6000);
+        cardIsGone = true;
+        comeBack();
+        cardIsGone = false;
+
+        const wantsItBack = lose();
+        comeBack();
+        await work();
+        untilItRests();
+
+        expect(wantsItBack).toBe(true);
+        expect(heard).toEqual([
+          'problem context-lost high',
+          'quality medium lost',
+          'arrived hall 0',
+        ]);
+      });
+
+      it('gives it up after the same ten seconds when it came back for a moment only', () => {
+        engine.goTo(hall);
+        untilItRests();
+        listenToTheCard();
+        lose();
+        pass(6000);
+        cardIsGone = true;
+        comeBack();
+        cardIsGone = false;
+
+        pass(4100);
+
+        expect(heard).toEqual(['problem context-lost high', 'problem context-gone high']);
+        expect(lose()).toBe(false);
+        expect(clock.waiting).toBe(0);
+      });
+
+      it('works out the shadows of a car only once, also when the lower level brings another model', async () => {
+        fetchHall = () => Promise.resolve(withBayLamps(madeUpHall()));
+        engine.dispose();
+        painter = new CountingPainter();
+        start({ quality: 'medium' });
+        canvasIs(1280, 720);
+        engine.goTo(atPorsche());
+        await load([porsche]);
+        untilItRests();
+
+        lose();
+        comeBack();
+        await work();
+        untilItRests();
+
+        expect(window.__showroom!.quality).toBe('low');
+        expect(window.__showroom!.models).toContain('stand-in/v1/lite.glb');
+        expect(painter.pictures).toHaveLength(1);
+      });
+
+      it('keeps the level that the visitor chose meanwhile', async () => {
+        engine.goTo(hall);
+        untilItRests();
+
+        lose();
+        engine.setQuality('medium');
+        comeBack();
+        await work();
+
+        expect(window.__showroom!.quality).toBe('medium');
+      });
+
+      it('lets the opening go on where it was', async () => {
+        engine.goTo({ at: 'entrance' });
+        untilItRests();
+        engine.goTo(hall);
+        pass(1500);
+        const { gate, eye } = window.__showroom!;
+
+        lose();
+        pass(1000);
+        comeBack();
+        for (let frame = 0; frame < 40 && painter.painted === 0; frame++) {
+          await settle();
+          clock.tick(0);
+        }
+        // The first picture holds a slow phone for so long.
+        clock.tick(1500);
+        const back = window.__showroom!;
+        pass(8000);
+
+        expect(eye![2]).toBeGreaterThan(5);
+        expect(back).toMatchObject({ rig: 'opening', gate, eye });
+        expect(window.__showroom).toMatchObject({ rig: 'hall', gate: 1, arrived: true });
+        expect(open()).toEqual({ Bay_01: 1, Bay_02: 1 });
+      });
+
+      it('waits with a hall that comes meanwhile', async () => {
+        startAnew(atPorsche());
+
+        lose();
+        const loaded = engine.load([porsche, bmw]);
+        await work();
+        const meanwhile = painter.lights.length;
+        comeBack();
+        await work();
+        await loaded;
+        untilItRests();
+
+        expect(meanwhile).toBe(0);
+        expect(window.__showroom).toMatchObject({ arrived: true, quality: 'medium' });
+        expect(mirrorsOnly(painter)).toBe(true);
+        expect(lightsOf(painter)).toHaveLength(4);
+      });
+
+      it('says at once on which level the loading goes on, because its screen covers the rest', () => {
+        startAnew(atPorsche());
+
+        lose();
+        comeBack();
+
+        expect(heard).toEqual(['problem context-lost high', 'quality medium lost']);
+      });
+
+      it('begins anew when it goes while the hall is on its way to it for the first time', async () => {
+        startAnew(atPorsche());
+        painter.pieces = 100;
+        const loaded = engine.load([porsche, bmw]);
+        for (let frame = 0; frame < 40 && painter.piecesDone === 0; frame++) {
+          await settle();
+          clock.tick(0);
+        }
+        expect(painter.piecesDone).toBeGreaterThan(0);
+
+        lose();
+        await work();
+        comeBack();
+        await work();
+        await loaded;
+        untilItRests();
+
+        expect(window.__showroom).toMatchObject({ arrived: true, quality: 'medium' });
+        expect(atFirst).toMatchObject({ sent: 1, lights: 4 });
+        expect(mirrorsOnly(painter)).toBe(true);
+      });
+
+      it('shows no hall without its cars when it goes before they have come', async () => {
+        let theCarsCome!: () => void;
+        const come = new Promise<void>((resolve) => (theCarsCome = resolve));
+        fetchCar = () => come.then(() => madeUpCar());
+        startAnew(atPorsche());
+        const loaded = engine.load([porsche, bmw]);
+        await work();
+
+        lose();
+        comeBack();
+        await work();
+        const early = painter.painted;
+        theCarsCome();
+        await work();
+        await loaded;
+        untilItRests();
+
+        expect(early).toBe(0);
+        expect(window.__showroom).toMatchObject({ arrived: true, quality: 'medium' });
+        expect(atFirst).toMatchObject({ lights: 4 });
+        expect(mirrorsOnly(painter)).toBe(true);
+      });
+
+      it('puts a detailed model that came meanwhile into its bay', async () => {
+        let come!: (model: Group) => void;
+        fetchCar = (url) =>
+          url.endsWith('/hero.glb')
+            ? new Promise((resolve) => (come = resolve))
+            : Promise.resolve(madeUpCar());
+        startAnew(atPorsche());
+        await load([porsche]);
+
+        lose();
+        come(madeUpCar());
+        await work();
+        comeBack();
+        await work();
+        untilItRests();
+
+        expect(window.__showroom!.models).toContain('stand-in/v1/hero.glb');
+        expect(mirrorsOnly(painter)).toBe(true);
+      });
+
+      it('gives back a hall that waits for it when the visitor leaves the page', async () => {
+        const file = madeUpHall();
+        const freed: string[] = [];
+        (file.getObjectByName('Hall_Shell_1') as Mesh).geometry.addEventListener('dispose', () =>
+          freed.push('walls'),
+        );
+        fetchHall = () => Promise.resolve(file);
+        startAnew(atPorsche());
+        lose();
+        const loaded = engine.load([porsche]);
+        await work();
+
+        engine.dispose();
+        await loaded;
+        comeBack();
+
+        expect(freed).toEqual(['walls']);
+        expect(painter.painted).toBe(0);
+        expect(clock.waiting).toBe(0);
+      });
+
+      it('times the graphics card again for the ?perf panel', async () => {
+        engine.dispose();
+        painter = new CountingPainter();
+        start({ measure: true });
+        canvasIs(1280, 720);
+        await load([porsche]);
+
+        lose();
+        comeBack();
+
+        expect(painter.timing).toBe(true);
       });
     });
 

@@ -153,6 +153,41 @@ describe('Bench', () => {
     expect(lines).toContain('Most triangles: 375,546 (Street).');
   });
 
+  it('says when the first words of the page showed, and how much had come over the line by then', async () => {
+    const file = (responseEnd: number, transferSize: number) => ({ responseEnd, transferSize });
+    const entries: Record<string, object[]> = {
+      'first-contentful-paint': [{ startTime: 1234 }],
+      navigation: [file(300, 2_000)],
+      resource: [file(700, 120_000), file(1100, 8_000), file(2400, 900_000)],
+    };
+    vi.stubGlobal('performance', {
+      now: () => 0,
+      getEntriesByName: (name: string) => entries[name],
+      getEntriesByType: (type: string) => entries[type],
+    });
+    await open('/?bench');
+
+    await play();
+
+    expect(report()!.split('\n').slice(2, 6)).toEqual([
+      'A graphics card',
+      'A browser',
+      'First words after 1.2 s, with 0.13 MB loaded until then',
+      '',
+    ]);
+  });
+
+  it('names every level that the run went through', async () => {
+    await open('/?bench');
+    engine.say('quality', { level: 'medium', reason: 'start' });
+    await arrive();
+    engine.say('quality', { level: 'low', reason: 'slow' });
+
+    await play();
+
+    expect(report()!.split('\n')[1]).toMatch(/^Medium, then Low, 780 × 1328 pixels/);
+  });
+
   it('copies the report on a click, and says so', async () => {
     const copied: string[] = [];
     vi.stubGlobal('navigator', {
@@ -180,6 +215,7 @@ describe('Bench', () => {
 
     expect(links.map((link) => [link.textContent.trim(), link.getAttribute('href')])).toEqual([
       ['Again on High', '/?bench&quality=high'],
+      ['Again on Medium', '/?bench&quality=medium'],
       ['Again on Low', '/?bench&quality=low'],
     ]);
   });

@@ -141,8 +141,19 @@ export class SceneBridge {
         this.scene.standingInHall.set(position);
       }
     });
-    engine.on('quality', ({ level }) => this.scene.quality.set(level));
-    engine.on('problem', (problem) => this.scene.report(problem));
+    engine.on('quality', ({ level, reason }) => {
+      this.scene.quality.set(level);
+      if (reason === 'lost') {
+        this.scene.picture.set('there');
+      }
+    });
+    engine.on('problem', (problem) => {
+      this.scene.report(problem);
+      if (problem.kind === 'context-lost' || problem.kind === 'context-gone') {
+        this.scene.picture.set(problem.kind === 'context-lost' ? 'lost' : 'gone');
+        this.scene.arrived.set(null);
+      }
+    });
     engine.on('measured', (second) => this.scene.measured.set(second));
     engine.on('frame', (frame) => this.scene.frames.next(frame));
     this.engine.set(engine);

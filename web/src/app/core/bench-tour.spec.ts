@@ -161,6 +161,21 @@ describe('BenchRun', () => {
       expect(run.results().loading).toMatchObject({ frames: 2, worstMs: 80 });
     });
 
+    it('names the five slowest frames, the stop, and how long after setting off for it each began', () => {
+      frames(10, street);
+      for (const ms of [17, 133, 17, 125, 50, 60, 17, 70]) {
+        run.add({ ms, loading: false }, null);
+      }
+
+      expect(run.results().slowest).toEqual([
+        { ms: 133, where: 'Hall', afterMs: 17 },
+        { ms: 125, where: 'Hall', afterMs: 167 },
+        { ms: 100, where: 'Street', afterMs: 0 },
+        { ms: 100, where: 'Street', afterMs: 100 },
+        { ms: 100, where: 'Street', afterMs: 200 },
+      ]);
+    });
+
     it('has no numbers for a part without frames', () => {
       run.add({ ms: 20, loading: false }, street);
 

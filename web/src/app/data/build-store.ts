@@ -241,10 +241,15 @@ export class BuildStore {
     this.current.set(null);
   }
 
-  /** The choices of another car for its address: those of this visit, or its defaults. Empty for no car. */
-  linkFor(slug: string): string {
+  /** What any car shows: the choices of this visit, or its defaults. Empty for no car. */
+  choicesFor(slug: string): readonly Choice[] {
     const car = this.catalogue.find(slug);
-    return car ? linkOf(choicesOf(car, readLink(car, this.asked().get(slug)).chosen)) : '';
+    return car ? choicesOf(car, readLink(car, this.asked().get(slug)).chosen) : [];
+  }
+
+  /** The same for its address. */
+  linkFor(slug: string): string {
+    return linkOf(this.choicesFor(slug));
   }
 
   private ask(slug: string, codes: string): void {

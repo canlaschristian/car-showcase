@@ -28,6 +28,43 @@
       content="Five cars before their coloured walls in an old factory hall"
     />
     <meta name="twitter:card" content="summary_large_image" />
+
+    <!-- For some seconds after a deploy the old page may still come, whose program and styles are gone already. Nothing
+         else of it runs then. So these lines load it again every 3 s, for half a minute. Only those two files count,
+         by the names that the build gives them: Cloudflare can add scripts of its own to the page, which the policy in
+         public/_headers refuses. The same policy lets these lines run, because it names their fingerprint, which
+         tools/page-policy.spec.ts checks. -->
+    <script>
+      addEventListener(
+        'error',
+        ({ target }) => {
+          const own = 'script[src^="main-"], link[rel=stylesheet][href^="styles-"]';
+          if (!target.matches?.(own) || window.incomplete) return;
+          window.incomplete = true;
+          const now = Date.now();
+          let since = 0;
+          try {
+            since = Number(sessionStorage.getItem('longhall.incomplete-since'));
+            if (now - since > 60000) {
+              sessionStorage.setItem('longhall.incomplete-since', now);
+              since = now;
+            }
+          } catch {
+            // A browser that stores nothing cannot tell how often it has tried, so the visitor reloads.
+          }
+          const again = now - since < 30000;
+          if (again) setTimeout(() => location.reload(), 3000);
+          const words = document.createElement('p');
+          words.role = 'alert';
+          words.style.margin = '2rem';
+          words.textContent = again
+            ? 'This page did not load completely. It tries again in a moment.'
+            : 'This page did not load. Reload it in a minute.';
+          document.querySelector('app-root')?.replaceChildren(words);
+        },
+        true,
+      );
+    </script>
   </head>
   <body>
     <app-root></app-root>

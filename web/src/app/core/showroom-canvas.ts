@@ -13,12 +13,15 @@ import { Router } from '@angular/router';
 import { Quality, ShowroomEngine } from '../../showroom/contract';
 import { NullShowroom } from '../../showroom/null-showroom';
 import { CatalogueStore } from '../data/catalogue-store';
+import { Preferences } from '../data/preferences';
 import { SceneStore } from '../data/scene-store';
 import { LoadingScreen } from '../ui/loading-screen';
+import { PictureWords } from './picture-words';
+import { Reload } from './reload';
 import { SceneBridge } from './scene-bridge';
 import { START_ENGINE } from './showroom-engine';
 
-const levels: readonly string[] = ['high', 'medium', 'low'] satisfies Quality[];
+const levels: readonly Quality[] = ['high', 'medium', 'low'];
 
 /**
  * The canvas that the 3D engine draws on. It lies behind every page and outlives all of them, so the hall
@@ -30,32 +33,62 @@ const levels: readonly string[] = ['high', 'medium', 'low'] satisfies Quality[];
   // The hall lies behind every page, outside its main part: a landmark of its own while it shows, so that it is not
   // lost there. The words that take the place of the picture stand in the middle of what no panel covers.
   host: {
-    '[attr.role]': "scene.destination() ? 'region' : null",
-    '[attr.aria-label]': "scene.destination() ? 'Showroom' : null",
+    '[attr.role]': "scene.overHall() ? 'region' : null",
+    '[attr.aria-label]': "scene.overHall() ? 'Showroom' : null",
     '[style.padding-right.px]': 'scene.covered().right',
     '[style.padding-bottom.px]': 'scene.covered().bottom',
   },
   template: `
+    <!-- The browser paints a canvas white whose picture the graphics card has dropped, and no words show on that. -->
     <canvas
       #canvas
       role="img"
-      aria-label="The hall of the showroom"
-      [hidden]="!scene.destination()"
+      [attr.aria-label]="words.now()"
+      [hidden]="!scene.destination() || !scene.canDraw()"
+      [style.visibility]="scene.picture() === 'there' ? null : 'hidden'"
     ></canvas>
     @switch (screen()) {
       @case ('cannot-draw') {
-        <p>This browser cannot draw the hall. It needs WebGL 2.</p>
+        @if (still(); as slug) {
+          <!-- e2e/take-stills.mjs takes the pictures. -->
+          <div
+            class="still"
+            [style.right.px]="scene.covered().right"
+            [style.bottom.px]="scene.covered().bottom"
+          >
+            <img [src]="'stills/' + slug + '.webp'" [alt]="words.ofStill(slug)" />
+            <p class="notice">
+              This browser cannot draw in 3D (no WebGL 2). The picture does not follow your choices.
+            </p>
+          </div>
+        } @else {
+          <p>
+            This browser cannot draw the hall in 3D, which needs WebGL 2. Each car shows a picture
+            instead.
+          </p>
+        }
+      }
+      @case ('lost') {
+        <p role="alert">
+          The graphics card has dropped the picture. It should be back in a moment.
+        </p>
+      }
+      @case ('gone') {
+        <p role="alert">
+          The graphics card has dropped the picture, and this browser cannot bring it back.
+          <button type="button" class="button" (click)="reload.now()">Reload the page</button>
+        </p>
       }
       @case ('failed') {
         <p role="alert">
           The hall did not load.
-          <button type="button" class="button" (click)="scene.tryAgain()">Try again</button>
+          <button type="button" class="button" (click)="tryAgain()">Try again</button>
         </p>
       }
       @case ('part-failed') {
         <p role="alert" class="notice">
           Part of the showroom did not load.
-          <button type="button" class="button" (click)="scene.tryAgain()">Try again</button>
+          <button type="button" class="button" (click)="tryAgain()">Try again</button>
         </p>
       }
       @case ('loading') {
@@ -82,6 +115,35 @@ const levels: readonly string[] = ['high', 'medium', 'low'] satisfies Quality[];
     p,
     app-loading-screen {
       position: relative;
+    }
+
+    /* It fills what no panel covers. The picture has room around the car for what this cuts off. */
+    .still {
+      position: absolute;
+      top: 0;
+      left: 0;
+      display: grid;
+      justify-items: center;
+      container-type: size;
+    }
+
+    .still img {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    /* On an upright tablet it would cut off the car. */
+    @container (aspect-ratio < 1.05) {
+      .still img {
+        object-fit: contain;
+      }
+    }
+
+    .still .notice {
+      margin: 0 1rem;
+      padding: 0.5rem 1rem;
     }
 
     p {
@@ -117,9 +179,12 @@ const levels: readonly string[] = ['high', 'medium', 'low'] satisfies Quality[];
 })
 export class ShowroomCanvas {
   protected readonly scene = inject(SceneStore);
+  protected readonly reload = inject(Reload);
+  protected readonly words = inject(PictureWords);
   private readonly catalogue = inject(CatalogueStore);
   private readonly bridge = inject(SceneBridge);
   private readonly startEngine = inject(START_ENGINE);
+  private readonly preferences = inject(Preferences);
   private readonly router = inject(Router);
   private readonly tasks = inject(PendingTasks);
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
@@ -128,13 +193,23 @@ export class ShowroomCanvas {
   private starting = false;
   private gone = false;
 
+  /** The car whose still picture stands in for the hall, where the browser cannot draw it. */
+  protected readonly still = computed(() => {
+    const place = this.scene.destination();
+    return place?.at === 'car' || place?.at === 'configure' ? place.slug : null;
+  });
+
   /** What lies over the canvas while there is no picture. */
   protected readonly screen = computed(() => {
-    if (!this.scene.destination()) {
+    if (!this.scene.overHall()) {
       return 'nothing';
     }
     if (!this.scene.canDraw()) {
       return 'cannot-draw';
+    }
+    const picture = this.scene.picture();
+    if (picture !== 'there') {
+      return picture;
     }
     if (this.scene.failed()) {
       // With the hall on the screen, a car or one of its models is missing, or the hall's light: the picture
@@ -160,20 +235,30 @@ export class ShowroomCanvas {
     });
   }
 
+  protected async tryAgain(): Promise<void> {
+    if (await this.reload.bringsNewer()) {
+      this.reload.now();
+    } else {
+      this.scene.tryAgain();
+    }
+  }
+
   private start(): void {
     if (this.engine || this.starting) {
       return;
     }
     this.starting = true;
     // "?quality=low" starts the hall on that level, "?perf" measures it, and "?bench" plays a tour that does. All of
-    // them are for tests and for measuring.
+    // them are for tests and for measuring, so the level goes before the one that the visitor has set.
     const asked = this.router.parseUrl(this.router.url).queryParamMap;
-    const level = asked.get('quality');
     const [perf, bench] = [asked.has('perf'), asked.has('bench')];
-    const start = {
-      quality: level !== null && levels.includes(level) ? (level as Quality) : undefined,
-      measure: perf || bench,
-    };
+    const set = this.preferences.quality();
+    const quality =
+      levels.find((level) => level === asked.get('quality')) ?? (set === 'auto' ? undefined : set);
+    if (quality) {
+      this.scene.chosenQuality.set(quality);
+    }
+    const start = { quality, measure: perf || bench };
     void this.tasks.run(async () => {
       try {
         const engine = await this.startEngine(this.canvas().nativeElement, start);
@@ -188,7 +273,12 @@ export class ShowroomCanvas {
         this.scene.benching.set(bench);
         this.bridge.attach(this.engine);
       } catch {
-        this.scene.report({ kind: 'model-failed', detail: 'The 3D engine did not come.' });
+        // By itself the page does so only once: one that stays old would load again and again.
+        if (!this.reload.happened && (await this.reload.bringsNewer())) {
+          this.reload.now();
+        } else {
+          this.scene.report({ kind: 'model-failed', detail: 'The 3D engine did not come.' });
+        }
       } finally {
         this.starting = false;
       }

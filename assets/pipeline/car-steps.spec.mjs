@@ -6,14 +6,17 @@ import {
   drawCalls,
   largestMove,
   madeUpCar,
+  madeUpFender,
   madeUpLid,
   materialNames,
   names,
   node,
   piecesIn,
+  shareOfPointsLeft,
   shareTurnedAway,
   trianglesOf,
 } from './testing/made-up-models.mjs';
+import { paintSpots } from './paint-spots.mjs';
 
 const wheels = ['Wheel_FL', 'Wheel_FR', 'Wheel_RL', 'Wheel_RR'];
 const scene = (doc) => doc.getRoot().listScenes()[0];
@@ -163,6 +166,44 @@ describe.each(['hero', 'lite'])('removing triangles on the level "%s"', (level) 
 
     expect(trianglesOf(built, 'Rim_Metal')).toBeLessThan(trianglesOf(source, 'Rim_Metal'));
     expect(trianglesOf(built, 'Rim_Metal')).toBe(trianglesOf(byPosition, 'Rim_Metal'));
+  });
+});
+
+describe('a guard that lies on the paint, 1.3 mm above it', () => {
+  // Few triangles, so that the steps use what they may: "lite" may move a surface by 8 mm. The paint then showed
+  // through on 5 cm² of the guard, and on 105 cm² of the Porsche's.
+  const fewer = { ...LEVELS.lite, triangles: 2_000 };
+  let built;
+
+  beforeAll(async () => {
+    built = await buildLevel(madeUpFender(), fewer, sharp);
+  });
+
+  it('still covers the paint on the level "lite"', () => {
+    expect(paintSpots(madeUpFender(), built).left).toBe(0);
+  });
+
+  it('stays as it is, also as the lens of a lamp over a second layer of the same material', async () => {
+    const lamp = () => madeUpFender('Lamp_Lens', 'Lamp_Lens');
+    const lens = await buildLevel(lamp(), fewer, sharp);
+
+    expect(shareOfPointsLeft(node(madeUpFender(), 'Guard'), built)).toBe(1);
+    expect(shareOfPointsLeft(node(lamp(), 'Guard'), lens)).toBe(1);
+  });
+
+  it('does not keep more triangles than the level aims at', () => {
+    expect(countTriangles(built)).toBeLessThanOrEqual(2_000);
+  });
+
+  it('keeps no triangle more where nothing lies so closely on the paint', async () => {
+    const lid = await buildLevel(madeUpLid(), { ...fewer, triangles: 6_000 }, sharp);
+    const without = await buildLevel(
+      madeUpLid(),
+      { ...fewer, triangles: 6_000, skin: undefined },
+      sharp,
+    );
+
+    expect(trianglesOf(lid, 'Body_Paint')).toBe(trianglesOf(without, 'Body_Paint'));
   });
 });
 

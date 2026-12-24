@@ -39,7 +39,11 @@ async function forward(request: Request, url: URL, env: Env): Promise<Response> 
 
   try {
     const target = new URL(url.pathname + url.search, env.API_ORIGIN);
-    return await fetch(new Request(target, request), { headers, redirect: 'manual' });
+    const answer = await fetch(new Request(target, request), { headers, redirect: 'manual' });
+    // As public/_headers says it for the files: no browser shall take data for a page or a script.
+    const passedOn = new Response(answer.body, answer);
+    passedOn.headers.set('X-Content-Type-Options', 'nosniff');
+    return passedOn;
   } catch {
     return Response.json(
       { title: 'The API cannot be reached.', status: 502 },

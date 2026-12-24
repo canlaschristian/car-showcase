@@ -4,11 +4,7 @@
 }
 
 h1 {
-  margin: 0.5em 0 0.3em -0.04em;
-  font-size: clamp(2.75rem, 8vw, 5.5rem);
-  font-weight: 800;
-  line-height: 1;
-  letter-spacing: -0.03em;
+  margin: 0.4em 0 0.25em -0.04em;
 }
 
 .lead {
@@ -23,6 +19,11 @@ ul {
   margin: 3rem 0 0;
   padding: 0;
   list-style: none;
+}
+
+/* The models come a moment after the page. Until then the footer waits below the screen, or they would push it away. */
+.coming {
+  min-height: 100dvh;
 }
 
 li {
@@ -52,4 +53,15 @@ dt {
 
 dd {
   margin: 0;
+}
+
+/* A phone at a zoom of 150% or more has no room for two columns. */
+@media (max-width: 17.99rem) {
+  dl {
+    display: block;
+  }
+
+  dd {
+    margin-bottom: 0.5rem;
+  }
 }

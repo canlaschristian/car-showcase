@@ -87,6 +87,29 @@ import { PricePipe } from './price-pipe';
       }
     }
 
+    @media (forced-colors: active) {
+      .track,
+      button:hover .track {
+        border-color: CanvasText;
+        background: Canvas;
+        forced-color-adjust: none;
+      }
+
+      .track::after {
+        background: CanvasText;
+      }
+
+      [aria-checked='true'] .track,
+      [aria-checked='true']:hover .track {
+        border-color: Highlight;
+        background: Highlight;
+      }
+
+      [aria-checked='true'] .track::after {
+        background: HighlightText;
+      }
+    }
+
     @media (prefers-reduced-motion: reduce) {
       .track::after {
         transition: none;

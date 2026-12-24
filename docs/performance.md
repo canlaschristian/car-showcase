@@ -8,7 +8,7 @@ Every measurement goes here: date, commit, device, level and numbers ([section 3
 | Mid-range laptop, 1080p | High or Medium | 60 frames a second | Below 45 |
 | Mid-range phone | Medium or Low | 45 frames a second | Below 30 |
 
-The heaviest view is the front of the first car with the whole hall behind it: at most 260 draw calls and 500,000 triangles on High. Since milestone 4 the floor mirrors nothing.
+No view may take more than 260 draw calls and 500,000 triangles on High. The one with the most draw calls is the street, and the one with the most triangles the hall ([Tours](#tours)).
 
 ## How to measure
 
@@ -16,7 +16,7 @@ The heaviest view is the front of the first car with the whole hall behind it: a
 
 1. Open <https://longhall.dev/?bench>, or add `&quality=low` for Low. On a computer, make the window fill the screen (F11) and leave the mouse still. On a phone, do not touch the screen.
 2. It leads through the showroom by itself for about a minute: the street, the opening, the page and the five views of every car, and the hall again. It stays a second at each stop once the camera stands and every detailed model there has come.
-3. At the end it shows a report. **Copy** puts it on the clipboard, and **Again on High** and **Again on Low** play it once more in a page that opens anew.
+3. At the end it shows a report. **Copy** puts it on the clipboard, and **Again on High**, **Medium** or **Low** plays it once more in a page that opens anew.
 
 `node e2e/measure-bench.mjs [site] [level]` does the same in Edge and prints the report. What it says, for each part of the tour and for all of it:
 
@@ -25,6 +25,8 @@ The heaviest view is the front of the first car with the whole hall behind it: a
 - **worst**: the slowest frame.
 - **late**: how many frames took one and a half times the median or longer. The screen showed the picture before them once more.
 - **While a car loads**: only the frames in which a detailed model was on its way or was drawn for the first time.
+- **Slowest frames**: the five longest one by one, each with its stop and how long after setting off for it the frame began. What a page costs that opens shows at 0.0 s, and what the camera meets on its way later.
+- **First words**: how long after the start of the visit the first text of the page showed, which on the street is the headline, and how much had come over the line by then. For the time of a first visit, open the address in a private tab: a browser that has the page already loads almost nothing.
 
 The frames behind the loading screen do not count, and neither does the time in a hidden tab.
 
@@ -69,20 +71,68 @@ Made by `assets/pipeline/build-car.mjs`. The budgets are those of section 3.6.
 | 2026-12-23 | `lancia-delta-integrale-1993/v1/hero.glb` | 1.36 MB | 115,977 | 20 | 4.1 MB, 155,000, 45 |
 | 2026-12-23 | `lancia-delta-integrale-1993/v1/lite.glb` | 0.87 MB | 79,995 | 20 | 2.4 MB, 85,000, 45 |
 | 2026-12-23 | `lancia-delta-integrale-1993/v1/far.glb` | 0.27 MB | 29,998 | 14 | 0.6 MB, 32,000, 18 |
+| 2026-12-24 | `porsche-911-turbo-1975/v2/hero.glb` | 2.00 MB | 149,999 | 19 | 4.1 MB, 155,000, 45 |
+| 2026-12-24 | `porsche-911-turbo-1975/v2/lite.glb` | 1.04 MB | 79,999 | 19 | 2.4 MB, 85,000, 45 |
+| 2026-12-24 | `porsche-911-turbo-1975/v2/far.glb` | 0.32 MB | 29,990 | 13 | 0.6 MB, 32,000, 18 |
 | 2026-12-22 | `rims/mesh/v1/rim.glb` | 0.13 MB | 3,840 | 1 | 0.4 MB, 12,000, 2 |
 | 2026-12-22 | `rims/turbo/v1/rim.glb` | 0.12 MB | 8,196 | 1 | 0.4 MB, 12,000, 2 |
 
 Since milestone 5 the hall also loads one file of the typeface, for the names on the light walls: `mona-sans-latin-wdth-normal.woff2`, 98,124 bytes (0.10 MB) of the first view's 4.5 MB. Since milestone 7 it is the typeface of the whole page. Measured on 2026-12-22 in Chromium: each page loads this file and no other font, as long as its letters are Latin, and a browser keeps it for a year. A frame costs the same as before, because the wall's picture keeps its size and is drawn once.
 
-**What a visitor downloads**, added up on 2026-12-23 in Edge from the files of `npm run build`, with the code compressed as Cloudflare does it. The first view is what the street needs. The detailed models of the first two cars follow while the visitor looks at it, 3.50 MB on High and 2.07 MB on Low.
+**What a visitor downloads**, added up on 2026-12-24 at `b2e6ed4` by the browser test `weight.spec.ts`, which fails above the budget. It compresses the code with gzip, and Cloudflare sends about as much: at `25f8c10` it was 0.35 MB with gzip and Brotli, and 0.36 MB with zstd, which Edge asks for. The first view is what the street needs. The detailed models of the first two cars follow while the visitor looks at it, 3.49 MB on High and 2.05 MB on Low.
 
 | | Hall | Five `far` cars | Code and page | Typeface | Detailed models | Together | Budget |
 |---|---|---|---|---|---|---|---|
-| First view | 0.76 MB | 1.48 MB | 0.35 MB | 0.10 MB | | 2.68 MB | 4.5 MB |
-| Every car visited, High | 0.76 MB | 1.48 MB | 0.35 MB | 0.10 MB | 7.64 MB | 10.33 MB | 26 MB |
-| Every car visited, Low | 0.76 MB | 1.48 MB | 0.35 MB | 0.10 MB | 4.57 MB | 7.26 MB | 26 MB |
+| First view | 0.76 MB | 1.47 MB | 0.35 MB | 0.10 MB | | 2.68 MB | 4.5 MB |
+| Every car visited, High | 0.76 MB | 1.47 MB | 0.35 MB | 0.10 MB | 7.63 MB | 10.31 MB | 26 MB |
+| Every car visited, Medium on a phone, or Low | 0.76 MB | 1.47 MB | 0.35 MB | 0.10 MB | 4.56 MB | 7.24 MB | 26 MB |
 
 Do not measure this on `ng serve`, also not with the production configuration: it writes its source maps into the code, which then looks three times as large.
+
+## Tours
+
+Since milestone 10 one address plays the same tour on every device ([how](#how-to-measure)): the street, the opening, five views of each of the five cars, and the hall again. The lines of `25f8c10` show the site as it was before milestone 10, with only the tour added.
+
+| Date | Commit | Device | Level, picture | Median | Slowest 5% from | Worst | Late | Frames a second | While a car loads: worst, late |
+|---|---|---|---|---|---|---|---|---|---|
+| 2026-12-24 | `25f8c10`, live site | iPhone 14, Brave, upright, battery 33% | High, 780 × 1334 | 17 ms | 21 ms | 133 ms | 140 of 3,551 | 53.2 | 57 ms, 30 |
+| 2026-12-24 | `25f8c10`, live site | iPhone 14, Brave, upright | Low, 390 × 667 | 17 ms | 19 ms | 141 ms | 95 of 3,672 | 55.1 | 37 ms, 6 |
+| 2026-12-24 | `25f8c10` | Desktop | High, 1920 × 1080 | 5.6 ms | 5.6 ms | 16.6 ms | 5 of 11,411 | 179.9 | 11.2 ms, 1 |
+| 2026-12-24 | `25f8c10` | Desktop | Low, 1264 × 711 | 5.6 ms | 5.6 ms | 11.2 ms | 5 of 11,373 | 179.9 | 5.7 ms, 0 |
+| 2026-12-24 | `b2e6ed4` | Desktop | High, 1920 × 1080 | 5.6 ms | 5.6 ms | 16.6 ms | 5 of 11,407 | 179.9 | 5.8 ms, 0 |
+| 2026-12-24 | `b2e6ed4` | Desktop | Medium, 1632 × 918 | 5.6 ms | 5.6 ms | 16.6 ms | 3 of 11,419 | 179.9 | 5.7 ms, 0 |
+| 2026-12-24 | `b2e6ed4` | Desktop | Low, 1264 × 711 | 5.6 ms | 5.6 ms | 16.6 ms | 2 of 11,391 | 180.0 | 5.8 ms, 0 |
+
+Desktop: AMD Radeon RX 9060 XT, Edge 159 over the whole screen, 1920 × 1080 at 179 Hz, with nothing else on the graphics card. The heaviest place by draw calls is the street, with 143 on High and Medium and 128 on Low. By triangles it is the hall, with 497,032 on High and Medium and 320,949 on Low.
+
+**The desktop** meets its goal: no frame took longer than 16.7 ms, neither here nor in the three tours of `83f523e`, a few commits earlier. The longest one of a tour comes with the first *Configure* of a visit, as [milestone 7 found](#the-first-way-to-the-configurator), when the camera stands still.
+
+These tours ran in a normal window of Edge with a new and empty profile. In the kind of window that Playwright usually opens, with `newContext()`, one frame of each tour took 28 to 33 ms, before milestone 10 as after it: on the flight to the Lancia, 0.4 s after setting off. No visitor sees that, but it took a while to find, so here is why. The counter on the card of a car rolls its power into place on three strips of digits. The last strip is 1,440 pixels high, and Edge cuts such a strip into two pieces. Only the 215 PS of the Lancia turn it so far that the cut passes through the window of the wheel, and a cut that moves between two pixels needs a shader that Edge had not used yet. The frame came in 6 of 6 flights in Playwright's kind of window, and there no more once the Lancia had 210 PS. It came in none of 10 flights in a normal window, seven of them with a new and empty profile, and in none of 3 in a private one (InPrivate).
+
+**The iPhone** showed its 60 frames a second at every stop before milestone 10 already, on both levels: more than the 45 of its goal. What brings the average down to 53 and 55 are single long frames. In every part of the tour in which the page changes, one of them took 90 to 140 ms, on Low as on High, so it is not the picture's pixels. Since milestone 10 it starts on Medium. That follows after the merge, because the phone can only open the live site.
+
+Edge with the processor slowed down four times does the same: the first way to a car holds the picture for 0.1 s and the first *Configure* for 0.15 s. The browser builds the new page in that time: a third to half of it goes into the layout, and most of the rest into the page's own program. Until `b9857c7` the camera made up for that time in one step and went 29% of its way to the car at once. Now each of the first two frames of a move brings it on by 17 ms at most, whatever the frame took, so it sets off with 5%. Later in a move a single late frame brings it on by 0.1 s at most.
+
+**No laptop** has been measured, in this milestone as in those before. So whether one holds 60 frames a second on High or Medium is not known. The rule that goes down a level when the frames are slow ([ADR 20](adr/0020-three-quality-levels-chosen-by-the-frames.md)) was tried in a browser without a graphics card, and in a test that plays a laptop which needs 30 ms on High.
+
+**One limit does not fit a computer on Medium:** section 3.6 allowed 400,000 triangles there. A device that is touched draws 320,949 at most on Medium, because it gets the lighter models of the cars. A computer keeps the finest ones on Medium and draws 497,032, as on High. So the limit of High holds for it now. The step from High to Medium saves pixels, which are what a slow graphics card lacks first, and Low saves the triangles too.
+
+## First words and Lighthouse
+
+The first words of the street are its headline, *Walk in, pick a car, make it yours.* They need only the page's own code and its typeface. The 3D engine, the hall and the cars come after them. On the phone over 4G they should show within 2.5 s. Until the phone has measured it, these are lines that Edge plays, with the code as small as Cloudflare makes it:
+
+| Date | Commit | Device | Line | First words after |
+|---|---|---|---|---|
+| 2026-12-24 | `83f523e` | Edge on the desktop, as an iPhone 14, with the processor four times slower | 1.6 Mbit/s and 150 ms, the slow 4G of Lighthouse | 1.8 to 1.9 s |
+| 2026-12-24 | `83f523e` | The same, with the processor twice slower | 9 Mbit/s and 85 ms | 0.5 s |
+
+Lighthouse 13.6 from the developer tools of Edge 159, on the built page with its real Worker, on this computer:
+
+| Date | Commit | Pages | Accessibility | Best practices | SEO |
+|---|---|---|---|---|---|
+| 2026-12-24 | `83f523e` | The street, the hall, a car, its configurator, the Credits page and an unknown address, each as a phone and as a desktop | 100 | 100 | 100 |
+
+Lighthouse sees only what a program can see. What a screen reader says, and whether the words can be read over the 3D picture, a person has to try.
 
 ## Frames
 
@@ -369,7 +419,7 @@ The cause was the one of milestone 6: the first time that a browser draws a new 
 - **A rounded box with a ground and a border that lets it through**, as the colours to choose from had. With such borders put back, the click held a frame for 72 to 78 ms in 3 runs. So every rounded box with a ground has an opaque border, and a test of the look checks that on every page.
 - **A rounded box with a shadow**, as the mark of what is chosen has. Without another one before it, the click held a frame for 83 ms in 3 runs. So the bar of the loading screen is such a box, hardly to be seen, and the browser makes the shader while the hall loads.
 
-What is left is one frame of 17 to 28 ms (9 fresh browsers), in which Angular builds the panel for the first time: 18 to 27 ms of work, 6 of them for the layout. So this one frame can miss the 16.7 ms of section 3.6, at a moment when the camera stands still. The second time it takes 6 to 11 ms. In a normal window a fresh Edge adds a pause of its own, about 85 ms at the first new title of its tab. It does so on an empty page too, so it is not counted here: `measure-moves.mjs` fills the screen, where no tab shows.
+What is left is one frame of 17 to 28 ms (9 fresh browsers), in which Angular builds the panel for the first time: 18 to 27 ms of work, 6 of them for the layout. So this one frame can miss the 16.7 ms of section 3.6, at a moment when the camera stands still. The second time it takes 6 to 11 ms. In a normal window a fresh Edge adds a pause of its own, 85 to 105 ms at the first new title of its tab, because it has yet to prepare the shader that fades the end of a title too long for the tab. It does so on an empty page too, so it is not counted here: `measure-moves.mjs` fills the screen, where no tab shows.
 
 The same commits gave the page the typeface of the light walls, a shade in the panel and signs under the mouse. Every move stayed as it was: on both levels none of its pictures is shown twice, and the longest frame is 5.8 ms, or 6.6 ms for a step along the hall.
 

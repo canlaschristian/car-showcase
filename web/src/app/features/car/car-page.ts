@@ -47,9 +47,13 @@ export class CarPage {
       const car = this.car();
       const view = car && firstViewOf(car);
       this.scene.destination.set(car && view ? { at: 'car', slug: car.card.slug, view } : null);
+      this.scene.placeComes.set(this.catalogue.state() === 'loading');
       title.setTitle(car ? `${car.card.make} ${car.card.model} · Longhall` : 'Longhall');
     });
-    inject(DestroyRef).onDestroy(() => this.scene.destination.set(null));
+    inject(DestroyRef).onDestroy(() => {
+      this.scene.destination.set(null);
+      this.scene.placeComes.set(false);
+    });
   }
 
   /** The arrows lead to the neighbouring car, and Escape back to the hall. */

@@ -18,16 +18,23 @@ export class CatalogueStore {
     this.file.hasValue() ? 'ready' : this.file.isLoading() ? 'loading' : 'failed',
   );
 
-  /** In the order of the bays. */
+  /**
+   * In the order of the bays. A car keeps the model of the file, which came online together with this page: during a
+   * deploy the API already names the next one before its files are there.
+   */
   readonly cars = computed<readonly CarDto[]>(() => {
     const cars = this.file.hasValue() ? this.file.value().cars : [];
-    return cars.map((car) => this.latest().get(car.card.slug) ?? car);
+    return cars.map((car) => {
+      const { slug, assetFolder } = car.card;
+      const latest = this.latest().get(slug);
+      return latest ? { ...latest, card: { ...latest.card, assetFolder } } : car;
+    });
   });
 
   /** Which car stands where in the hall. The anchor is the name of a place in the file of the hall. */
   readonly bays = computed<readonly BayDto[]>(() => {
     const bays = this.file.hasValue() ? this.file.value().showroom.bays : [];
-    return bays.map((bay) => ({ ...bay, car: this.latest().get(bay.car.slug)?.card ?? bay.car }));
+    return bays.map((bay) => ({ ...bay, car: this.find(bay.car.slug)?.card ?? bay.car }));
   });
 
   /** Every model of the showroom: who made it, where it comes from, its licence and what was changed. */

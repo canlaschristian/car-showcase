@@ -66,6 +66,16 @@ import { Component, computed, effect, input, signal, untracked } from '@angular/
       color: var(--accent);
     }
 
+    /* The high contrast mode of Windows lays a plate under every word. Those under the hidden digits would cover the
+       foot of the digit that shows. */
+    @media (forced-colors: active) {
+      .wheels,
+      .last {
+        color: CanvasText;
+        forced-color-adjust: none;
+      }
+    }
+
     .unit {
       color: var(--muted);
       font-size: 1rem;

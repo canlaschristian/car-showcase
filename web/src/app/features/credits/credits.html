@@ -1,11 +1,11 @@
 <a class="back" routerLink="/hall">Back to the hall</a>
-<h1>Credits</h1>
+<h1 class="page-title">Credits</h1>
 <p class="lead">
   The 3D models of the showroom: who made them, where they come from, their licence, and what this
   project changed.
 </p>
 
-<ul>
+<ul [class.coming]="coming()">
   @for (model of models(); track model.credit.sourceUrl) {
     @let credit = model.credit;
     <li>

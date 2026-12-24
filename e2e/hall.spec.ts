@@ -1,5 +1,16 @@
 import { expect } from '@playwright/test';
-import { arrival, errorsOf, hallAtRest, modelsAt, onLow, recordFrames, showroom, test } from './showroom';
+import {
+  arrival,
+  cars,
+  errorsOf,
+  hallAtRest,
+  modelsAt,
+  onLow,
+  recordFrames,
+  showroom,
+  test,
+  withOnly,
+} from './showroom';
 
 // CI machines draw without a graphics card. A small picture on the Low level keeps that quick.
 test.use({ viewport: { width: 640, height: 360 } });
@@ -64,6 +75,10 @@ test.describe('the hall', () => {
   }) => {
     await page.goto('/hall?quality=low');
     await arrival(page);
+    // Behind an open menu an arrow does nothing, or the next one would lead to the second car.
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('Escape');
 
     await page.keyboard.press('ArrowUp');
 
@@ -106,6 +121,9 @@ test.describe('the hall', () => {
     await arrival(page);
     await page.getByRole('contentinfo').getByRole('link', { name: 'Credits' }).click();
     await expect(page.getByRole('heading', { name: 'Credits' })).toBeVisible();
+    // The engine knows that its canvas is hidden once the browser has drawn the new page, as the visitor does. Without
+    // a graphics card a picture takes up to 0.6 s there, and the key would come before it.
+    await page.evaluate(() => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn))));
     // A listener added now hears the key after the engine, and sees whether the engine kept it from the page.
     await page.evaluate(() =>
       window.addEventListener('keydown', (event) => {
@@ -147,7 +165,7 @@ test.describe('the hall', () => {
 
     // 12 m before the first car and turned towards it, the camera sees the car in the middle of the picture. Its name
     // on the dial, a link of its own, lies lower.
-    const canvas = page.getByRole('img', { name: 'The hall of the showroom' });
+    const canvas = page.getByRole('img', { name: 'The hall, before the Porsche 911 Turbo, car 1 of 5.' });
     await page.mouse.move(320, 20);
     await expect(canvas).toHaveCSS('cursor', 'grab');
     await page.mouse.move(320, 190);
@@ -170,7 +188,8 @@ test.describe('the hall', () => {
     // Only the Porsche's: it keeps its light model, the BMW beside it shows its detailed one, and one file fails.
     const porscheHero = '**/models/porsche-911-turbo-1975/**/hero.glb';
     await page.route(porscheHero, (route) => route.abort());
-    await page.goto('/hall');
+    // On High, which a computer that draws on its processor would soon leave.
+    await page.goto('/hall?quality=high');
     await arrival(page);
 
     await expect(page.getByRole('alert')).toContainText('Part of the showroom did not load.');
@@ -178,7 +197,7 @@ test.describe('the hall', () => {
       .poll(async () => (await showroom(page))?.models)
       .toEqual(modelsAt(1, 'hero').map((file) => file.replace(/^(porsche.+)hero/, '$1far')));
     expect((await showroom(page))?.problems).toEqual([
-      'model-failed: porsche-911-turbo-1975/v1/hero.glb',
+      `model-failed: ${cars[0].files}/hero.glb`,
     ]);
 
     await page.unroute(porscheHero);
@@ -188,6 +207,20 @@ test.describe('the hall', () => {
       .poll(async () => (await showroom(page))?.models)
       .toEqual(modelsAt(1, 'hero'));
     await expect(page.getByRole('alert')).toHaveCount(0);
+  });
+
+  test('comes although the thread that unpacks its models answers nothing', async ({ page }) => {
+    // As on a phone that has ended the thread because its memory was short. Nothing tells the page.
+    await page.addInitScript(() => {
+      window.Worker = class extends Worker {
+        postMessage() {}
+      };
+    });
+    await withOnly(page, cars.slice(0, 1));
+
+    await page.goto('/hall?quality=low');
+
+    expect((await arrival(page)).problems).toEqual([]);
   });
 
   test('says when the 3D engine did not come, and fetches it again on a click', async ({

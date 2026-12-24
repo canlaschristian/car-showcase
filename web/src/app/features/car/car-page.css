@@ -1,4 +1,4 @@
-/* The card on the right of the picture, and the dial along its bottom. On a narrow screen the card lies above the
+/* The card on the right of the picture, and the dial along its bottom. On an upright phone the card lies above the
    dial, under the car. The frame of the page lets clicks through to the picture, so only these take them. */
 :host {
   flex: 1;
@@ -8,6 +8,10 @@
   grid-template-rows: 1fr auto;
   gap: 1.25rem;
   align-items: start;
+}
+
+.sheet {
+  display: contents;
 }
 
 .card {
@@ -69,13 +73,12 @@ dd {
 }
 
 /* Without a car it has one line, in the middle of the space for two. */
-.neighbours span {
+.neighbours [aria-disabled] {
   display: grid;
   align-content: center;
 }
 
 [rel='next'] {
-  grid-column: 2;
   text-align: right;
 }
 
@@ -83,57 +86,46 @@ small {
   display: block;
 }
 
-.neighbours span:last-child {
-  grid-column: 2;
-  text-align: right;
-}
-
 .back {
   color: var(--muted);
   font-size: 0.875rem;
 }
 
-/* On a phone the card lies under the car, as low and flat as it can: name and power side by side, and the
-   neighbouring cars by their names alone. */
-@media (max-width: 47.99rem) {
-  :host {
-    grid-template-columns: 1fr;
-    grid-template-rows: 1fr auto auto;
-    gap: 0.5rem;
-  }
-
+/* On a phone the card is as low and flat as it can be: name and power side by side, and the neighbouring cars by their
+   names alone. */
+@media (max-width: 47.99rem), (max-height: 32rem) {
   .card {
     display: grid;
-    grid-template-columns: 1fr auto;
-    column-gap: 1rem;
-    grid-column: 1;
-    grid-row: 2;
-    padding: 0.75rem 1rem;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 0.75rem;
+    padding: 0.5rem 1rem;
+    container-type: inline-size;
   }
 
   .card > :not(.car-year, h1, .power) {
     grid-column: 1 / -1;
   }
 
+  /* The year stands at the end of the maker's line, as on the wide card. */
+  .car-year {
+    grid-area: 1 / 1;
+    justify-self: end;
+  }
+
   h1 {
-    margin: 0.125rem 0 0;
+    grid-area: 1 / 1;
     font-size: 1.25rem;
   }
 
-  .car-make {
-    display: inline;
-  }
-
   .power {
-    grid-column: 2;
-    grid-row: 1 / span 2;
+    grid-area: 1 / 2;
     align-self: center;
     margin: 0;
     font-size: 2rem;
   }
 
   dl {
-    margin: 0.5rem 0 0.75rem;
+    margin: 0.375rem 0 0.625rem;
   }
 
   .configure {
@@ -141,7 +133,8 @@ small {
   }
 
   .neighbours {
-    margin: 0.5rem 0;
+    position: relative;
+    margin: 0.5rem 0 0.375rem;
   }
 
   .neighbours .button {
@@ -152,7 +145,7 @@ small {
   }
 
   /* Seen, a link names only its car. Read out, it still says which neighbour it is. */
-  .neighbours a small {
+  .neighbours a:not([aria-disabled]) small {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -160,19 +153,76 @@ small {
     clip-path: inset(50%);
   }
 
-  .neighbours {
-    position: relative;
-  }
-
-  [rel='prev']::before {
+  [rel='prev']:not([aria-disabled])::before {
     content: '‹ ' / '';
   }
 
-  [rel='next']::after {
+  [rel='next']:not([aria-disabled])::after {
     content: ' ›' / '';
   }
 
+  /* Where maker and year do not fit beside the power, the year has a line of its own, and all is a little smaller. */
+  @container (width < 15rem) {
+    .car-year {
+      grid-area: 2 / 1;
+      justify-self: start;
+    }
+
+    h1 {
+      font-size: 1rem;
+    }
+
+    .power {
+      font-size: 1.5rem;
+    }
+
+    dl {
+      gap: 0.5rem;
+    }
+  }
+}
+
+/* On its side a phone has no room for the card under the car. So it stays beside it, over the whole height, and the
+   dial keeps to the rest of the width. */
+@media (max-height: 32rem) and (min-width: 30rem) {
+  :host {
+    gap: 0 1rem;
+  }
+
+  .card {
+    grid-row: 1 / -1;
+    align-self: end;
+  }
+
   app-hall-dial {
-    grid-row: 3;
+    grid-column: 1;
+    grid-row: 2;
+  }
+}
+
+/* Upright, the card and the dial lie on one ground under the car, as wide as the screen. It goes down behind the
+   footer, which is one line there. */
+@media (max-width: 47.99rem) and (orientation: portrait), (max-width: 29.99rem) {
+  :host {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+
+  .sheet {
+    display: grid;
+    grid-row: 2;
+    gap: 0.25rem;
+    margin: 0 calc(-1 * var(--edge)) -2.75rem;
+    padding: 0.125rem var(--edge) 2.75rem;
+    border-top: 1px solid rgb(from var(--lines) r g b / 60%);
+    background: rgb(from var(--panel) r g b / 90%);
+    pointer-events: auto;
+  }
+
+  .card {
+    grid-column: 1;
+    padding-inline: 0;
+    border: 0;
+    background: none;
   }
 }

@@ -375,6 +375,23 @@ describe('listenToVisitor', () => {
       list.remove();
     });
 
+    it('stay with a menu that lies open over the page, also while its button still has the focus', () => {
+      const opener = document.createElement('button');
+      document.body.append(opener);
+      // The browser of the unit tests cannot open a menu. In a real one, e2e/hall.spec.ts does.
+      const find = vi.spyOn(document, 'querySelector');
+      find.mockImplementation((selector) => (selector === ':popover-open' ? opener : null));
+
+      const down = key('ArrowDown', {}, opener);
+      find.mockRestore();
+
+      expect(heard).toEqual([]);
+      expect(down.defaultPrevented).toBe(false);
+      key('ArrowDown', {}, opener);
+      expect(heard).toEqual(['step -1']);
+      opener.remove();
+    });
+
     it('leave every other key alone', () => {
       const tab = key('Tab');
 

@@ -16,7 +16,7 @@ const rowOf = (name: string, { medianMs, slowestMs, worstMs, late }: FrameTimes)
  * @param about What was measured: when, which version, on which level and device. One line each.
  */
 export function benchReport(results: BenchResults, about: readonly string[]): string {
-  const { all, parts, loading, most, gaveUp } = results;
+  const { all, parts, loading, most, slowest, gaveUp } = results;
   const mostOf = (what: string, found: Most | null, words: (value: number) => string) =>
     found ? [`${what}: ${words(found.value)} (${found.where}).`] : [];
   const count = (value: number) => value.toLocaleString('en-US');
@@ -33,6 +33,13 @@ export function benchReport(results: BenchResults, about: readonly string[]): st
     ...mostOf('Most draw calls', most.drawCalls, count),
     ...mostOf('Most triangles', most.triangles, count),
     ...mostOf('Longest on the graphics card', most.graphicsMs, (value) => `${value.toFixed(1)} ms`),
+    'Slowest frames, with the time since the tour set off for the stop: ' +
+      slowest
+        .map(
+          ({ ms, where, afterMs }) => `${time(ms)} ms (${where}, ${(afterMs / 1000).toFixed(1)} s)`,
+        )
+        .join(', ') +
+      '.',
     ...(gaveUp.length > 0 ? [`Went on before everything had come: ${gaveUp.join('; ')}.`] : []),
   ].join('\n');
 }

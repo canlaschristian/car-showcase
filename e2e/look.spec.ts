@@ -118,6 +118,32 @@ test.describe('the type', () => {
     await expect(page.locator('.total strong')).toHaveCSS('font-stretch', '125%');
   });
 
+  // A page without the hall has no picture. Its title takes that place.
+  test('is wide and large in the title of a page without the hall, which stays whole on a small phone', async ({
+    page,
+  }) => {
+    const sizes = [{ ...laptop, least: 90 }, { ...phone, least: 44 }, { width: 320, height: 568, least: 36 }];
+    for (const address of ['/credits', '/garage', '/cars/nothing']) {
+      for (const { least, ...viewport } of sizes) {
+        await page.setViewportSize(viewport);
+        await open(page, address);
+
+        const title = page.getByRole('heading', { level: 1 });
+        await expect(title).toHaveCSS('font-stretch', '125%');
+        const { size, right } = await title.evaluate((element) => {
+          const letters = document.createRange();
+          letters.selectNodeContents(element);
+          const { fontSize } = getComputedStyle(element);
+          return { size: parseFloat(fontSize), right: letters.getBoundingClientRect().right };
+        });
+        const where = `${address} at ${viewport.width} px`;
+        expect(size, where).toBeGreaterThanOrEqual(least);
+        // The frame of the page keeps at least 24 px free at its edges.
+        expect(right, where).toBeLessThanOrEqual(viewport.width - 24);
+      }
+    }
+  });
+
   test('shows whole digits in the rolling number, also with the text spacing that a reader may ask for', async ({
     page,
   }) => {
@@ -161,6 +187,75 @@ test.describe('the type', () => {
 });
 
 test.describe('the places', () => {
+  /** The catalogue stays on its way until the function that comes back is called. */
+  const holdTheCatalogue = async (page: Page) => {
+    let letItGo!: () => void;
+    const held = new Promise<void>((resolve) => (letItGo = resolve));
+    await page.route('**/catalogue/catalogue.json', async (route) => {
+      await held;
+      await route.continue();
+    });
+    return async () => {
+      const come = page.waitForResponse('**/catalogue/catalogue.json');
+      letItGo();
+      await come;
+      await page.unroute('**/catalogue/catalogue.json');
+    };
+  };
+
+  test('the frame has its place from the first moment on, while the page still waits for the catalogue', async ({
+    page,
+  }) => {
+    const moved: string[] = [];
+    for (const viewport of [laptop, phone]) {
+      await page.setViewportSize(viewport);
+      for (const address of ['/', '/hall', car, `${car}/configure`, shortLink]) {
+        const letTheCatalogueCome = await holdTheCatalogue(page);
+        const frame = async () => {
+          await page.evaluate(() => document.fonts.ready);
+          // Two pictures later the page shows whatever has just come.
+          await page.evaluate(() => new Promise((shown) => requestAnimationFrame(() => requestAnimationFrame(shown))));
+          const footer = (await page.locator('app-root > footer').boundingBox())!;
+          return { ...footer, strip: await page.locator('.light-strip').isVisible() };
+        };
+        await page.goto(address);
+        await expect(page.getByText('Loading', { exact: true }), address).toBeVisible();
+        const early = await frame();
+
+        await letTheCatalogueCome();
+        await expect(page.getByRole('heading', { level: 1 })).toBeAttached();
+        const late = await frame();
+        if (JSON.stringify(late) !== JSON.stringify(early)) {
+          moved.push(`${address} at ${viewport.width} px: ${JSON.stringify(early)} to ${JSON.stringify(late)}`);
+        }
+      }
+    }
+    expect(moved).toEqual([]);
+  });
+
+  test('the models of the Credits page push nothing out of sight when they come', async ({ page }) => {
+    const footer = page.locator('app-root > footer');
+    for (const viewport of [laptop, phone]) {
+      await page.setViewportSize(viewport);
+      const letTheCatalogueCome = await holdTheCatalogue(page);
+      await page.goto('/credits');
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      await expect(footer).not.toBeInViewport();
+
+      await letTheCatalogueCome();
+      await expect(page.getByRole('heading', { level: 2 }).first()).toBeVisible();
+      await expect(footer).not.toBeInViewport();
+    }
+  });
+
+  test('the Credits page ends below its words when the models do not come', async ({ page }) => {
+    await page.route('**/catalogue/catalogue.json', (route) => route.fulfill({ status: 500, body: '' }));
+    await page.goto('/credits');
+    await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+
+    expect((await page.locator('app-credits ul').boundingBox())!.height).toBe(0);
+  });
+
   test.use({ viewport: laptop });
 
   const place = async (target: Locator) => ({
@@ -309,9 +404,13 @@ test.describe('the places', () => {
   }
 
   // "Save" makes the line about the build appear, and its words change while the visitor waits for the database.
-  test('the options and "Save" keep their place, whatever the page says about a saved build', async ({ page }) => {
+  test('the options and "Save" keep their place, whatever the page says about a saved build', async ({
+    page,
+    browserName,
+  }) => {
     const sizes = { laptop, 'an iPad held upright': { width: 768, height: 954 }, phone };
-    await page.context().grantPermissions(['clipboard-write']);
+    // Safari's engine asks for no such permission: there the click is enough.
+    if (browserName === 'chromium') await page.context().grantPermissions(['clipboard-write']);
     for (const [size, viewport] of Object.entries(sizes)) {
       await page.setViewportSize(viewport);
       await open(page, `${car}/configure`);
@@ -442,7 +541,7 @@ test.describe('the places', () => {
                 headline: 'app-entrance h1',
                 button: 'app-entrance a.button',
                 'the words about the hall': 'app-showroom-canvas [role=alert]',
-                'the legal text': 'body footer p',
+                'the legal text': `body footer ${innerWidth < 768 || innerHeight <= 512 ? '.short' : '.long'}`,
               }).map(([name, selector]) => ({ name, box: document.querySelector(selector)!.getBoundingClientRect() }));
               const found = parts
                 .filter(({ box }) => box.left < 0 || box.top < 0 || box.right > innerWidth || box.bottom > innerHeight)
@@ -467,11 +566,68 @@ test.describe('the places', () => {
     }
   });
 
+  // With the spacing of WCAG 1.4.12 the words are a fifth longer. On a tablet the panel is only 307 px wide.
+  test('the configurator never scrolls sideways, also with the text spacing that a reader may ask for', async ({
+    page,
+  }) => {
+    await open(page, `${car}/configure`);
+    for (const spacing of ['as it is', 'with more space']) {
+      if (spacing !== 'as it is') {
+        await page.addStyleTag({
+          content: '* { letter-spacing: 0.12em !important; word-spacing: 0.16em !important }',
+        });
+      }
+      for (const width of [320, 390, 768, 800, 824, 1024, 1366]) {
+        await page.setViewportSize({ width, height: width < 768 ? 664 : 954 });
+        const wrong = await page.evaluate(() => {
+          const list = document.querySelector('.choices')!;
+          const found = list.scrollWidth > list.clientWidth ? ['the options scroll sideways'] : [];
+          for (const name of ['.choices', '.panel > footer', '.controls']) {
+            const frame = document.querySelector(name)!;
+            const { left, right } = frame.getBoundingClientRect();
+            for (const part of frame.querySelectorAll('label, button, a, dt, dd, p')) {
+              const box = part.getBoundingClientRect();
+              if (box.width > 1 && (box.left < left - 0.5 || box.right > right + 0.5)) {
+                found.push(`"${part.textContent!.replace(/\s+/g, ' ').trim()}" leaves ${name}`);
+              }
+            }
+          }
+          return found;
+        });
+        expect(wrong, `${width} px, ${spacing}`).toEqual([]);
+      }
+    }
+  });
+
+  // At a zoom of 200% an iPhone 14 gives the page 195 px, and most Android phones 180. No page scrolls sideways, so
+  // what lies beside the window can be neither read nor reached.
+  test('nothing leaves an upright phone at its sides, also at a zoom of 200%', async ({ page }) => {
+    const beside: string[] = [];
+    for (const address of [...pages, '/garage']) {
+      await open(page, address);
+      for (const viewport of [{ width: 240, height: 426 }, { width: 195, height: 332 }, { width: 180, height: 320 }]) {
+        await page.setViewportSize(viewport);
+        const words = await page.evaluate(() =>
+          [...document.querySelectorAll<HTMLElement>('button, a, label, h1, h2, p, dt, dd')]
+            .filter((part) => {
+              const { width, left, right } = part.getBoundingClientRect();
+              return width > 1 && (left < -0.5 || right > innerWidth + 0.5);
+            })
+            .map((part) => part.ariaLabel ?? part.innerText.replace(/\s+/g, ' ').slice(0, 30)),
+        );
+        beside.push(...words.map((name) => `${address} at ${viewport.width} px: ${name}`));
+      }
+    }
+    expect(beside).toEqual([]);
+  });
+
   // Five names need a wide window. In a narrower one only the car ahead has its name, and the others their ticks.
   test('the names on the dial never touch or leave the window, and each car can be reached', async ({ page }) => {
     const widths = [320, 344, 360, 390, 430, 568, 640, 768, 844, 1023, 1024, 1100, 1280, 1366, 1920];
     for (const address of ['/hall', car, '/cars/mazda-rx7-1992', '/cars/lancia-delta-integrale-1993']) {
       await open(page, address);
+      // The cars come with the catalogue file.
+      await expect(page.locator('app-dial a')).toHaveCount(5);
       for (const width of widths) {
         await page.setViewportSize({ width, height: 700 });
         const { names, links, wrong } = await page.evaluate(() => {
@@ -515,17 +671,42 @@ test.describe('the places', () => {
     }
   });
 
-  test('the legal text over the picture takes one line, with Credits at its right end', async ({ page }) => {
+  test('the legal text over the picture takes one line, with Credits and Settings at its right end', async ({
+    page,
+  }) => {
     await open(page, '/hall');
     const footer = page.getByRole('contentinfo');
     const lines = (target: Locator) =>
       target.evaluate((element) => Math.round(element.getBoundingClientRect().height / 18));
 
     expect(await lines(footer.getByText('Longhall is a non-commercial portfolio project.'))).toBe(1);
-    const credits = await footer.getByText(/^Credits · Commit/).boundingBox();
+    const settings = await footer.getByRole('button', { name: 'Settings' }).boundingBox();
     // The frame of the page keeps 40 px free at its edges.
-    expect(Math.round(credits!.x + credits!.width)).toBe(laptop.width - 40);
+    expect(Math.round(settings!.x + settings!.width)).toBe(laptop.width - 40);
     expect(await lines(footer)).toBeLessThanOrEqual(3);
+  });
+
+  // The first is the iPhone 14 held upright, and the second the same one on its side. Below 375 px the text takes two
+  // rows of the same height.
+  test('on a phone the legal text is short, in one line as high as a finger', async ({ page }) => {
+    await open(page, '/hall');
+    const footer = page.getByRole('contentinfo');
+    for (const [width, height] of [[390, 664], [750, 331], [375, 667], [844, 390], [320, 568]]) {
+      await page.setViewportSize({ width, height });
+      const box = async (target: Locator) => (await target.boundingBox())!;
+
+      const text = await box(footer.getByText('Non-commercial, not affiliated with any car maker.'));
+      const ways = [
+        await box(footer.getByRole('link', { name: 'Credits' })),
+        await box(footer.getByRole('button', { name: 'Settings' })),
+      ];
+
+      const size = `${width} × ${height}`;
+      expect(Math.round((await box(footer)).height), size).toBe(44);
+      expect(Math.round(text.height), size).toBe(width < 375 ? 36 : 18);
+      expect(ways.map((way) => Math.round(way.height)), size).toEqual([44, 44]);
+      expect(text.x + text.width, size).toBeLessThan(ways[0].x);
+    }
   });
 });
 
@@ -597,6 +778,7 @@ test.describe('the signs', () => {
     '/': (page) => ({ 'Open the hall': page.getByRole('link', { name: 'Open the hall' }) }),
     '/hall': (page) => ({
       'the way out': page.getByRole('link', { name: 'Longhall, back to the street' }),
+      Settings: page.getByRole('button', { name: 'Settings' }),
       'a name on the dial': page.locator('app-dial').getByRole('link', { name: 'Audi R8' }),
     }),
     [car]: (page) => ({
@@ -632,7 +814,7 @@ test.describe('the signs', () => {
   };
   /** What a click would leave as it is. */
   const staysStill: Record<string, (page: Page) => Record<string, Locator>> = {
-    [car]: (page) => ({ 'no car before the first': page.locator('.neighbours').getByText('Previous car') }),
+    [car]: (page) => ({ 'no car before the first': page.getByRole('link', { name: 'Previous car' }) }),
     [`${car}/configure`]: (page) => ({
       'the chosen colour': option(page, 'Signal red'),
       'the chosen finish': option(page, 'Gloss'),
@@ -675,6 +857,32 @@ test.describe('the signs', () => {
     }
   });
 
+  test('a page for an unknown address has one button, which leads to the hall and shows on every screen', async ({
+    page,
+  }) => {
+    await page.route('**/api/v1/builds/by-code/*', (route) =>
+      route.fulfill({ status: 404, headers: { 'Content-Type': 'application/problem+json' }, body: '{}' }),
+    );
+    const outOfSight: string[] = [];
+    // Upright and on its side, where a sentence in large letters fills the whole screen of a phone.
+    for (const [width, height] of [[1366, 650], [390, 664], [320, 568], [844, 390], [750, 331], [568, 320]]) {
+      await page.setViewportSize({ width, height });
+      for (const address of ['/garage', '/cars/nothing', shortLink]) {
+        await page.goto(address);
+        await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^(There is no|This car is not)/);
+        await page.evaluate(() => document.fonts.ready);
+
+        const way = page.getByRole('main').getByRole('link');
+        await expect(way).toHaveText('Back to the hall');
+        await expect(way).toHaveCSS('background-color', orange);
+        const button = (await way.boundingBox())!;
+        expect(button.height).toBeGreaterThanOrEqual(44);
+        if (button.y + button.height > height) outOfSight.push(`${address} at ${width} × ${height}`);
+      }
+    }
+    expect(outOfSight).toEqual([]);
+  });
+
   test('what is chosen stays orange under the mouse', async ({ page }) => {
     await open(page, `${car}/configure`);
 
@@ -684,6 +892,88 @@ test.describe('the signs', () => {
     const headlights = page.getByRole('switch', { name: 'Headlights' });
     await headlights.hover();
     await expect(headlights.locator('.track')).toHaveCSS('border-color', orange);
+  });
+
+  // Its own few colours take the place of the page's there, and it draws no shadows. So what a colour or a shadow says
+  // needs another sign.
+  test('in the high contrast mode of Windows every control can be seen, and what is chosen too', async ({
+    page,
+    browserName,
+  }) => {
+    test.skip(browserName === 'webkit', 'Safari does not run on Windows.');
+    for (const colorScheme of ['dark', 'light'] as const) {
+      await page.emulateMedia({ forcedColors: 'active', colorScheme });
+      for (const address of ['/', '/hall', car, `${car}/configure`, '/credits', '/garage']) {
+        await openWhole(page, address);
+        if (address === '/hall') await page.getByRole('button', { name: 'Settings' }).click();
+        const faults = await page.evaluate(() => {
+          const probe = document.body.appendChild(document.createElement('i'));
+          probe.style.cssText = 'forced-color-adjust: none; color: Canvas';
+          const ground = getComputedStyle(probe).color;
+          probe.remove();
+          const found: string[] = [];
+          const nameOf = (element: Element) =>
+            `${element.tagName}.${element.className} "${element.textContent!.replace(/\s+/g, ' ').trim().slice(0, 30)}"`;
+          const isThere = (color: string) => color !== ground && !/^rgba\(.*, 0\)$| \/ 0\)$/.test(color);
+
+          // Every control has an edge that differs from the ground, or it is a word with a line under it.
+          const controls = '.button, .segments, .swatches label, .track, [role="switch"], #settings';
+          for (const control of document.querySelectorAll(controls)) {
+            if (!control.checkVisibility() || control.matches('[role="switch"]')) continue;
+            const { borderTopWidth, borderTopColor } = getComputedStyle(control);
+            if (parseFloat(borderTopWidth) < 1 || !isThere(borderTopColor)) found.push(`${nameOf(control)} has no edge`);
+          }
+          // What is chosen looks different from what is not, and so does what has nothing to do.
+          const look = (element: Element) => {
+            const { color, backgroundColor, borderTopColor, boxShadow, forcedColorAdjust } = getComputedStyle(element);
+            return [color, backgroundColor, borderTopColor, forcedColorAdjust === 'none' ? boxShadow : ''].join(' | ');
+          };
+          const pairs = [
+            ['.swatches label:has(:checked)', '.swatches label:not(:has(:checked))'],
+            ['.segments label:has(:checked)', '.segments label:not(:has(:checked))'],
+            ['.controls [aria-pressed="true"]', '.controls [aria-pressed="false"]'],
+            ['.neighbours [aria-disabled]', '.neighbours .button:not([aria-disabled])'],
+          ];
+          for (const [chosen, other] of pairs) {
+            const [one, two] = [document.querySelector(chosen), document.querySelector(other)];
+            // The colour of a paint is no sign of a choice.
+            const signs = (element: Element) =>
+              element.matches('.swatches label') ? getComputedStyle(element).boxShadow : look(element);
+            if (one && two && signs(one) === signs(two)) found.push(`${chosen} looks like ${other}`);
+          }
+          // A switch says with its knob whether it is on.
+          for (const track of document.querySelectorAll('.track')) {
+            const knob = getComputedStyle(track, '::after').backgroundColor;
+            if (track.checkVisibility() && knob === getComputedStyle(track).backgroundColor) {
+              found.push('a switch has no knob');
+            }
+          }
+          // The browser lays a plate under every word there. Those under the hidden digits of the rolling number would
+          // cover the digits beside them.
+          const digits = document.querySelector('app-rolling-counter .strip');
+          if (digits && getComputedStyle(digits).forcedColorAdjust !== 'none') found.push('the number is cut');
+          // Orange is a colour of the page, and none of that mode.
+          for (const chosen of document.querySelectorAll('label:has(:checked), [aria-pressed="true"]')) {
+            if (getComputedStyle(chosen).boxShadow.includes('255, 122, 61')) found.push(`${nameOf(chosen)} is orange`);
+          }
+          // A paint keeps its colour, or all of them would look alike.
+          for (const paint of document.querySelectorAll<HTMLElement>('.swatches label')) {
+            if (getComputedStyle(paint).backgroundColor !== paint.style.backgroundColor) {
+              found.push(`${nameOf(paint)} lost its colour`);
+            }
+          }
+          const needle = document.querySelector('.needle');
+          if (needle && !isThere(getComputedStyle(needle).backgroundColor)) found.push('the dial has no needle');
+          const tick = document.querySelector('app-dial li');
+          if (tick && !isThere(getComputedStyle(tick, '::after').backgroundColor)) found.push('the dial has no ticks');
+          // The dark shade under the legal text stays, and black letters on it could not be read.
+          const legal = getComputedStyle(document.querySelector('footer')!);
+          if (legal.backgroundImage !== 'none') found.push('the legal text lies on a dark shade');
+          return [...new Set(found)];
+        });
+        expect(faults, `${address}, ${colorScheme}`).toEqual([]);
+      }
+    }
   });
 
   // The typeface asks for a line a third as high as its letters. Firefox draws it like that, and Chromium, which runs

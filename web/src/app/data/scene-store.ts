@@ -22,6 +22,12 @@ export class SceneStore {
     equal: (one, other) => JSON.stringify(one) === JSON.stringify(other),
   });
 
+  /** A page of a car says so until the catalogue has come, which tells where in the hall the car stands. */
+  readonly placeComes = signal(false);
+
+  /** Whether the page lies over the hall. The frame around it looks like that from the first moment on. */
+  readonly overHall = computed(() => this.destination() !== null || this.placeComes());
+
   /** How much of the files has arrived. Empty before the first number. */
   readonly progress = signal<EngineEvents['progress'] | null>(null);
 
@@ -30,6 +36,12 @@ export class SceneStore {
 
   /** True once the hall is loaded and on the screen. */
   readonly ready = signal(false);
+
+  /**
+   * "lost" while the graphics card has dropped the picture and the engine gets it back, "gone" when it does not come
+   * back.
+   */
+  readonly picture = signal<'there' | 'lost' | 'gone'>('there');
 
   /** Whether the way in from the street is under way, from the click on the gate until the camera has landed. */
   readonly opening = signal(false);
@@ -49,8 +61,11 @@ export class SceneStore {
   /** The level that the engine is on. */
   readonly quality = signal<Quality | null>(null);
 
-  /** The level that was chosen in the ?perf panel. Empty: the engine keeps the level that it started on. */
-  readonly chosenQuality = signal<Quality | null>(null);
+  /**
+   * The level that somebody chose: the visitor in the menu "Settings", also on an earlier visit, or a developer in the
+   * address or in the ?perf panel. On "auto" the engine chooses again. Empty: nobody has chosen, and it does so anyway.
+   */
+  readonly chosenQuality = signal<Quality | 'auto' | null>(null);
 
   /**
    * The options that the ?perf panel tries on a car, such as a test paint: all effects that the car shows then.

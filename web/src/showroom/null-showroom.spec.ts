@@ -1,6 +1,15 @@
 import { Destination, EngineEvents } from './contract';
 import { NullShowroom } from './null-showroom';
 
+const VIEW = {
+  code: 'side',
+  azimuthDeg: 0,
+  elevationDeg: 4,
+  distanceM: 7,
+  targetHeightM: 1.1,
+  fovDeg: 42,
+};
+
 describe('NullShowroom', () => {
   let engine: NullShowroom;
   let heard: string[];
@@ -33,6 +42,26 @@ describe('NullShowroom', () => {
     engine.goTo({ at: 'entrance' });
 
     expect(heard).toEqual(['hallPosition 3']);
+  });
+
+  it('says at which bay a car stands, also when the cars come after the visitor', async () => {
+    const car = (slug: string) => ({
+      slug,
+      anchor: '',
+      assetFolder: '',
+      wallText: '',
+      effects: [],
+    });
+    listen('hallPosition', String);
+
+    engine.goTo({ at: 'car', slug: 'mazda', view: VIEW });
+    expect(heard).toEqual([]);
+
+    await engine.load([car('porsche'), car('bmw'), car('mazda')]);
+    expect(heard).toEqual(['hallPosition 3']);
+
+    engine.goTo({ at: 'configure', slug: 'bmw', view: VIEW });
+    expect(heard).toEqual(['hallPosition 3', 'hallPosition 2']);
   });
 
   it('has nothing to load, and does not make anybody wait for it', async () => {

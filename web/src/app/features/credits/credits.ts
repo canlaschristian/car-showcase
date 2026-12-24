@@ -16,6 +16,8 @@ import { CatalogueStore } from '../../data/catalogue-store';
 export class Credits {
   private readonly catalogue = inject(CatalogueStore);
 
+  protected readonly coming = computed(() => this.catalogue.state() === 'loading');
+
   protected readonly models = computed(() =>
     this.catalogue.credits().map((credit) => {
       // A model that stands in for cars without one of their own names no car.

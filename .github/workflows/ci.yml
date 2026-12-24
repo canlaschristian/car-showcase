@@ -80,20 +80,30 @@ jobs:
       - name: Check the description for Azure
         run: az bicep build --file api/azure.bicep --stdout > /dev/null
 
-  # Without a graphics card every test with the hall is slow, so four machines share the browser tests.
+  # Without a graphics card every test with the hall is slow, so four machines share the browser tests. Two more run
+  # them in Safari's engine, which every browser on an iPhone uses.
   browser:
+    name: ${{ matrix.browser }} (${{ matrix.part }})
     strategy:
       fail-fast: false # what fails in one part says nothing about the others
       matrix:
-        part: [1, 2, 3, 4]
+        include:
+          - { browser: chromium, part: 1/4, tests: npm test -- }
+          - { browser: chromium, part: 2/4, tests: npm test -- }
+          - { browser: chromium, part: 3/4, tests: npm test -- }
+          - { browser: chromium, part: 4/4, tests: npm test -- }
+          - { browser: safari, part: 1/2, tests: npx playwright test --config safari.config.ts }
+          - { browser: safari, part: 2/2, tests: npx playwright test --config safari.config.ts }
     runs-on: ubuntu-24.04
-    timeout-minutes: 20 # a part took 3 to 10 on 23 December 2026: some machines need twice as long as others
+    timeout-minutes: 20 # a part took 3 to 13 on 24 December 2026: some machines need twice as long as others
     outputs:
-      # Each part writes one of them.
-      part-1: ${{ steps.page.outputs.part-1 }}
-      part-2: ${{ steps.page.outputs.part-2 }}
-      part-3: ${{ steps.page.outputs.part-3 }}
-      part-4: ${{ steps.page.outputs.part-4 }}
+      # Each machine writes one of them.
+      page-0: ${{ steps.page.outputs.page-0 }}
+      page-1: ${{ steps.page.outputs.page-1 }}
+      page-2: ${{ steps.page.outputs.page-2 }}
+      page-3: ${{ steps.page.outputs.page-3 }}
+      page-4: ${{ steps.page.outputs.page-4 }}
+      page-5: ${{ steps.page.outputs.page-5 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -120,19 +130,29 @@ jobs:
         working-directory: web
       - run: npm ci
         working-directory: e2e
+      # In Playwright's own image, because the engine needs 221 MB of libraries. Ubuntu's server handed them out in less
+      # than a minute or in up to 14.
+      - name: Start Safari's engine
+        if: matrix.browser == 'safari'
+        working-directory: e2e
+        run: |
+          version=$(node --print "require('@playwright/test/package.json').version")
+          docker run --detach --name safari --init --network host --user pwuser --volume "$PWD:/e2e:ro" --workdir /e2e \
+            "mcr.microsoft.com/playwright:v$version-noble" npx playwright run-server --port 3000
+          echo "PW_TEST_CONNECT_WS_ENDPOINT=ws://localhost:3000/" >> "$GITHUB_ENV"
       - run: dotnet build api/src/Showroom.Api
       - name: Wait until SQL Server answers
         run: timeout 90 bash -c 'until docker exec sql /opt/mssql-tools18/bin/sqlcmd -C -U sa -Q "SELECT 1" > /dev/null 2>&1; do sleep 1; done'
-      - run: npm test -- --shard=${{ matrix.part }}/4
+      - run: ${{ matrix.tests }} --shard=${{ matrix.part }}
         working-directory: e2e
       - name: Write down which page was tested
         id: page
         working-directory: web/dist/longhall/browser
         run: |
           page=$(find . -type f -not -path './models/probe/*' -print0 | sort -z | xargs -0 sha256sum | sha256sum)
-          echo "part-${{ matrix.part }}=${page%% *}" >> "$GITHUB_OUTPUT"
+          echo "page-${{ strategy.job-index }}=${page%% *}" >> "$GITHUB_OUTPUT"
       - name: Keep the page that was tested, because a deploy puts exactly this one online
-        if: matrix.part == 1
+        if: strategy.job-index == 0
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: web
@@ -145,20 +165,20 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
-          name: playwright-report-${{ matrix.part }}
+          name: playwright-report-${{ strategy.job-index }}
           path: e2e/playwright-report/
           retention-days: 7
 
-  # Each part builds the page itself, and a deploy puts the one of the first part online. So that every test speaks
-  # for it, all four parts must have built the same, and none may be missing here.
+  # Each machine builds the page itself, and a deploy puts the one of the first machine online. So that every test
+  # speaks for it, all six must have built the same, and none may be missing here.
   same-page:
     needs: browser
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: Compare the pages that the parts tested
+      - name: Compare the pages that the machines tested
         env:
           PAGES: ${{ toJSON(needs.browser.outputs) }}
         run: |
           echo "$PAGES"
-          jq --exit-status '[.[]] | length == 4 and all(. != "") and (unique | length == 1)' <<< "$PAGES"
+          jq --exit-status '[.[]] | length == 6 and all(. != "") and (unique | length == 1)' <<< "$PAGES"

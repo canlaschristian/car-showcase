@@ -59,8 +59,21 @@ export interface EngineEvents {
   opening: 'waiting' | 'playing' | 'over';
   /** The engine reports, Angular decides. */
   clicked: { thing: 'doors' } | { thing: 'car'; slug: string };
-  quality: { level: Quality; reason: 'start' | 'slow' | 'visitor' };
-  problem: { kind: 'missing-target' | 'model-failed' | 'context-lost'; detail: string };
+  /**
+   * The engine is on this level now: "slow" when it changed it by itself because of its frames, to a lower level or,
+   * when none was faster, back to the one that it came from (section 2.4 of PLAN.md). "lost" after the graphics card
+   * had dropped everything: there is a picture again, or the loading goes on if there was none yet.
+   */
+  quality: { level: Quality; reason: 'start' | 'slow' | 'visitor' | 'lost' };
+  /**
+   * "context-lost": the graphics card has dropped everything that it held for the page, and with it the picture, as a
+   * phone does that runs out of memory. The picture comes back, one level lower, and the event "quality" says when.
+   * "context-gone": it does not come back.
+   */
+  problem: {
+    kind: 'missing-target' | 'model-failed' | 'context-lost' | 'context-gone';
+    detail: string;
+  };
   /** Only for the ?perf panel, from an engine started to measure: what the frames of the last second cost. */
   measured: {
     /** The middle frame time and the longest, in ms. */
@@ -93,6 +106,7 @@ export interface ShowroomEngine {
   applyEffects(slug: string, effects: readonly OptionEffect[]): void;
   /** The space that the panel takes. */
   setCoveredArea(pixels: { right: number; bottom: number }): void;
+  /** On "auto" the engine chooses: the level of the device, and a lower one when that is too slow. */
   setQuality(level: Quality | 'auto'): void;
   /**
    * How the camera moves from now on: it flies, or it cuts with a short fade for a visitor who asked for less

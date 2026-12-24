@@ -107,6 +107,24 @@ import { PricePipe } from './price-pipe';
           0 0 0 3px var(--text);
       }
     }
+
+    /* In the high contrast mode of Windows a colour keeps its own, or all of them would look alike. */
+    @media (forced-colors: active) {
+      label {
+        border-color: CanvasText;
+        forced-color-adjust: none;
+      }
+
+      label:has(:checked) {
+        box-shadow:
+          0 0 0 2px Canvas,
+          0 0 0 4px Highlight;
+      }
+
+      label:has(:focus-visible) {
+        outline-color: CanvasText;
+      }
+    }
   `,
 })
 export class SwatchGroup {

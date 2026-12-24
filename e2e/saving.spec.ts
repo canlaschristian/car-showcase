@@ -1,9 +1,9 @@
 import { randomInt, randomUUID } from 'node:crypto';
-import AxeBuilder from '@axe-core/playwright';
 import { expect, Page } from '@playwright/test';
 import {
   asleep,
   blurCheaply,
+  brokenRules,
   errorsOf,
   option,
   radio,
@@ -183,10 +183,7 @@ test.describe('without the hall', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Opening a saved build');
     await expect(page.getByText('Waking the database, this can take two minutes.')).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Cars in the hall' })).toBeVisible();
-    const { violations } = await new AxeBuilder({ page })
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
-      .analyze();
-    expect(violations.map(({ id }) => id)).toEqual([]);
+    expect(await brokenRules(page)).toEqual([]);
     awake = true;
     await page.clock.runFor(10_000);
     await expect(page).toHaveURL(`${porsche}?v=top&o=${standard}`);

@@ -1,47 +1,61 @@
 @if (car(); as car) {
   @let card = car.card;
-  <article class="card" appCovers aria-labelledby="car-name">
-    <p class="car-year">{{ card.year }}{{ card.variant ? ' · ' + card.variant : '' }}</p>
-    <h1 id="car-name" class="car-name">
-      <span class="car-make">{{ card.make }}</span> {{ card.model }}
-    </h1>
-    @if (power(); as power) {
-      <p class="power">
-        <app-rolling-counter
-          [value]="power.number ?? 0"
-          [unit]="power.unit ?? ''"
-          [instant]="scene.moveStyle() === 'cut'"
-        />
-      </p>
-    }
-    <dl>
-      @for (figure of figures(); track figure.key) {
-        <div>
-          <dt>{{ figure.label }}</dt>
-          <dd>{{ figure | figure }}</dd>
-        </div>
+  <!-- On an upright phone both lie on one ground, down to the edge of the screen. -->
+  <div class="sheet">
+    <article class="card" appCovers aria-labelledby="car-name">
+      <p class="car-year">{{ card.year }}{{ card.variant ? ' · ' + card.variant : '' }}</p>
+      <h1 id="car-name" class="car-name">
+        <span class="car-make">{{ card.make }}</span> {{ card.model }}
+      </h1>
+      @if (power(); as power) {
+        <p class="power">
+          <app-rolling-counter
+            [value]="power.number ?? 0"
+            [unit]="power.unit ?? ''"
+            [instant]="scene.moveStyle() === 'cut'"
+          />
+        </p>
       }
-    </dl>
-    <a class="button main configure" [routerLink]="['/cars', card.slug, 'configure']">Configure</a>
-    <nav class="neighbours" aria-label="Neighbouring cars">
-      @if (neighbours().previous?.card; as previous) {
-        <a rel="prev" class="button" [routerLink]="['/cars', previous.slug]">
-          <small>Previous car</small> {{ previous.make }} {{ previous.model }}
+      <dl>
+        @for (figure of figures(); track figure.key) {
+          <div>
+            <dt>{{ figure.label }}</dt>
+            <dd>{{ figure | figure }}</dd>
+          </div>
+        }
+      </dl>
+      <a class="button main configure" [routerLink]="['/cars', card.slug, 'configure']"
+        >Configure</a
+      >
+      <!-- At the ends of the hall a link stays in its place without a way on, so that it keeps the focus. -->
+      <nav class="neighbours" aria-label="Neighbouring cars">
+        @let previous = neighbours().previous?.card;
+        <a
+          rel="prev"
+          role="link"
+          class="button"
+          [routerLink]="previous ? ['/cars', previous.slug] : null"
+          [attr.aria-disabled]="previous ? null : true"
+          [attr.tabindex]="previous ? null : 0"
+        >
+          <small>Previous car</small> {{ previous ? previous.make + ' ' + previous.model : '' }}
         </a>
-      } @else {
-        <span class="button" aria-disabled="true"><small>Previous car</small></span>
-      }
-      @if (neighbours().next?.card; as next) {
-        <a rel="next" class="button" [routerLink]="['/cars', next.slug]">
-          <small>Next car</small> {{ next.make }} {{ next.model }}
+        @let next = neighbours().next?.card;
+        <a
+          rel="next"
+          role="link"
+          class="button"
+          [routerLink]="next ? ['/cars', next.slug] : null"
+          [attr.aria-disabled]="next ? null : true"
+          [attr.tabindex]="next ? null : 0"
+        >
+          <small>Next car</small> {{ next ? next.make + ' ' + next.model : '' }}
         </a>
-      } @else {
-        <span class="button" aria-disabled="true"><small>Next car</small></span>
-      }
-    </nav>
-    <a class="back" routerLink="/hall">Back to the hall</a>
-  </article>
-  <app-hall-dial appCovers />
+      </nav>
+      <a class="back" routerLink="/hall">Back to the hall</a>
+    </article>
+    <app-hall-dial appCovers />
+  </div>
 } @else if (ready()) {
   <app-not-found>This car is not in the showroom.</app-not-found>
 }

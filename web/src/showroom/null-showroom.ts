@@ -7,19 +7,34 @@ import { Emitter } from './events';
  */
 export class NullShowroom implements ShowroomEngine {
   private readonly events = new Emitter<EngineEvents>();
+  private cars: readonly BayCar[] = [];
+  private place: Destination | null = null;
 
   load(cars: readonly BayCar[]): Promise<void> {
-    void cars;
+    this.cars = cars;
+    this.point();
     return Promise.resolve();
   }
 
   /** There is no way to travel, so it is there at once. */
   goTo(destination: Destination): void {
+    this.place = destination;
     this.events.emit('departed', destination);
-    if (destination.at === 'hall') {
-      this.events.emit('hallPosition', destination.position);
-    }
+    this.point();
     this.events.emit('arrived', destination);
+  }
+
+  /** The dial shows where the visitor is, also without a hall to walk through. */
+  private point(): void {
+    if (this.place?.at === 'hall') {
+      this.events.emit('hallPosition', this.place.position);
+    } else if (this.place && 'slug' in this.place) {
+      const { slug } = this.place;
+      const bay = this.cars.findIndex((car) => car.slug === slug) + 1;
+      if (bay > 0) {
+        this.events.emit('hallPosition', bay);
+      }
+    }
   }
 
   skipOpening(): void {

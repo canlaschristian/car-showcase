@@ -1,9 +1,11 @@
+import AxeBuilder from '@axe-core/playwright';
 import { BrowserContext, expect, Page, test as base } from '@playwright/test';
 
 /**
  * Blurs the pictures of light with 16 samples for each point, where Three.js takes 256. The hall makes seven of these
  * pictures before it arrives, and six after each landing. A graphics card needs a few milliseconds for one, and the
- * processor of the tests 0.75 s, which was most of the time of every test with the hall. No test looks at a picture.
+ * processor of the tests 0.75 s, which was most of the time of every test with the hall. No test checks how a picture
+ * looks. One compares two of them with each other, and both have this blur.
  */
 export async function blurCheaply(context: BrowserContext): Promise<void> {
   await context.addInitScript(() => {
@@ -22,13 +24,13 @@ export const test = base.extend({
   },
 });
 
-/** The five cars from the doors to the end of the hall, as the seed files place them. */
+/** The five cars from the doors to the end of the hall, and the folders of their files, as the seed files name them. */
 export const cars = [
-  { slug: 'porsche-911-turbo-1975', name: 'Porsche 911 Turbo' },
-  { slug: 'bmw-m3-1986', name: 'BMW M3' },
-  { slug: 'mazda-rx7-1992', name: 'Mazda RX-7' },
-  { slug: 'audi-r8-2015', name: 'Audi R8' },
-  { slug: 'lancia-delta-integrale-1993', name: 'Lancia Delta HF Integrale' },
+  { slug: 'porsche-911-turbo-1975', name: 'Porsche 911 Turbo', files: 'porsche-911-turbo-1975/v2' },
+  { slug: 'bmw-m3-1986', name: 'BMW M3', files: 'bmw-m3-1986/v1' },
+  { slug: 'mazda-rx7-1992', name: 'Mazda RX-7', files: 'mazda-rx7-1992/v1' },
+  { slug: 'audi-r8-2015', name: 'Audi R8', files: 'audi-r8-2015/v1' },
+  { slug: 'lancia-delta-integrale-1993', name: 'Lancia Delta HF Integrale', files: 'lancia-delta-integrale-1993/v1' },
 ];
 
 /** The parts of the catalogue file that name the cars. */
@@ -78,6 +80,14 @@ export const total = (page: Page) => page.locator('[aria-live="polite"]', { hasT
 export const save = (page: Page) => page.getByRole('button', { name: 'Save', exact: true });
 /** What the page says about the saved build, with its link. */
 export const saved = (page: Page) => page.locator('app-save-status');
+
+/** The rules of accessibility that the page breaks now, of all those that axe can check. */
+export async function brokenRules(page: Page): Promise<string[]> {
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
+    .analyze();
+  return violations.map(({ id, nodes }) => `${id}: ${nodes.map(({ target }) => target.join(' ')).join(', ')}`);
+}
 
 /** What the 3D engine tells about itself as window.__showroom (section 2.10 of PLAN.md). */
 export interface ShowroomState {
@@ -157,7 +167,7 @@ export async function standsAt(page: Page, place: object): Promise<void> {
 export const modelsAt = (position: number, detailed: 'hero' | 'lite' = 'lite', shown = cars) =>
   [
     'hall/v3/hall.glb',
-    ...shown.map(({ slug }, k) => `${slug}/v1/${Math.abs(k + 1 - position) <= 1 ? detailed : 'far'}.glb`),
+    ...shown.map(({ files }, k) => `${files}/${Math.abs(k + 1 - position) <= 1 ? detailed : 'far'}.glb`),
   ].sort();
 /** Those in the doorway and at the first car on Low. */
 export const onLow = modelsAt(1);
@@ -221,7 +231,8 @@ export async function recordFrames(page: Page): Promise<() => Promise<Frame[]>> 
 /**
  * Stops the page's clock, which the test has installed before it opened the page. From then on the page's time goes
  * on only when the test lets it pass, one frame for every 100 ms. So a test can look at each moment of a move, however
- * long this computer needs to draw a picture.
+ * long this computer needs to draw a picture. Such a move is up to 0.4 s behind that time: the page asks for it a frame
+ * after the click, its first frame only starts the clock, and each of the next two brings it on by 17 ms.
  */
 export async function stopTheClock(page: Page): Promise<(ms: number) => Promise<void>> {
   // The clock jumps ahead to that time, so it must not have passed yet when the browser gets there: a computer that

@@ -8,6 +8,10 @@
  * build adds work to every frame. Without a level it plays High. A run takes about a minute. Each gets a fresh browser,
  * as a first visit has, whose window fills the screen that it opens on. Leave the mouse and the keys alone meanwhile,
  * and close every other program that uses the graphics card, such as a game.
+ *
+ * The window has a new and empty profile, as on a visitor's new computer. In the kind of window that Playwright usually
+ * opens, with browser.newContext(), Edge has yet to prepare the shader for a moving layer when the camera flies to the
+ * Lancia, and shows one frame of 28 to 33 ms there that no visitor sees (docs/performance.md, "Tours").
  */
 import { chromium } from "@playwright/test";
 
@@ -15,8 +19,8 @@ const [site = "http://localhost:4201", level = "high"] = process.argv.slice(2).f
 const runs = Number(process.argv.find((arg) => arg.startsWith("--runs="))?.slice("--runs=".length) ?? 1);
 
 for (let run = 1; run <= runs; run++) {
-  const browser = await chromium.launch({ channel: "msedge", headless: false });
-  const context = await browser.newContext({ viewport: null });
+  // Without a folder's name Playwright makes an empty one for the profile, and removes it at the end.
+  const context = await chromium.launchPersistentContext("", { channel: "msedge", headless: false, viewport: null });
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -31,5 +35,5 @@ for (let run = 1; run <= runs; run++) {
   if (errors.length > 0) {
     console.log(`Errors on the page: ${errors.join("; ")}`);
   }
-  await browser.close();
+  await context.close();
 }

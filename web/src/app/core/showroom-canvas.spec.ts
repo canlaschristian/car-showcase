@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
-import { Observable, of, throwError } from 'rxjs';
+import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
+import { NEVER, Observable, of, throwError } from 'rxjs';
 import { EngineEvents } from '../../showroom/contract';
 import { NullShowroom } from '../../showroom/null-showroom';
 import { ScriptedShowroom } from '../../showroom/scripted-showroom.testing';
@@ -9,7 +9,9 @@ import { routes } from '../app.routes';
 import { catalogue } from '../data/catalogue.testing';
 import { Catalogue, CatalogueRepository } from '../data/catalogue-repository';
 import { PAGE_COMMIT } from '../data/page-commit';
+import { Preferences } from '../data/preferences';
 import { SceneStore } from '../data/scene-store';
+import { Reload } from './reload';
 import { START_ENGINE, StartEngine } from './showroom-engine';
 
 describe('ShowroomCanvas', () => {
@@ -17,11 +19,22 @@ describe('ShowroomCanvas', () => {
   /** Every time the page asked for an engine: with which canvas, and what the address asked for. */
   let starts: ({ canvas: HTMLCanvasElement } & Parameters<StartEngine>[1])[];
   let app: ComponentFixture<App>;
+  let reloads: number;
+  let reload: { now(): void; happened: boolean; bringsNewer(): Promise<boolean> };
 
   beforeEach(() => {
+    localStorage.clear();
     engine = new ScriptedShowroom();
     starts = [];
+    reloads = 0;
+    reload = {
+      now: () => reloads++,
+      happened: false,
+      bringsNewer: () => Promise.resolve(false),
+    };
   });
+
+  afterAll(() => localStorage.clear());
 
   const open = async (
     address: string,
@@ -34,10 +47,11 @@ describe('ShowroomCanvas', () => {
     };
     TestBed.configureTestingModule({
       providers: [
-        provideRouter(routes),
-        { provide: CatalogueRepository, useValue: { load: () => file() } },
+        provideRouter(routes, withComponentInputBinding()),
+        { provide: CatalogueRepository, useValue: { load: () => file(), latest: () => NEVER } },
         { provide: PAGE_COMMIT, useValue: '3ff66f4' },
         { provide: START_ENGINE, useValue: counting },
+        { provide: Reload, useValue: reload },
       ],
     });
     app = TestBed.createComponent(App);
@@ -122,6 +136,25 @@ describe('ShowroomCanvas', () => {
       await open(address);
 
       expect(starts).toEqual([{ canvas: canvas(), quality, measure: false }]);
+    });
+
+    it('is started on the level that the visitor chose on an earlier visit', async () => {
+      new Preferences().chooseQuality('medium');
+
+      await open('/hall');
+
+      expect(starts).toEqual([{ canvas: canvas(), quality: 'medium', measure: false }]);
+      expect(TestBed.inject(SceneStore).chosenQuality()).toBe('medium');
+    });
+
+    it('goes by the address first, which is for tests and for measuring', async () => {
+      new Preferences().chooseQuality('medium');
+
+      await open('/hall?quality=high');
+
+      expect(starts).toEqual([{ canvas: canvas(), quality: 'high', measure: false }]);
+      expect(TestBed.inject(SceneStore).chosenQuality()).toBe('high');
+      expect(new Preferences().quality()).toBe('medium');
     });
 
     it('is started to measure when the address asks with ?perf', async () => {
@@ -277,11 +310,139 @@ describe('ShowroomCanvas', () => {
       expect(told('go to')).toEqual(['go to hall 0']);
     });
 
-    it('says so when this browser cannot draw the hall', async () => {
-      await open('/hall', () => Promise.resolve(null));
+    it('loads the page again when the engine is gone from the server, because a newer version is there', async () => {
+      reload.bringsNewer = () => Promise.resolve(true);
 
-      expect(page().textContent).toContain('This browser cannot draw the hall');
+      await open('/hall', () => Promise.reject(new Error('404')));
+
+      expect(reloads).toBe(1);
+      expect(alerts()).toEqual([]);
+    });
+
+    it('does so by itself only once, or a page that stays old would load for ever', async () => {
+      reload.bringsNewer = () => Promise.resolve(true);
+      reload.happened = true;
+
+      await open('/hall', () => Promise.reject(new Error('404')));
+      expect(reloads).toBe(0);
+      expect(alerts()).toEqual(['The hall did not load. Try again']);
+
+      await click('Try again');
+      expect(reloads).toBe(1);
+    });
+
+    it('loads the page again on "Try again" when a newer version has come since', async () => {
+      await open('/hall');
+      await say('arrived', { at: 'hall', position: 0 });
+      await say('problem', { kind: 'model-failed', detail: 'stand-in/v1/hero.glb' });
+      reload.bringsNewer = () => Promise.resolve(true);
+
+      await click('Try again');
+
+      expect(reloads).toBe(1);
+      expect(told('load')).toHaveLength(1);
+    });
+
+    it('says that the picture is gone for a moment, instead of showing nothing, until it is back', async () => {
+      await open('/hall');
+      await say('arrived', { at: 'hall', position: 0 });
+
+      await say('problem', { kind: 'context-lost', detail: 'high' });
+      expect(alerts()).toEqual([
+        'The graphics card has dropped the picture. It should be back in a moment.',
+      ]);
       expect(bar()).toBeNull();
+      // The browser paints it white meanwhile. It keeps its size, so the engine need not begin anew.
+      expect(canvas().style.visibility).toBe('hidden');
+      expect(canvas().hidden).toBe(false);
+
+      await say('quality', { level: 'medium', reason: 'lost' });
+      expect(alerts()).toEqual([]);
+      expect(bar()).toBeNull();
+      expect(canvas().style.visibility).toBe('');
+    });
+
+    it('offers to load the page again when the picture does not come back', async () => {
+      await open('/hall');
+      await say('arrived', { at: 'hall', position: 0 });
+
+      await say('problem', { kind: 'context-lost', detail: 'high' });
+      await say('problem', { kind: 'context-gone', detail: 'high' });
+      expect(alerts()).toEqual([
+        'The graphics card has dropped the picture, and this browser cannot bring it back. Reload the page',
+      ]);
+
+      await click('Reload the page');
+      expect(reloads).toBe(1);
+    });
+
+    it('goes on loading when the graphics card went while the hall was on its way', async () => {
+      await open('/hall');
+
+      await say('problem', { kind: 'context-lost', detail: 'medium' });
+      expect(alerts()).toHaveLength(1);
+      expect(bar()).toBeNull();
+
+      await say('quality', { level: 'low', reason: 'lost' });
+      expect(alerts()).toEqual([]);
+      expect(bar()).not.toBeNull();
+    });
+
+    it('says nothing about the picture on a page without the hall', async () => {
+      await open('/hall');
+      await say('arrived', { at: 'hall', position: 0 });
+      await go('/credits');
+
+      await say('problem', { kind: 'context-gone', detail: 'low' });
+
+      expect(alerts()).toEqual([]);
+    });
+
+    it('tells a screen reader what it shows, wherever the visitor goes', async () => {
+      await open('/hall');
+      expect(canvas().getAttribute('role')).toBe('img');
+      expect(canvas().getAttribute('aria-label')).toContain('The hall from its doorway');
+
+      await go('/cars/bmw-m3-1986');
+
+      expect(canvas().getAttribute('aria-label')).toContain('BMW M3, three-quarter view');
+    });
+
+    describe('in a browser that cannot draw in 3D', () => {
+      const noEngine: StartEngine = () => Promise.resolve(null);
+      const still = () => page().querySelector<HTMLImageElement>('app-showroom-canvas img');
+      const note = () => page().querySelector('app-showroom-canvas p')?.textContent;
+
+      it('says so in the hall, and has no picture and no settings for one', async () => {
+        await open('/hall', noEngine);
+
+        expect(note()).toContain('This browser cannot draw the hall in 3D');
+        expect(still()).toBeNull();
+        expect(bar()).toBeNull();
+        expect(canvas().hidden).toBe(true);
+        expect(page().querySelector('app-settings')).toBeNull();
+      });
+
+      it('shows a still picture of a car, and says that it does not follow the choices', async () => {
+        await open('/cars/bmw-m3-1986/configure?v=side&o=paint-lagoon-blue', noEngine);
+
+        expect(still()?.getAttribute('src')).toBe('stills/bmw-m3-1986.webp');
+        // The words of the picture, and not of what the visitor chose.
+        expect(still()?.alt).toBe(
+          'BMW M3, three-quarter view, before its light wall. Paint: Signal red.',
+        );
+        expect(note()).toContain('does not follow your choices');
+        expect(canvas().hidden).toBe(true);
+      });
+
+      it('keeps the picture clear of what the panels cover', async () => {
+        await open('/cars/bmw-m3-1986', noEngine);
+        TestBed.inject(SceneStore).cover(Symbol('panel'), { right: 380, bottom: 90 });
+        await app.whenStable();
+
+        const { right, bottom } = still()!.parentElement!.style;
+        expect([right, bottom]).toEqual(['380px', '90px']);
+      });
     });
 
     it('leaves the word to the message about the cars when the catalogue did not come', async () => {

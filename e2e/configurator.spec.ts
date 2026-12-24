@@ -1,8 +1,8 @@
-import AxeBuilder from '@axe-core/playwright';
 import { expect, Locator, Page } from '@playwright/test';
 import {
   asleep,
   blurCheaply,
+  brokenRules,
   errorsOf,
   option,
   radio,
@@ -169,8 +169,10 @@ test('everything in the configurator works by keyboard, and a screen reader hear
   // Tab goes to the chosen option of a group, and the arrows choose another, as in every group of radio buttons.
   // They stay in the group: they do not take the visitor to the neighbouring car.
   await tabTo(page, radio(page, 'Signal red'));
-  await page.keyboard.press('ArrowLeft');
-  await expect(radio(page, 'Lagoon blue')).toBeFocused();
+  for (const paint of ['Paper white', 'Night black', 'Lagoon blue']) {
+    await page.keyboard.press('ArrowRight');
+    await expect(radio(page, paint)).toBeFocused();
+  }
   await expect(radio(page, 'Lagoon blue')).toBeChecked();
   await expect(announced).toHaveText('Total $148,650');
   await page.keyboard.press('Tab');
@@ -218,13 +220,7 @@ test('the configurator breaks none of the rules of accessibility that axe checks
   await save(page).click();
   await expect(saved(page)).toContainText('Saved on');
 
-  const { violations } = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
-    .analyze();
-
-  expect(
-    violations.map(({ id, nodes }) => `${id}: ${nodes.map(({ target }) => target.join(' ')).join(', ')}`),
-  ).toEqual([]);
+  expect(await brokenRules(page)).toEqual([]);
 });
 
 test('a paint that the data adds shows in the panel and paints the car, without a change of code', async ({

@@ -1,6 +1,7 @@
 import { FileLoader, Group, ImageLoader, LoaderUtils, Texture } from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { Unpacker } from './unpacker';
 
 /**
  * Fetches a model. While the file comes, "progress" is told how many bytes are there and how many the file
@@ -19,20 +20,17 @@ export type LoadPicture = (
   progress: (loaded: number, total: number) => void,
 ) => Promise<Texture>;
 
-/** Whether a worker unpacks the shapes of the models, beside the page. */
-let unpacksAside = false;
+/** Made with the first model. */
+let unpacker: Unpacker | null = null;
 
-/**
- * Reads a GLB file. Its shapes are compressed with Meshopt, so the loader needs that decoder. It works in a thread of
- * its own, because a detailed model takes it longer than a fast screen shows a picture.
- */
+/** Reads a GLB file. Its shapes are compressed with Meshopt, so the loader needs that decoder. */
 export const loadGlb: LoadModel = async (url, progress, signal) => {
-  if (!unpacksAside) {
-    unpacksAside = true;
-    MeshoptDecoder.useWorkers(1);
-  }
+  const shapes = (unpacker ??= new Unpacker(MeshoptDecoder));
   const bytes = await fetchBytes(url, progress, signal);
-  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const loader = new GLTFLoader().setMeshoptDecoder({
+    ...MeshoptDecoder,
+    decodeGltfBufferAsync: (...asked) => shapes.unpack(...asked),
+  });
   const file = await loader.parseAsync(bytes, LoaderUtils.extractUrlBase(url));
   return file.scene;
 };

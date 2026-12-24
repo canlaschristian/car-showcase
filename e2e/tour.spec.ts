@@ -41,8 +41,9 @@ test('a tour of all five cars shows each in detail, and leaves no more on the gr
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
     await standsInDetail(page, { at: 'car', slug }, modelsAt(k + 1));
   }
-  // After the last car there is no other.
-  await expect(page.getByRole('link', { name: /^Next car/ })).toHaveCount(0);
+  // After the last car there is no other: the link stays, for the keyboard, and names none.
+  const beyond = page.getByRole('link', { name: 'Next car', exact: true });
+  await expect(beyond).toHaveAttribute('aria-disabled', 'true');
   await page.getByRole('link', { name: 'Back to the hall' }).click();
 
   await standsInDetail(page, { at: 'hall', position: 0 });

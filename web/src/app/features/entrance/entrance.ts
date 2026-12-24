@@ -36,7 +36,7 @@ import { SceneStore } from '../../data/scene-store';
     h1 {
       max-width: 20ch;
       margin: 0;
-      font-size: clamp(1.375rem, 1rem + 1.3vw, 2.25rem);
+      font-size: clamp(min(1.375rem, 10vw), 1rem + 1.3vw, 2.25rem);
       font-stretch: 125%;
       font-weight: 800;
       line-height: 1.15;
