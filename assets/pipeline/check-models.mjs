@@ -122,7 +122,7 @@ async function readSeed(seed) {
   return { cars, effects, credits: await json(new URL('credits.json', seed)) };
 }
 
-/** Every model file under the folder, by the folder it lies in, such as "porsche-911-turbo-1975/v1". */
+/** Every model file under the folder, by the folder it lies in, such as "porsche-911-turbo-1975/v2". */
 async function modelFolders(models) {
   const folders = new Map();
   const walk = async (url, path) => {
