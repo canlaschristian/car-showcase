@@ -89,7 +89,8 @@ export interface DialStop {
 
     /* Five names need about 60rem side by side. Below that the car ahead has one, and each other car has only its
        tick, which takes a finger from halfway to its neighbours. A long name lies over the ticks beside it, so their
-       place goes down almost to the footer's text: that leaves a finger 34 px beside a name, and 56 px elsewhere. */
+       place goes down into the last line of the page, whose text takes no clicks: that leaves a finger 34 px beside a
+       name, and 56 px elsewhere. */
     @media (max-width: 63.99rem) {
       li {
         display: flex;

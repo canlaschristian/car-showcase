@@ -12,7 +12,20 @@ test.describe('the start page', () => {
     await expect(page).toHaveURL('/');
     await expect(page).toHaveTitle('Longhall');
     await expect(page.getByRole('heading')).toHaveText('Walk in, pick a car, make it yours.');
-    await expect(page.getByRole('main').getByRole('link')).toHaveText('Open the hall');
+    await expect(page.getByRole('main').getByRole('link')).toHaveText(['Open the hall', 'How it works']);
+  });
+
+  test('says how many cars stand in the hall, and who made it', async ({ page, request }) => {
+    const { cars } = await (await request.get('/catalogue/catalogue.json')).json();
+    // The words have the number typed into them, so they change with it.
+    expect(cars).toHaveLength(5);
+
+    await page.goto('/');
+
+    await expect(page.getByText('Five cars stand in a 3D hall.')).toBeVisible();
+    await expect(page.getByText('Made by Christian Canlas')).toBeVisible();
+    await page.getByRole('link', { name: 'How it works' }).click();
+    await expect(page).toHaveURL('/about');
   });
 });
 

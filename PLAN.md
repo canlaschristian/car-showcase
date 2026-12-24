@@ -47,7 +47,7 @@ Copy these into `CLAUDE.md` in milestone 1.
 
 ### 1.1 What a visitor does
 
-1. **Arrives outside, at blue hour.** An old brick workshop, turned into a showroom, stands across a forecourt. Its lamps are on, and the lit hall shows through its glass gate. One headline and one button: *Open the hall*.
+1. **Arrives outside, at blue hour.** An old brick workshop, turned into a showroom, stands across a forecourt. Its lamps are on, and the lit hall shows through its glass gate. One headline, one sentence that says what is special here, and one button: *Open the hall*. A line under it names the maker and leads to the About page.
 2. **Opens it.** The four leaves of the glass gate swing open, and the camera glides in. Then the light walls behind the cars light up, one bay after the other, each in the colour of its car's paint, with the model names in huge type.
 3. **Travels the hall.** Steel frames every 10 m, white-limed brick, a concrete floor in pools of light, cars on alternating sides in front of their light walls. Scrolling, dragging or the arrow keys move the camera. A dial along the bottom shows which car is ahead.
 4. **Stops at a car.** The walls of the other cars fade down. A card shows the maker, the power counting up, three figures and *Configure*. Going on to the next car, its wall lights up as the camera arrives.
@@ -97,7 +97,7 @@ Use real cars. The site in the video does the same: its BMW i8 and M2 are Sketch
 
 The last point is the one to check. Many free car models online are copied from games, and a licence given by someone who does not own the work is worth nothing. [Section 3.2](#32-check-a-model-before-you-download-it) has the checklist. This is practical guidance, not legal advice.
 
-Text for the site footer: *Longhall is a non-commercial portfolio project. It is not affiliated with or endorsed by any car maker. Names only identify the cars. Prices are invented. Complaints: the Issues page on GitHub.* A small screen that shows the hall has room for one line in its place: *Not affiliated with any car maker.* It stands beside the links to the About page and the Credits page, which have the whole text.
+Text for the site footer: *By Christian Canlas. A non-commercial portfolio project, not affiliated with or endorsed by any car maker. Names only identify the cars. Prices are invented. Complaints: the Issues page on GitHub.* A small screen that shows the hall has room for two short sentences in its place: *By Christian Canlas. Not affiliated with any car maker.* They stand beside the links to the About page and the Credits page, which have the whole text. On the street the footer leaves the name out, because it stands right above it.
 
 ### 1.6 The five cars
 

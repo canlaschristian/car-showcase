@@ -539,7 +539,9 @@ test.describe('the places', () => {
             page.evaluate(() => {
               const parts = Object.entries({
                 headline: 'app-entrance h1',
+                'the sentence under it': 'app-entrance .idea',
                 button: 'app-entrance a.button',
+                'the line about the maker': 'app-entrance .maker',
                 'the words about the hall': 'app-showroom-canvas [role=alert]',
                 'the legal text': `body footer ${innerWidth < 768 || innerHeight <= 512 ? '.short' : '.long'}`,
               }).map(([name, selector]) => ({ name, box: document.querySelector(selector)!.getBoundingClientRect() }));
@@ -679,7 +681,7 @@ test.describe('the places', () => {
     const lines = (target: Locator) =>
       target.evaluate((element) => Math.round(element.getBoundingClientRect().height / 18));
 
-    expect(await lines(footer.getByText('Longhall is a non-commercial portfolio project.'))).toBe(1);
+    expect(await lines(footer.getByText('By Christian Canlas. A non-commercial portfolio project'))).toBe(1);
     // Only a page to read has room for it.
     await expect(footer.getByText('Commit')).toBeHidden();
     const [about, credits] = [
@@ -694,15 +696,16 @@ test.describe('the places', () => {
     expect(await lines(footer)).toBeLessThanOrEqual(3);
   });
 
-  // The first is the iPhone 14 held upright, and the second the same one on its side. Below 344 px the text takes two
-  // rows of the same height.
-  test('on a phone the legal text is short, in one line as high as a finger', async ({ page }) => {
+  // The first is the iPhone 14 held upright, and the second the same one on its side. On an upright phone the maker
+  // stands above the legal text, in a row of the same height.
+  test('on a phone the last line is short, and as high as a finger', async ({ page }) => {
     await open(page, '/hall');
     const footer = page.getByRole('contentinfo');
     for (const [width, height] of [[390, 664], [750, 331], [344, 882], [844, 390], [320, 568]]) {
       await page.setViewportSize({ width, height });
       const box = async (target: Locator) => (await target.boundingBox())!;
 
+      const maker = await box(footer.getByText('By Christian Canlas.', { exact: true }));
       const text = await box(footer.getByText('Not affiliated with any car maker.', { exact: true }));
       const ways = [
         await box(footer.getByRole('link', { name: 'About' })),
@@ -712,9 +715,53 @@ test.describe('the places', () => {
 
       const size = `${width} × ${height}`;
       expect(Math.round((await box(footer)).height), size).toBe(44);
-      expect(Math.round(text.height), size).toBe(width < 344 ? 36 : 18);
+      expect([maker, text].map(({ height }) => Math.round(height)), size).toEqual([15, 15]);
+      expect(Math.round(text.y - maker.y), size).toBe(width < 400 ? 15 : 0);
       expect(ways.map((way) => Math.round(way.height)), size).toEqual([44, 44, 44]);
       expect(text.x + text.width, size).toBeLessThan(ways[0].x);
+    }
+  });
+
+  // The lamps over the cars light the floor behind it. No point of the floor there is brighter than this colour.
+  test('the last line stands out from the floor of the hall also where that is brightest', async ({
+    page,
+    context,
+  }) => {
+    await open(page, '/hall');
+    await page.addStyleTag({
+      content: `
+        app-showroom-canvas { display: none !important }
+        body { background: rgb(140, 118, 92) !important }
+        footer * { color: transparent !important; text-decoration-color: transparent !important }`,
+    });
+    const reader = await context.newPage();
+    for (const [width, height] of [[390, 664], [320, 568], [430, 932], [750, 331], [1366, 650]]) {
+      await page.setViewportSize({ width, height });
+      const words = page.locator('footer').locator(width === 1366 ? '.long' : '.short > span');
+      for (const clip of await Promise.all((await words.all()).map((one) => one.boundingBox()))) {
+        const picture = await page.screenshot({ clip: clip! });
+        const contrast = await reader.evaluate(async (source) => {
+          const image = new Image();
+          image.src = source;
+          await image.decode();
+          const canvas = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height });
+          const draw = canvas.getContext('2d')!;
+          draw.drawImage(image, 0, 0);
+          const points = draw.getImageData(0, 0, image.width, image.height).data;
+          // As WCAG 2 works it out, between the grey of the words and the brightest point behind them.
+          const light = (colour: ArrayLike<number>) =>
+            [0.2126, 0.7152, 0.0722].reduce((sum, share, k) => {
+              const value = colour[k] / 255;
+              return sum + share * (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+            }, 0.05);
+          let brightest = 0;
+          for (let k = 0; k < points.length; k += 4) {
+            brightest = Math.max(brightest, light(points.subarray(k, k + 3)));
+          }
+          return light([154, 163, 173]) / brightest;
+        }, `data:image/png;base64,${picture.toString('base64')}`);
+        expect(contrast, `${width} × ${height}`).toBeGreaterThan(4.5);
+      }
     }
   });
 
@@ -730,7 +777,7 @@ test.describe('the places', () => {
       const about = await box(footer.getByRole('link', { name: 'About' }));
       const settings = await box(footer.getByRole('button', { name: 'Settings' }));
 
-      expect(Math.round(text.height), `${width} px`).toBe(18);
+      expect(Math.round(text.height), `${width} px`).toBe(15);
       expect(text.y + text.height, `${width} px`).toBeLessThanOrEqual(about.y);
       expect(about.y, `${width} px`).toBe(settings.y);
       // No higher than before there were three of them, when it took 72 px on the smaller one.

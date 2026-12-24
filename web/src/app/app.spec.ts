@@ -134,6 +134,29 @@ describe('App', () => {
     );
   });
 
+  // One line is for wide screens, the other for small ones.
+  const lastLines = (page: HTMLElement) =>
+    ['.long', '.short'].map((line) =>
+      page.querySelector(`footer ${line}`)?.textContent.replace(/\s+/g, ' ').trim(),
+    );
+
+  it.each(['/hall', '/cars/bmw-m3-1986', '/cars/bmw-m3-1986/configure', '/about', '/credits'])(
+    'names its maker in the last line at %s',
+    async (address) => {
+      const [long, short] = lastLines(await open(address));
+
+      expect(long).toMatch(/^By Christian Canlas\. A non-commercial portfolio project, /);
+      expect(short).toBe('By Christian Canlas. Not affiliated with any car maker.');
+    },
+  );
+
+  it('leaves the maker out of the last line on the street, which names them above it', async () => {
+    const page = await open('/');
+
+    expect(page.querySelector('main')?.textContent).toContain('Christian Canlas');
+    expect(lastLines(page).some((line) => line?.includes('Christian Canlas'))).toBe(false);
+  });
+
   it('has its settings in the footer of every page', async () => {
     const page = await open('/');
 

@@ -40,6 +40,22 @@ describe('Entrance', () => {
     );
   });
 
+  it('says what is special about this showroom, who made it, and where to read how it works', async () => {
+    await go('/');
+    const words = (selector: string) =>
+      page().querySelector(selector)?.textContent.replace(/\s+/g, ' ').trim();
+
+    expect(words('.idea')).toBe(
+      'Five cars stand in a 3D hall. Every paint, rim and price in it is a row in a database.',
+    );
+    expect(words('.maker')).toBe(
+      'Made by Christian Canlas, .NET and Angular developer. How it works',
+    );
+    page().querySelector<HTMLAnchorElement>('.maker a')?.click();
+    await harness.fixture.whenStable();
+    expect(TestBed.inject(Router).url).toBe('/about');
+  });
+
   it('leads into the doorway of the hall, wherever the visitor left it', async () => {
     await go('/hall');
     scene.standingInHall.set(3);
