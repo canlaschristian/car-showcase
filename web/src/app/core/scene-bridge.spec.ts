@@ -486,9 +486,13 @@ describe('SceneBridge', () => {
       engine.say('arrived', { at: 'hall', position: 0 });
       const flown = scene.walked();
 
+      // A hand that rests on a touchpad moves the camera a little, and it goes back.
+      [0.02, 0.04, 0.02, 0].forEach((position) => engine.say('hallPosition', position));
+      const rested = scene.walked();
+
       engine.say('hallPosition', 0.1);
 
-      expect([flown, scene.walked()]).toEqual([false, true]);
+      expect([flown, rested, scene.walked()]).toEqual([false, false, true]);
     });
 
     it('writes down the quality level', () => {

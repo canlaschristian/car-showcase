@@ -168,6 +168,16 @@ test.describe('the hall', () => {
     await expect(line).toBeInViewport({ ratio: 1 });
     await expect(line.locator('kbd').first()).toHaveCSS('font-family', /^"Mona Sans Variable"/);
 
+    // A hand that rests on a touchpad moves the camera a little, and it goes back: that is no step.
+    const eye = async () => (await showroom(page))?.eye;
+    const atTheDoors = await eye();
+    const frames = await recordFrames(page);
+    await page.mouse.move(320, 180);
+    await page.mouse.wheel(0, 8);
+    await expect.poll(async () => new Set((await frames()).map(({ eye }) => String(eye))).size).toBeGreaterThan(1);
+    await expect.poll(eye).toEqual(atTheDoors);
+    await expect(line).toBeInViewport({ ratio: 1 });
+
     await page.keyboard.press('ArrowRight');
     await expect(line).toHaveCount(0);
     await expect.poll(place).toEqual({ at: 'hall', position: 1 });
