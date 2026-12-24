@@ -5,6 +5,7 @@ import {
   recordFrames,
   showroom,
   ShowroomState,
+  spoken,
   standsAt,
   standsInDetail,
   stopTheClock,
@@ -72,6 +73,30 @@ test('the gate folds back, the camera glides in, the dial appears, and the walls
   expect((await state(page)).walls.map(({ open }) => open)).toEqual([1, 1, 1, 1, 1]);
   expect((await state(page)).problems).toEqual([]);
   expect(errors).toEqual([]);
+});
+
+test('with the keyboard alone the way in is told, and goes on from the doorway to the first car', async ({ page }) => {
+  const pass = await onTheStreet(page);
+  const theHall = page.getByRole('heading', { level: 1, name: 'The hall' });
+
+  await openTheHall(page).focus();
+  await page.keyboard.press('Enter');
+  await pass(1_000);
+  await expect(theHall).toBeFocused();
+  await expect(spoken(page)).toHaveText('The gate opens. Escape or Skip goes straight in.');
+
+  await page.keyboard.press('Tab');
+  await expect(skip(page)).toBeFocused();
+  await page.keyboard.press('Enter');
+  await pass(500);
+  await expect(spoken(page)).toHaveText('You stand in the doorway. 5 cars, the first is the Porsche 911 Turbo.');
+  await expect(skip(page)).toHaveCount(0);
+  // Without this the next Tab went to the last line of the page, past all five cars.
+  await expect(theHall).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(wayOut(page)).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(dial(page).getByRole('link', { name: 'Porsche 911 Turbo' })).toBeFocused();
 });
 
 test('Skip works at any moment, with a click and with Escape', async ({ page }) => {

@@ -1,7 +1,17 @@
-import { Component, computed, DestroyRef, effect, inject, untracked } from '@angular/core';
+import {
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  ElementRef,
+  inject,
+  untracked,
+  viewChild,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { HallDial } from '../../core/hall-dial';
 import { keyForThePage } from '../../core/keys';
+import { PageFocus } from '../../core/page-focus';
 import { SceneStore } from '../../data/scene-store';
 import { Visits } from '../../data/visits';
 
@@ -32,7 +42,13 @@ import { Visits } from '../../data/visits';
     }
     <app-hall-dial [class.later]="opens()" />
     @if (opens()) {
-      <button type="button" class="button skip" aria-keyshortcuts="Escape" (click)="skip()">
+      <button
+        #skipButton
+        type="button"
+        class="button skip"
+        aria-keyshortcuts="Escape"
+        (click)="skip()"
+      >
         Skip
       </button>
     }
@@ -145,6 +161,8 @@ import { Visits } from '../../data/visits';
 export class Hall {
   private readonly scene = inject(SceneStore);
   private readonly visits = inject(Visits);
+  private readonly focus = inject(PageFocus);
+  private readonly skipButton = viewChild<ElementRef<HTMLButtonElement>>('skipButton');
 
   /** Whether the opening plays, or waits for the hall. If the hall did not load, the dial still leads to every car. */
   protected readonly opens = computed(
@@ -164,6 +182,13 @@ export class Hall {
       // Whoever leaves while the hall loads, or in the middle of the opening, sees it from the start the next time.
       if (this.scene.arrived()?.at === 'hall') {
         this.visits.inTheHall();
+      }
+    });
+    effect(() => {
+      // This runs before "Skip" goes from the page, and the focus would go with it.
+      const button = untracked(this.skipButton)?.nativeElement;
+      if (!this.opens() && button && button === document.activeElement) {
+        this.focus.toHeading();
       }
     });
     inject(DestroyRef).onDestroy(() => this.scene.destination.set(null));

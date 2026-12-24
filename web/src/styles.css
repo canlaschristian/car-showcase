@@ -162,8 +162,10 @@ a {
   }
 }
 
-/* The title of a page without the hall. Nothing else is there to look at, so it is as large as it can be. */
+/* The title of a page without the hall. Nothing else is there to look at, so it is as large as it can be. It is as wide
+   as its words, so that the keyboard's ring fits them when the page opens (core/page-focus.ts). */
 .page-title {
+  width: fit-content;
   margin: 0;
   font-size: min(11.5vw, 8rem);
   font-stretch: 125%;

@@ -147,6 +147,24 @@ describe('Hall', () => {
       expect(skip()).not.toBeNull();
     });
 
+    it('gives the focus to the heading when its button goes, and leaves it alone elsewhere', async () => {
+      const endsWithTheFocusOn = async (element: HTMLElement | null) => {
+        element?.focus();
+        scene.opening.set(false);
+        await harness.fixture.whenStable();
+        const { activeElement } = document;
+        scene.opening.set(true);
+        await harness.fixture.whenStable();
+        return activeElement;
+      };
+      const heading = page().querySelector('h1');
+      const out = page().querySelector<HTMLElement>('.outside');
+
+      // By itself the browser would drop it, and the next Tab would go to the last line, past all cars.
+      expect(await endsWithTheFocusOn(skip())).toBe(heading);
+      expect(await endsWithTheFocusOn(out)).toBe(out);
+    });
+
     it('skips it on a click, and on Escape', () => {
       const before = scene.skips();
 

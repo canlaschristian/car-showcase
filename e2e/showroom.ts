@@ -54,6 +54,9 @@ export async function withOnly(page: Page, shown: { slug: string }[]): Promise<v
 /** The dial along the bottom of the hall, whose names and ticks lead to the cars. */
 export const dial = (page: Page) => page.getByRole('navigation', { name: 'Cars in the hall' });
 
+/** What a screen reader reads out when something has changed that no heading says. */
+export const spoken = (page: Page) => page.locator('main > .for-screen-readers[aria-live]');
+
 /** The standard options of the Porsche, as the configurator writes them into the address. */
 export const standard =
   'paint-signal-red.finish-gloss.rims-original.caliper-black.headlights-on.taillights-on.accent-white.wall-match';
@@ -89,7 +92,6 @@ export async function brokenRules(page: Page): Promise<string[]> {
   return violations.map(({ id, nodes }) => `${id}: ${nodes.map(({ target }) => target.join(' ')).join(', ')}`);
 }
 
-/** What the 3D engine tells about itself as window.__showroom (section 2.10 of PLAN.md). */
 /**
  * Which of these parts of the page leave the window, and which lie on one another, in words.
  *
@@ -151,6 +153,7 @@ export async function contrastOver(page: Page, words: Locator, colour: readonly 
   return contrast;
 }
 
+/** What the 3D engine tells about itself as window.__showroom (section 2.10 of PLAN.md). */
 export interface ShowroomState {
   place: { at: string; position?: number; slug?: string; view?: { code: string } } | null;
   arrived: boolean;

@@ -235,7 +235,8 @@ describe('App', () => {
       totalPrice: 140_600,
       savedAtUtc: '2026-11-03T11:30:00Z',
     };
-    const line = (await open('/hall')).querySelector('main > .for-screen-readers[aria-live]')!;
+    const page = await open('/cars/porsche-911-turbo-1975');
+    const line = page.querySelector('main > .for-screen-readers[aria-live]')!;
     expect(line.textContent).toBe('');
     const build = TestBed.inject(BuildStore);
 

@@ -1,10 +1,10 @@
 import { Component, computed, inject } from '@angular/core';
 import { RouterLink, RouterOutlet } from '@angular/router';
 import { Bench } from './core/bench';
+import { PageFocus } from './core/page-focus';
 import { PerfPanel } from './core/perf-panel';
 import { Settings } from './core/settings';
 import { ShowroomCanvas } from './core/showroom-canvas';
-import { BuildStore } from './data/build-store';
 import { CatalogueStore } from './data/catalogue-store';
 import { PAGE_COMMIT } from './data/page-commit';
 import { SceneStore } from './data/scene-store';
@@ -24,7 +24,7 @@ import { SceneStore } from './data/scene-store';
           <button type="button" class="button" (click)="catalogue.reload()">Try again</button>
         </p>
       }
-      <p class="for-screen-readers" aria-live="polite">{{ arrived() }}</p>
+      <p class="for-screen-readers" aria-live="polite">{{ focus.says() }}</p>
       <router-outlet />
     </main>
     <footer>
@@ -275,20 +275,9 @@ import { SceneStore } from './data/scene-store';
 export class App {
   protected readonly catalogue = inject(CatalogueStore);
   protected readonly scene = inject(SceneStore);
+  protected readonly focus = inject(PageFocus);
   protected readonly commit = inject(PAGE_COMMIT);
-  private readonly build = inject(BuildStore);
 
   /** The page of the street names its maker itself, right above the last line. */
   protected readonly onTheStreet = computed(() => this.scene.destination()?.at === 'entrance');
-
-  /**
-   * What a screen reader reads out when the car of a short link has come, maybe after a minute. It reads out what
-   * changes in a line, but not the words that a line comes with. So this line belongs to the frame, which is always
-   * there, and not to the page of the car.
-   */
-  protected readonly arrived = computed(() => {
-    const saved = this.build.saved();
-    const card = saved && this.catalogue.find(saved.carSlug)?.card;
-    return card ? `The saved build is open: ${card.make} ${card.model}.` : '';
-  });
 }
