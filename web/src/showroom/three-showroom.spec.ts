@@ -50,6 +50,13 @@ import { ShowroomParts, ThreeShowroom } from './three-showroom';
 // "+ 0" turns the -0 that rounding can give into 0.
 const round = (numbers: number[]) => numbers.map((number) => Math.round(number * 1000) / 1000 + 0);
 
+/** What a light wall shows, exactly as its shader gets it: how far it has faded up, its colour, and its looks. */
+const shownBy = ({ material: { uniforms } }: Mesh<PlaneGeometry, ShaderMaterial>) => [
+  uniforms['open'].value as number,
+  ...(uniforms['color'].value as Color).toArray(),
+  ...(uniforms['looks'].value as Vector3).toArray(),
+];
+
 /** Counts what a real painter would draw with WebGL, which these tests do not have. */
 class CountingPainter implements Painter {
   readonly sizes: DrawingSize[] = [];
@@ -70,6 +77,8 @@ class CountingPainter implements Painter {
     nameScales: number[];
     /** How brightly each of them glowed in it, from 0 to 1, to a tenth. */
     glows: number[];
+    /** All that each of them showed in it, exactly. */
+    walls: number[][];
   }[] = [];
   /** Every picture painted once, such as the shadows of a car: how large, how many shapes, and whether it was freed. */
   readonly pictures: {
@@ -163,6 +172,7 @@ class CountingPainter implements Painter {
       glows: walls.map(
         (wall) => Math.round((wall.material.uniforms['open'].value as number) * 10) / 10,
       ),
+      walls: walls.map(shownBy),
     };
     for (const shown of lamps.children) {
       if (shown instanceof Mesh) {
@@ -2387,6 +2397,42 @@ describe('ThreeShowroom', () => {
         expect(Math.max(...made)).toBe(1);
         expect(Math.min(...when.slice(1).map((frame, k) => frame - when[k]))).toBe(2);
       });
+
+      it.each([
+        { what: 'its fade', lastsMs: 1100, change: () => engine.setLightWalls(true) },
+        {
+          what: 'the way to a new colour',
+          lastsMs: 600,
+          change: () => engine.applyEffects(porsche.slug, [wallColour('#F0B400')]),
+        },
+        {
+          what: 'the way to another look',
+          lastsMs: 600,
+          change: () => engine.applyEffects(porsche.slug, [wallColour('#D8232D'), wallLook(1)]),
+        },
+      ])(
+        'is mirrored as it rests, also when a picture of light was made 5 ms before the end of $what',
+        async ({ what, lastsMs, change }) => {
+          await load([red]);
+          untilItRests();
+          if (what === 'its fade') {
+            engine.setLightWalls(false);
+            untilItRests();
+          }
+          const before = painter.lights.length;
+
+          change();
+          // The first frame starts the clock, and of the third, a single late one, 100 ms count.
+          [0, 95, 1000, lastsMs - 200].forEach((ms) => clock.tick(ms));
+          untilItRests();
+
+          const atRest = shownBy(wallAt('Wall_Bay_01')!);
+          const [early] = painter.lights.slice(before);
+          const mirrored = painter.lights.filter(({ from, freed }) => from[2] < 0 && !freed);
+          expect(early.walls).not.toEqual([atRest]);
+          expect(mirrored.map(({ walls }) => walls)).toEqual([[atRest], [atRest]]);
+        },
+      );
 
       it('makes the light on the car again only once, at the end, on Low', async () => {
         engine.setQuality('low');
