@@ -49,14 +49,14 @@ No line of the program knows the paint *Lagoon blue*. It is an option with two e
 
 1. The [API](api/src/Showroom.Api/Catalogue/CatalogueEndpoints.cs) sends both rows with the car, and what the paint costs there: $650 on the Porsche, nothing on the Mazda, which wears it as its own.
 2. The page draws a [swatch](web/src/app/ui/swatch-group.ts) for the option, in the colour that its row in `Options` holds.
-3. A click hands them to the engine. It knows six kinds of change, and no option by name. The [handler for colours](web/src/showroom/effects/color-handler.ts) finds the material `Body_Paint` in the car's model, and paint and wall glide to their new colours in 0.6 s.
+3. A click hands the two rows to the engine. It knows six kinds of change, and no option by name. The [handler for colours](web/src/showroom/effects/color-handler.ts) finds the material `Body_Paint` in the car's model, and paint and wall glide to their new colours in 0.6 s.
 4. *Save* sends only the codes of the options. The API [adds up the price](api/src/Showroom.Api/Pricing/PriceCalculator.cs) itself.
 
 So a new paint is an entry in [a seed file](api/src/Showroom.Api/Data/Seed/option-groups.json), and a line with its price at [each car](api/src/Showroom.Api/Data/Seed/cars) that offers it. No code changes.
 
 ## Measured
 
-| | |
+| Where, or what | Number |
 |---|---|
 | Desktop with a Radeon RX 9060 XT, 1920 × 1080, level High | 180 frames a second, as many as its screen shows. The slowest frame of a whole tour took 16.6 ms |
 | iPhone 14, level Medium | 55 to 58 frames a second. Its screen shows 60 |
