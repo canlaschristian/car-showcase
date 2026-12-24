@@ -165,6 +165,26 @@ test.describe('without the hall', () => {
     await expect(page).toHaveURL(blue);
   });
 
+  // On a phone the card with these words lies on the car, so many close it.
+  test('a save goes on when the visitor closes its words, and gives its link by itself', async ({ page }) => {
+    let awake = false;
+    await page.route(saving, (route) => (awake ? route.continue() : route.fulfill(asleep)));
+    await page.clock.install();
+    await page.goto(`${porsche}?v=side`);
+    await save(page).click();
+    await expect(saved(page)).toContainText('Waking the database, this can take two minutes.');
+
+    await page.getByRole('button', { name: 'Close' }).click();
+    await page.clock.runFor(10_000);
+
+    await expect(saved(page).getByRole('link')).toBeHidden();
+    await expect(save(page)).toBeFocused();
+    awake = true;
+    await page.clock.runFor(10_000);
+    await expect(shortLink(page)).toBeVisible();
+    await expect(saved(page)).toContainText('at $148,000.');
+  });
+
   test('a short link opened while the database sleeps shows the hall, and then the build', async ({
     page,
     request,

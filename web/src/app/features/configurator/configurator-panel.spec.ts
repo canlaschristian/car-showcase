@@ -349,6 +349,29 @@ describe('The panel of the configurator', () => {
       expect(sent).toHaveLength(1);
     });
 
+    it('goes away while the save is on its way, and comes back by itself with the link', async () => {
+      await go(`${PORSCHE}?v=side&o=paint-lagoon-blue`);
+      await press(save());
+      await answer({ state: 'waking' });
+
+      await press(page().querySelector<HTMLElement>('app-save-status button[aria-label=Close]')!);
+      await answer({ state: 'database-waking' });
+
+      expect(says()).toBe('');
+      expect(link()).toBeNull();
+      expect(document.activeElement).toBe(save());
+      // It can show what it said again.
+      expect(save().getAttribute('aria-disabled')).toBeNull();
+
+      await answer({ state: 'saved', build: saved });
+
+      expect(says()).toBe('Saved on 3 November 2026 at $140,600.');
+      expect(link().href).toBe(`${location.origin}/b/7kq2m9xt`);
+      expect(sent).toHaveLength(1);
+      // The visitor goes on where they are.
+      expect(document.activeElement).toBe(save());
+    });
+
     describe('its button to copy', () => {
       const clipboard = (writeText: (text: string) => Promise<void>) =>
         vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
