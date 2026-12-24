@@ -165,7 +165,7 @@ As agreed in round 1. When the site loads, the visitor stands outside at night. 
 
 **Made on 2026-12-20,** with the measured 0.70 MB of `hall/v2`: the hall file and its light picture at most 0.8 MB, and the first view at most 4.5 MB, the old 4 MB plus the 0.5 MB by which the hall's limit grew.
 
-**The phone.** The pictures need about 40 to 60 MB more graphics memory, as much as one detailed car. Milestone 10's comparison of WebP and KTX2 covers this.
+**The phone.** The pictures need about 40 to 60 MB more graphics memory, as much as one detailed car. Milestone 10 compared WebP and KTX2 and kept WebP ([ADR 20](adr/0020-three-quality-levels-chosen-by-the-frames.md)), because the phone never ran out of memory.
 
 **Work.** `hall.py` learns brick, steel, windows and the new lamps. A new step bakes the light in Blender, the export carries the pictures, and the engine learns to show a light map. This round is bigger than the first.
 

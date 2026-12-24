@@ -1,7 +1,7 @@
 # Longhall: a 3D car showroom in the browser
 
 Project plan and step-by-step build plan, written 17 December 2026.
-**Status:** [milestone 1](#milestone-1-a-page-an-api-and-a-database-online), [milestone 2](#milestone-2-the-catalogue), [milestone 3](#milestone-3-the-hall), [milestone 4](#milestone-4-a-hall-of-your-own), [milestone 5](#milestone-5-the-first-real-car-in-its-bay), [milestone 6](#milestone-6-camera-and-navigation), [milestone 7](#milestone-7-the-configurator), [milestone 8](#milestone-8-save-and-share) and [milestone 9](#milestone-9-all-five-cars-and-the-opening) are built and online. Next: [milestone 10](#milestone-10-speed-phones-accessibility).
+**Status:** [milestone 1](#milestone-1-a-page-an-api-and-a-database-online), [milestone 2](#milestone-2-the-catalogue), [milestone 3](#milestone-3-the-hall), [milestone 4](#milestone-4-a-hall-of-your-own), [milestone 5](#milestone-5-the-first-real-car-in-its-bay), [milestone 6](#milestone-6-camera-and-navigation), [milestone 7](#milestone-7-the-configurator), [milestone 8](#milestone-8-save-and-share), [milestone 9](#milestone-9-all-five-cars-and-the-opening) and [milestone 10](#milestone-10-speed-phones-accessibility) are built and online. Next: [milestone 11](#milestone-11-launch).
 
 Longhall, at <https://longhall.dev>, is a dark hall you travel through in the browser. Five real cars stand in their own bays, each in front of a glowing wall with its name in huge letters. You stop at one, change its paint, wheels and lights, watch the price follow, and share the result with a link. Cars, options and prices come from an ASP.NET Core API with SQL Server.
 
@@ -77,7 +77,7 @@ Copy these into `CLAUDE.md` in milestone 1.
 |---|---|---|
 | HDRI environment | Lights each car from the hall itself: a picture of the hall in its baked light, taken above the car's bay, becomes the car's environment map. The car's light wall joins it in milestone 5 | The paint then mirrors this hall, and a new wall colour changes the light on the car, as in the video. If a real car looks flat, add a CC0 studio HDRI from [Poly Haven](https://polyhaven.com/license) at low strength |
 | `KHR_materials_variants` | Paints exist only as database rows | Variants would store a second copy of the paints inside every model file |
-| KTX2 textures | WebP first, KTX2 as a switch in the same script | WebP needs no extra tool and was tested. KTX2 saves graphics memory, so milestone 10 compares both on a real phone |
+| KTX2 textures | WebP | WebP needs no extra tool and was tested. KTX2 saves graphics memory, but in milestone 10 the phone never ran out of it, so WebP stays ([ADR 20](docs/adr/0020-three-quality-levels-chosen-by-the-frames.md)) |
 | `gltf-transform` in one command | A script of about 50 lines | The steps of the usual `optimize` command kept only 4 of 8 named parts |
 | Bay colour from the API | The wall colour belongs to the paint option | In the video the wall follows the paint. It still comes from the API |
 | Camera presets as named data | Bay positions are named objects in the hall file; views are numbers in the database | You can tune a view without opening Blender |
@@ -1392,16 +1392,16 @@ Milestone 3 built a hall after the video, and its tag `m3` keeps it. This milest
 
 **Tasks**
 
-- [ ] Build `/?bench`. **You:** run it on all three devices before anything is changed.
-- [ ] Add the Medium level, the starting choice, the step-down rule and the menu.
-- [ ] Before a phone starts on Low by itself, keep the black stone guards in front of the Porsche's rear wheels black in `lite.glb`, in a new version of its files: lite may move a surface by about 8 mm, more than a guard lies above the paint, so the red shows through in spots.
-- [ ] Compare WebP and KTX2 on the phone: memory, and stutter when a car loads. Keep the better one.
-- [ ] Build the phone layout: the panel becomes a sheet from below, dragging turns the car, and the page does not scroll along. The footer shrinks to one line with a link to the Credits page, because on an upright iPhone 14 it covers a third of the hall. Sideways, the page of an iPhone 14 is 750 px wide, so the card of a car's page still lies below the picture as on an upright phone, and covers the car. Check upright and sideways.
-- [ ] Survive a lost graphics context, which phones do under memory pressure: restore at a lower level, or explain and offer a reload.
-- [ ] Without WebGL 2, show one still picture per car with the full panel, prices and specifications. Take the pictures in the app itself (three-quarter view, default paint), and say on the page that they do not follow the choices.
-- [ ] Give the canvas a text description that follows the visitor. **You:** check with a screen reader (NVDA is free), at 200% zoom and with reduced motion.
-- [ ] Finish the look where milestone 7 left it: larger titles on the Credits page and on the page for an unknown address, with a button to the hall there; every control visible in the high contrast mode of Windows; a way to switch the number keys 1 to 5 off (WCAG 2.1.4); no scrolling sideways in the panel of a tablet with a reader's text spacing (WCAG 1.4.12); the inactive neighbour on the page of a car within reach of the keyboard, as in the configurator; and *Try again* within reach on an upright phone, where it lies behind the card when the hall does not load.
-- [ ] Load the engine only when needed. Add security headers. The content security policy must allow `'wasm-unsafe-eval'` for the Meshopt decoder and `blob:` for images and connections, or no model loads. Since milestone 9 it must also allow `blob:` for workers (`worker-src`), because the decoder runs in a thread of its own: where a browser refuses that thread, the models never come and nothing says why.
+- [x] Build `/?bench`. **You:** run it on all three devices before anything is changed. The phone and the desktop did. You left the laptop out.
+- [x] Add the Medium level, the starting choice, the step-down rule and the menu.
+- [x] Before a phone starts on Low by itself, keep the black stone guards in front of the Porsche's rear wheels black in `lite.glb`, in a new version of its files: lite may move a surface by about 8 mm, more than a guard lies above the paint, so the red shows through in spots.
+- [x] Compare WebP and KTX2 on the phone: memory, and stutter when a car loads. Keep the better one. WebP stays, and [ADR 20](docs/adr/0020-three-quality-levels-chosen-by-the-frames.md) says why.
+- [x] Build the phone layout: the panel becomes a sheet from below, dragging turns the car, and the page does not scroll along. The footer shrinks to one line with a link to the Credits page, because on an upright iPhone 14 it covers a third of the hall. Sideways, the page of an iPhone 14 is 750 px wide, so the card of a car's page still lies below the picture as on an upright phone, and covers the car. Check upright and sideways.
+- [x] Survive a lost graphics context, which phones do under memory pressure: restore at a lower level, or explain and offer a reload.
+- [x] Without WebGL 2, show one still picture per car with the full panel, prices and specifications. Take the pictures in the app itself (three-quarter view, default paint), and say on the page that they do not follow the choices.
+- [x] Give the canvas a text description that follows the visitor. **You:** check with a screen reader (NVDA is free), at 200% zoom and with reduced motion.
+- [x] Finish the look where milestone 7 left it: larger titles on the Credits page and on the page for an unknown address, with a button to the hall there; every control visible in the high contrast mode of Windows; a way to switch the number keys 1 to 5 off (WCAG 2.1.4); no scrolling sideways in the panel of a tablet with a reader's text spacing (WCAG 1.4.12); the inactive neighbour on the page of a car within reach of the keyboard, as in the configurator; and *Try again* within reach on an upright phone, where it lies behind the card when the hall does not load.
+- [x] Load the engine only when needed. Add security headers. The content security policy must allow `'wasm-unsafe-eval'` for the Meshopt decoder and `blob:` for images and connections, or no model loads. Since milestone 9 it must also allow `blob:` for workers (`worker-src`), because the decoder runs in a thread of its own: where a browser refuses that thread, the models never come and nothing says why.
 
 **Accepted when**
 

@@ -102,6 +102,8 @@ Since milestone 10 one address plays the same tour on every device ([how](#how-t
 | 2026-12-24 | `b2e6ed4` | Desktop | High, 1920 × 1080 | 5.6 ms | 5.6 ms | 16.6 ms | 5 of 11,407 | 179.9 | 5.8 ms, 0 |
 | 2026-12-24 | `b2e6ed4` | Desktop | Medium, 1632 × 918 | 5.6 ms | 5.6 ms | 16.6 ms | 3 of 11,419 | 179.9 | 5.7 ms, 0 |
 | 2026-12-24 | `b2e6ed4` | Desktop | Low, 1264 × 711 | 5.6 ms | 5.6 ms | 16.6 ms | 2 of 11,391 | 180.0 | 5.8 ms, 0 |
+| 2026-12-24 | `fe7f599`, live site, over Wi-Fi | iPhone 14, Brave, upright, battery above 50% | Medium, 585 × 1000 | 17 ms | 19 ms | 132 ms | 85 of 3,840 | 55.4 | 38 ms, 5 |
+| 2026-12-24 | `fe7f599`, live site, over LTE | iPhone 14, Brave, upright, ten minutes later | Medium, 585 × 1000 | 17 ms | 17 ms | 109 ms | 66 of 4,921 | 58.2 | 95 ms, 11 |
 
 Desktop: AMD Radeon RX 9060 XT, Edge 159 over the whole screen, 1920 × 1080 at 179 Hz, with nothing else on the graphics card. The heaviest place by draw calls is the street, with 143 on High and Medium and 128 on Low. By triangles it is the hall, with 497,032 on High and Medium and 320,949 on Low.
 
@@ -109,9 +111,12 @@ Desktop: AMD Radeon RX 9060 XT, Edge 159 over the whole screen, 1920 × 1080 at 
 
 These tours ran in a normal window of Edge with a new and empty profile. In the kind of window that Playwright usually opens, with `newContext()`, one frame of each tour took 28 to 33 ms, before milestone 10 as after it: on the flight to the Lancia, 0.4 s after setting off. No visitor sees that, but it took a while to find, so here is why. The counter on the card of a car rolls its power into place on three strips of digits. The last strip is 1,440 pixels high, and Edge cuts such a strip into two pieces. Only the 215 PS of the Lancia turn it so far that the cut passes through the window of the wheel, and a cut that moves between two pixels needs a shader that Edge had not used yet. The frame came in 6 of 6 flights in Playwright's kind of window, and there no more once the Lancia had 210 PS. It came in none of 10 flights in a normal window, seven of them with a new and empty profile, and in none of 3 in a private one (InPrivate).
 
-**The iPhone** showed its 60 frames a second at every stop before milestone 10 already, on both levels: more than the 45 of its goal. What brings the average down to 53 and 55 are single long frames. In every part of the tour in which the page changes, one of them took 90 to 140 ms, on Low as on High, so it is not the picture's pixels. Since milestone 10 it starts on Medium. That follows after the merge, because the phone can only open the live site.
+**The iPhone** meets its goal of 45 frames a second, before milestone 10 on High and Low, and since then on Medium, where it starts now. At rest it shows the 60 of its screen. What brings the average down to 53 to 58 are single long frames, 1 to 4 in 100. Before milestone 10 they were as long on Low as on High, so it is not the picture's pixels. They come at two moments, both while the camera stands:
 
-Edge with the processor slowed down four times does the same: the first way to a car holds the picture for 0.1 s and the first *Configure* for 0.15 s. The browser builds the new page in that time: a third to half of it goes into the layout, and most of the rest into the page's own program. Until `b9857c7` the camera made up for that time in one step and went 29% of its way to the car at once. Now each of the first two frames of a move brings it on by 17 ms at most, whatever the frame took, so it sets off with 5%. Later in a move a single late frame brings it on by 0.1 s at most.
+- **At a tap that changes the page or the view**, before the camera sets off: up to 132 ms. The next paragraph says why.
+- **After a flight to another car or back to the hall**: 90 to 95 ms, 1.7 to 2.0 s after setting off. The flight takes 1.0 to 1.2 s, and the light walls come to rest 0.8 s after it. Then the engine makes all six [pictures of light](#light-pictures) again, one in every second frame. What is left of them when the next move begins waits until that has landed, and one such frame came 1.0 s after *Configure*, whose move takes 0.8 s. So one picture of light seems to cost this phone about 0.09 s. The times fit, but the phone cannot name the cause itself. Nothing moves in the picture then, so it does not show, unless the visitor turns the car just then.
+
+Edge with the processor slowed down four times also holds the picture at a tap: 0.1 s at the first way to a car, and 0.15 s at the first *Configure*. The browser builds the new page in that time: a third to half of it goes into the layout, and most of the rest into the page's own program. Until `b9857c7` the camera made up for that time in one step and went 29% of its way to the car at once. Now each of the first two frames of a move brings it on by 17 ms at most, whatever the frame took, so it sets off with 5%. Later in a move a single late frame brings it on by 0.1 s at most.
 
 **No laptop** has been measured, in this milestone as in those before. So whether one holds 60 frames a second on High or Medium is not known. The rule that goes down a level when the frames are slow ([ADR 20](adr/0020-three-quality-levels-chosen-by-the-frames.md)) was tried in a browser without a graphics card, and in a test that plays a laptop which needs 30 ms on High.
 
@@ -119,18 +124,21 @@ Edge with the processor slowed down four times does the same: the first way to a
 
 ## First words and Lighthouse
 
-The first words of the street are its headline, *Walk in, pick a car, make it yours.* They need only the page's own code and its typeface. The 3D engine, the hall and the cars come after them. On the phone over 4G they should show within 2.5 s. Until the phone has measured it, these are lines that Edge plays, with the code as small as Cloudflare makes it:
+The first words of the street are its headline, *Walk in, pick a car, make it yours.* They need only the page's own code and its typeface. The 3D engine, the hall and the cars come after them. On the phone over 4G they should show within 2.5 s. An iPhone 14 needed 0.5 s over LTE, in a new private tab that had no file of the page yet, and as long over Wi-Fi. The slower lines are played by Edge, with the code as small as Cloudflare makes it:
 
 | Date | Commit | Device | Line | First words after |
 |---|---|---|---|---|
 | 2026-12-24 | `83f523e` | Edge on the desktop, as an iPhone 14, with the processor four times slower | 1.6 Mbit/s and 150 ms, the slow 4G of Lighthouse | 1.8 to 1.9 s |
 | 2026-12-24 | `83f523e` | The same, with the processor twice slower | 9 Mbit/s and 85 ms | 0.5 s |
+| 2026-12-24 | `fe7f599`, live site | iPhone 14, Brave | LTE | 0.5 s |
+| 2026-12-24 | `fe7f599`, live site | iPhone 14, Brave | Wi-Fi | 0.5 s |
 
-Lighthouse 13.6 from the developer tools of Edge 159, on the built page with its real Worker, on this computer:
+Lighthouse 13.6 from the developer tools of Edge 159, first on the built page with its real Worker on this computer, then on the live site:
 
 | Date | Commit | Pages | Accessibility | Best practices | SEO |
 |---|---|---|---|---|---|
 | 2026-12-24 | `83f523e` | The street, the hall, a car, its configurator, the Credits page and an unknown address, each as a phone and as a desktop | 100 | 100 | 100 |
+| 2026-12-24 | `fe7f599`, live site | The same twelve | 100 | 100 | 100 |
 
 Lighthouse sees only what a program can see. What a screen reader says, and whether the words can be read over the 3D picture, a person has to try.
 
