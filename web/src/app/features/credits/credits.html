@@ -5,10 +5,10 @@
   project changed.
 </p>
 
-<ul [class.coming]="coming()">
+<ul class="parts" [class.coming]="coming()">
   @for (model of models(); track model.credit.sourceUrl) {
     @let credit = model.credit;
-    <li>
+    <li class="part">
       <h2>{{ credit.title }}</h2>
       <dl>
         @if (model.car) {

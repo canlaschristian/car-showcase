@@ -25,7 +25,7 @@ for (const address of ['/', '/hall', `/cars/${cars[0].slug}`, `/cars/${cars[0].s
   });
 }
 
-for (const address of ['/credits', '/cars/nothing', '/nothing']) {
+for (const address of ['/about', '/credits', '/cars/nothing', '/nothing']) {
   test(`${address} breaks no rule of accessibility`, async ({ page }) => {
     await page.goto(address);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();

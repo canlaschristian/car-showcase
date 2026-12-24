@@ -97,7 +97,7 @@ Use real cars. The site in the video does the same: its BMW i8 and M2 are Sketch
 
 The last point is the one to check. Many free car models online are copied from games, and a licence given by someone who does not own the work is worth nothing. [Section 3.2](#32-check-a-model-before-you-download-it) has the checklist. This is practical guidance, not legal advice.
 
-Text for the site footer: *Longhall is a non-commercial portfolio project. It is not affiliated with or endorsed by any car maker. Names only identify the cars. Prices are invented. Complaints: the Issues page on GitHub.* Since milestone 10 a small screen that shows the hall has room for one line in its place, *Non-commercial, not affiliated with any car maker.*, beside the link to the Credits page, which has the whole text.
+Text for the site footer: *Longhall is a non-commercial portfolio project. It is not affiliated with or endorsed by any car maker. Names only identify the cars. Prices are invented. Complaints: the Issues page on GitHub.* A small screen that shows the hall has room for one line in its place: *Not affiliated with any car maker.* It stands beside the links to the About page and the Credits page, which have the whole text.
 
 ### 1.6 The five cars
 

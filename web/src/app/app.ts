@@ -33,8 +33,8 @@ import { SceneStore } from './data/scene-store';
         car maker. Names only identify the cars. Prices are invented. Complaints: the
         <a href="https://github.com/canlaschristian/car-showcase/issues">Issues page</a> on GitHub.
       </p>
-      <!-- In its place where a small screen shows the hall. The whole text stands on the Credits page. -->
-      <p class="short">Non-commercial, not affiliated with any car maker.</p>
+      <!-- In its place where a small screen shows the hall. The whole text stands on the pages About and Credits. -->
+      <p class="short">Not affiliated with any car maker.</p>
       @for (credit of catalogue.sharedCredits(); track credit.sourceUrl) {
         <p class="credit">
           3D model: <a [href]="credit.sourceUrl">{{ credit.title }}</a> by {{ credit.author }},
@@ -44,6 +44,7 @@ import { SceneStore } from './data/scene-store';
       }
       <div class="ways">
         <span class="commit">Commit {{ commit }}</span>
+        <a routerLink="/about">About</a>
         <a routerLink="/credits">Credits</a>
         <!-- They are all about the 3D picture. -->
         @if (scene.canDraw()) {
@@ -121,9 +122,11 @@ import { SceneStore } from './data/scene-store';
       flex-wrap: wrap;
     }
 
-    /* Both are for the picture: its short text has little room, and its settings change nothing elsewhere. */
+    /* The first two are for the picture: its short text has little room, and its settings change nothing elsewhere.
+       The commit is for a page to read, because over the picture the legal text needs the room. */
     .short,
-    :host(:not(.over-hall)) app-settings {
+    :host(:not(.over-hall)) app-settings,
+    :host(.over-hall) .commit {
       display: none;
     }
 
@@ -204,7 +207,7 @@ import { SceneStore } from './data/scene-store';
         font-stretch: 87%;
       }
 
-      :host(.over-hall) :is(.long, .credit, .commit) {
+      :host(.over-hall) :is(.long, .credit) {
         display: none;
       }
 
@@ -222,10 +225,21 @@ import { SceneStore } from './data/scene-store';
       }
     }
 
-    /* A phone at a zoom of 150% or more. */
+    /* A phone at a zoom of 150% or more. At 200% the text would get less room than its longest words need, so it takes
+       a row of its own above the ways. */
     @media (max-width: 17.99rem) {
       :host(.over-hall) footer {
+        flex-wrap: wrap;
         font-stretch: 75%;
+      }
+
+      :host(.over-hall) .short {
+        flex: 1 1 4.5rem;
+      }
+
+      /* The first of them starts below the first letter of the text. */
+      :host(.over-hall) .ways {
+        margin-left: -0.375rem;
       }
     }
   `,

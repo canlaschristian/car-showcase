@@ -1,41 +1,6 @@
-.back {
-  color: var(--muted);
-  font-size: 0.875rem;
-}
-
-h1 {
-  margin: 0.4em 0 0.25em -0.04em;
-}
-
-.lead {
-  max-width: 60ch;
-  margin: 0;
-  color: var(--muted);
-  font-size: clamp(1.0625rem, 1.6vw, 1.25rem);
-  line-height: 1.5;
-}
-
-ul {
-  margin: 3rem 0 0;
-  padding: 0;
-  list-style: none;
-}
-
 /* The models come a moment after the page. Until then the footer waits below the screen, or they would push it away. */
 .coming {
   min-height: 100dvh;
-}
-
-li {
-  max-width: 70ch;
-  padding: 1.5rem 0;
-  border-top: 1px solid rgb(from var(--lines) r g b / 50%);
-}
-
-h2 {
-  margin: 0 0 1rem;
-  font-size: clamp(1.25rem, 2vw, 1.625rem);
-  line-height: 1.25;
 }
 
 /* The terms in a narrow column on the left, the facts beside them. */

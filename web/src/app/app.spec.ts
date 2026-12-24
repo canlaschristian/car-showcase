@@ -130,7 +130,7 @@ describe('App', () => {
     const footer = (await open('/')).querySelector('footer');
 
     expect(footer?.querySelector('.short')?.textContent.trim()).toBe(
-      'Non-commercial, not affiliated with any car maker.',
+      'Not affiliated with any car maker.',
     );
   });
 
@@ -171,18 +171,21 @@ describe('App', () => {
     expect(document.body.textContent).not.toContain('Lionsharp');
   });
 
-  it('leads from every page to the Credits page, which has an address of its own', async () => {
+  it.each([
+    ['About', '/about'],
+    ['Credits', '/credits'],
+  ])('leads from every page to %s, which has an address of its own', async (name, address) => {
     const page = await open('/');
-    const link = [...page.querySelectorAll('footer a')].find(
-      ({ textContent }) => textContent.trim() === 'Credits',
+    const link = [...page.querySelectorAll('footer .ways a')].find(
+      ({ textContent }) => textContent.trim() === name,
     ) as HTMLAnchorElement | undefined;
-    expect(link?.getAttribute('href')).toBe('/credits');
+    expect(link?.getAttribute('href')).toBe(address);
 
     link?.click();
     await settled();
 
-    expect(page.querySelector('h1')?.textContent).toBe('Credits');
-    expect(TestBed.inject(Title).getTitle()).toBe('Credits · Longhall');
+    expect(page.querySelector('h1')?.textContent).toBe(name);
+    expect(TestBed.inject(Title).getTitle()).toBe(`${name} · Longhall`);
   });
 
   it('says when the cars did not load, and tries again on a click', async () => {
