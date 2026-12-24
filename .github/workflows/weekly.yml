@@ -7,8 +7,6 @@ on:
   schedule:
     - cron: '23 3 * * 1' # Mondays. On the full hour GitHub is busy and starts late.
   workflow_dispatch:
-  push: # only to try it before the first merge
-    branches: [milestone-11]
 
 permissions:
   contents: read
