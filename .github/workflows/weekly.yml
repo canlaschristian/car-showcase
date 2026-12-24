@@ -56,7 +56,7 @@ jobs:
   links:
     name: API and links
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -64,8 +64,9 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
+      # A deploy takes 10 to 17 minutes, and right after a merge it is still running.
       - name: Check that page and API are of the newest commit, without waking the database
-        run: node web/tools/check-live.mjs https://longhall.dev "$GITHUB_SHA"
+        run: node web/tools/check-live.mjs https://longhall.dev "$GITHUB_SHA" --seconds 1200
       - name: Ask the pages of others that a visitor can reach from here
         if: ${{ !cancelled() }}
         run: node web/tools/check-links.mjs --outside

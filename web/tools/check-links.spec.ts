@@ -26,10 +26,18 @@ function write(files: Record<string, string>): void {
 }
 
 function check(...options: string[]): Promise<{ exitCode: number; output: string }> {
+  return checkWith({}, ...options);
+}
+
+function checkWith(
+  env: Record<string, string>,
+  ...options: string[]
+): Promise<{ exitCode: number; output: string }> {
   return new Promise((done) => {
     execFile(
       process.execPath,
       [join(import.meta.dirname, 'check-links.mjs'), '--root', folder, ...options],
+      { env: { ...process.env, ...env } },
       (error, stdout, stderr) =>
         done({ exitCode: error ? Number(error.code) : 0, output: stdout + stderr }),
     );
@@ -38,6 +46,16 @@ function check(...options: string[]): Promise<{ exitCode: number; output: string
 
 describe('the check of the links inside the repository', () => {
   const github = 'https://github.com/canlaschristian/car-showcase';
+  const routes = {
+    'web/src/app/app.routes.ts': [
+      'export const routes: Routes = [',
+      "  { path: '', component: Entrance },",
+      "  { path: 'hall', component: Hall },",
+      "  { path: 'cars/:slug/configure', component: Configurator },",
+      "  { path: '**', component: NotFound },",
+      '];',
+    ].join('\n'),
+  };
 
   it('is content when each link leads to a file, a folder or a heading', async () => {
     write({
@@ -82,17 +100,55 @@ describe('the check of the links inside the repository', () => {
       `<a href="${github}/blob/main/docs/case-study.md">case study</a>`,
       `web/src/app/about.html:3: ${github}/blob/main/docs/case-study.md`,
     ],
+    // The site answers every address with its page, so only the program knows which of them are wrong.
+    [
+      'a page of the site',
+      'README.md',
+      '[about it](https://longhall.dev/abuot)',
+      'README.md:3: https://longhall.dev/abuot',
+    ],
+    [
+      'a file of the site',
+      'web/src/index.html',
+      '<meta property="og:image" content="https://longhall.dev/preview/hall-v1.jpg" />',
+      'web/src/index.html:3: https://longhall.dev/preview/hall-v1.jpg',
+    ],
   ])('names the line of a link that leads nowhere: %s', async (_, name, link, says) => {
     write({
       '.gitignore': 'secret/',
       'secret/car.blend': '',
       'PLAN.md': '# Plan',
+      ...routes,
       [name]: `<!-- The link is on the third line. -->\n\n${link}\n`,
     });
 
     const { exitCode, output } = await check();
 
     expect(output).toContain(says);
+    expect(exitCode).toBe(1);
+  });
+
+  it('knows the pages and the files of the site', async () => {
+    write({
+      'README.md': [
+        '[Open it](https://longhall.dev), [the hall](https://longhall.dev/hall?quality=low),',
+        '[a car](https://longhall.dev/cars/bmw-m3-1986/configure#top) and [the API](https://longhall.dev/api/docs)',
+      ].join('\n'),
+      'web/src/index.html':
+        '<meta property="og:image" content="https://longhall.dev/preview/hall.jpg" />',
+      'web/public/preview/hall.jpg': '',
+      ...routes,
+    });
+
+    expect(await check()).toMatchObject({ exitCode: 0 });
+  });
+
+  it('sees a link between two stray backticks', async () => {
+    write({ 'README.md': 'One ` here.\n\n[the plan](PLN.md)\n\nAnd one ` there.\n' });
+
+    const { exitCode, output } = await check();
+
+    expect(output).toContain('README.md:3: PLN.md');
     expect(exitCode).toBe(1);
   });
 
@@ -160,6 +216,18 @@ describe('the check of the links to other sites', () => {
 
   const outside = (...options: string[]) => check('--outside', '--pause=0.01', ...options);
 
+  /** The same without a network: each name of a site gets this answer, and the output lists the names. */
+  const outsideWithout = (code: string) => {
+    const noNetwork = `
+      import dns from 'node:dns';
+      dns.lookup = (name, _, answer) => {
+        console.log('looked up ' + name);
+        answer(Object.assign(new Error(name), { code: '${code}' }));
+      };`;
+    const module = `data:text/javascript,${encodeURIComponent(noNetwork)}`;
+    return checkWith({ NODE_OPTIONS: `--import=${module}` }, '--outside', '--pause=0.01');
+  };
+
   it('is content when every page is there', async () => {
     write({ 'README.md': `[a page](${site}/page) and [another](${site}/other#part)` });
 
@@ -181,12 +249,21 @@ describe('the check of the links to other sites', () => {
   );
 
   it('fails when a whole site is gone', async () => {
-    write({ 'README.md': `[one](${site}/) and [another](https://no-such-site.invalid/)` });
+    write({ 'README.md': `[one](${site}/) and [another](https://no-such-site.com/)` });
 
-    const { exitCode, output } = await outside();
+    const { exitCode, output } = await outsideWithout('ENOTFOUND');
 
-    expect(output).toMatch(/gone.*no-such-site\.invalid/);
+    expect(output).toMatch(/gone.*no-such-site\.com/);
     expect(exitCode).toBe(1);
+  });
+
+  it('only mentions a site when nobody can say at the moment whether it exists', async () => {
+    write({ 'README.md': `[one](${site}/) and [another](https://no-such-site.com/)` });
+
+    const { exitCode, output } = await outsideWithout('EAI_AGAIN');
+
+    expect(output).toMatch(/unclear.*no-such-site\.com.*EAI_AGAIN/);
+    expect(exitCode).toBe(0);
   });
 
   // Many sites refuse programs, and each is down now and then. A visitor may still see the page.
@@ -266,7 +343,10 @@ describe('the check of the links to other sites', () => {
 
     // With --list it asks nobody.
     const { output } = await outside('--list');
+    const asking = await outsideWithout('EAI_AGAIN');
 
     expect(output).toContain(`https://api.sketchfab.com/v3/models/${model}`);
+    expect(asking.output).toContain('looked up api.sketchfab.com');
+    expect(asking.output).not.toContain('looked up sketchfab.com');
   });
 });

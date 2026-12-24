@@ -14,7 +14,7 @@ GitHub can start every deploy again for 30 days. It then puts the page and the A
 
 1. Open the [list of deploys](https://github.com/canlaschristian/car-showcase/actions/workflows/deploy.yml) and choose the last good one.
 2. On the left under **Jobs**, choose the arrows next to **deploy**, then **Re-run jobs**. Do not start all jobs again, because then the tests run first.
-3. Wait until the site shows the old commit.
+3. Wait until the foot of the [Credits page](https://longhall.dev/credits) names the old commit.
 
 The same in a terminal:
 
@@ -45,7 +45,7 @@ The deploy finds the migrations and the seed files unchanged and leaves the data
 Every Monday GitHub looks for what breaks while nobody changes anything ([weekly.yml](../.github/workflows/weekly.yml)). It opens the live hall, a car and the pages to read in Chromium and in Safari's engine. It asks the page and the API which version they run. And it asks every page of others that a visitor can reach from the README, the case study, the About page, the credits and the figures. None of that wakes the database. The [list of runs](https://github.com/canlaschristian/car-showcase/actions/workflows/weekly.yml) says what failed:
 
 - **Live site:** the report among the files of the run shows what the browser saw. `npx playwright test --config live.config.ts --project chromium` in `e2e/` does the same here.
-- **API and links, the version:** the last deploy did not finish, or Azure or Cloudflare is down.
+- **API and links, the version:** the last deploy failed, or Azure or Cloudflare is down. A deploy that is still running is no reason: the check waits 20 minutes for it.
 - **API and links, a page that is *gone*:** the line names the file with the link. A figure needs another source, and that is a change of a seed file. A model whose page is gone keeps its licence, but look whether its author says why: [when in doubt, take the car down](../PLAN.md#6-risks). *Unclear* is no failure: that site refuses programs, or was down three times in a row.
 
 GitHub [stops such runs](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule) after 60 days without a change in the repository. It writes to the person who last changed their schedule, or who switched them on again:

@@ -4,13 +4,13 @@ A 3D car showroom in the browser: walk into an old brick workshop at blue hour, 
 
 **Open it: [longhall.dev](https://longhall.dev)** · [Case study, one page](docs/case-study.md)
 
-![A visitor tries the four paints of a Porsche 911 Turbo. The car and the light wall behind it glide from red to blue, white and black, and the price follows.](docs/pictures/paint.gif)
+![A visitor tries the four paints of a Porsche 911 Turbo. The car glides from red to blue, white and black, the light wall behind it changes with each paint, and the price follows.](docs/pictures/paint.gif)
 
 ## Try it in 60 seconds
 
 1. [Open the hall](https://longhall.dev) through its glass gate. The dial at the bottom names the cars.
 2. Stop at one and choose **Configure**.
-3. Change the paint. The wall behind the car takes its colour, and the price follows.
+3. Change the paint. The wall behind the car changes with it, and the price follows.
 4. Press **Save**. When nobody has been there for a while, the free database first has to wake up. That takes one to two minutes, and the page says so.
 5. Open the short link on your phone, or send it to somebody.
 
@@ -21,7 +21,7 @@ A 3D car showroom in the browser: walk into an old brick workshop at blue hour, 
 - **ASP.NET Core API:** [a folder for each feature](api/src/Showroom.Api) and no layers between an endpoint and EF Core. A save that arrives twice is [stored once](api/src/Showroom.Api/Builds/BuildEndpoints.cs).
 - **SQL Server constraints:** the [tables](api/src/Showroom.Api/Data/ShowroomDb.cs) refuse what makes no sense, such as a rim in the paint group, two standard paints, or the loss of an option that a saved car uses.
 - **Tests:** more than 1,800 on [every push](.github/workflows/ci.yml), against a real SQL Server, in Chromium and in the engine of Safari. They ask the 3D scene for [its state](docs/adr/0010-3d-tested-through-state.md) instead of comparing pictures.
-- **Deployment:** a merge into `main` [goes online by itself](.github/workflows/deploy.yml) once every test has passed. It costs $0 a month.
+- **Deployment:** a merge into `main` [goes online by itself](.github/workflows/deploy.yml) once every test has passed. It costs $0 a month, and $12 a year for the domain.
 
 ```mermaid
 flowchart LR
@@ -48,11 +48,11 @@ No line of the program knows the paint *Lagoon blue*. It is an option with two e
 | `paint-lagoon-blue` | `wall` | `Light_Wall` | `color` | `#1E78D2` |
 
 1. The [API](api/src/Showroom.Api/Catalogue/CatalogueEndpoints.cs) sends both rows with the car, and what the paint costs there: $650 on the Porsche, nothing on the Mazda, which wears it as its own.
-2. The page draws a [swatch](web/src/app/ui/swatch-group.ts) from them.
+2. The page draws a [swatch](web/src/app/ui/swatch-group.ts) for the option, in the colour that its row in `Options` holds.
 3. A click hands them to the engine. It knows six kinds of change, and no option by name. The [handler for colours](web/src/showroom/effects/color-handler.ts) finds the material `Body_Paint` in the car's model, and paint and wall glide to their new colours in 0.6 s.
 4. *Save* sends only the codes of the options. The API [adds up the price](api/src/Showroom.Api/Pricing/PriceCalculator.cs) itself.
 
-So a new paint is an entry in [a seed file](api/src/Showroom.Api/Data/Seed/option-groups.json) and no code.
+So a new paint is an entry in [a seed file](api/src/Showroom.Api/Data/Seed/option-groups.json), and a line with its price at [each car](api/src/Showroom.Api/Data/Seed/cars) that offers it. No code changes.
 
 ## Measured
 
@@ -69,7 +69,7 @@ So a new paint is an entry in [a seed file](api/src/Showroom.Api/Data/Seed/optio
 
 ## Run it yourself
 
-You need the [.NET SDK 10](https://dotnet.microsoft.com/download/dotnet/10.0), [Node.js 26](https://nodejs.org/en/download) and a SQL Server on `localhost` that accepts your Windows sign-in, such as the free [Developer edition](https://www.microsoft.com/sql-server/sql-server-downloads).
+You need the [.NET SDK](https://dotnet.microsoft.com/download/dotnet/10.0) 10.0.400 or a later 10.0.4xx, [Node.js 26](https://nodejs.org/en/download) and a SQL Server on `localhost` that accepts your Windows sign-in, such as the free [Developer edition](https://www.microsoft.com/sql-server/sql-server-downloads).
 
 ```powershell
 git clone https://github.com/canlaschristian/car-showcase.git; cd car-showcase
@@ -114,4 +114,4 @@ Longhall is a non-commercial portfolio project. It is not affiliated with or end
 
 ## How it was made
 
-With Claude Code, which wrote most of the code. I made the decisions, chose the design, and tested it on real devices.
+Made by [Christian Canlas](https://github.com/canlaschristian) with Claude Code, which wrote most of the code. I made the decisions, chose the design, prepared car models in Blender with Claude's scripts, and tested it on real devices.

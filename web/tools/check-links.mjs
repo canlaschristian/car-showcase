@@ -3,9 +3,10 @@
 //   node web/tools/check-links.mjs
 //   node web/tools/check-links.mjs --outside
 //
-// The first line checks the links to files and headings of this repository, in every document and on the page. Only a
-// change here can break them, so "npm test" does it with every push. The second line asks the other sites that a
-// visitor can reach from the README, the case study and the page, with the credits and the sources of the figures.
+// The first line checks the links to files and headings of this repository and to the pages of the site, in every
+// document and on the page. Only a change here can break them, so "npm test" does it with every push. The second line
+// asks the other sites that a visitor can reach from the README, the case study and the page, with the credits and the
+// sources of the figures.
 // They change without us, refuse programs or are down for an hour. So the weekly test asks them, and no deploy waits
 // for them. With --list it only names what it would ask, and with the names of documents it takes those instead.
 import { execFileSync } from 'node:child_process';
@@ -27,6 +28,8 @@ const { positionals: named, values: options } = parseArgs({
 
 /** This repository at GitHub. The page links to files of it. */
 const repository = 'https://github.com/canlaschristian/car-showcase';
+/** It answers every address with its page, except those of files. So asking it says nothing about a wrong one. */
+const site = 'https://longhall.dev';
 
 /** Without what git ignores, such as the sources of the models: nobody finds that at GitHub. */
 const files = execFileSync(
@@ -50,17 +53,22 @@ await (options.outside ? checkOutside() : checkInside());
 
 function checkInside() {
   const folders = new Set(files.flatMap((file) => parentsOf(file)));
+  const pages = pagesOfSite();
   const links = files
     .filter((file) => isDocument(file) || isPage(file))
     .flatMap((file) => linksOf(file))
     .map((link) => ({ ...link, place: placeOf(link) }))
     .filter(({ place }) => place);
-  const lost = links.filter(({ place: { path, heading } }) =>
+  const isThere = ({ page, path, heading }) => {
+    if (page !== undefined) {
+      return pages.some((known) => known.test(page));
+    }
     // A line of code has no name that stays, so only a heading can follow the name of a file.
-    heading
-      ? !(files.includes(path) && isDocument(path) && headingsOf(path).has(heading))
-      : !(files.includes(path) || folders.has(path)),
-  );
+    return heading
+      ? files.includes(path) && isDocument(path) && headingsOf(path).has(heading)
+      : files.includes(path) || folders.has(path);
+  };
+  const lost = links.filter(({ place }) => !isThere(place));
 
   if (lost.length > 0) {
     console.error('These links lead nowhere:');
@@ -176,9 +184,20 @@ function linksOf(file) {
   );
 }
 
-/** The file or folder of this repository that a link names, and the heading in it. Nothing for another site. */
+/**
+ * The file or folder of this repository that a link names, and the heading in it, or the page of the site. Nothing for
+ * another site, and for the API, which knows its own addresses.
+ */
 function placeOf({ file, to }) {
   const [address, heading = ''] = decodeURI(to).split('#');
+  const [, atSite] = address.split(new RegExp(`^${site}(?=[/?]|$)`));
+  if (atSite !== undefined) {
+    const page = atSite.replace(/\?.*/, '').replace(/^\//, '');
+    if (page.startsWith('api/')) {
+      return null;
+    }
+    return /\.\w+$/.test(page) ? { path: `web/public/${page}`, heading: '' } : { page };
+  }
   const [, atGitHub] = address.split(new RegExp(`^${repository}/(?:blob|tree)/main/`));
   if (atGitHub === undefined && /^[a-z]+:/.test(address)) {
     return null;
@@ -189,6 +208,16 @@ function placeOf({ file, to }) {
     path: path === '' ? file : posix.join(base, path).replace(/^\/|\/$/g, ''),
     heading,
   };
+}
+
+/** The addresses that the page knows, from its list of routes. Any other shows that there is nothing. */
+function pagesOfSite() {
+  const routes = files.filter((file) => file === 'web/src/app/app.routes.ts').map(read);
+  return routes.flatMap((text) =>
+    [...text.matchAll(/\bpath: '([^'*]*)'/g)].map(
+      ([, path]) => new RegExp(`^${path.replace(/:\w+/g, '[^/]+')}$`),
+    ),
+  );
 }
 
 /** The names of a document's headings in links, as GitHub makes them. */
@@ -216,8 +245,12 @@ function withoutBlocks(text) {
   return text.replace(/^[ \t]*(```+|~~~+)[^\n]*\n[\s\S]*?^[ \t]*\1[`~]*[ \t]*$/gm, blank);
 }
 
+/** Code in a line ends with its paragraph at the latest, so a stray backtick hides nothing further down. */
 function withoutCode(text) {
-  return withoutBlocks(text).replace(/(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)/g, blank);
+  return withoutBlocks(text).replace(
+    /(?<!`)(`+)(?!`)(?:(?!\n[ \t]*\n)[\s\S])*?(?<!`)\1(?!`)/g,
+    blank,
+  );
 }
 
 function blank(code) {

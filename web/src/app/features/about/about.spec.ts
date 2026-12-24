@@ -27,6 +27,13 @@ describe('About', () => {
     expect(what).toContain('prices are invented');
   });
 
+  it('says who made it, with a link', async () => {
+    const what = part(await open(), 'What it is');
+
+    expect(words(what)).toContain('Made by Christian Canlas');
+    expect(links(what)).toEqual(['https://github.com/canlaschristian']);
+  });
+
   it('names what inspired it, with a link, and says what is not taken from there', async () => {
     const inspired = part(await open(), 'What inspired it');
 
@@ -48,6 +55,8 @@ describe('About', () => {
     ]) {
       expect(words(built)).toContain(name);
     }
+    expect(words(built)).toContain('Claude Code, which wrote most of the code');
+    expect(words(built)).toContain("prepared car models in Blender with Claude's scripts");
     expect(links(built)).toEqual([
       '/credits',
       'https://github.com/canlaschristian/car-showcase#readme',
