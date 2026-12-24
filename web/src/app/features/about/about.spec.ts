@@ -50,7 +50,7 @@ describe('About', () => {
     }
     expect(links(built)).toEqual([
       '/credits',
-      'https://github.com/canlaschristian/car-showcase',
+      'https://github.com/canlaschristian/car-showcase#readme',
       'https://github.com/canlaschristian/car-showcase/blob/main/docs/case-study.md',
     ]);
   });
