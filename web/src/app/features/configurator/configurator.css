@@ -121,7 +121,7 @@ dt {
 /* What the keyboard reaches stops clear of the edges: one row of options, its ring and the shade have room below it.
    Only the keyboard, because a click gives the focus too, and the list would move away from under the mouse. */
 .choices:has(:focus-visible) {
-  scroll-padding-block: 1rem 5rem;
+  scroll-padding-block: 1rem 6.5rem;
 }
 
 /* It ends the options, as wide as its words. */
@@ -212,7 +212,8 @@ app-save-status {
 
 /* A shade over the end of the list says that it goes on. It leaves the bar for scrolling free. Written like the
    ground of the page's footer (app.ts), it needs no shader of its own. */
-app-save-status::before {
+app-save-status::before,
+.panel > footer::before {
   position: absolute;
   right: 0.75rem;
   bottom: 100%;
@@ -220,8 +221,11 @@ app-save-status::before {
   height: 1.5rem;
   margin-bottom: 1px;
   background: linear-gradient(to top, rgb(from var(--night) r g b / 85%), transparent);
-  content: '';
   pointer-events: none;
+}
+
+app-save-status::before {
+  content: '';
 }
 
 @media (forced-colors: active) {
@@ -305,7 +309,7 @@ app-save-status::before {
   }
 
   .choices:has(:focus-visible) {
-    scroll-padding-block: 1rem 3.5rem;
+    scroll-padding-block: 1rem min(6.5rem, 50%);
   }
 
   .panel > footer {
@@ -342,7 +346,29 @@ app-save-status::before {
     justify-content: flex-end;
     /* Down to the edge of the screen, behind the footer, which is one line there. */
     margin: 0 calc(-1 * var(--edge)) -2.75rem;
-    padding-top: calc(40dvh - var(--edge) - 3px);
+    /* How high the open sheet is. */
+    --open: 60dvh;
+    padding-top: calc(100dvh - var(--open) - var(--edge) - 3px);
+  }
+
+  /* A list that ends between two groups looks finished. On screens of these heights it would, so there the sheet is a
+     little lower, and its edge cuts a group in two. */
+  @media (min-height: 44.5rem) and (max-height: 48.25rem) {
+    :host {
+      --open: 26.5rem;
+    }
+  }
+
+  @media (min-height: 55.25rem) and (max-height: 59.25rem) {
+    :host {
+      --open: 33rem;
+    }
+  }
+
+  @media (min-height: 63rem) and (max-height: 67rem) {
+    :host {
+      --open: 37.75rem;
+    }
   }
 
   app-sheet {
@@ -372,8 +398,38 @@ app-save-status::before {
 
   .controls {
     flex: none;
-    padding: 0.5rem var(--edge);
+    padding: 0.375rem var(--edge);
     border-top: 1px solid rgb(from var(--lines) r g b / 40%);
+  }
+
+  /* The list needs the room more than a line that says nothing new, so only a screen reader reads that one. What is
+     not as it should be lies on top of the sheet, where it pushes nothing, unless the card of a save is there. */
+  .panel > header {
+    container-type: normal;
+    padding: 0;
+    border: 0;
+  }
+
+  .news {
+    position: absolute;
+    /* Above the border of the sheet. */
+    bottom: calc(100% + 1px);
+    left: 0;
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 0;
+    padding: 0.25rem var(--edge);
+    background: rgb(from var(--panel) r g b / 90%);
+  }
+
+  .news.quiet,
+  .panel:has(app-save-status.open) .news {
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   /* Never lower than one row of options needs. In a lower window the page scrolls. Its basis is a length, because the
@@ -381,16 +437,16 @@ app-save-status::before {
      and below its content is part of the content, so that the list can shrink to nothing under a finger. */
   .choices {
     flex: 1 1 0;
-    min-height: 5.25rem;
+    min-height: 6.25rem;
     padding: 0 var(--edge);
   }
 
   .choices > :first-child {
-    margin-top: 0.75rem;
+    margin-top: 0.25rem;
   }
 
   .choices > :last-child {
-    margin-bottom: 0.75rem;
+    margin-bottom: 1.5rem;
   }
 
   .moving .choices {
@@ -399,5 +455,97 @@ app-save-status::before {
 
   .folded:not(.moving) .choices {
     display: none;
+  }
+
+  /* Upright the list has the room for the shade. The card of a save lies over the picture there, so the shade hangs on
+     the total. There is none while a finger pulls the list to nothing. */
+  .panel > footer {
+    position: relative;
+  }
+
+  @media (forced-colors: none) {
+    app-sheet:not(.moving, .folded) .panel > footer::before {
+      right: 0;
+      content: '';
+    }
+  }
+}
+
+/* The way back, the views and the neighbouring cars share one row, where a thumb reaches them all. Its words are short
+   there, and its letters narrow: "Back", the views, and an arrow for each neighbour. A phone that is narrower still, or
+   that shows the page enlarged, keeps the two rows. */
+@media (min-width: 21.25rem) and (max-width: 47.99rem) and (orientation: portrait),
+  (min-width: 21.25rem) and (max-width: 29.99rem) {
+  .controls {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 0.5rem;
+  }
+
+  .controls [role='group'] {
+    flex: 1;
+    gap: 0.25rem;
+  }
+
+  .controls .button,
+  .back {
+    display: grid;
+    min-height: 2.5rem;
+    box-sizing: border-box;
+    place-items: center;
+    font-stretch: 85%;
+  }
+
+  /* Its word is short, so what a finger hits reaches into the space on both sides of it. */
+  .back {
+    margin-inline: -0.5rem;
+    padding-inline: 0.5rem;
+  }
+
+  .neighbours {
+    flex: none;
+    flex-wrap: nowrap;
+    gap: 0.25rem;
+  }
+
+  .neighbours .button {
+    width: 2rem;
+  }
+
+  .rest {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  :is([rel='prev'], [rel='next'])::before {
+    font-size: 1.25rem;
+    line-height: 1;
+  }
+
+  [rel='prev']::before {
+    content: '‹' / '';
+  }
+
+  [rel='next']::before {
+    content: '›' / '';
+  }
+}
+
+@media (min-width: 21.25rem) and (max-width: 24.25rem) {
+  .controls .button,
+  .back {
+    font-size: 0.8125rem;
+    font-stretch: 80%;
+  }
+}
+
+@media (min-width: 21.25rem) and (max-width: 22.25rem) {
+  .controls .button,
+  .back {
+    font-stretch: 75%;
   }
 }

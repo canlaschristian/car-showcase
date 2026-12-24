@@ -755,13 +755,18 @@ test.describe('the signs', () => {
         if (!focused || !shown || focused === document.body) {
           return null;
         }
-        const { outlineColor, outlineStyle, outlineWidth, outlineOffset, boxShadow } = getComputedStyle(shown);
+        const { outlineColor, outlineStyle, outlineWidth, outlineOffset } = getComputedStyle(shown);
         const reach = parseFloat(outlineWidth) + parseFloat(outlineOffset);
         const box = shown.getBoundingClientRect();
         const list = shown.closest('.choices')?.getBoundingClientRect();
-        const [top, bottom] = list ? [list.top, list.bottom] : [0, innerHeight];
+        // A shade of 24 px lies over the end of the list.
+        const [top, bottom] = list ? [list.top, list.bottom - 24] : [0, innerHeight];
         // How far the mark of a chosen colour reaches out of it: "… 0px 0px 0px 4px". Other marks lie inside.
-        const marks = [...boxShadow.matchAll(/ 0px 0px 0px (\d+)px(?! inset)/g)].map(([, spread]) => Number(spread));
+        const marks = [shown, ...shown.querySelectorAll('.color')].flatMap((part) =>
+          [...getComputedStyle(part).boxShadow.matchAll(/ 0px 0px 0px (\d+)px(?! inset)/g)].map(
+            ([, spread]) => Number(spread),
+          ),
+        );
         return {
           what: shown.textContent?.replace(/\s+/g, ' ').trim(),
           ring: `${outlineWidth} ${outlineStyle} ${outlineColor}`,
@@ -952,7 +957,7 @@ test.describe('the signs', () => {
           const isThere = (color: string) => color !== ground && !/^rgba\(.*, 0\)$| \/ 0\)$/.test(color);
 
           // Every control has an edge that differs from the ground, or it is a word with a line under it.
-          const controls = '.button, .segments, .swatches label, .track, [role="switch"], #settings';
+          const controls = '.button, .segments, .swatches .color, .track, [role="switch"], #settings';
           for (const control of document.querySelectorAll(controls)) {
             if (!control.checkVisibility() || control.matches('[role="switch"]')) continue;
             const { borderTopWidth, borderTopColor } = getComputedStyle(control);
@@ -964,7 +969,7 @@ test.describe('the signs', () => {
             return [color, backgroundColor, borderTopColor, forcedColorAdjust === 'none' ? boxShadow : ''].join(' | ');
           };
           const pairs = [
-            ['.swatches label:has(:checked)', '.swatches label:not(:has(:checked))'],
+            ['.swatches :checked ~ .color', '.swatches :not(:checked) ~ .color'],
             ['.segments label:has(:checked)', '.segments label:not(:has(:checked))'],
             ['.controls [aria-pressed="true"]', '.controls [aria-pressed="false"]'],
             ['.neighbours [aria-disabled]', '.neighbours .button:not([aria-disabled])'],
@@ -973,7 +978,7 @@ test.describe('the signs', () => {
             const [one, two] = [document.querySelector(chosen), document.querySelector(other)];
             // The colour of a paint is no sign of a choice.
             const signs = (element: Element) =>
-              element.matches('.swatches label') ? getComputedStyle(element).boxShadow : look(element);
+              element.matches('.color') ? getComputedStyle(element).boxShadow : look(element);
             if (one && two && signs(one) === signs(two)) found.push(`${chosen} looks like ${other}`);
           }
           // A switch says with its knob whether it is on.
@@ -988,11 +993,12 @@ test.describe('the signs', () => {
           const digits = document.querySelector('app-rolling-counter .strip');
           if (digits && getComputedStyle(digits).forcedColorAdjust !== 'none') found.push('the number is cut');
           // Orange is a colour of the page, and none of that mode.
-          for (const chosen of document.querySelectorAll('label:has(:checked), [aria-pressed="true"]')) {
-            if (getComputedStyle(chosen).boxShadow.includes('255, 122, 61')) found.push(`${nameOf(chosen)} is orange`);
+          const chosen = 'label:has(:checked), :checked ~ .color, [aria-pressed="true"]';
+          for (const one of document.querySelectorAll(chosen)) {
+            if (getComputedStyle(one).boxShadow.includes('255, 122, 61')) found.push(`${nameOf(one)} is orange`);
           }
           // A paint keeps its colour, or all of them would look alike.
-          for (const paint of document.querySelectorAll<HTMLElement>('.swatches label')) {
+          for (const paint of document.querySelectorAll<HTMLElement>('.swatches .color')) {
             if (getComputedStyle(paint).backgroundColor !== paint.style.backgroundColor) {
               found.push(`${nameOf(paint)} lost its colour`);
             }

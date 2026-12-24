@@ -51,7 +51,7 @@ Copy these into `CLAUDE.md` in milestone 1.
 2. **Opens it.** The four leaves of the glass gate swing open, and the camera glides in. Then the light walls behind the cars light up, one bay after the other, each in the colour of its car's paint, with the model names in huge type.
 3. **Travels the hall.** Steel frames every 10 m, white-limed brick, a concrete floor in pools of light, cars on alternating sides in front of their light walls. Scrolling, dragging or the arrow keys move the camera. A dial along the bottom shows which car is ahead.
 4. **Stops at a car.** The walls of the other cars fade down. A card shows the maker, the power counting up, three figures and *Configure*. Going on to the next car, its wall lights up as the camera arrives.
-5. **Configures it.** The picture shifts to make room for a panel: paint, finish, rims, calipers, headlights, tail lights, accent light and light wall, then the specifications and a summary: base price, every chosen option with its price, and the total. View buttons (three-quarter, front, side, rear, top) and *Previous / Next car* are always at hand.
+5. **Configures it.** The picture shifts to make room for a panel: paint, finish, rims, calipers, headlights, tail lights, accent light and light wall, each option with its name and what it costs, then the specifications and a summary: base price, every chosen option with its price, and the total. View buttons (three-quarter, front, side, rear, top) and *Previous / Next car* are always at hand.
 6. **Shares it.** *Save* returns a short link that reopens the same car, options and view.
 
 ### 1.2 Scope
@@ -290,7 +290,7 @@ Feature components read stores and navigate. Components in `ui/` only have input
 
 **Four more ways to see the page** (milestone 10):
 
-- **On an upright phone** the configurator's panel is a sheet along the bottom (`ui/sheet.ts`). A tap on its handle, a pull or the keyboard folds the options away and brings them back, and the car takes the room that the sheet leaves. A finger on the picture turns the car, and the page does not scroll along.
+- **On an upright phone** the configurator's panel is a sheet along the bottom (`ui/sheet.ts`). A tap on its handle, a pull or the keyboard folds the options away and brings them back, and the car takes the room that the sheet leaves. A finger on the picture turns the car, and the page does not scroll along. The options get the room: the way back, the views and the neighbouring cars share one row, and the line about the prices shows only while they are not those of today. The lower edge of the list cuts a group of options in two, so that one sees that it goes on.
 - **For whoever does not see the picture**, it has words that follow the visitor (`core/picture-words.ts`): the place, and at a car its view and every option that it shows.
 - **Without WebGL 2** each car shows a still picture beside the same panel, with its prices, options and specifications, and the page says that the picture does not follow the choices. `e2e/take-stills.mjs` takes the pictures in the app itself.
 - **After a deploy** the files of the program have new names, so a page of the version before finds its own gone (404). Then it loads itself again: a few lines in `index.html` see to the program and the styles, every 3 s for half a minute, and `core/reload.ts` to what comes later, by itself only once.

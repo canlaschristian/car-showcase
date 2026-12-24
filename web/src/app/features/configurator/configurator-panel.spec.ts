@@ -84,13 +84,13 @@ describe('The panel of the configurator', () => {
           `${control.tagName.toLowerCase()} ${words(control.querySelector('legend, .label'))}`,
       ),
     ).toEqual([
-      'app-swatch-group Paint Signal red',
+      'app-swatch-group Paint',
       'app-segmented-control Finish',
       'app-segmented-control Rims',
-      'app-swatch-group Brake calipers Black',
+      'app-swatch-group Brake calipers',
       'app-toggle Headlights',
       'app-toggle Tail lights',
-      'app-swatch-group Accent light White',
+      'app-swatch-group Accent light',
       'app-segmented-control Light wall',
     ]);
   });

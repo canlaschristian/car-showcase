@@ -122,6 +122,11 @@ export class Configurator {
       : NEWS[latest.state];
   });
 
+  /** Whether that line says nothing new: the prices are those of today, or on their way. */
+  protected readonly quiet = computed(
+    () => !this.build.saved() && ['asking', 'here', 'gone'].includes(this.latest().state),
+  );
+
   protected readonly neighbours = computed(() => this.catalogue.neighbours(this.slug()));
   /** In the order of the database, which is the order of the keys 1 to 5. */
   protected readonly views = computed(() => this.car()?.views ?? []);

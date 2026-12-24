@@ -159,9 +159,10 @@ describe('Configurator', () => {
     await press('1');
     expect(router.url).toContain('v=side');
     // The neighbouring cars stay.
-    expect(words(page().querySelector('[aria-label="Neighbouring cars"]'))).toBe(
-      'Previous car Next car',
-    );
+    expect([...page().querySelectorAll('[aria-label="Neighbouring cars"] a')].map(words)).toEqual([
+      'Previous car',
+      'Next car',
+    ]);
   });
 
   it('leaves the number keys alone for a visitor who switched them off', async () => {
@@ -349,6 +350,31 @@ describe('Configurator', () => {
         'Prices of the last update. The API does not answer.',
         'Prices of the last update. The database is off this month.',
       ]);
+    });
+
+    // A phone has no room for a line that says nothing new. There it shows only what is not as it should be.
+    it('marks the line as quiet while the prices are those of today, or on their way', async () => {
+      await go('/cars/bmw-m3-1986/configure');
+      const isQuiet = () => page().querySelector('.news')?.classList.contains('quiet');
+      const states = ['waking', 'database-waking', 'unreachable', 'gave-up', 'used-up'] as const;
+      const found: Record<string, boolean | undefined> = { asking: isQuiet() };
+
+      for (const state of states) {
+        await answer('bmw-m3-1986', { state });
+        found[state] = isQuiet();
+      }
+      await answer('bmw-m3-1986', { state: 'here', car: bmw, apiCommit: 'd5b1c86' });
+      found['here'] = isQuiet();
+
+      expect(found).toEqual({
+        asking: true,
+        waking: false,
+        'database-waking': false,
+        unreachable: false,
+        'gave-up': false,
+        'used-up': false,
+        here: true,
+      });
     });
 
     it('names the version of the API only when it is not the one of the page', async () => {

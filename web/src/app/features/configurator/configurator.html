@@ -9,7 +9,7 @@
           <span class="for-screen-readers">Configure the </span>
           <span class="car-make">{{ card.make }}</span> {{ card.model }}
         </h1>
-        <p class="news" role="status">{{ news() }}</p>
+        <p class="news" [class.quiet]="quiet()" role="status">{{ news() }}</p>
       </header>
 
       <div #list class="choices">
@@ -119,7 +119,9 @@
     </section>
 
     <section class="controls" appCovers aria-label="Views and neighbouring cars">
-      <a class="back" [routerLink]="['/cars', card.slug]">Back to the car</a>
+      <a class="back" [routerLink]="['/cars', card.slug]"
+        >Back<span class="rest"> to the car</span></a
+      >
       @if (offered().length > 0) {
         <div role="group" aria-label="Views">
           @for (each of offered(); track each.code) {
@@ -146,7 +148,7 @@
           [attr.aria-disabled]="previous ? null : true"
           [attr.tabindex]="previous ? null : 0"
         >
-          Previous car
+          <span class="rest">Previous car</span>
         </a>
         @let next = ways().next;
         <a
@@ -158,7 +160,7 @@
           [attr.aria-disabled]="next ? null : true"
           [attr.tabindex]="next ? null : 0"
         >
-          Next car
+          <span class="rest">Next car</span>
         </a>
       </nav>
     </section>

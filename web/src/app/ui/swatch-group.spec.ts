@@ -12,6 +12,12 @@ describe('SwatchGroup', () => {
   const element = () => group.nativeElement as HTMLElement;
   const radios = () => [...element().querySelectorAll<HTMLInputElement>('input[type=radio]')];
   const words = (node: Element | null) => node?.textContent?.replace(/\s+/g, ' ').trim();
+  /** What can be seen of an option: its words without those that only a screen reader reads. */
+  const seen = (radio: HTMLInputElement) => {
+    const copy = radio.closest('label')!.cloneNode(true) as HTMLElement;
+    copy.querySelectorAll('.for-screen-readers').forEach((hidden) => hidden.remove());
+    return words(copy);
+  };
 
   beforeEach(async () => {
     group = TestBed.createComponent(SwatchGroup);
@@ -23,14 +29,18 @@ describe('SwatchGroup', () => {
   });
 
   it('is a group of radio buttons named after the group, one for each paint, in its colour', () => {
-    expect(words(element().querySelector('legend'))).toBe('Paint Lagoon blue + $650');
+    expect(words(element().querySelector('legend'))).toBe('Paint');
     expect(radios().map(({ name }) => name)).toEqual(['paint', 'paint']);
     expect(radios().map(({ checked }) => checked)).toEqual([false, true]);
     expect(
-      [...element().querySelectorAll<HTMLElement>('label')].map(
+      [...element().querySelectorAll<HTMLElement>('label .color')].map(
         ({ style }) => style.backgroundColor,
       ),
     ).toEqual(['rgb(181, 18, 27)', 'rgb(11, 79, 138)']);
+  });
+
+  it('shows the name of every paint and what it costs, before the visitor chooses one', () => {
+    expect(radios().map(seen)).toEqual(['Signal red', 'Lagoon blue + $650']);
   });
 
   it('gives each radio button the name of its paint and its price', () => {
@@ -54,6 +64,5 @@ describe('SwatchGroup', () => {
     await group.whenStable();
 
     expect(radios().map(({ checked }) => checked)).toEqual([true, false]);
-    expect(words(element().querySelector('legend'))).toBe('Paint Signal red');
   });
 });
