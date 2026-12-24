@@ -79,7 +79,7 @@ Made by `assets/pipeline/build-car.mjs`. The budgets are those of section 3.6.
 
 Since milestone 5 the hall also loads one file of the typeface, for the names on the light walls: `mona-sans-latin-wdth-normal.woff2`, 98,124 bytes (0.10 MB) of the first view's 4.5 MB. Since milestone 7 it is the typeface of the whole page. Measured on 2026-12-22 in Chromium: each page loads this file and no other font, as long as its letters are Latin, and a browser keeps it for a year. A frame costs the same as before, because the wall's picture keeps its size and is drawn once.
 
-**What a visitor downloads**, added up on 2026-12-25 with packed models by the browser test `weight.spec.ts`, which fails above the budget. It compresses the code with gzip, and Cloudflare sends about as much: at `25f8c10` it was 0.35 MB with gzip and Brotli, and 0.36 MB with zstd, which Edge asks for. The first view is what the street needs. The detailed models of the first two cars follow while the visitor looks at it, 2.77 MB on High and 1.60 MB on Low.
+**What a visitor downloads**, added up on 2026-12-25 with packed models (`199b815`) by the browser test `weight.spec.ts`, which fails above the budget. It compresses the code with gzip, and Cloudflare sends about as much: at `25f8c10` it was 0.35 MB with gzip and Brotli, and 0.36 MB with zstd, which Edge asks for. The first view is what the street needs. The detailed models of the first two cars follow while the visitor looks at it, 2.77 MB on High and 1.60 MB on Low.
 
 | | Hall | Five `far` cars | Code and page | Typeface | Detailed models | Together | Budget |
 |---|---|---|---|---|---|---|---|
@@ -89,7 +89,7 @@ Since milestone 5 the hall also loads one file of the typeface, for the names on
 
 Do not measure this on `ng serve`, also not with the production configuration: it writes its source maps into the code, which then looks three times as large, and it has no packed models.
 
-**Packed models.** Until 2026-12-24 the models came as `build-car.mjs` writes them, and the three sums above were 2.68, 10.31 and 7.24 MB (`b2e6ed4`). Now the build packs each with gzip, which makes all 18 of them 11.38 MB instead of 14.49. How long the street took to show, in Edge without a window on the desktop, as an iPhone 14 with an empty profile, on 2026-12-25:
+**Packed models.** Until 2026-12-24 the models came as `build-car.mjs` writes them, and the three sums above were 2.68, 10.31 and 7.24 MB (`b2e6ed4`). Now the build packs each with gzip, which makes all 18 of them 11.38 MB instead of 14.49. How long the street took to show, in Edge without a window on the desktop, as an iPhone 14 with an empty profile, on 2026-12-25 (`199b815`):
 
 | Line | Processor | Plain | Packed |
 |---|---|---|---|
