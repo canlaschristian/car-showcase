@@ -476,7 +476,7 @@ describe('ShowroomCanvas', () => {
       await show({ at: 'hall', position: 0 });
 
       await say('problem', { kind: 'model-failed', detail: 'cars/bmw-m3-1986/v1/far.glb: 404' });
-      expect(alerts()).toEqual(['The BMW M3 did not load. Try again']);
+      expect(alerts()).toEqual(['The BMW M3 did not load completely. Try again']);
       expect(page().querySelector('[role=alert]')?.classList).toContain('notice');
       expect(canvas().hidden).toBe(false);
       expect(bar()).toBeNull();
@@ -493,8 +493,8 @@ describe('ShowroomCanvas', () => {
       const loading = [bar() !== null, alerts()];
       await show({ at: 'hall', position: 0 });
 
-      expect(loading).toEqual([true, ['The BMW M3 did not load. Try again']]);
-      expect([bar(), alerts()]).toEqual([null, ['The BMW M3 did not load. Try again']]);
+      expect(loading).toEqual([true, ['The BMW M3 did not load completely. Try again']]);
+      expect([bar(), alerts()]).toEqual([null, ['The BMW M3 did not load completely. Try again']]);
     });
 
     it('speaks only of the hall when that did not come either', async () => {

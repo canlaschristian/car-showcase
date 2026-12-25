@@ -93,19 +93,18 @@ describe('PictureWords', () => {
       return words.missing();
     };
 
-    it('name the cars that are not there, in the order of the hall', () => {
+    it('name the cars that lack a file, in the order of the hall', () => {
       expect(words.missing()).toBe('');
-      expect(fails('cars/mazda-rx7-1992/v1/far.glb')).toBe('The Mazda RX-7 did not load.');
-      expect(fails('cars/bmw-m3-1986/v1/far.glb')).toBe('The BMW M3 and Mazda RX-7 did not load.');
-      expect(fails('cars/porsche-911-turbo-1975/v1/far.glb')).toBe(
-        'The Porsche 911 Turbo, BMW M3 and Mazda RX-7 did not load.',
+      expect(fails('cars/mazda-rx7-1992/v1/hero.glb')).toBe(
+        'The Mazda RX-7 did not load completely.',
       );
-    });
-
-    it('say of a car that stands there in its light model that it is not complete', () => {
-      expect(fails('cars/bmw-m3-1986/v1/hero.glb')).toBe('The BMW M3 did not load completely.');
-      // One that is not there at all is the greater loss.
-      expect(fails('cars/mazda-rx7-1992/v1/far.glb')).toBe('The Mazda RX-7 did not load.');
+      expect(fails('cars/bmw-m3-1986/v1/lite.glb')).toBe(
+        'The BMW M3 and Mazda RX-7 did not load completely.',
+      );
+      // Its bay is empty, until the visitor comes near and its detailed model stands there.
+      expect(fails('cars/porsche-911-turbo-1975/v1/far.glb')).toBe(
+        'The Porsche 911 Turbo, BMW M3 and Mazda RX-7 did not load completely.',
+      );
     });
 
     it.each(['hall/v3/light.webp', 'rims/mesh/v1/rim.glb'])(
