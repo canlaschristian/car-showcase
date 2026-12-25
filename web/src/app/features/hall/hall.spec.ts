@@ -122,7 +122,7 @@ describe('Hall', () => {
       scene.opening.set(false);
       await harness.fixture.whenStable();
 
-      expect(playing).toEqual([['a', 'app-hall-dial'], 'Skip']);
+      expect(playing).toEqual([['a', 'app-hall-dial'], 'Skip the opening']);
       expect([later(), skip()]).toEqual([[], null]);
     });
 

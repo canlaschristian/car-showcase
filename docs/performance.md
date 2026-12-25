@@ -145,6 +145,33 @@ Edge with the processor slowed down four times also holds the picture at a tap: 
 
 **One limit does not fit a computer on Medium:** section 3.6 allowed 400,000 triangles there. A device that is touched draws 320,949 at most on Medium, because it gets the lighter models of the cars. A computer keeps the finest ones on Medium and draws 497,032, as on High. So the limit of High holds for it now. The step from High to Medium saves pixels, which are what a slow graphics card lacks first, and Low saves the triangles too.
 
+## Loading
+
+How long somebody waits on a first visit, with nothing of the page in the browser yet: `node e2e/measure-loading.mjs [site] [address ...]` opens each address three times on three lines, in Edge on the graphics card, and prints the middle visit with the fastest and the slowest. *First picture* is the first thing on the screen, *files here* the moment when everything has come that the first 3D picture needs. Times in seconds, with the built page and its real Worker on this computer:
+
+| Date | Commit | Address | Line | First picture | First words | Files here | 3D picture |
+|---|---|---|---|---|---|---|---|
+| 2026-12-25 | `b6dcf9b`, before | `/` | Computer, 40 Mbit/s | 0.25 | 0.25 | 1.05 | 1.35 |
+| 2026-12-25 | `b6dcf9b`, before | `/` | Phone, 9 Mbit/s | 0.60 | 0.59 | 3.19 | 3.71 |
+| 2026-12-25 | `b6dcf9b`, before | `/` | Phone, 1.6 Mbit/s | 1.97 | 2.02 | 13.42 | 14.55 |
+| 2026-12-25 | `b6dcf9b`, before | `/cars/audi-r8-2015/configure` | Computer, 40 Mbit/s | 0.25 | 0.31 | 1.10 | 1.38 |
+| 2026-12-25 | `b6dcf9b`, before | `/cars/audi-r8-2015/configure` | Phone, 9 Mbit/s | 0.54 | 0.72 | 3.32 | 3.85 |
+| 2026-12-25 | `b6dcf9b`, before | `/cars/audi-r8-2015/configure` | Phone, 1.6 Mbit/s | 1.81 | 2.20 | 13.40 | 14.47 |
+| 2026-12-25 | after | `/` | Computer, 40 Mbit/s | 0.21 | 0.31 | 0.99 | 1.03 |
+| 2026-12-25 | after | `/` | Phone, 9 Mbit/s | 0.31 | 0.64 | 2.33 | 2.44 |
+| 2026-12-25 | after | `/` | Phone, 1.6 Mbit/s | 0.54 | 2.24 | 7.93 | 8.13 |
+| 2026-12-25 | after | `/cars/audi-r8-2015/configure` | Computer, 40 Mbit/s | 0.22 | 0.27 | 0.86 | 0.96 |
+| 2026-12-25 | after | `/cars/audi-r8-2015/configure` | Phone, 9 Mbit/s | 0.55 | 0.73 | 2.48 | 2.66 |
+| 2026-12-25 | after | `/cars/audi-r8-2015/configure` | Phone, 1.6 Mbit/s | 1.86 | 2.21 | 9.04 | 9.61 |
+
+*After* is the commit that brings this table. Three changes make the difference:
+
+- **The first picture waits only for what it shows** ([ADR 19](adr/0019-detailed-models-for-the-nearest-cars-prepared-in-pieces.md)): on the street the hall alone, so 1.1 MB come before it in place of 2.2 MB with all five cars, and on the page of a car that car. The hall itself shows all five from its doorway, so `/hall` takes as long as before: 14.2 s on the slowest line.
+- **The shaders that need no file are made while the files come,** and not one after another at the end. From the last file to the 3D picture of the street it took 0.30 to 1.13 s, and now 0.04 to 0.20 s.
+- **The street has a still picture of itself** in `index.html`, 43 kB, and 28 kB for an upright phone. It is there after 0.5 s on the slowest line. The first words come 0.2 s later there, because they share the line with it.
+
+In two of 16 visits to `/hall` on the slowest line, one after the other and while other programs kept this computer busy, everything came 4 s later. In the 13 visits after them it did not happen again. That is as long as the page waits for its unpacking thread before it does the work itself, so the thread probably got no turn on the busy processor.
+
 ## First words and Lighthouse
 
 The first words of the street are its headline, *Walk in, pick a car, make it yours.* They need only the page's own code and its typeface. The 3D engine, the hall and the cars come after them. On the phone over 4G they should show within 2.5 s. An iPhone 14 needed 0.5 s over LTE, in a new private tab that had no file of the page yet, and as long over Wi-Fi. The slower lines are played by Edge, with the code as small as Cloudflare makes it:
@@ -392,7 +419,7 @@ A single late frame is within what this computer does by itself: see the last pa
 
 ### The opening
 
-`node e2e/measure-moves.mjs <site> [high|low] --opening` stands on the street, opens the hall as on a first visit, goes back out and opens it again. It counts every frame of the screen from the click until the last light wall is on, 7 s and 1,270 frames at 179 Hz.
+`node e2e/measure-moves.mjs <site> [high|low] --opening` stands on the street, opens the hall as on a first visit, goes back out and opens it again. It counts every frame of the screen from the click until the last light wall is on, 8 s and 1,450 frames at 179 Hz. Until 25 December 2026 the opening took 7 s and the table below counts that one.
 
 | Date | Commit | Screen | Level | Fresh browsers | Longest frame of the first opening | Shown twice in the first opening | The second opening |
 |---|---|---|---|---|---|---|---|
@@ -471,6 +498,24 @@ The same commits gave the page the typeface of the light walls, a shade in the p
 *Save* holds no frame. The last two rows are the check that this way of measuring finds a frame that is held.
 
 It is no way to measure the first *Configure*: without a window that click held a frame for 89 to 128 ms in every fresh browser, with the page of milestone 7 (4 browsers) and with this one (6 browsers) alike, and for 11 ms the second time. `measure-moves.mjs` with its full screen gives that number. On the live site after the first merge of milestone 8, at `665ea76`, it was 16.7 ms on both levels ([the table above](#the-first-way-to-the-configurator)), so the *Save* button and its words cost the first *Configure* nothing. The moves stayed as they were too: none shows a picture twice, and the longest frame is 5.8 ms.
+
+## Flashes
+
+A page must not flash more than three times in a second ([WCAG 2.3.1](https://www.w3.org/WAI/WCAG22/Understanding/three-flashes-or-below-threshold)), because that can hurt people who are sensitive to it. The rule thinks of blinking light, but it does not ask for the cause: lit brick that sweeps past the camera counts as well.
+
+`node e2e/measure-flashes.mjs [opening|walk|flights] [site]` draws a move picture by picture, 60 for each second, in Edge on the graphics card and on High, and counts. A flash is a pair of opposing changes by a tenth of the brightest light or more, and it counts when it fills a quarter of a field of 341 × 256 px. How to count a picture that moves the rule does not say, so there are two numbers, and the tools of auditors lie between them. The first is how often the mean light of a whole field flashes in any second: three times are allowed. The second is the strictest reading, the largest part of a field whose points each flash more than three times: a quarter is allowed.
+
+| Date | Move | 1366 × 768 | 1920 × 1080 | 390 × 664, a phone |
+|---|---|---|---|---|
+| 2026-12-25 | The opening at `b6dcf9b` | 1 and 98.7% | 1 and 100% | 1 and 28.6% |
+| 2026-12-25 | The opening since then | 0 and 9.8% | 0 and 21.1% | 0 and 1.4% |
+| 2026-12-25 | An arrow key held in the hall at `b6dcf9b` | 4 and 98.5% | 4 and 100% | 2 and 63.1% |
+| 2026-12-25 | An arrow key held in the hall since then | 2 and 80.8% | 3 and 83.7% | 1 and 36.5% |
+| 2026-12-25 | From each car to each other one, the worst of 20 flights | 3 and 83.8% | 4 and 98.6% | 2 and 30.9% |
+
+- **The opening** keeps both limits now. The camera had closed down only over the last 6 m before the doors, so the brick and the windows of the front swept past at their brightest. Now it closes down from its first metre on, has done so 10 m before the doors, and takes 5 s for its way in place of 4. In a window of 2560 × 1300 the strictest reading would still find about 35%. The picture gains by it as well: a red car stays red on the way in, and the hall does not look washed out.
+- **A held arrow key** ran past all five cars in a second, because a keyboard repeats it 30 times a second. Now it leads from car to car.
+- **The flights stay above the limit.** In the window of 1920 × 1080 three of the 20 flash four times, one time more than allowed: from the BMW to the Lancia, back, and from the Porsche to the Lancia. They pass other cars in their light, and a flight starts at full speed. Three times is what they come to when every flight takes half as long again, 1.5 to 2 s, and that is too slow for somebody who looks at one car after the other. So the way out is not to fly: whoever asks their system for less motion gets a short fade in place of each move, the opening included.
 
 ## Light pictures
 

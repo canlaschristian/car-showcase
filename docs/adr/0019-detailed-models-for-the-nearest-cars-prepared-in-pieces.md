@@ -10,7 +10,8 @@ There is a second limit, time. A detailed model that has arrived is not ready to
 
 ## Decision
 
-- **All light models come first,** together with the hall and behind the loading screen. So the hall is whole from the first picture on, also when nothing else comes.
+- **The first picture waits for the light models that it shows,** and the others follow. On the street that is none, because its gate is closed, and on the page of a car it is that car. The doorway shows all five, so it waits for all five, and so does the opening before it begins. Until 25 December 2026 every first picture waited for all five, which a visitor on a slow line paid for with 5 to 6 s ([numbers](../performance.md#loading)).
+- **All light models come before any detailed one.** So the hall is soon whole, also when nothing else comes.
 - **Up to three cars are detailed:** the one at the visitor's stop and its two neighbours. The model of the stop comes at once, also while the camera still flies there. Those of the neighbours come one after another, once the hall is quiet: the camera stands, nothing fades, and no other work waits. So the next step of the walk usually finds its car ready.
 - **A download that nobody needs any more is given up,** as when the visitor clicks through the cars quickly.
 - **A detailed model is freed** when its car stands two bays away or more, and only when the hall is quiet. No car changes before the eyes of a visitor who flies away from it.

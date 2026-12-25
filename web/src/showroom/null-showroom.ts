@@ -9,6 +9,8 @@ export class NullShowroom implements ShowroomEngine {
   private readonly events = new Emitter<EngineEvents>();
   private cars: readonly BayCar[] = [];
   private place: Destination | null = null;
+  /** Whether somebody knows by now that there is nothing to wait for. */
+  private said = false;
 
   load(cars: readonly BayCar[]): Promise<void> {
     this.cars = cars;
@@ -19,6 +21,10 @@ export class NullShowroom implements ShowroomEngine {
   /** There is no way to travel, so it is there at once. */
   goTo(destination: Destination): void {
     this.place = destination;
+    if (!this.said) {
+      this.said = true;
+      this.events.emit('waiting', false);
+    }
     this.events.emit('departed', destination);
     this.point();
     this.events.emit('arrived', destination);

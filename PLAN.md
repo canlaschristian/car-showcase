@@ -223,7 +223,7 @@ web/                        Angular workspace
   public/_headers           what the page may load, and a one-year cache for models, pictures, typeface and program
   public/preview/           the picture for link previews, and one of every car in each of its paints
   public/catalogue/         catalogue file, made by the script in tools/, not in git
-  public/stills/            one picture per car for devices without 3D
+  public/stills/            one picture per car for devices without 3D, and two of the street, which show until the 3D hall is there
   tools/make-catalogue.mjs  saves the API's answers as the catalogue file
   tools/check-live.mjs      waits until the page and the API of a commit are online
   tools/check-links.mjs     looks for links that lead nowhere, here and on other sites
@@ -288,7 +288,7 @@ Feature components read stores and navigate. Components in `ui/` only have input
 | Lines | `#5F6873` | Control borders, 3.3:1 on Panel |
 | Accent | `#FF7A3D` | What is chosen, main button, dial needle, last digit of the counter. 7.7:1 with Night |
 | Typeface | [Mona Sans](https://fontsource.org/fonts/mona-sans) variable, free (OFL) | One file holds all widths and weights: wide and heavy for a car's name, its power and the total, normal for the rest |
-| Motion | Next car 1 to 1.2 s, view about 0.8 s, paint 0.6 s, light wall 1.1 s, opening 7 s | Every camera move starts fast and lands softly. Only the long glide of the opening gathers speed first, for 0.8 s. No cuts, unless the visitor asks for reduced motion, and no frame drawn twice on the desktop |
+| Motion | Next car 1 to 1.2 s, view about 0.8 s, paint 0.6 s, light wall 1.1 s, opening 8 s | Every camera move starts fast and lands softly. Only the long glide of the opening gathers speed first, for 0.8 s. No cuts, unless the visitor asks for reduced motion, and no frame drawn twice on the desktop |
 
 **More ways to see the page** (from milestone 10 on):
 
@@ -312,7 +312,7 @@ Feature components read stores and navigate. Components in `ui/` only have input
 | Car | The detailed cars are the one at the visitor's stop and, once the hall is quiet, its two neighbours (milestone 9, [ADR 19](docs/adr/0019-detailed-models-for-the-nearest-cars-prepared-in-pieces.md)). They use `hero`, or `lite` on phones. All others use `far`, which looks clean only from 10 m away. `hero` replaces `far` as soon as it is ready, best while the camera still moves, because then nobody notices |
 | Accent light | A thin glowing outline on the floor around the car, 4 cm wide and half a metre larger than the car. Made in code, material `Accent_Glow`, brightness 1: as bright as a white wall, which the exposure of 2 inside the hall doubles. At 2.6 the tone mapping turned amber and blue into pale tints of white |
 | Contact shadow | One soft dark texture under each car. From milestone 5, the browser also works out the light of the detailed car's two spotlights and its hanging lamp on the floor, so that the car casts their shadows there, and since milestone 6 the light of each car's own bay, so that every car casts them. Since milestone 9 it does so once for each car, with its light model and behind the loading screen, so that a detailed model brings no shadows to work out. No other real-time shadows |
-| Exposure, bloom and tone mapping | `postprocessing`, all in one pass. The exposure follows the camera: 8 outside, 2 inside, changing in stops from 6 m before the doors to the doorway, and 1 at a car, changing in stops with the flight there. Bloom acts only above 2, so only lamps glow |
+| Exposure, bloom and tone mapping | `postprocessing`, all in one pass. The exposure follows the camera: 8 outside, 2 inside, changing in stops on the way in from the street until 10 m before the doors, and 1 at a car, changing in stops with the flight there. Bloom acts only above 2, so only lamps glow |
 
 **Settings that worked in the test:**
 
@@ -371,6 +371,8 @@ Draw a frame only when something changed: a running animation, a moving camera, 
 | Detailed car | `hero` | `hero`, or `lite` on touch devices | `lite` |
 
 **Stepping down:** when the median frame over two seconds takes longer than 22 ms (below 45 frames a second), drop to a lower level, at most once every five seconds. Count only frames drawn back to back, and none during a model upload. A frame takes about as long as it has pixels, so go at once to the first level whose frames should take at most 26 ms, or else to Low. The level does not go back up by itself during the visit, with one exception. If a lower level is not faster, try the next one too, because a step can save too little: a screen of 60 Hz shows a frame after 16.7 or 33.3 ms and nothing in between. If none is faster, the browser itself limits the rate (battery saver): go back to the level it came from and switch this rule off for the rest of the visit, or the picture would change every few seconds. A small menu lets the visitor choose a level. A level counts as faster when its median frame takes at most 90% of the time on the level it came from, or 22 ms. The menu is *Settings* in the footer, with *Automatic* and the three levels. A level that the visitor chooses there stays, whatever the frames take. On the street, where nothing moves, the engine draws until it knows whether the level is right, about two seconds, so that the opening does not begin on the wrong one. The browser remembers a lower level that was found, and after 30 days the next visit starts one level higher.
+
+**The first seconds.** Whoever comes in from the street sees it at once: `index.html` shows a still picture of it before the program has come (`core/street-still.ts`). The camera there always stands at the same point, and only its lens follows the window, so a few lines of CSS lay the picture exactly on what the engine draws later. It gets brighter with the files that come, and a line under the button says how much has come. The build writes the sizes of all files into the catalogue file, so this line is right from the start. The first 3D picture waits only for what it shows ([ADR 19](docs/adr/0019-detailed-models-for-the-nearest-cars-prepared-in-pieces.md)), and the shaders that need no file are made while the files come.
 
 **A lost picture.** A graphics card that runs out of memory drops everything that it holds for the page, as phones do (a lost context). The page says so in the empty picture. When the browser has brought the card back, the engine goes one level lower and sends everything again in small pieces, one in a frame, and the visitor stands where they stood. When the card does not come back within 10 s, or drops everything a second time on Low, the page offers to load itself again. `/hall?perf` has a button for it, *Drop the picture*.
 
@@ -1015,6 +1017,14 @@ export async function buildLevel(doc, level, encoder) {
 | App code, compressed | ≤ 0.5 MB | | | 0.35 MB (milestone 10) |
 
 **Whole page.** First view (hall, five `far` cars, code, fonts) ≤ 4.5 MB: the hall's own limit grew from 0.3 to 0.8 MB in milestone 4. After visiting every car ≤ 26 MB. The heaviest view: ≤ 260 draw calls and ≤ 500,000 triangles on High, ≤ 200 and ≤ 400,000 on Medium on a device that is touched. A computer keeps the `hero` models on Medium ([section 2.4](#24-the-3d-engine)), so the limits of High hold for it there. Measured with all five cars in milestone 10: 2.68 MB for the first view and 10.31 MB after every car on High. Since the models travel packed (25 December 2026) it is 2.15 MB and 8.23 MB. The most draw calls are 143, on the street, and the most triangles 497,032, in the hall with three detailed cars. With `lite` they are 320,949.
+
+**The first wait.** On a first visit to the street, measured on the desktop below with `node e2e/measure-loading.mjs`, which plays the slower lines and processors. The limits are the measured times of 25 December 2026 and a quarter to a half more ([numbers](docs/performance.md#loading)). The still pictures of the street weigh ≤ 45 kB, and ≤ 30 kB for an upright phone.
+
+| Line | Still picture of the street | 3D street |
+|---|---|---|
+| Computer, 40 Mbit/s | ≤ 0.5 s | ≤ 1.5 s |
+| Phone, 9 Mbit/s and 85 ms, processor twice slower | ≤ 0.5 s | ≤ 3.5 s |
+| Phone, 1.6 Mbit/s and 150 ms, processor four times slower | ≤ 1 s | ≤ 10 s |
 
 **On a slow line**, 1.6 Mbit/s and 150 ms, every file of the hall's first picture is there after 16 s. That is what today's 2.16 MB need, and a third more. The weekly check measures it on the live site ([how the limit came about](docs/performance.md#files)).
 

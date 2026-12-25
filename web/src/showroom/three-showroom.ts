@@ -524,7 +524,7 @@ export class ThreeShowroom implements ShowroomEngine {
     );
     this.stopListening = listenToVisitor(canvas, {
       push: (by) => this.walk((walk) => walk.push(by)),
-      step: (direction) => this.walk((walk) => walk.step(direction)),
+      step: (direction, held) => this.walk((walk) => walk.step(direction, held)),
       turning: () => this.standsAtCar() || this.rig === 'entrance',
       turn: (right, down) =>
         this.rig === 'entrance'

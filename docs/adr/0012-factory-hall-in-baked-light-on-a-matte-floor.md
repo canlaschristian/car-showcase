@@ -20,7 +20,7 @@ Three.js works out no light that bounces: a glowing shape lights nothing around 
   - that every lamp and window facing the street can be seen from it.
 
   Then `e2e/compare-views.mjs` compares the website with Cycles' own renders from the same camera points. The walls, roof, floor, front and sky agree within 3.4%, the forecourt within 7.1%, and the steel within 7%.
-- **A camera that opens up.** The exposure is 8 outside and 2 inside. Between 6 m before the doors and the doorway it changes in stops, as the dial of a camera turns, starting and ending gently. Bloom acts only above 2, so only lamps glow.
+- **A camera that opens up.** The exposure is 8 outside and 2 inside. On the way in from the street it changes in stops, as the dial of a camera turns, starting and ending gently, and has done so 10 m before the doors. Until 25 December 2026 it changed only over the last 6 m, and the lit front swept past at its brightest ([numbers](../performance.md#flashes)). Bloom acts only above 2, so only lamps glow.
 - **Lamps that shine where they point.** A lens is dark outside its beam, with the same curve as a Cycles spotlight. A diffuser, such as opal glass, glows only to the side it faces. The pictures that the cars and the steel mirror follow the same rule.
 - **The floor mirrors nothing.** It is matte concrete in its baked light, with the soft shadow of each car.
 - **The cars still mirror the lamps.** Each car mirrors a picture of its bay, made 1.6 m above the floor of the bay. In it, the bay's two spotlights are discs 45 cm wide of the same strength: a lens 12 cm wide covers too few pixels of that picture to be counted right.

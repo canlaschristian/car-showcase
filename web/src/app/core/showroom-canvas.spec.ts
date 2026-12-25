@@ -6,7 +6,7 @@ import {
 } from '@angular/core/testing';
 import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import { NEVER, Observable, of, throwError } from 'rxjs';
-import { EngineEvents } from '../../showroom/contract';
+import { Destination, EngineEvents } from '../../showroom/contract';
 import { NullShowroom } from '../../showroom/null-showroom';
 import { ScriptedShowroom } from '../../showroom/scripted-showroom.testing';
 import { App } from '../app';
@@ -71,6 +71,11 @@ describe('ShowroomCanvas', () => {
   const say = async <K extends keyof EngineEvents>(type: K, event: EngineEvents[K]) => {
     engine.say(type, event);
     await app.whenStable();
+  };
+  /** The engine shows its first picture, of the place that the visitor waited for. */
+  const show = async (place: Destination) => {
+    engine.say('waiting', false);
+    await say('arrived', place);
   };
   const click = async (button: string) => {
     const buttons = [...page().querySelectorAll('button')];
@@ -245,7 +250,7 @@ describe('ShowroomCanvas', () => {
   });
 
   describe('the loading screen', () => {
-    it('stays until the engine has arrived, and shows how far it is', async () => {
+    it('stays until the first picture, and shows how far it is', async () => {
       await open('/hall');
       expect(bar()).not.toBeNull();
       expect(bar()?.hasAttribute('aria-valuenow')).toBe(false);
@@ -253,7 +258,33 @@ describe('ShowroomCanvas', () => {
       await say('progress', { loaded: 50, total: 200 });
       expect(bar()?.getAttribute('aria-valuenow')).toBe('25');
 
-      await say('arrived', { at: 'hall', position: 0 });
+      await show({ at: 'hall', position: 0 });
+      expect(bar()).toBeNull();
+    });
+
+    it('stands with the words on the street, below the button that opens what comes', async () => {
+      await open('/');
+
+      expect(page().querySelectorAll('[role=progressbar]')).toHaveLength(1);
+      expect(bar()?.closest('app-entrance')).not.toBeNull();
+    });
+
+    it('comes back over the street when somebody opens the hall before its cars are there, and names them', async () => {
+      await open('/');
+      await show({ at: 'entrance' });
+      const onTheStreet = bar();
+
+      await go('/hall');
+      engine.say('opening', 'waiting');
+      await say('waiting', true);
+
+      expect(onTheStreet).toBeNull();
+      expect(bar()?.getAttribute('aria-label')).toBe('Loading the cars');
+      // The front of the hall stands in the middle of the picture, so the bar keeps to its lower edge.
+      expect(bar()?.closest('app-loading-screen')?.classList).toContain('below');
+
+      engine.say('waiting', false);
+      await say('opening', 'playing');
       expect(bar()).toBeNull();
     });
 
@@ -266,7 +297,7 @@ describe('ShowroomCanvas', () => {
 
     it('does not come back when the camera travels on', async () => {
       await open('/hall');
-      await say('arrived', { at: 'hall', position: 0 });
+      await show({ at: 'hall', position: 0 });
 
       await say('departed', { at: 'hall', position: 2 });
 
@@ -293,6 +324,99 @@ describe('ShowroomCanvas', () => {
     });
   });
 
+  describe('the still picture of the street', () => {
+    /** index.html has put it into the page, before the program came. */
+    beforeEach(() => {
+      document.body.insertAdjacentHTML(
+        'beforeend',
+        '<div class="street-still"><picture><img src="/stills/street.webp" alt="" /></picture></div>',
+      );
+    });
+
+    afterEach(() => document.querySelector('.street-still')?.remove());
+
+    const still = () => page().querySelector<HTMLElement>('app-showroom-canvas .street-still');
+    const shows = () => still() !== null;
+
+    it('lies over the canvas until the first picture has come, and never comes back', async () => {
+      await open('/');
+
+      expect(shows()).toBe(true);
+      expect(still()?.querySelector('img')?.getAttribute('src')).toBe('/stills/street.webp');
+      expect(document.querySelectorAll('.street-still')).toHaveLength(1);
+
+      await show({ at: 'entrance' });
+      const over = still();
+      await go('/hall');
+      await go('/');
+
+      expect(over).toBeNull();
+      expect(still()).toBeNull();
+    });
+
+    it('gets brighter while the files come', async () => {
+      await open('/');
+      const done = () => still()?.style.getPropertyValue('--done');
+      const before = done();
+
+      await say('progress', { loaded: 200, total: 800 });
+      const quarter = done();
+      await say('progress', { loaded: 900, total: 800 });
+
+      expect([before, quarter, done()]).toEqual(['0', '0.25', '1']);
+    });
+
+    it('lies where the engine will draw the hall, above the words of the page', async () => {
+      await open('/');
+
+      TestBed.inject(SceneStore).cover(Symbol('words'), { right: 0, bottom: 253 });
+      await app.whenStable();
+
+      expect(still()?.style.getPropertyValue('--words')).toBe('253px');
+    });
+
+    it('stays while the opening waits for the hall, and goes when the visitor skips it', async () => {
+      await open('/');
+
+      await go('/hall');
+      await say('opening', 'waiting');
+      const waiting = shows();
+      await say('opening', 'over');
+
+      expect([waiting, shows()]).toEqual([true, false]);
+      expect(bar()?.closest('app-loading-screen')?.classList).not.toContain('below');
+    });
+
+    it('is not there on a page without the hall, and comes again on the way back while the hall still loads', async () => {
+      await open('/');
+
+      await go('/credits');
+      const away = shows();
+      await go('/');
+
+      expect([away, shows()]).toEqual([false, true]);
+    });
+
+    it('leaves the place to the words when the hall did not load', async () => {
+      await open('/');
+
+      await say('problem', { kind: 'model-failed', detail: 'hall/v1/hall.glb' });
+      const failed = shows();
+      await click('Try again');
+
+      expect([failed, shows()]).toEqual([false, true]);
+    });
+
+    it('is not missed by a visitor who comes in by another way', async () => {
+      document.querySelector('.street-still')?.remove();
+
+      await open('/');
+
+      expect(still()).toBeNull();
+      expect(bar()).not.toBeNull();
+    });
+  });
+
   describe('when something goes wrong', () => {
     it('says that the hall did not load, and asks for the files again on a click', async () => {
       await open('/hall');
@@ -309,7 +433,7 @@ describe('ShowroomCanvas', () => {
 
     it('says that part of the showroom did not load while the hall is on the screen, and leaves it in view', async () => {
       await open('/hall');
-      await say('arrived', { at: 'hall', position: 0 });
+      await show({ at: 'hall', position: 0 });
 
       await say('problem', { kind: 'model-failed', detail: 'stand-in/v1/hero.glb' });
       expect(alerts()).toEqual(['Part of the showroom did not load. Try again']);
@@ -376,7 +500,7 @@ describe('ShowroomCanvas', () => {
 
     it('says that the picture is gone for a moment, instead of showing nothing, until it is back', async () => {
       await open('/hall');
-      await say('arrived', { at: 'hall', position: 0 });
+      await show({ at: 'hall', position: 0 });
 
       await say('problem', { kind: 'context-lost', detail: 'high' });
       expect(alerts()).toEqual([

@@ -56,6 +56,23 @@ describe('Entrance', () => {
     expect(TestBed.inject(Router).url).toBe('/about');
   });
 
+  it('says below its button how much of the hall has come, as long as somebody waits for it', async () => {
+    const line = () =>
+      [...page().querySelectorAll('a.button ~ app-loading-screen span')].map(
+        ({ textContent }) => textContent,
+      );
+    await go('/');
+    scene.progress.set({ loaded: 512_345, total: 812_345 });
+    await harness.fixture.whenStable();
+    const loading = line();
+
+    scene.waiting.set(false);
+    await harness.fixture.whenStable();
+
+    expect(loading).toEqual(['Loading the hall', '0.5 of 0.8 MB']);
+    expect(line()).toEqual([]);
+  });
+
   it('leads into the doorway of the hall, wherever the visitor left it', async () => {
     await go('/hall');
     scene.standingInHall.set(3);

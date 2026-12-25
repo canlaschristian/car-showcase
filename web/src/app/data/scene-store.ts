@@ -32,13 +32,19 @@ export class SceneStore {
   /** Whether the page lies over the hall. The frame around it looks like that from the first moment on. */
   readonly overHall = computed(() => this.destination() !== null || this.placeComes());
 
-  /** How much of the files has arrived. Empty before the first number. */
+  /**
+   * Whether the visitor waits for the picture of the place where they are, or are going: from the start until the first
+   * picture, and again when they go on to cars that have not come yet.
+   */
+  readonly waiting = signal(true);
+
+  /** How much has come of the files for which the visitor waits. Empty before the first number. */
   readonly progress = signal<EngineEvents['progress'] | null>(null);
 
   /** Where the camera stands. Empty while it travels, and before the hall is loaded. */
   readonly arrived = signal<Destination | null>(null);
 
-  /** True once the hall is loaded and on the screen. */
+  /** True once the hall is loaded and has been on the screen. */
   readonly ready = signal(false);
 
   /**

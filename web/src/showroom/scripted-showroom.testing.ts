@@ -2,6 +2,7 @@ import {
   BayCar,
   Destination,
   EngineEvents,
+  FileSizes,
   OptionEffect,
   Quality,
   ShowroomEngine,
@@ -18,12 +19,15 @@ export class ScriptedShowroom implements ShowroomEngine {
   readonly told: string[] = [];
   /** The cars of the last call of load, with everything that came with them. */
   loaded: readonly BayCar[] = [];
+  /** How large the files are, as the last call of load said. */
+  sizes: FileSizes | undefined;
   /** What was chosen for each car last, by its slug. */
   readonly chosen = new Map<string, readonly OptionEffect[]>();
   private readonly events = new Emitter<EngineEvents>();
 
-  load(cars: readonly BayCar[]): Promise<void> {
+  load(cars: readonly BayCar[], sizes?: FileSizes): Promise<void> {
     this.loaded = cars;
+    this.sizes = sizes;
     this.told.push(`load ${cars.map(({ anchor, slug }) => `${slug} at ${anchor}`).join(', ')}`);
     return Promise.resolve();
   }
