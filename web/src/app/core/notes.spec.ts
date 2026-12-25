@@ -84,6 +84,7 @@ describe('the notes about a visit', () => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
     localStorage.clear();
+    performance.clearMarks();
     // Whatever the page sends, the Worker knows it.
     const statuses = (await Promise.all(answers)).map(({ status }) => status);
     expect(statuses).toEqual(sent.map(() => 204));

@@ -30,6 +30,8 @@ describe('Bench', () => {
   let covered: number;
 
   beforeEach(() => {
+    // The tests of all files share one browser, and its clock keeps what another file has marked.
+    performance.clearMarks();
     covered = 2;
     engine = new ScriptedShowroom();
     screenLock = { asked: [], released: 0 };
