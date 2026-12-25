@@ -119,6 +119,20 @@ describe('an error that nobody expected', () => {
     );
   });
 
+  it('is handed on to whoever listens, whether the page says so or not', async () => {
+    const listened: string[] = [];
+    await open('/about');
+    TestBed.inject(UnexpectedErrors).heard.subscribe((error) => listened.push(String(error)));
+
+    await failsElsewhere();
+    await go('/rims');
+
+    expect(listened).toEqual([
+      'Error: of a program that the browser has added',
+      "TypeError: Cannot read properties of undefined (reading 'rims')",
+    ]);
+  });
+
   it('is not said on a page that still stands, because a browser can add programs with mistakes of their own', async () => {
     await open('/about');
 

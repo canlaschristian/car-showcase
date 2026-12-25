@@ -15,23 +15,30 @@ describe('SceneStore', () => {
     scene = TestBed.inject(SceneStore);
   });
 
-  it('knows that a file did not load', () => {
-    expect(scene.failed()).toBe(false);
+  it.each(['model-failed', 'engine-failed'] as const)(
+    'knows of a %s that something did not load',
+    (kind) => {
+      expect(scene.failed()).toBe(false);
 
-    scene.report({ kind: 'model-failed', detail: 'hall/v1/hall.glb' });
+      scene.report({ kind, detail: 'offline' });
 
-    expect(scene.failed()).toBe(true);
-  });
+      expect(scene.failed()).toBe(true);
+    },
+  );
 
-  it('does not take a wrong name in the data for a failed download', () => {
-    scene.report({ kind: 'missing-target', detail: 'Body_Paint' });
+  it.each(['missing-target', 'flaw'] as const)(
+    'does not take a %s for a failed download: the picture stands without it',
+    (kind) => {
+      scene.report({ kind, detail: 'Body_Paint' });
 
-    expect(scene.failed()).toBe(false);
-  });
+      expect(scene.failed()).toBe(false);
+    },
+  );
 
   it('forgets the failed downloads for the next try, and nothing else', () => {
     scene.report({ kind: 'missing-target', detail: 'Body_Paint' });
     scene.report({ kind: 'model-failed', detail: 'hall/v1/hall.glb' });
+    scene.report({ kind: 'engine-failed', detail: 'offline' });
 
     scene.tryAgain();
 

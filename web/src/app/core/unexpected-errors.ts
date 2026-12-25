@@ -7,6 +7,7 @@ import {
   Injector,
   signal,
 } from '@angular/core';
+import { Subject } from 'rxjs';
 
 /**
  * Takes every error that nothing else has caught. Most of them leave a page that still works, and some come from
@@ -22,8 +23,12 @@ export class UnexpectedErrors extends ErrorHandler {
   /** Whether the page is not there, or not whole. */
   readonly stuck = signal(false);
 
+  /** Every one of them, also when Angular cannot draw any more. */
+  readonly heard = new Subject<unknown>();
+
   override handleError(error: unknown): void {
     super.handleError(error);
+    this.heard.next(error);
     // The error may come from the middle of a round of drawing, in which a signal that changes starts no new one.
     queueMicrotask(() => {
       this.stuck.set(true);

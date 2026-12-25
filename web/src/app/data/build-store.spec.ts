@@ -167,6 +167,17 @@ describe('BuildStore', () => {
     expect(build.price()).toBe(148_000);
   });
 
+  it('knows whether the visitor has chosen something by hand, which a link has not', () => {
+    build.open(PORSCHE, 'paint-lagoon-blue');
+    build.reset();
+    const before = build.hasChosen();
+
+    build.choose('rims', 'rims-mesh');
+    build.open(BMW, undefined);
+
+    expect([before, build.hasChosen()]).toEqual([false, true]);
+  });
+
   it('keeps the choices of every car of this visit, when the visitor goes to the next car and back', () => {
     build.open(PORSCHE, 'paint-lagoon-blue');
     build.open(BMW, undefined);
@@ -267,6 +278,16 @@ describe('BuildStore', () => {
       expect(build.hasSaved('side')).toBe(true);
       // Another view is another build, because the link opens in its view.
       expect(build.hasSaved('front')).toBe(false);
+    });
+
+    it('knows that a build has been saved, also when the visitor has closed the words about it', () => {
+      build.save('side');
+      const before = build.hasSavedOne();
+
+      store(request());
+      build.closeSave();
+
+      expect([before, build.hasSavedOne()]).toEqual([false, true]);
     });
 
     it('goes on with the same build while the visitor changes the car', () => {
@@ -542,6 +563,16 @@ describe('BuildStore', () => {
       http.expectOne(({ method }) => method === 'PUT');
       build.open(PORSCHE, undefined);
       expect(build.price()).toBe(140_600);
+    });
+
+    it('is not one that this visit has saved', () => {
+      build.openSaved(saved);
+      build.open(PORSCHE, undefined);
+
+      build.save(saved.viewCode);
+
+      expect(build.saving()?.now.state).toBe('saved');
+      expect(build.hasSavedOne()).toBe(false);
     });
 
     it('has a link already, which the button only shows', () => {

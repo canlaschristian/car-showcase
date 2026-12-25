@@ -273,12 +273,12 @@ export class ShowroomCanvas {
         this.scene.measuring.set(perf);
         this.scene.benching.set(bench);
         this.bridge.attach(this.engine);
-      } catch {
+      } catch (cause) {
         // By itself the page does so only once: one that stays old would load again and again.
         if (!this.reload.happened && (await this.reload.bringsNewer())) {
           this.reload.now();
         } else {
-          this.scene.report({ kind: 'model-failed', detail: 'The 3D engine did not come.' });
+          this.scene.report({ kind: 'engine-failed', detail: `It did not come: ${cause}` });
         }
       } finally {
         this.starting = false;

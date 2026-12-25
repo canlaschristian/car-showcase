@@ -196,7 +196,7 @@ export class SceneBridge {
       await engine.load(cars);
     } catch (error) {
       this.errors.handleError(error);
-      this.scene.report({ kind: 'model-failed', detail: 'The engine broke off.' });
+      this.scene.report({ kind: 'engine-failed', detail: `It broke off: ${error}` });
     }
   }
 
