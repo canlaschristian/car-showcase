@@ -394,12 +394,13 @@ export interface OptionEffect {
 
 /** One row of CameraPresets. */
 export interface CarView {
-  code: string;            // 'three-quarter' | 'front' | 'side' | 'rear' | 'top'
+  code: string;            // 'three-quarter' | 'front' | 'side' | 'rear' | 'top' | 'detail'
   azimuthDeg: number;      // 0 looks straight at the light wall, positive turns towards the car's nose
   elevationDeg: number;
   distanceM: number;
   targetHeightM: number;
   fovDeg: number;
+  alongM: number;          // the front axle, from the middle of the car towards its nose; 0 in a view of the whole car
 }
 
 export interface BayCar { anchor: string; slug: string; assetFolder: string; wallText: string; effects: readonly OptionEffect[] }

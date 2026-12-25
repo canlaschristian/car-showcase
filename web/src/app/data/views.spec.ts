@@ -12,7 +12,14 @@ describe('the views of a car', () => {
       distanceM: 7,
       targetHeightM: 1.1,
       fovDeg: 42,
+      alongM: 0,
     });
+  });
+
+  it('tell the engine where the front axle is, for a view of the wheels', () => {
+    const wheels = { ...VIEWS[0], code: 'detail', label: 'Detail', alongM: 1.14 };
+
+    expect(viewOf({ ...porsche, views: [...VIEWS, wheels] }, 'detail')?.alongM).toBe(1.14);
   });
 
   it('know no view that the car does not have', () => {

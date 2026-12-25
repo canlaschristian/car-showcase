@@ -17,7 +17,11 @@ export const VIEWS_IN_BAYS: readonly (readonly CarView[])[] = [
   mazda,
   audi,
   lancia,
-].map((car) => car.views.filter(({ code }) => code !== 'detail'));
+].map((car) =>
+  car.views
+    .filter(({ code }) => code !== 'detail')
+    .map((view) => ({ ...view, alongM: view.alongM ?? 0 })),
+);
 
 /** Five views as those of a car, for the tests of moves and lenses, which stay when a seed file changes. */
 export const VIEWS: readonly CarView[] = [
@@ -40,7 +44,7 @@ export const VIEWS: readonly CarView[] = [
   { code: 'side', azimuthDeg: 0, elevationDeg: 4, distanceM: 7, targetHeightM: 1.1, fovDeg: 42 },
   { code: 'rear', azimuthDeg: -60, elevationDeg: 7, distanceM: 6.8, targetHeightM: 1, fovDeg: 42 },
   { code: 'top', azimuthDeg: 0, elevationDeg: 80, distanceM: 4.6, targetHeightM: 0.4, fovDeg: 55 },
-];
+].map((view) => ({ ...view, alongM: 0 }));
 
 export const view = (code: string): CarView => {
   const found = VIEWS.find((one) => one.code === code);
