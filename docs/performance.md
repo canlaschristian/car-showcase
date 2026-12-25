@@ -164,10 +164,23 @@ Since milestone 10 one address plays the same tour on every device ([how](#how-t
 | 2026-12-24 | `b2e6ed4` | Desktop | Low, 1264 × 711 | 5.6 ms | 5.6 ms | 16.6 ms | 2 of 11,391 | 180.0 | 5.8 ms, 0 |
 | 2026-12-24 | `fe7f599`, live site, over Wi-Fi | iPhone 14, Brave, upright, battery above 50% | Medium, 585 × 1000 | 17 ms | 19 ms | 132 ms | 85 of 3,840 | 55.4 | 38 ms, 5 |
 | 2026-12-24 | `fe7f599`, live site, over LTE | iPhone 14, Brave, upright, ten minutes later | Medium, 585 × 1000 | 17 ms | 17 ms | 109 ms | 66 of 4,921 | 58.2 | 95 ms, 11 |
+| 2026-12-26 | `a75db61`, live site | Desktop | High, 1920 × 1080 | 5.6 ms | 5.7 ms | 33.3 ms | 9 of 11,711 | 179.8 | 5.7 ms, 0 |
+| 2026-12-26 | `a75db61`, live site | Desktop | Low, 1264 × 711 | 5.6 ms | 5.7 ms | 22.1 ms | 6 of 11,486 | 179.9 | 5.8 ms, 0 |
+| 2026-12-26 | `e656f6d` | Desktop | High, 1920 × 1080 | 5.6 ms | 5.7 ms | 38.9 ms | 32 of 13,800 | 179.2 | 5.8 ms, 0 |
+| 2026-12-26 | `e656f6d` | Desktop | Medium, 1632 × 918 | 5.6 ms | 5.7 ms | 44.4 ms | 33 of 13,796 | 179.3 | 5.8 ms, 0 |
+| 2026-12-26 | `e656f6d` | Desktop | Low, 1264 × 711 | 5.6 ms | 5.7 ms | 27.8 ms | 25 of 13,732 | 179.5 | 5.7 ms, 0 |
 
-Desktop: AMD Radeon RX 9060 XT, Edge 159 over the whole screen, 1920 × 1080 at 179 Hz, with nothing else on the graphics card. The heaviest place by draw calls is the street, with 143 on High and Medium and 128 on Low. By triangles it is the hall, with 497,032 on High and Medium and 320,949 on Low.
+Desktop: AMD Radeon RX 9060 XT, Edge 159 over the whole screen, 1920 × 1080 at 179 Hz, with nothing else on the graphics card. The heaviest place by draw calls is the street, with 143 on High and Medium and 128 on Low. By triangles it is the hall, with 497,032 on High and Medium and 320,949 on Low. In the tours of `e656f6d` it is the street too, with 374,146 and 268,145: they do not come back to the doorway, where all five cars are in the picture.
 
-**The desktop** meets its goal: no frame took longer than 16.7 ms, neither here nor in the three tours of `83f523e`, a few commits earlier. The longest one of a tour comes with the first *Configure* of a visit, as [milestone 7 found](#the-first-way-to-the-configurator), when the camera stands still.
+**The desktop** met its goal in milestone 10: no frame took longer than 16.7 ms, neither in these tours nor in the three of `83f523e`, a few commits earlier. The longest one of a tour comes with the first *Configure* of a visit, as [milestone 7 found](#the-first-way-to-the-options), when the camera stands still.
+
+**Since the new look it misses that goal at three moments, and nothing moves in the picture at any of them.** The live site and `e656f6d` were played one after the other, High twice and three times, the rest once. The table has the middle one of the three tours; in the other two the worst frame took 38.8 and 44.5 ms. A trace of the browser named the reasons:
+
+- **The street appears:** one frame of 33 to 45 ms at once, another one 0.1 s later, and some of 22 to 28 ms after 0.3 to 0.6 s. First the still picture melts into the 3D picture that shows the same, and the browser makes the graphics card's program for a picture that fades. Then the engine draws the names on the light walls of the other cars, which needs such a program too. The browser makes each of them once. The rest is work that the engine keeps for a camera that stands: the shadows of the cars. Up to `a75db61` all of this lay behind the loading screen, and the street came later for it.
+- **The first press on a car:** 28 to 33 ms, before the camera sets off, and 11 to 17 ms on the live site. The page of a car holds more than its card did, and the browser builds it for the first time: about 19 ms of that is the page's own program, and 13 ms the layout. The way on to the next car takes 11 ms.
+- **The first press on *Options*:** 22 ms, and 22 to 33 ms on the live site ([more](#the-first-way-to-the-options)).
+
+The last column of [the budget](#the-budget) is far away. What the frames do while the camera travels is in [Moves](#moves).
 
 These tours ran in a normal window of Edge with a new and empty profile. In the kind of window that Playwright usually opens, with `newContext()`, one frame of each tour took 28 to 33 ms, before milestone 10 as after it: on the flight to the Lancia, 0.4 s after setting off. No visitor sees that, but it took a while to find, so here is why. The counter on the card of a car rolls its power into place on three strips of digits. The last strip is 1,440 pixels high, and Edge cuts such a strip into two pieces. Only the 215 PS of the Lancia turn it so far that the cut passes through the window of the wheel, and a cut that moves between two pixels needs a shader that Edge had not used yet. The frame came in 6 of 6 flights in Playwright's kind of window, and there no more once the Lancia had 210 PS. It came in none of 10 flights in a normal window, seven of them with a new and empty profile, and in none of 3 in a private one (InPrivate).
 
@@ -219,6 +232,20 @@ How long somebody waits on a first visit, with nothing of the page in the browse
 | `/cars/audi-r8-2015/configure` | Phone, 1.6 Mbit/s | 2.13, now 0.47 | 9.20, now 9.46 | 17.02 |
 
 So there is something to see after 0.5 s at every place and on every line. The first picture before was the black page with its bar. The 3D picture comes as quickly as it did: only on the slowest line a car waits 0.26 s longer, as long as its still picture is on the way there. On that line the still picture stays 5 to 8 s after the first 3D picture could show, until the detailed car is here. Whoever turns the car or walks on in this time gets the 3D picture at once. The street is as it was, in three rounds in turns.
+
+**The whole new look** came after that: the bar, the panel, the closer views and the light around a car. Three addresses on the same lines at `e656f6d`, on the same day:
+
+| Address | Line | First picture | First words | Files here | 3D picture | Complete |
+|---|---|---|---|---|---|---|
+| `/` | Computer, 40 Mbit/s | 0.18 | 0.29 | 0.77 | 0.80 | 1.03 |
+| `/` | Phone, 9 Mbit/s | 0.31 | 0.74 | 2.12 | 2.18 | 2.41 |
+| `/` | Phone, 1.6 Mbit/s | 0.50 | 2.37 | 7.78 | 7.90 | 8.15 |
+| `/hall` | Computer, 40 Mbit/s | 0.17 | 0.28 | 0.97 | 1.23 | 2.55 |
+| `/hall` | Phone, 9 Mbit/s | 0.32 | 0.73 | 3.11 | 3.60 | 4.93 |
+| `/hall` | Phone, 1.6 Mbit/s | 0.49 | 2.36 | 13.22 | 14.14 | 18.91 |
+| `/cars/porsche-911-turbo-1975` | Computer, 40 Mbit/s | 0.18 | 0.34 | 0.85 | 0.97 | 2.30 |
+| `/cars/porsche-911-turbo-1975` | Phone, 9 Mbit/s | 0.31 | 0.90 | 2.50 | 2.68 | 4.24 |
+| `/cars/porsche-911-turbo-1975` | Phone, 1.6 Mbit/s | 0.50 | 2.75 | 9.36 | 9.71 | 17.87 |
 
 In two of 16 visits to `/hall` on the slowest line, one after the other and while other programs kept this computer busy, everything came 4 s later. In the 13 visits after them it did not happen again. That is as long as the page waits for its unpacking thread before it does the work itself, so the thread probably got no turn on the busy processor.
 
@@ -382,6 +409,16 @@ That found one line. The last line of the page lay on the floor of the hall, wit
 | 2026-12-23 | `722e908` | Desktop, AMD Radeon RX 9060 XT, Edge | 1920 × 1080, 179 Hz | Low | Doorway | 5.6 / 11.1 ms | 0.4 ms | 118 | 269,467 |
 | 2026-12-23 | `722e908` | Desktop, AMD Radeon RX 9060 XT, Edge | 1920 × 1080, 179 Hz | Low | Front | 5.6 / 5.7 ms | 0.9 ms | 101 | 238,932 |
 | 2026-12-23 | `722e908` | Desktop, AMD Radeon RX 9060 XT, Edge | 1920 × 1080, 179 Hz | Low | Rear of the Lancia | 5.6 / 5.7 ms | 0.8 ms | 123 | 264,747 |
+| 2026-12-26 | `e656f6d` | Desktop, AMD Radeon RX 9060 XT, Edge | 1920 × 1080, 179 Hz | High | Outside | 5.6 / 11.2 ms | 1.3 ms | 143 | 374,146 |
+| 2026-12-26 | `e656f6d` | Desktop, AMD Radeon RX 9060 XT, Edge | 1920 × 1080, 179 Hz | High | Doorway | 5.6 / 16.6 ms | 1.0 ms | 133 | 373,818 |
+| 2026-12-26 | `e656f6d` | Desktop, AMD Radeon RX 9060 XT, Edge | 1920 × 1080, 179 Hz | High | First view of the Porsche | 5.6 / 5.9 ms | 0.9 ms | 57 | 166,291 |
+| 2026-12-26 | `e656f6d` | Desktop, AMD Radeon RX 9060 XT, Edge | 1920 × 1080, 179 Hz | High | First view of the BMW | 5.6 / 5.8 ms | 1.0 ms | 72 | 160,095 |
+| 2026-12-26 | `e656f6d` | Desktop, AMD Radeon RX 9060 XT, Edge | 1920 × 1080, 179 Hz | High | First view of the Audi | 5.6 / 5.8 ms | 1.2 ms | 57 | 165,085 |
+| 2026-12-26 | `e656f6d` | Desktop, AMD Radeon RX 9060 XT, Edge | 1920 × 1080, 179 Hz | Low | Outside | 5.6 / 11.3 ms | 0.3 ms | 128 | 268,145 |
+| 2026-12-26 | `e656f6d` | Desktop, AMD Radeon RX 9060 XT, Edge | 1920 × 1080, 179 Hz | Low | Doorway | 5.6 / 6.5 ms | 0.4 ms | 118 | 267,817 |
+| 2026-12-26 | `e656f6d` | Desktop, AMD Radeon RX 9060 XT, Edge | 1920 × 1080, 179 Hz | Low | First view of the Porsche | 5.6 / 6.0 ms | 0.3 ms | 42 | 95,379 |
+| 2026-12-26 | `e656f6d` | Desktop, AMD Radeon RX 9060 XT, Edge | 1920 × 1080, 179 Hz | Low | First view of the BMW | 5.6 / 5.8 ms | 0.3 ms | 57 | 125,430 |
+| 2026-12-26 | `e656f6d` | Desktop, AMD Radeon RX 9060 XT, Edge | 1920 × 1080, 179 Hz | Low | First view of the Audi | 5.6 / 11.0 ms | 0.4 ms | 42 | 96,958 |
 
 The 180 Hz lines were read through the browser extension, once a second for five seconds at each place. Their frame times stayed the same in all five seconds, and their graphics time is the middle of the five readings.
 
@@ -418,6 +455,10 @@ These times are from before the page got its new look, which went live with `a34
 **Milestone 9.** The lines of `722e908` show the hall with all five cars, on a production build, read once at each place after it had come to rest. 32 places were read on each level: the street, the doorway, the five stops of the hall and the five views of every car. The table has the street, the doorway and a heavy view of each car. The heaviest of all is the street, which looks through the glass gate along the whole hall: 143 draw calls and 375,546 triangles on High, of the 260 and 500,000 that section 3.6 allows. Up to three cars are detailed now, the one at the visitor's stop and its two neighbours, and still the graphics card works 0.9 to 1.9 ms per frame on High and 0.3 to 2.1 ms on Low. Every place ran at the screen's full 179 Hz.
 
 The iPhone 14 was read on the live site after the first merge of milestone 9 (`bb504d4`), in the evening of 23 December 2026, from the panel on the phone's own screen, upright: on High in the doorway, at the Porsche's front view and on the street, and on Low on the street. A frame took 17 ms at all four, so it still draws the 60 frames a second of its screen, with five cars instead of two. That also shows that Low Power Mode was off, because with it Safari's engine shows no more than 30. The slowest frames and the battery were not written down, so the table has no lines for them. What the phone draws at these places was read in Edge on this computer, at the phone's size: 133 draw calls and 375,202 triangles in the doorway, where milestone 7 had 84 and 284,737, then 116 and 334,102 at the Porsche, 143 and 375,530 on the street, the heaviest place of all on High, and 128 and 269,779 on the street on Low.
+
+**The new look.** The lines of `e656f6d` were read on 26 December 2026 on a production build, once a second for five seconds at each place, five seconds after it had come to rest. The live site at `a75db61` was read in the same hour, in the same way. It draws as often at every place, but once more at the Audi, with up to 52 triangles more, and keeps the graphics card for 0.9 to 1.3 ms on High and 0.3 to 0.4 ms on Low. So the new light costs nothing: there is no lamp more, and the same ones only shine more or less. Two places were read three times more, turn by turn on both sites. The street on Low took 0.3, 0.5 and 2.9 ms at `e656f6d`, although the picture was the same each time. The card has so little to do there that it probably slows its clock down, so a single reading says little.
+
+**The pixels behind the panel** are drawn although nobody sees them: 29% of the picture in a window of 1366 × 768, with the bar 34%, and 55% on an upright phone. A black sheet right before the lens, in the place of the panel, spares the graphics card the work on them. Tried on 26 December 2026 on High at 1920 × 1080, eighteen readings with it and eighteen without, turn by turn: with 29% of the picture covered the Porsche took 0.9 ms either way, and with 55% it took 0.8 ms in place of 0.9, and the Audi 0.8 in place of 1.0. The car stands in the middle of the rest, and most of the work with it. That is too little for something that has to follow the panel at every step, so the engine draws the whole picture as before.
 
 ## Moves
 
@@ -461,6 +502,12 @@ Since milestone 6 the camera flies from place to place. A move between two views
 | 2026-12-23 | `27ca971` | 1920 × 1080, 179 Hz | Low | The same flights to all five cars, and back, one run | 1006 to 1200 ms | 6.0 ms | 0 | 49%, 0.8% |
 | 2026-12-23 | `27ca971` | 1920 × 1080, 179 Hz | High and Low | Every move above, the models already there | as above | 5.8 ms | 0 | as above |
 | 2026-12-23 | `e632f5b` | 1920 × 1080, 179 Hz | High | The flights to all five cars, detailed models 300 ms late, and back, one run | 1006 to 1200 ms | 5.7 ms | 0 | 50%, 0.7% |
+| 2026-12-26 | `e656f6d` | 1920 × 1080, 179 Hz | High | Hall to the Porsche, the first flight of a fresh browser | 995 ms | 11.1 ms | 1, at its start | 51%, 0.7% |
+| 2026-12-26 | `e656f6d` | 1920 × 1080, 179 Hz | High | Car to car and back, through the six views, and to the hall | 1000 ms, 800 ms from view to view | 6.0 ms, 11.1 ms once | 0, 1 once, at its start | 46 to 54%, 0.7 to 0.9% |
+| 2026-12-26 | `e656f6d` | 1920 × 1080, 179 Hz | Low | The same | the same | 6.4 ms, 11.0 to 11.1 ms three times | 0, 1 three times, at the start | the same |
+| 2026-12-26 | `e656f6d` | 1920 × 1080, 179 Hz | High and Low | A step around the car with its buttons, and a step along the hall | 600 ms and 1672 ms | 5.8 ms | 0 | 73%, 0.6% and 71%, 0.0% |
+| 2026-12-26 | `e656f6d` | 1920 × 1080, 179 Hz | High | The flights to all five cars, detailed models 300 ms late, and back | 995 to 1133 ms | 5.8 ms, 11.1 ms in the first | 0, 1 in the first, at its start | 50%, 0.7% |
+| 2026-12-26 | `e656f6d` | 1920 × 1080, 179 Hz | Low | The same flights, four runs | 994 to 1139 ms | 5.7 ms, but 38.8 to 50.1 ms in the first flight of each run, right after its start | 0, 6 to 9 in the first | 50%, 0.7% |
 
 **Milestone 6.** The first measurement, at `4beda58`, found one frame of 72 ms early in the first flight to a car on High, which showed 12 pictures twice. The main thread idled through it. A trace showed the graphics process waiting for Dawn, which compiled a shader for the raster of the page: the info card appears as the camera leaves, and the first large rounded border that a browser draws needs a shader of its own. Without the card's rounded border the frame came in time, with an opaque card or a radius of 2 px it did not. So the card and the panel of the configurator have square corners since `5eb9a3d`. Low showed no such frame only because it ran second in the same browser, which had already compiled the shader: in a fresh browser, with the rounded card put back, Low held a frame for 89 ms. Since then each level gets a browser of its own.
 
@@ -480,7 +527,7 @@ A single late frame is within what this computer does by itself: see the last pa
 
 ### The opening
 
-`node e2e/measure-moves.mjs <site> [high|low] --opening` stands on the street, opens the hall as on a first visit, goes back out and opens it again. It counts every frame of the screen from the click until the last light wall is on, 8 s and 1,450 frames at 179 Hz. Until 25 December 2026 the opening took 7 s and the table below counts that one.
+`node e2e/measure-moves.mjs <site> [high|low] --opening` stands on the street, opens the hall as on a first visit, goes back out and opens it again. It counts every frame of the screen from the click until the last light wall is on, 8 s and 1,450 frames at 179 Hz. Until 25 December 2026 it took 7 s, and the lines up to `e632f5b` count that one.
 
 | Date | Commit | Screen | Level | Fresh browsers | Longest frame of the first opening | Shown twice in the first opening | The second opening |
 |---|---|---|---|---|---|---|---|
@@ -489,12 +536,14 @@ A single late frame is within what this computer does by itself: see the last pa
 | 2026-12-23 | `27ca971` | 1920 × 1080, 179 Hz | High | 8 | 5.7 to 5.8 ms in 7, 11.2 ms in 1 | 0 in 7, 1 in 1 | 6.0 ms at most, 0 |
 | 2026-12-23 | `27ca971` | 1920 × 1080, 179 Hz | Low | 2 | 5.7 and 5.8 ms | 0 and 0 | 5.7 ms, 0 |
 | 2026-12-23 | `e632f5b` | 1920 × 1080, 179 Hz | High | 2 | 5.7 and 11.2 ms | 0 and 1 | 5.7 ms, 0 |
+| 2026-12-26 | `e656f6d` | 1920 × 1080, 179 Hz | High | 4 | 16.6, 16.7, 27.7 and 27.8 ms, at the click | 3, 3, 4 and 4 | 11.2 ms at most, 1 shown twice in 2 of 4 |
+| 2026-12-26 | `e656f6d` | 1920 × 1080, 179 Hz | Low | 1 | 22.5 ms, at the click | 3 | 11.2 ms, 1 |
 
 No frame took 50 ms, the limit of milestone 9, and no frame of the way back to the street came late. At `722e908` two of the late frames came at the click, before anything moves, and three in the last 20 ms, when every wall is on and the pictures of light are made a last time. The rest came at another moment each time. Those at the end had a cause: six [pictures of light](#light-pictures) in six frames asked for more than the graphics card can do in that time. Since `27ca971` the frame after each of them makes none, and the late frames at the end are gone. In 2 of the 12 first openings since then one frame came late, each time at the click itself. So while the gate opened and the camera flew, no picture was shown twice in any of the 24 openings. Between two pictures of light at the end nothing in the picture changes, so the engine draws nothing in those frames. To know what this computer does by itself, the hall was drawn frame after frame for ten times 7 s with nothing going on, on the same day and in the same way: seven times no picture was shown twice, and three times 9, 11 and 29 were, with frames of up to 28, 44 and 94 ms.
 
 ### After landing
 
-The camera stands after landing, but for another 1.1 s the light walls fade and the counter on the card rolls, so a frame that comes late there holds them. Since `c24034c`, `measure-moves.mjs` counts the 1.2 s after each landing as well, with the engine of `2905366`, and `--late` also counts the frame after landing in which the detailed models' work is done.
+The camera stands after landing, but for another 1.1 s the light of the place fades, so a frame that comes late there holds it. Until 25 December 2026 a counter on the card of a car rolled as well. Since `c24034c`, `measure-moves.mjs` counts the 1.2 s after each landing as well, with the engine of `2905366`, and `--late` also counts the frame after landing in which the detailed models' work is done.
 
 | Date | Commit | Screen | Level | Move | Longest frame after landing | Shown twice after landing |
 |---|---|---|---|---|---|---|
@@ -512,6 +561,7 @@ The camera stands after landing, but for another 1.1 s the light walls fade and 
 | 2026-12-23 | `27ca971` | 1920 × 1080, 179 Hz | Low | The same flights | 5.8 ms | 0 |
 | 2026-12-23 | `27ca971` | 1920 × 1080, 179 Hz | High and Low | Every move, the models already there | 5.7 ms, 11.2 ms once on High | 0, 1 once |
 | 2026-12-23 | `e632f5b` | 1920 × 1080, 179 Hz | High | The flights to all five cars and back, detailed models 300 ms late, one run | 5.7 ms | 0 |
+| 2026-12-26 | `e656f6d` | 1920 × 1080, 179 Hz | High and Low | Every move, the models already there, and the flights to all five cars and back with detailed models 300 ms late | 6.3 ms | 0 |
 
 With the models already there, High showed a picture twice up to three times in the second after a landing at a car: while the walls fade it makes the bays' pictures of light again every 250 ms, and three of them in one frame take 11.0 ms. That is within the 16.7 ms of section 3.6, and a screen of 60 Hz would show nothing twice. Low makes them once, when the walls have come to rest, and showed nothing twice. In these runs the moves themselves showed no picture twice on either level, and the late refresh at the start of the first flight did not come.
 
@@ -519,11 +569,11 @@ When the detailed models come during the flight, both cars got theirs, so the fr
 
 Since `ed130df` nothing is left to work out after a landing but the pictures of light, because the light walls change there, and each frame makes one of them at most. So the 61.1 and 44.5 ms are gone: the longest frame after a landing took 11.2 ms at `722e908`, within the 16.7 ms that milestone 9 asks for, and 5.9 ms in these flights at `27ca971`, where a frame without such work follows each picture of light.
 
-### The first way to the configurator
+### The first way to the options
 
-*Configure* leaves the camera where it is, so `measure-moves.mjs` skipped that click until milestone 7. While the panel appears, the car should stay as smooth as during a move: the visitor may be turning it, and its light wall may still be opening. Since `a9fe672` the script counts the late frames of the 1.2 s after such a click too. Each level runs in a fresh browser, as on a first visit.
+*Options*, which was a button called *Configure* until 25 December 2026, leaves the camera where it is, so `measure-moves.mjs` skipped that click until milestone 7. While the panel changes, the car should stay as smooth as during a move: the visitor may be turning it, and its light wall may still be opening. Since `a9fe672` the script counts the late frames of the 1.2 s after such a click too. Each level runs in a fresh browser, as on a first visit.
 
-| Date | Commit | Screen | Level | Longest frame after the first *Configure* | Shown twice |
+| Date | Commit | Screen | Level | Longest frame after the first click | Shown twice |
 |---|---|---|---|---|---|
 | 2026-12-22 | `fca1671` | 1920 × 1080, 179 Hz | High | 72.3 ms | 15 |
 | 2026-12-22 | `fca1671` | 1920 × 1080, 179 Hz | Low | 77.8 ms | 15 |
@@ -533,13 +583,19 @@ Since `ed130df` nothing is left to work out after a landing but the pictures of 
 | 2026-12-22 | `665ea76`, live site | 1920 × 1080, 179 Hz | Low | 16.7 ms | 2 |
 | 2026-12-23 | `722e908` | 1920 × 1080, 179 Hz | High | 16.6 to 22.3 ms in 6 fresh browsers, 33.3 ms in a seventh | 2 or 3, 5 in the seventh |
 | 2026-12-23 | `722e908` | 1920 × 1080, 179 Hz | Low | 16.6 to 22.3 ms in 4 fresh browsers | 2 or 3 |
+| 2026-12-26 | `acd2a5f` | 1920 × 1080, 179 Hz | High | 150.1 ms | 32 |
+| 2026-12-26 | `acd2a5f` | 1920 × 1080, 179 Hz | Low | 128 to 167 ms in every fresh browser | not counted |
+| 2026-12-26 | `e656f6d` | 1920 × 1080, 179 Hz | High | 22 to 28 ms in 4 fresh browsers | 6 in one of them |
+| 2026-12-26 | `e656f6d` | 1920 × 1080, 179 Hz | Low | 22 to 28 ms in 6 fresh browsers | 4 in one of them |
 
 The cause was the one of milestone 6: the first time that a browser draws a new kind of box, the graphics card needs a shader for it, and the picture waits. Two kinds appear first in the panel, and the new look avoids both:
 
 - **A rounded box with a ground and a border that lets it through**, as the colours to choose from had. With such borders put back, the click held a frame for 72 to 78 ms in 3 runs. So every rounded box with a ground has an opaque border, and a test of the look checks that on every page.
-- **A rounded box with a shadow**, as the mark of what is chosen has. Without another one before it, the click held a frame for 83 ms in 3 runs. So the bar of the loading screen is such a box, hardly to be seen, and the browser makes the shader while the hall loads.
+- **A rounded box with a shadow**, as the mark of what is chosen had. Without another one before it, the click held a frame for 83 ms in 3 runs. So the bar of the loading screen was such a box, hardly to be seen, until the options had none any more.
 
-What is left is one frame of 17 to 28 ms (9 fresh browsers), in which Angular builds the panel for the first time: 18 to 27 ms of work, 6 of them for the layout. So this one frame can miss the 16.7 ms of section 3.6, at a moment when the camera stands still. The second time it takes 6 to 11 ms. In a normal window a fresh Edge adds a pause of its own, 85 to 105 ms at the first new title of its tab, because it has yet to prepare the shader that fades the end of a title too long for the tab. It does so on an empty page too, so it is not counted here: `measure-moves.mjs` fills the screen, where no tab shows.
+A third kind came with the paints on their tiles, at `acd2a5f`: **a gradient in a box with round corners and a border.** A trace of the browser named the two programs that the graphics process made after the click, one for a straight gradient in 133 ms and one for a round one in 153 ms. So a box of 8 px behind the canvas has both (`core/showroom-canvas.ts`). It comes 0.3 s after the picture begins to load, and no page loads slower for it ([numbers](#loading)). A test of the look compares the gradients on the tiles with those of that box.
+
+What is left is one frame of 17 to 28 ms (19 fresh browsers), in which Angular builds the panel for the first time: 18 to 27 ms of work, 6 of them for the layout. So this one frame can miss the 16.7 ms of section 3.6, at a moment when the camera stands still. The second time it takes 6 to 11 ms. In a normal window a fresh Edge adds a pause of its own, 85 to 105 ms at the first new title of its tab, because it has yet to prepare the shader that fades the end of a title too long for the tab. It does so on an empty page too, so it is not counted here: `measure-moves.mjs` fills the screen, where no tab shows.
 
 The same commits gave the page the typeface of the light walls, a shade in the panel and signs under the mouse. Every move stayed as it was: on both levels none of its pictures is shown twice, and the longest frame is 5.8 ms, or 6.6 ms for a step along the hall.
 
@@ -547,7 +603,7 @@ The same commits gave the page the typeface of the light walls, a shade in the p
 
 ### Save
 
-*Save* adds words, a link and buttons to the panel, and on a small screen a card over the picture. So the question of the first *Configure* comes up again: does the graphics card need a new shader while the car turns? This was measured in Edge without a window, which draws on the graphics card too when it is started with `--use-angle=d3d11`, on High, each row in a fresh browser: the 2.5 s after the first *Save*, and the 1.2 s after *Close* and after a second *Save*.
+*Save* added words, a link and buttons to the panel, and on a small screen a card over the picture, until *Share* took its place on 25 December 2026. So the question of the first way to the options came up again: does the graphics card need a new shader while the car turns? This was measured in Edge without a window, which draws on the graphics card too when it is started with `--use-angle=d3d11`, on High, each row in a fresh browser: the 2.5 s after the first *Save*, and the 1.2 s after *Close* and after a second *Save*.
 
 | Date | Commit | Picture | What was clicked | Longest frame |
 |---|---|---|---|---|
@@ -556,9 +612,9 @@ The same commits gave the page the typeface of the light walls, a shade in the p
 | 2026-12-22 | `403c398` | 1920 × 1080, 179 Hz | Nothing, but a rounded box with a see-through border appears | 133.3 ms |
 | 2026-12-22 | `403c398` | 390 × 664, 179 Hz | Nothing, but a rounded box with a see-through border appears | 72.3 ms |
 
-*Save* holds no frame. The last two rows are the check that this way of measuring finds a frame that is held.
+*Save* held no frame, and the first press on *Share* holds one for 11 ms at most (4 fresh browsers on Low, at `acd2a5f` and `e656f6d`). The last two rows are the check that this way of measuring finds a frame that is held.
 
-It is no way to measure the first *Configure*: without a window that click held a frame for 89 to 128 ms in every fresh browser, with the page of milestone 7 (4 browsers) and with this one (6 browsers) alike, and for 11 ms the second time. `measure-moves.mjs` with its full screen gives that number. On the live site after the first merge of milestone 8, at `665ea76`, it was 16.7 ms on both levels ([the table above](#the-first-way-to-the-configurator)), so the *Save* button and its words cost the first *Configure* nothing. The moves stayed as they were too: none shows a picture twice, and the longest frame is 5.8 ms.
+It is no way to measure the first way to the options: without a window that click held a frame for 89 to 128 ms in every fresh browser, with the page of milestone 7 (4 browsers) and with this one (6 browsers) alike, and for 11 ms the second time. `measure-moves.mjs` with its full screen gives that number. On the live site after the first merge of milestone 8, at `665ea76`, it was 16.7 ms on both levels ([the table above](#the-first-way-to-the-options)), so the *Save* button and its words cost the first *Configure* nothing. The moves stayed as they were too: none shows a picture twice, and the longest frame is 5.8 ms.
 
 ## Flashes
 
@@ -594,6 +650,8 @@ When a light wall changes its colour, every picture of light is made again, beca
 | 2026-12-23 | `722e908`, five cars | 1920 × 1080, 179 Hz | Low | 6 | 5.9 to 11.2 ms | 0, 1, 1 and 3 in 4 glides |
 | 2026-12-23 | `27ca971`, five cars | 1920 × 1080, 179 Hz | High | 10 | 11.2 ms in the first glide after the page has opened, 5.8 ms in the second | 1 and 0, in each of 3 runs |
 | 2026-12-23 | `27ca971`, five cars | 1920 × 1080, 179 Hz | Low | 6 | 5.8 ms in 3 glides, 11.0 ms in 1 | 0, 0, 1 and 0 in 4 glides |
+| 2026-12-26 | `e656f6d`, five cars | 1920 × 1080, 179 Hz | High | 10 | 5.8 ms | 0 in 2 glides |
+| 2026-12-26 | `e656f6d`, five cars | 1920 × 1080, 179 Hz | Low | 6 | 6.4 ms | 0 in 2 glides |
 
 At `41c013d`, with two cars, a change made its three pictures in one frame. On High, three times in a glide, no such frame missed its turn. On Low, once at the end of the glide, it missed its turn in one run of six, by one refresh of the screen: within the budget of 16.7 ms of section 3.6.
 
@@ -615,6 +673,8 @@ Milestone 7 wants the car to start changing within 100 ms of a click in the conf
 | 2026-12-22 | `5a778bf` | 1920 × 1080, 179 Hz | Low | 6 to 11 ms | 17 and 26 ms | 14 ms |
 | 2026-12-23 | `722e908`, five cars | 1920 × 1080, 179 Hz | High | 6 to 11 ms | 19 and 27 ms | 37 ms |
 | 2026-12-23 | `722e908`, five cars | 1920 × 1080, 179 Hz | Low | 7 to 11 ms | 18 and 28 ms | 37 ms |
+| 2026-12-26 | `e656f6d`, five cars | 1920 × 1080, 179 Hz | High | 6 to 12 ms | 18 and 25 ms | 48 ms |
+| 2026-12-26 | `e656f6d`, five cars | 1920 × 1080, 179 Hz | Low | 6 to 12 ms | 18 and 24 ms | 50 ms |
 
 Every choice reached the screen within the first two refreshes after the click, rims seen before as well. A colour glides to its new value in 0.6 s, slowly at first, so the paint reaches the next of the screen's 256 steps of a colour three to five refreshes after the click. The first rims of `dce6c1e` and `5a778bf` came from a server on this computer, as one file of 0.13 MB, so their time says little about a visitor's line. On the live site after the first merge of milestone 7, each level's fresh browser fetched that file from Cloudflare over this computer's line: the rims stood on the wheels 423 ms after the click on High and 201 ms after it on Low, well within a second, which is what it may take. All other times stayed as they were. The new look, at `5a778bf`, did not change them either. With five cars, at `722e908`, a choice still shows as quickly. Only the first rims take 20 ms longer, because they too go to the graphics card in small pieces.
 
@@ -627,7 +687,14 @@ Every choice reached the screen within the first two refreshes after the click, 
 | High, 1280 × 720 | 141 shapes, 96 pictures | 141, 96 | 160, 101 | 163, 98 | 166, 95 | 146, 90 | 141, 96 |
 | Low, 640 × 360 | 142 shapes, 80 pictures | 142, 80 | 162, 85 | 165, 82 | 167, 79 | 147, 74 | 142, 80 |
 
-The second tour gave the same numbers at every place, and so did a third on Low. A detailed model leaves the memory when its car is two bays away or more, but only once the hall is quiet, so that no car changes before the eyes of a visitor who flies away from it. A visitor who hurries through the hall and stays 0.4 s at each car keeps all five until they rest: 204 shapes and 94 pictures on Low. `e2e/tour.spec.ts` checks one such tour on every push.
+And on 26 December 2026 at `e656f6d`, where the hall opens at the car that the visitor comes from:
+
+| Level | Doorway | Porsche | BMW | Mazda | Audi | Lancia | The hall, before the Lancia |
+|---|---|---|---|---|---|---|---|
+| High, 1280 × 720 | 141 shapes, 97 pictures | 141, 97 | 160, 102 | 163, 99 | 165, 96 | 146, 91 | 146, 91 |
+| Low, 640 × 360 | 142 shapes, 81 pictures | 142, 81 | 162, 86 | 164, 83 | 167, 80 | 147, 75 | 147, 75 |
+
+The second tour gave the same numbers at every place, at `e656f6d` with one shape less at the Porsche, and so did a third on Low at `722e908`. A detailed model leaves the memory when its car is two bays away or more, but only once the hall is quiet, so that no car changes before the eyes of a visitor who flies away from it. A visitor who hurries through the hall and stays 0.4 s at each car keeps all five until they rest: 204 shapes and 94 pictures on Low. `e2e/tour.spec.ts` checks one such tour on every push.
 
 ## Waking up
 
