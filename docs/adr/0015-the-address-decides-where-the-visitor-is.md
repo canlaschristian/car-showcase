@@ -12,7 +12,7 @@ Two limits come from the plan. Angular code never imports Three.js (rule 2 in `C
 
 - **Every place has an address.** `/hall` is the hall, `/cars/:slug` a car with its card, and `/cars/:slug/configure?v=side` a car in one of its views. Until milestone 9, `/` leads to `/hall`. An address that names no car, or a car that is not in the showroom, shows the page "not found" with a way back to the hall.
 - **Buttons and keys only navigate.** The dial, the card, the view buttons, the keys and a click on a car in the picture change the address and nothing else. Each page turns its address into one `Destination` in `SceneStore`. `SceneBridge` is the only class that tells the engine, with `goTo(destination, how)`. The engine never changes the address. It reports `departed`, `arrived`, the needle of the dial and a clicked car, and for a clicked car the bridge navigates.
-- **A new place adds an entry to the history, a new view replaces it** (`replaceUrl: true`). So Back after the five views returns to the car page, and Back again to the hall.
+- **A new place adds an entry to the history, a new view replaces it** (`replaceUrl: true`). So Back after all the views returns to the car page, and Back again to the hall.
 - **The newest address wins.** The engine flies on from wherever the camera is to the latest destination, without a jump. Previous, Next and Previous clicked quickly therefore end at the right car in one move.
 - **A view chosen again goes back to that view** after the visitor has turned or zoomed the car. The address stays the same, so the page counts such presses in `SceneStore`.
 - **The visitor's wish for less motion is a way to go, not a place.** With "reduce motion" the bridge asks for a cut with a short fade instead of a flight.

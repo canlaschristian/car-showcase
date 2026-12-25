@@ -40,22 +40,6 @@ describe('CatalogueStore', () => {
     expect(store.cars()).toEqual([porsche, bmw, mazda]);
   });
 
-  it('leaves out the view "Detail" of the file and of the API, which the engine cannot show yet', async () => {
-    const withDetail = (car: CarDto): CarDto => ({
-      ...car,
-      views: [...VIEWS, { ...VIEWS[0], code: 'detail', label: 'Detail' }],
-    });
-    http.expectOne(file).flush({ ...catalogue, cars: catalogue.cars.map(withDetail) });
-    await settled();
-    expect(store.cars()).toEqual([porsche, bmw, mazda]);
-
-    store.refresh('bmw-m3-1986').subscribe();
-    http
-      .expectOne('/api/v1/cars/bmw-m3-1986')
-      .flush(withDetail(bmw), { headers: { 'X-Api-Commit': '3ff66f4' } });
-    expect(store.cars()).toEqual([porsche, bmw, mazda]);
-  });
-
   it('says that the file did not come, and can try again', async () => {
     http.expectOne(file).error(new ProgressEvent('error'));
     await settled();

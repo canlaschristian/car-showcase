@@ -30,8 +30,8 @@ export interface CarView {
   targetHeightM: number;
   fovDeg: number;
   /**
-   * For a view of the wheels: how far the front axle lies from the middle of the car, towards its nose. Where the free
-   * picture is too narrow for both wheels, the camera is to look at the front one. 0 in every other view.
+   * For a view of the wheels: how far the front axle lies from the middle of the car, towards its nose. Its lens follows
+   * the wheels: both of them, or the front one where the free picture is too narrow for two. 0 in every other view.
    */
   alongM: number;
 }

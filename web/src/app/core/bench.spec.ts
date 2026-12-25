@@ -106,6 +106,7 @@ describe('Bench', () => {
       `go to configure ${porsche} side`,
       `go to configure ${porsche} rear`,
       `go to configure ${porsche} top`,
+      `go to configure ${porsche} detail`,
       'go to hall 0',
     ]);
   });
@@ -118,14 +119,14 @@ describe('Bench', () => {
 
   it('says where it is, and goes on only when the camera stands there', async () => {
     await open('/?bench');
-    expect(words()).toBe('Bench, 1 of 9: Street');
+    expect(words()).toBe('Bench, 1 of 10: Street');
 
     await arrive();
 
-    expect(words()).toBe('Bench, 2 of 9: Opening');
+    expect(words()).toBe('Bench, 2 of 10: Opening');
     engine.say('frame', { ms: 5000, loading: false });
     await app.whenStable();
-    expect(words()).toBe('Bench, 2 of 9: Opening');
+    expect(words()).toBe('Bench, 2 of 10: Opening');
   });
 
   it('leaves no trace in the history, so that Back leads to where the visitor came from', async () => {

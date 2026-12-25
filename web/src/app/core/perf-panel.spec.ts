@@ -118,6 +118,7 @@ describe('PerfPanel', () => {
       'Side',
       'Rear',
       'Top',
+      'Detail',
     ]);
   });
 

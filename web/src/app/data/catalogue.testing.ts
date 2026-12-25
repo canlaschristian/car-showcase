@@ -50,14 +50,15 @@ const paint: OptionGroupDto = {
   ],
 };
 
-/** The five views that the page offers, in the order of the seed files: a visitor arrives at the first one. */
+/** The views of a car, in the order of the seed files: a visitor arrives at the first one. */
 export const VIEWS: CarViewDto[] = [
-  ['three-quarter', 'Three-quarter', 34, 5, 7.4, 1, 42],
-  ['front', 'Front', 70, 5, 6.4, 0.85, 42],
-  ['side', 'Side', 0, 4, 7, 1.1, 42],
-  ['rear', 'Rear', -60, 7, 6.8, 1, 42],
-  ['top', 'Top', 0, 80, 4.6, 0.4, 55],
-].map(([code, label, azimuthDeg, elevationDeg, distanceM, targetHeightM, fovDeg]) => ({
+  ['three-quarter', 'Three-quarter', 34, 5, 7.4, 1, 42, 0],
+  ['front', 'Front', 70, 5, 6.4, 0.85, 42, 0],
+  ['side', 'Side', 0, 4, 7, 1.1, 42, 0],
+  ['rear', 'Rear', -60, 7, 6.8, 1, 42, 0],
+  ['top', 'Top', 0, 80, 4.6, 0.4, 55, 0],
+  ['detail', 'Detail', 12, 3, 6, 0.6, 26, 1.28],
+].map(([code, label, azimuthDeg, elevationDeg, distanceM, targetHeightM, fovDeg, alongM]) => ({
   code: code as string,
   label: label as string,
   azimuthDeg: azimuthDeg as number,
@@ -65,7 +66,7 @@ export const VIEWS: CarViewDto[] = [
   distanceM: distanceM as number,
   targetHeightM: targetHeightM as number,
   fovDeg: fovDeg as number,
-  alongM: 0,
+  alongM: alongM as number,
 }));
 
 function car(slug: string, make: string, model: string, year: number, basePrice: number): CarDto {

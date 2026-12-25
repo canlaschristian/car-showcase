@@ -9,7 +9,7 @@ import { PageFocus } from '../../core/page-focus';
 import { PREFERS_REDUCED_MOTION } from '../../core/reduced-motion';
 import { CarDto, OptionDto } from '../../data/api/models';
 import { BuildStore } from '../../data/build-store';
-import { catalogue } from '../../data/catalogue.testing';
+import { catalogue, VIEWS } from '../../data/catalogue.testing';
 import { CatalogueRepository, LatestCar } from '../../data/catalogue-repository';
 import { PAGE_COMMIT } from '../../data/page-commit';
 import { Preferences } from '../../data/preferences';
@@ -106,7 +106,7 @@ describe('Configurator', () => {
   it('shows a button for every view, and marks the view that it shows', async () => {
     await go('/cars/bmw-m3-1986/configure?v=side');
 
-    expect(views().map(words)).toEqual(['Three-quarter', 'Front', 'Side', 'Rear', 'Top']);
+    expect(views().map(words)).toEqual(VIEWS.map(({ label }) => label));
     expect(
       views()
         .filter((button) => button.getAttribute('aria-pressed') === 'true')
@@ -134,11 +134,11 @@ describe('Configurator', () => {
     expect(router.url).toBe('/cars/bmw-m3-1986/configure?v=side&o=paint-signal-red');
   });
 
-  it('chooses the views with the keys 1 to 5', async () => {
+  it('chooses the views with the number keys', async () => {
     await go('/cars/bmw-m3-1986/configure');
     const visited: string[] = [];
 
-    for (const key of ['2', '5', '1']) {
+    for (const key of ['2', '5', '6', '1']) {
       await press(key);
       visited.push(router.url);
     }
@@ -146,6 +146,7 @@ describe('Configurator', () => {
     expect(visited).toEqual([
       '/cars/bmw-m3-1986/configure?v=front&o=paint-signal-red',
       '/cars/bmw-m3-1986/configure?v=top&o=paint-signal-red',
+      '/cars/bmw-m3-1986/configure?v=detail&o=paint-signal-red',
       '/cars/bmw-m3-1986/configure?v=three-quarter&o=paint-signal-red',
     ]);
   });

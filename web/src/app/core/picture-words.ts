@@ -54,8 +54,9 @@ export class PictureWords {
       return '';
     }
     const { make, model } = car.card;
-    const from = car.views.find(({ code }) => code === view)?.label.toLowerCase();
+    const seen = car.views.find(({ code }) => code === view);
+    const from = seen?.alongM ? 'close view of its wheels' : `${seen?.label.toLowerCase()} view`;
     const shows = choices.map(({ group, option }) => ` ${group.label}: ${option.label}.`);
-    return `${make} ${model}, ${from} view, before its light wall.${shows.join('')}`;
+    return `${make} ${model}, ${from}, before its light wall.${shows.join('')}`;
   }
 }

@@ -27,6 +27,7 @@ import { Work } from './render/chores';
 import { DrawingSize } from './render/drawing-size';
 import { HandClock } from './render/hand-clock.testing';
 import { Light, Painter, PictureCost } from './render/painter';
+import { WHEELS } from './camera/camera.testing';
 import { OPENING } from './camera/opening';
 import { DrawSign, SignPattern } from './stage/front-sign';
 import {
@@ -3978,6 +3979,68 @@ describe('ThreeShowroom', () => {
         lenses.push(painter.view?.lens);
 
         expect(lenses).toEqual([42, 31, 20]);
+      });
+
+      describe('close to the wheels', () => {
+        /** Where the camera looks: in metres towards the nose, so far beside the middle of the car. */
+        const looksAt = (besideM: number) => {
+          const { from, looks } = painter.view!;
+          // The Porsche stands at x = 3.5 and z = -18, and its nose points towards +z.
+          return from[2] + (looks[2] * (3.5 - besideM - from[0])) / looks[0] + 18;
+        };
+
+        it('shows both wheels beside the panel of a computer', () => {
+          canvasIs(1366, 768);
+          engine.setCoveredArea({ right: 400, bottom: 0 });
+          engine.goTo(configuring(WHEELS));
+          untilItRests();
+
+          expect(looksAt(0)).toBeCloseTo(0, 1);
+          expect(painter.view!.lens).toBeGreaterThan(24);
+          expect(painter.view!.lens).toBeLessThan(29);
+          expect(window.__showroom!.problems).toEqual([]);
+        });
+
+        it('looks at the front one above the panel of a phone', () => {
+          canvasIs(390, 844);
+          engine.setCoveredArea({ right: 0, bottom: 468 });
+          engine.goTo(configuring(WHEELS));
+          untilItRests();
+
+          expect(looksAt(0.85)).toBeCloseTo(WHEELS.alongM, 1);
+        });
+
+        it('comes closer than any other view when the visitor zooms in', () => {
+          canvasIs(390, 844);
+          engine.goTo(configuring(WHEELS));
+          untilItRests();
+          const { lens } = painter.view!;
+
+          engine.zoomBy(10);
+          untilItRests();
+
+          expect(painter.view!.lens).toBeCloseTo(0.6 * lens, 0);
+          expect(painter.view!.lens).toBeLessThan(20);
+        });
+
+        it('flies there and back around the car without a jump', () => {
+          canvasIs(390, 844);
+          engine.setCoveredArea({ right: 0, bottom: 468 });
+          engine.goTo(configuring(side));
+          untilItRests();
+          const start = painter.view!.from;
+
+          engine.goTo(configuring(WHEELS));
+          const there = frames().map(({ at }) => at);
+          engine.goTo(configuring(side));
+          const back = frames().map(({ at }) => at);
+
+          const step = (way: Vector3[]) =>
+            Math.max(...way.slice(1).map((point, k) => point.distanceTo(way[k])));
+          expect(step(there)).toBeLessThan(0.25);
+          expect(step(back)).toBeLessThan(0.25);
+          expect(round(back.at(-1)!.toArray())).toEqual(start);
+        });
       });
 
       it('goes back to the view as it was when the page asks for it again', () => {

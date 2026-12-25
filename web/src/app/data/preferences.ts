@@ -19,7 +19,7 @@ export class Preferences {
   readonly quality = this.chosenQuality.asReadonly();
 
   /**
-   * Whether the keys 1 to 5 choose the view of a car. Somebody who speaks to their computer may press them without
+   * Whether the number keys choose the view of a car. Somebody who speaks to their computer may press them without
    * meaning to, so they can be switched off (WCAG 2.1.4).
    */
   readonly numberKeys = this.switchedOn.asReadonly();

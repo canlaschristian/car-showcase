@@ -22,21 +22,24 @@ import {
   cornersOf,
   coveredPart,
   freeAspect,
+  freePicture,
   freeInPicture,
   lensToFit,
   Screen,
 } from './camera/lens';
 import { Opening } from './camera/opening';
-import { blendOrbits, LIMITS, Orbit, orbitOf, orbitShot } from './camera/orbit';
+import { blendOrbits, Orbit, orbitOf, orbitShot, zoomed } from './camera/orbit';
 import { mayFollow, RigState, stateAt } from './camera/rig';
 import { blendShots, looking, quaternionOf, Shot, UP } from './camera/shot';
 import { StreetView } from './camera/street-view';
 import { TurnedCar } from './camera/turned-car';
+import { closeTo } from './camera/wheels';
 import { usePaint } from './cars/paint';
 import { PartIndex } from './cars/part-index';
 import { OWN_RIMS, RimSupply, WheelSlots } from './cars/wheel-slots';
 import {
   BayCar,
+  CarView,
   Destination,
   EngineEvents,
   OptionEffect,
@@ -1782,23 +1785,25 @@ export class ThreeShowroom implements ShowroomEngine {
 
   /** A view of a car, as the visitor turned and zoomed it, with a lens that fits. */
   private carOrbit(car: TurnedCar, bay: Bay): Orbit {
-    const orbit = this.fitted(car.orbit, bay);
-    return {
-      ...orbit,
-      lensDeg: MathUtils.lerp(orbit.lensDeg, LIMITS.narrowestLensDeg, car.zoom),
-    };
+    return zoomed(this.fitted(car.view, car.orbit, bay), car.zoom);
   }
 
-  /** A view whose lens is widened, if need be, until every corner of the car's box is in the free picture. */
-  private fitted(orbit: Orbit, bay: Bay): Orbit {
+  /**
+   * A view, as the visitor turned it, that shows what it is for: the whole car, for which the lens is widened, if need
+   * be, until every corner of its box is in the free picture, or its wheels.
+   */
+  private fitted(view: CarView, orbit: Orbit, bay: Bay): Orbit {
+    // As the panel is shown, which follows the page a little later: lens and picture glide together.
+    const screen = this.screen(this.covered.shown);
+    if (view.alongM > 0) {
+      return closeTo(view, orbit, bay.place, freePicture(screen));
+    }
     const box = this.boxes.get(bay.anchor);
     if (!box) {
       return orbit;
     }
-    const shot = orbitShot(bay.place, orbit);
-    // As the panel is shown, which follows the page a little later: lens and picture glide together.
-    const free = freeAspect(this.screen(this.covered.shown));
-    return { ...orbit, lensDeg: Math.max(orbit.lensDeg, lensToFit(cornersOf(box), shot, free)) };
+    const needed = lensToFit(cornersOf(box), orbitShot(bay.place, orbit), freeAspect(screen));
+    return { ...orbit, lensDeg: Math.max(orbit.lensDeg, needed) };
   }
 
   /** The shot of a place: outside, at a hall position, or at a view of a car with a lens that fits the car. */
@@ -1906,7 +1911,8 @@ export class ThreeShowroom implements ShowroomEngine {
     const place = this.place;
     if (place?.at === 'car' || place?.at === 'configure') {
       const bay = this.bayOf(place.slug, stage);
-      const shot = bay ? orbitShot(bay.place, this.fitted(orbitOf(place.view), bay)) : null;
+      const { view } = place;
+      const shot = bay ? orbitShot(bay.place, this.fitted(view, orbitOf(view), bay)) : null;
       return (anchor) => (anchor === bay?.anchor ? shot : null);
     }
     // From the street the walls lie far inside, behind the doors, and the edges of the picture cut no name.

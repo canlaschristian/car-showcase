@@ -128,7 +128,7 @@ export class Configurator {
   );
 
   protected readonly neighbours = computed(() => this.catalogue.neighbours(this.slug()));
-  /** In the order of the database, which is the order of the keys 1 to 5. */
+  /** In the order of the database, which is the order of the number keys. */
   protected readonly views = computed(() => this.car()?.views ?? []);
   /** Those to choose from. A browser that cannot draw in 3D shows a picture, and that has only one. */
   protected readonly offered = computed(() => (this.scene.canDraw() ? this.views() : []));
@@ -259,7 +259,7 @@ export class Configurator {
   }
 
   /**
-   * The keys 1 to 5 show the views, unless the visitor has switched them off, the arrows open the neighbouring car, and
+   * The number keys show the views, unless the visitor has switched them off, the arrows open the neighbouring car, and
    * Escape goes back to the car. In the panel the arrows stay with the browser: they move between the options of a
    * group, or scroll the panel. Only its heading has no use for them, and it has the focus on every way in
    * (core/page-focus.ts).

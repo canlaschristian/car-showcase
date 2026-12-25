@@ -42,18 +42,11 @@ function read(): Catalogue {
 
 const catalogue = read();
 
-/**
- * The close view of the wheels, which the data can have before the engine shows it. Until then the page leaves it
- * out (data/catalogue-store.ts), and so do the tests. When the page shows it, bench.spec.ts finds one stop too many.
- */
-const notShownYet = 'detail';
-
 /** The cars from the doors to the end of the hall. */
 export const cars: Car[] = catalogue.showroom.bays.map(({ anchor, car: { slug } }) => {
   const car = catalogue.cars.find(({ card }) => card.slug === slug)!;
   const { make, model, assetFolder } = car.card;
-  const views = car.views.filter(({ code }) => code !== notShownYet);
-  return { ...car, slug, name: `${make} ${model}`, files: assetFolder, bay: anchor, views };
+  return { ...car, slug, name: `${make} ${model}`, files: assetFolder, bay: anchor };
 });
 
 /** Who made the models, in the order of the Credits page. */

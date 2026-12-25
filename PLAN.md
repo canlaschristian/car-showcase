@@ -51,7 +51,7 @@ Copy these into `CLAUDE.md` in milestone 1.
 2. **Opens it.** The four leaves of the glass gate swing open, and the camera glides in. Then the light walls behind the cars light up, one bay after the other, each in the colour of its car's paint, with the model names in huge type.
 3. **Travels the hall.** Steel frames every 10 m, white-limed brick, a concrete floor in pools of light, cars on alternating sides in front of their light walls. Scrolling, dragging or the arrow keys move the camera, and in the doorway a line says so until the first step. A dial along the bottom shows which car is ahead. A click on a car, on its light wall or on its name goes there.
 4. **Stops at a car.** The walls of the other cars fade down. A card shows the maker, the power counting up, three figures and *Configure*. Going on to the next car, its wall lights up as the camera arrives.
-5. **Configures it.** The picture shifts to make room for a panel: paint, finish, rims, calipers, headlights, tail lights, the light around the car and the light wall, each option with its name and what it costs, then the specifications and a summary: base price, every chosen option with its price, and the total. View buttons (three-quarter, front, side, rear, top) and *Previous / Next car* are always at hand.
+5. **Configures it.** The picture shifts to make room for a panel: paint, finish, rims, calipers, headlights, tail lights, the light around the car and the light wall, each option with its name and what it costs, then the specifications and a summary: base price, every chosen option with its price, and the total. View buttons (three-quarter, front, side, rear, top, and a close one of the wheels) and *Previous / Next car* are always at hand.
 6. **Shares it.** *Save* returns a short link that reopens the same car, options and view.
 
 ### 1.2 Scope
@@ -273,7 +273,7 @@ The canvas sits in the app shell, outside the router outlet, so it survives ever
 | `BuildStore` | The current car. For every car of this visit, one chosen option per group and the last save. The build of a short link, until something changes | Price, list of effects, the choices for the address |
 | `SceneStore` | Destination with its view (from the address), load progress, travelling or arrived, position in the hall, quality level, problems | Whether the navigation is hidden |
 
-Feature components read stores and navigate. Components in `ui/` only have inputs and outputs. `SceneBridge` is the only class that talks to the engine. `Preferences` keeps the two choices of the menu *Settings* in the browser (`localStorage`): the level of the picture, and whether the keys 1 to 5 choose a view.
+Feature components read stores and navigate. Components in `ui/` only have inputs and outputs. `SceneBridge` is the only class that talks to the engine. `Preferences` keeps the two choices of the menu *Settings* in the browser (`localStorage`): the level of the picture, and whether the number keys choose a view.
 
 **Look.** Contrast values are measured.
 
@@ -355,7 +355,7 @@ Draw a frame only when something changed: a running animation, a moving camera, 
 - Between two views of one car the camera moves **around** it by blending these numbers. A straight line would cut through the bodywork.
 - Between two cars it backs off to the middle of the hall, travels, and turns in.
 - Free turning goes 100° to either side and from 3° to 80° up, but the camera never rises above 5 m: the higher it looks, the closer it comes. In a check of 197,000 positions without that limit, one in eight was outside the roof. With it, none touched the roof, a wall or a car.
-- When the car does not fit, for example on an upright phone, the lens widens and the camera stays where it is. Moving back would put it outside the hall. Zooming changes the lens too, from the lens of the view down to 20°.
+- When the car does not fit, for example on an upright phone, the lens widens and the camera stays where it is. Moving back would put it outside the hall. Zooming changes the lens too, from the lens of the view down to 20°, and where the view is as close as that already, down to 60% of its lens.
 - `camera.setViewOffset` shifts the picture, so that the car sits in the middle of the space the panel leaves free.
 
 **Quality levels**
@@ -691,7 +691,7 @@ Where each group stands in the panel, and which views show it. The first of its 
 | `top` | 0° | 80° | 4.6 m | 0.40 m | 55° |
 | `detail` | 12° | 3° | 6.0 m | 0.60 m | 26° |
 
-`detail` is a close view of the wheels. Where the picture is too narrow for both, the camera looks at the front one, so this row also holds how far the front axle lies from the middle of the car. The wheels of `hero.glb` say it: 1.14 m at the Porsche, 1.28 m at the BMW, 1.21 m at the Mazda, 1.33 m at the Audi and 1.24 m at the Lancia. The page leaves the view out until the engine can show it (`NOT_SHOWN_YET` in `catalogue-store.ts`).
+`detail` is a close view of the wheels. Where the picture is too narrow for both, the camera looks at the front one, so this row also holds how far the front axle lies from the middle of the car. The wheels of `hero.glb` say it: 1.14 m at the Porsche, 1.28 m at the BMW, 1.21 m at the Mazda, 1.33 m at the Audi and 1.24 m at the Lancia.
 
 ### 2.9 Hosting and delivery
 

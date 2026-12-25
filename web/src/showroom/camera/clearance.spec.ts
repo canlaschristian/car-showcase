@@ -1,4 +1,5 @@
 import { Vector3 } from 'three';
+import { CarView } from '../contract';
 import { HALL, VIEWS_IN_BAYS } from './camera.testing';
 import { alongTheHall, aroundTheCar, Path } from './flight';
 import { HallPath } from './hall-path';
@@ -74,6 +75,14 @@ const hallShot = (position: number): Shot => {
   return { at: pose.at, target: pose.at.clone().add(ahead), lensDeg: 38 };
 };
 
+/** All that a view of a car can show: one of the wheels looks at both of them or at the front one. */
+const orbitsOf = (view: CarView): { name: string; orbit: Orbit }[] => [
+  { name: view.code, orbit: orbitOf(view) },
+  ...(view.alongM > 0
+    ? [{ name: `${view.code} (front wheel)`, orbit: { ...orbitOf(view), alongM: view.alongM } }]
+    : []),
+];
+
 const places: { name: string; shot: Shot; bay: number | null; orbit: Orbit | null }[] = [
   ...[0, 1, 2, 3, 4, 5].map((position) => ({
     name: `hall position ${position}`,
@@ -82,11 +91,11 @@ const places: { name: string; shot: Shot; bay: number | null; orbit: Orbit | nul
     orbit: null,
   })),
   ...HALL.bays.flatMap((bay, index) =>
-    VIEWS_IN_BAYS[index].map((view) => ({
-      name: `the ${view.code} view of the car in bay ${index + 1}`,
-      shot: orbitShot(bay, orbitOf(view)),
+    VIEWS_IN_BAYS[index].flatMap(orbitsOf).map(({ name, orbit }) => ({
+      name: `the ${name} view of the car in bay ${index + 1}`,
+      shot: orbitShot(bay, orbit),
       bay: index,
-      orbit: orbitOf(view),
+      orbit,
     })),
   ),
 ];
@@ -117,7 +126,8 @@ describe('the camera in the hall', () => {
       }
     }
 
-    expect(paths).toBe(31 * 30);
+    // 6 stops of the walk, and 7 orbits of each of the 5 cars.
+    expect(paths).toBe(41 * 40);
     expect(touched).toEqual([]);
   });
 
@@ -127,16 +137,16 @@ describe('the camera in the hall', () => {
     expect(firstTouch('the walk', along)).toBeNull();
   });
 
-  it('stays clear wherever the visitor turns a car by hand, at every distance of the five views', () => {
+  it('stays clear wherever the visitor turns a car by hand, at every distance of its views', () => {
     const touched: string[] = [];
     for (const [index, bay] of HALL.bays.entries()) {
-      for (const view of VIEWS_IN_BAYS[index]) {
+      for (const { name, orbit } of VIEWS_IN_BAYS[index].flatMap(orbitsOf)) {
         for (let around = -LIMITS.aroundDeg - 20; around <= LIMITS.aroundDeg + 20; around += 5) {
           for (let up = -10; up <= 90; up += 2.5) {
-            const point = orbitShot(bay, turned(orbitOf(view), around, up)).at;
+            const point = orbitShot(bay, turned(orbit, around, up)).at;
             const touch = touches(point);
             if (touch)
-              touched.push(`bay ${index + 1}, ${view.code} turned to ${around}°, ${up}°: ${touch}`);
+              touched.push(`bay ${index + 1}, ${name} turned to ${around}°, ${up}°: ${touch}`);
           }
         }
       }
@@ -145,35 +155,39 @@ describe('the camera in the hall', () => {
     expect(touched).toEqual([]);
   });
 
-  it('stays clear on 200 points of every path from a car that the visitor turned by hand', () => {
-    const touched: string[] = [];
-    let paths = 0;
-    for (const [index, bay] of HALL.bays.entries()) {
-      for (const view of VIEWS_IN_BAYS[index]) {
+  // Each bay by itself, because these are many paths for the time that a test has.
+  it.each(HALL.bays.map((bay, index) => ({ bay, index, car: `the car in bay ${index + 1}` })))(
+    'stays clear on 200 points of every path from $car when the visitor turned it by hand',
+    ({ bay, index, car }) => {
+      const touched: string[] = [];
+      let paths = 0;
+      for (const { name, orbit } of VIEWS_IN_BAYS[index].flatMap(orbitsOf)) {
         for (let around = -LIMITS.aroundDeg; around <= LIMITS.aroundDeg; around += 20) {
           for (const up of [LIMITS.lowestDeg, 20, 45, LIMITS.highestDeg]) {
-            const orbit = turned(orbitOf(view), around, up);
-            const from = orbitShot(bay, orbit);
+            const start = turned(orbit, around, up);
+            const from = orbitShot(bay, start);
             for (const to of places) {
               // As the engine flies: around the car to one of its own views, and along the hall to anywhere else.
               const path =
                 to.bay === index && to.orbit
-                  ? aroundTheCar(bay, orbit, to.orbit)
+                  ? aroundTheCar(bay, start, to.orbit)
                   : alongTheHall(from, to.shot, HALL.middle);
               paths++;
-              const name = `bay ${index + 1}, ${view.code} turned to ${around}°, ${up}°, to ${to.name}`;
-              const touch = firstTouch(name, path);
+              const touch = firstTouch(
+                `${car}, ${name} turned to ${around}°, ${up}°, to ${to.name}`,
+                path,
+              );
               if (touch) touched.push(touch);
             }
           }
         }
       }
-    }
 
-    // 5 cars, 5 views, 11 directions around and 4 heights, to each of the 31 places.
-    expect(paths).toBe(5 * 5 * 11 * 4 * 31);
-    expect(touched).toEqual([]);
-  });
+      // 7 orbits, 11 directions around and 4 heights, to each of the 41 places.
+      expect(paths).toBe(7 * 11 * 4 * 41);
+      expect(touched).toEqual([]);
+    },
+  );
 
   it('never rises above 5 m while the visitor turns a car', () => {
     const heights = VIEWS_IN_BAYS.flat().flatMap((view) =>
