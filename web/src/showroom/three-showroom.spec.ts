@@ -1309,6 +1309,7 @@ describe('ThreeShowroom', () => {
           distanceM: 7,
           targetHeightM: 1.1,
           fovDeg: 42,
+          alongM: 0,
         };
         engine.goTo({ at: 'hall', position: 1 });
         await load([porsche, bmw]);
@@ -1529,6 +1530,7 @@ describe('ThreeShowroom', () => {
           distanceM: 7,
           targetHeightM: 1.1,
           fovDeg: 42,
+          alongM: 0,
         };
         const coming = new Map<string, (car: Group) => void>();
         fetchCar = (url) =>
@@ -3044,6 +3046,7 @@ describe('ThreeShowroom', () => {
       distanceM: 7,
       targetHeightM: 1,
       fovDeg: 42,
+      alongM: 0,
     };
 
     it('reports the points of a bay that the hall does not have once, however often it looks for them', async () => {
@@ -3125,7 +3128,7 @@ describe('ThreeShowroom', () => {
     const bmw: BayCar = { ...porsche, anchor: 'Bay_02', slug: 'bmw-m3-1986', wallText: 'M3' };
     const view = (code: string, numbers: number[]): CarView => {
       const [azimuthDeg, elevationDeg, distanceM, targetHeightM, fovDeg] = numbers;
-      return { code, azimuthDeg, elevationDeg, distanceM, targetHeightM, fovDeg };
+      return { code, azimuthDeg, elevationDeg, distanceM, targetHeightM, fovDeg, alongM: 0 };
     };
     // The five views of the seed (section 2.4 of PLAN.md).
     const threeQuarter = view('three-quarter', [34, 5, 7.4, 1, 42]);

@@ -27,6 +27,9 @@ const paint: OptionGroupDto = {
   code: 'paint',
   label: 'Paint',
   control: 'swatch',
+  part: 'paint',
+  shownIn: ['three-quarter', 'front', 'side', 'rear', 'top', 'detail'],
+  hiddenHint: null,
   options: [
     {
       code: 'paint-signal-red',
@@ -47,7 +50,7 @@ const paint: OptionGroupDto = {
   ],
 };
 
-/** The five views of the seed files, in their order: the first is where a visitor arrives at a car. */
+/** The five views that the page offers, in the order of the seed files: a visitor arrives at the first one. */
 export const VIEWS: CarViewDto[] = [
   ['three-quarter', 'Three-quarter', 34, 5, 7.4, 1, 42],
   ['front', 'Front', 70, 5, 6.4, 0.85, 42],
@@ -62,6 +65,7 @@ export const VIEWS: CarViewDto[] = [
   distanceM: distanceM as number,
   targetHeightM: targetHeightM as number,
   fovDeg: fovDeg as number,
+  alongM: 0,
 }));
 
 function car(slug: string, make: string, model: string, year: number, basePrice: number): CarDto {

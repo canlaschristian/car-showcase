@@ -19,7 +19,8 @@ public class DatabaseRulesTests(TestDatabase database) : IClassFixture<TestDatab
         SELECT 'bmw-m3-1986', 'BMW', 'M3', 1986, 'M3', 'Built to race.', 92000, Id, 'bmw-m3-1986/v1' FROM Bays WHERE Sequence = 2;
         DECLARE @porsche int = (SELECT Id FROM Cars WHERE Make = 'Porsche'), @bmw int = (SELECT Id FROM Cars WHERE Make = 'BMW');
 
-        INSERT OptionGroups (Code, Label, Control, SortOrder) VALUES ('paint', 'Paint', 'swatch', 1), ('finish', 'Finish', 'segmented', 2);
+        INSERT OptionGroups (Code, Label, Control, Part, ShownIn, SortOrder) VALUES
+            ('paint', 'Paint', 'swatch', 'paint', '["side"]', 1), ('finish', 'Finish', 'segmented', 'paint', '["side","top"]', 2);
         DECLARE @paint int = (SELECT Id FROM OptionGroups WHERE Code = 'paint'), @finish int = (SELECT Id FROM OptionGroups WHERE Code = 'finish');
 
         INSERT Options (OptionGroupId, Code, Label, SwatchHex) VALUES
@@ -59,10 +60,19 @@ public class DatabaseRulesTests(TestDatabase database) : IClassFixture<TestDatab
     [InlineData("a view from below the floor", View + "(@bmw, 'side', 'Side', 0, -1, 7, 1.1, 42, 1)", "CK_CameraPresets_Range")]
     [InlineData("a view from inside the car", View + "(@bmw, 'side', 'Side', 0, 4, 0.5, 1.1, 42, 1)", "CK_CameraPresets_Range")]
     [InlineData("a view through a fisheye", View + "(@bmw, 'side', 'Side', 0, 4, 7, 1.1, 90, 1)", "CK_CameraPresets_Range")]
+    [InlineData("a front axle behind the middle of the car", "UPDATE CameraPresets SET AlongM = -1.14", "CK_CameraPresets_Range")]
+    [InlineData("a front axle in front of the car", "UPDATE CameraPresets SET AlongM = 3.5", "CK_CameraPresets_Range")]
     // Options
     [InlineData("two options with one code", "INSERT Options (OptionGroupId, Code, Label) VALUES (@finish, 'paint-signal-red', 'Gloss')", "UQ_Options_Code")]
     [InlineData("a colour that is not a hex value", "UPDATE Options SET SwatchHex = '#B5121G' WHERE Id = @red", "CK_Options_SwatchHex")]
     [InlineData("a control that the panel does not have", "UPDATE OptionGroups SET Control = 'slider' WHERE Id = @paint", "CK_OptionGroups_Control")]
+    [InlineData("a part that the panel does not have", "UPDATE OptionGroups SET Part = 'engine' WHERE Id = @paint", "CK_OptionGroups_Part")]
+    [InlineData("a group in no part", "INSERT OptionGroups (Code, Label, Control, ShownIn, SortOrder) VALUES ('rims', 'Rims', 'segmented', '[\"side\"]', 3)", "'Part'")]
+    [InlineData("a group that says nothing about the views", "INSERT OptionGroups (Code, Label, Control, Part, SortOrder) VALUES ('rims', 'Rims', 'segmented', 'wheels', 3)", "'ShownIn'")]
+    [InlineData("a group that no view shows", "UPDATE OptionGroups SET ShownIn = '[]' WHERE Id = @paint", "CK_OptionGroups_ShownIn")]
+    [InlineData("views without a list around them", "UPDATE OptionGroups SET ShownIn = 'side, top' WHERE Id = @paint", "CK_OptionGroups_ShownIn")]
+    [InlineData("a list that the API cannot read", "UPDATE OptionGroups SET ShownIn = '[\"side\" \"top\"]' WHERE Id = @paint", "CK_OptionGroups_ShownIn")]
+    [InlineData("a list of numbers in place of views", "UPDATE OptionGroups SET ShownIn = '[1,2]' WHERE Id = @paint", "CK_OptionGroups_ShownIn")]
     // What a car offers
     [InlineData("two default paints for one car", "UPDATE CarOptions SET IsDefault = 1 WHERE OptionId = @black", "UX_CarOptions_OneDefault")]
     [InlineData("an option filed under the wrong group", "UPDATE CarOptions SET OptionGroupId = @finish WHERE OptionId = @black", "FK_CarOptions_Options")]
