@@ -714,6 +714,38 @@ test.describe('the places', () => {
     expect(beside).toEqual([]);
   });
 
+  // On a slow line it stands there for a while.
+  test('the loading bar and its words touch nothing and leave no window, also below a notice', async ({ page }) => {
+    // One car cannot come, and the hall and the others are on their way for ever.
+    await page.route('**/models/**', () => undefined);
+    await page.route(`**/models/${first.slug}/**`, (route) => route.abort());
+    const loading = { 'The loading bar': 'app-loading-screen .bar', 'its words': 'app-loading-screen p' };
+    const around = {
+      // No car is fetched there before the hall has come.
+      '/': { 'the button': 'app-entrance a.button', 'the line about the maker': 'app-entrance .maker' },
+      '/hall': {
+        'the bar on top': 'app-top-bar header',
+        'the notice': 'app-showroom-canvas .notice',
+        'the card': 'app-nearest-car article',
+      },
+    };
+    const found: string[] = [];
+    for (const [address, parts] of Object.entries(around)) {
+      await open(page, address);
+      await expect(page.locator('app-loading-screen p')).toContainText(' MB');
+      await expect(page.getByRole('alert')).toHaveCount('the notice' in parts ? 1 : 0);
+      for (const [width, height] of [
+        ...[[390, 664], [320, 568], [568, 320], [400, 300]],
+        ...[[240, 426], [195, 332], [180, 320]], // at a zoom of 200%
+      ]) {
+        await page.setViewportSize({ width, height });
+        const wrong = await misplaced(page, { ...loading, ...parts }, height <= 512);
+        found.push(...wrong.map((words) => `${address} at ${width} × ${height}: ${words}`));
+      }
+    }
+    expect(found).toEqual([]);
+  });
+
   // The names of all cars need a wide window. In a narrower one each car has a piece of the line, which says its name
   // under the mouse, and the card beside it names the car ahead.
   test('the names on the dial never touch or leave the window, and each car can be reached', async ({ page }) => {

@@ -120,6 +120,29 @@ export const misplaced = (page: Page, parts: Record<string, string>, scrolls = f
   }, [parts, scrolls] as const);
 
 /**
+ * What the words in the place of the 3D picture touch in the hall, on a laptop, on phones and in the smallest windows:
+ * the last two are phones at a zoom of 200%. A low window scrolls down to the dial, but the words stay where they are.
+ */
+export async function wordsTouchInTheHall(page: Page): Promise<string[]> {
+  const parts = {
+    'The words': 'app-showroom-canvas p',
+    'the bar': 'app-top-bar header',
+    'the card': 'app-nearest-car article',
+    'the dial': 'app-dial',
+  };
+  const found: string[] = [];
+  for (const [width, height] of [
+    ...[[1366, 650], [390, 664], [320, 568], [320, 420]],
+    ...[[750, 331], [568, 232], [240, 426], [195, 332], [180, 320]],
+  ]) {
+    await page.setViewportSize({ width, height });
+    const wrong = await misplaced(page, parts, height <= 512);
+    found.push(...wrong.map((words) => `${words} at ${width} × ${height}`));
+  }
+  return found;
+}
+
+/**
  * How well a colour stands out from the brightest point behind a part of the page, as WCAG 2 works it out: 4.5 is
  * enough for small text. The test makes the words there transparent first.
  */

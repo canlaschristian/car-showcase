@@ -15,6 +15,7 @@ import {
   test,
   total,
   withOnly,
+  wordsTouchInTheHall,
 } from './showroom';
 
 // CI machines draw without a graphics card. A small picture on the Low level keeps that quick.
@@ -309,11 +310,8 @@ test.describe('the hall', () => {
     await expect(page.getByRole('alert')).toContainText(`The ${missing.name} did not load completely.`);
     const withoutIt = ['hall/v3/hall.glb', `${here.files}/lite.glb`].sort();
     await expect.poll(async () => (await showroom(page))?.models).toEqual(withoutIt);
-    // On a phone it stands between the bar and the line about walking.
     const size = page.viewportSize()!;
-    await page.setViewportSize({ width: 360, height: 640 });
-    const parts = { 'The notice': 'app-showroom-canvas .notice', 'the bar': 'app-top-bar header', 'the line': '.hint' };
-    expect(await misplaced(page, parts)).toEqual([]);
+    expect(await wordsTouchInTheHall(page)).toEqual([]);
     await page.setViewportSize(size);
 
     // Its page is there all the same, with its options.
@@ -352,6 +350,7 @@ test.describe('the hall', () => {
 
     await page.getByRole('link', { name: 'Longhall, to the hall' }).click();
     await expect(page.getByRole('alert')).toContainText('The hall did not load.');
+    expect(await wordsTouchInTheHall(page)).toEqual([]);
 
     await page.unroute(programs);
     await page.getByRole('button', { name: 'Try again' }).click();

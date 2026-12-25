@@ -1,6 +1,6 @@
 import { expect, Page, test } from '@playwright/test';
 import { Car, cars, extraOf, standardOf, totalOf } from './catalogue';
-import { brokenRules, option, radio, total } from './showroom';
+import { brokenRules, option, radio, total, wordsTouchInTheHall } from './showroom';
 
 /** A browser that may not draw in 3D, as one with a blocked graphics card. The page shows still pictures then. */
 test.use({
@@ -164,6 +164,28 @@ test('an engine that cannot start leaves the street its picture, and starts anew
   await page.goto('/');
   await expect(street(page)).toBeVisible();
   await expect(page).toHaveURL('/');
+});
+
+test('in the hall the words about the lost picture and their button stand free, also in the smallest windows', async ({
+  page,
+}) => {
+  await refuseTheCanvas(page);
+  await page.goto('/hall');
+  const again = page.getByRole('button', { name: 'Try the 3D picture again' });
+  await expect(again).toBeVisible();
+
+  expect(await wordsTouchInTheHall(page)).toEqual([]);
+
+  // On a phone the button is narrower, and its words take two lines.
+  for (const path of ['/hall', `/cars/${cars[0].slug}`, '/']) {
+    await page.goto(path);
+    for (const width of [430, 390, 320, 240, 195, 180]) {
+      await page.setViewportSize({ width, height: 640 });
+      await expect(again).toBeVisible();
+      const over = await again.evaluate((button) => button.scrollWidth - button.clientWidth);
+      expect(over, `${path} at ${width} px`).toBe(0);
+    }
+  }
 });
 
 test('a browser that refuses 3D after a graphics card that has given up keeps the photo and the button', async ({

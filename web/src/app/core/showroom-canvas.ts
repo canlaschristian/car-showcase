@@ -40,6 +40,7 @@ const levels: readonly Quality[] = ['high', 'medium', 'low'];
   host: {
     '[attr.role]': "scene.overHall() ? 'region' : null",
     '[attr.aria-label]': "scene.overHall() ? 'Showroom' : null",
+    '[class.above-the-dial]': "scene.destination()?.at === 'hall' && !scene.opens()",
     '[style.padding-right.px]': 'scene.covered().right',
     '[style.padding-bottom.px]': 'scene.covered().bottom',
   },
@@ -154,6 +155,24 @@ const levels: readonly Quality[] = ['high', 'medium', 'low'];
       position: relative;
     }
 
+    /*
+     * In the hall the card about the car ahead and the dial stand on the floor. They take up to 14rem, which in a window
+     * with little height is the middle too. At least 7.75rem above them are always free (hall.scss).
+     */
+    @media (max-height: 36rem) {
+      :host(.above-the-dial) {
+        grid-template-rows: max(7.75rem, 100% - 14rem);
+      }
+
+      /* Below a notice there is room for the bar, but not for its words. */
+      :host(.above-the-dial) .notice ~ app-loading-screen {
+        --loading-words: none;
+
+        align-self: end;
+        margin-bottom: 0.25rem;
+      }
+    }
+
     /* The front of the hall stands in the middle of the picture, and the forecourt before it is black. */
     app-loading-screen.below {
       align-self: end;
@@ -213,11 +232,13 @@ const levels: readonly Quality[] = ['high', 'medium', 'low'];
       text-align: start;
     }
 
-    /* As high as a finger needs it. */
+    /* As high as a finger needs it, and in a narrow place its words take two lines. */
     button {
       display: block;
       min-height: 2.75rem;
       margin: 1rem auto 0;
+      line-height: 1.25;
+      white-space: normal;
     }
 
     .notice button {
@@ -236,6 +257,31 @@ const levels: readonly Quality[] = ['high', 'medium', 'low'];
 
       .notice button {
         max-width: 7.5rem;
+        padding-inline: 0.75rem;
+        font-size: inherit;
+      }
+    }
+
+    /* A phone whose page somebody has made twice as large: there the button has a line of its own. */
+    @container (max-width: 17rem) {
+      p {
+        padding-inline: 0.75rem;
+        font-size: 0.875rem;
+        line-height: 1.25;
+      }
+
+      button {
+        margin-top: 0.5rem;
+      }
+
+      .notice,
+      .notice:has(button) {
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 0.25rem;
+        margin: 0.25rem;
+        padding: 0.25rem 0.5rem;
+        text-align: center;
       }
     }
   `,
