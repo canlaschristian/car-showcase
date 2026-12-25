@@ -1,7 +1,8 @@
 import priceCases from '../../../../shared/price-cases.json';
 import { CarDto, OptionEffectDto, OptionGroupDto } from './api/models';
 import { catalogue } from './catalogue.testing';
-import { choicesOf, effectsOf, priceOf } from './choices';
+import { choicesOf, effectsOf, priceOf, wordsOf } from './choices';
+import { SEED_CARS } from './seed.testing';
 
 /** A row of OptionEffects that gives the callipers a colour. */
 const callipers = (color: string): OptionEffectDto => ({
@@ -124,5 +125,38 @@ describe('priceOf', () => {
     const byGroup = Object.fromEntries(chosen.map((code) => [groupOf(code).code, code]));
 
     expect(priceOf(example, byGroup)).toBe(total);
+  });
+});
+
+describe('wordsOf', () => {
+  const [porsche] = SEED_CARS;
+  /** What somebody would say of an option of the Porsche. */
+  const said = (code: string) => {
+    const group = porsche.optionGroups.find(({ options }) =>
+      options.some((option) => option.code === code),
+    )!;
+    return wordsOf({ group, option: group.options.find((option) => option.code === code)! });
+  };
+
+  it.each([
+    ['paint-lagoon-blue', 'Lagoon blue paint'],
+    ['finish-metallic', 'Metallic finish'],
+    ['rims-mesh', 'Mesh rims'],
+  ])('names what the option is of: %s', (code, words) => {
+    expect(said(code)).toBe(words);
+  });
+
+  it.each([
+    ['caliper-red', 'Red calipers'],
+    ['wall-stripes', 'Striped wall'],
+  ])('takes the short name of a group that has one: %s', (code, words) => {
+    expect(said(code)).toBe(words);
+  });
+
+  it.each([
+    ['headlights-off', 'Headlights off'],
+    ['taillights-on', 'Tail lights on'],
+  ])('says of a switch how it stands: %s', (code, words) => {
+    expect(said(code)).toBe(words);
   });
 });
