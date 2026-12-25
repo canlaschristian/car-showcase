@@ -3,7 +3,11 @@ import { Subject } from 'rxjs';
 import { Destination, EngineEvents, OptionEffect, Quality } from '../../showroom/contract';
 import { PREFERS_REDUCED_MOTION } from '../core/reduced-motion';
 
-export type Problem = EngineEvents['problem'];
+/** What the engine reports, and that it did not come itself or broke off, which only the page can say. */
+export type Problem = EngineEvents['problem'] | { kind: 'engine-failed'; detail: string };
+
+/** The visitor can try again to get it. */
+const isNotLoaded = ({ kind }: Problem) => kind === 'model-failed' || kind === 'engine-failed';
 
 /** How much of the picture a panel takes, in CSS pixels from the right edge and from the bottom edge. */
 export interface Covered {
@@ -124,8 +128,8 @@ export class SceneStore {
   /** How often the visitor has pressed "Try again". */
   readonly attempts = signal(0);
 
-  /** A file did not load. The visitor can try again. */
-  readonly failed = computed(() => this.problems().some(({ kind }) => kind === 'model-failed'));
+  /** A file did not load, or the engine itself. The visitor can try again. */
+  readonly failed = computed(() => this.problems().some(isNotLoaded));
 
   private readonly reducedMotion = inject(PREFERS_REDUCED_MOTION);
   private readonly panels = signal<ReadonlyMap<symbol, Covered>>(new Map());
@@ -150,7 +154,7 @@ export class SceneStore {
 
   /** Whoever loads files watches "attempts" and then asks for the missing ones once more. */
   tryAgain(): void {
-    this.problems.update((problems) => problems.filter(({ kind }) => kind !== 'model-failed'));
+    this.problems.update((problems) => problems.filter((problem) => !isNotLoaded(problem)));
     this.attempts.update((attempts) => attempts + 1);
   }
 }

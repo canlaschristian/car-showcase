@@ -1,3 +1,5 @@
+import { takeNote } from './note';
+
 export interface Env {
   /** The files of the web app. */
   ASSETS: { fetch(url: URL): Promise<Response> };
@@ -17,6 +19,9 @@ export default {
 
     if (url.pathname.startsWith('/api/')) {
       return forward(request, url, env);
+    }
+    if (url.pathname === '/note') {
+      return takeNote(request);
     }
 
     // A missing file. The start page would confuse a program that expects a 3D model.

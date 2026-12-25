@@ -358,7 +358,10 @@ describe('SceneBridge', () => {
       TestBed.tick();
 
       await vi.waitFor(() => expect(scene.failed()).toBe(true));
-      // Its cause stays in the console.
+      expect(scene.problems()).toEqual([
+        { kind: 'engine-failed', detail: `It broke off: ${mistake}` },
+      ]);
+      // Its cause stays in the console too.
       expect(heard).toHaveBeenCalledWith('ERROR', mistake);
       heard.mockRestore();
     });

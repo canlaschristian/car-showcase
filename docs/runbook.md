@@ -45,6 +45,7 @@ The deploy finds the migrations and the seed files unchanged and leaves the data
 Every Monday GitHub looks for what breaks while nobody changes anything ([weekly.yml](../.github/workflows/weekly.yml)). It opens the live hall, a car and the pages to read in Chromium and in Safari's engine. It asks the page and the API which version they run. And it asks every page of others that a visitor can reach from the README, the case study, the About page, the credits and the figures. None of that wakes the database. The [list of runs](https://github.com/canlaschristian/car-showcase/actions/workflows/weekly.yml) says what failed:
 
 - **Live site:** the report among the files of the run shows what the browser saw. `npx playwright test --config live.config.ts --project chromium` in `e2e/` does the same here.
+- **Live site, *on a slow line*:** the hall needs longer than 16 s for the files of its first picture on a line of 1.6 Mbit/s. So they have grown by about a third since 25 December 2026 ([numbers](performance.md#files)). When the picture is worth that, raise the limit in `e2e/live.ts` and write the new numbers there too.
 - **API and links, the version:** the last deploy failed, or Azure or Cloudflare is down. A deploy that is still running is no reason: the check waits 20 minutes for it.
 - **API and links, a page that is *gone*:** the line names the file with the link. A figure needs another source, and that is a change of a seed file. A model whose page is gone keeps its licence, but look whether its author says why: [when in doubt, take the car down](../PLAN.md#6-risks). *Unclear* is no failure: that site refuses programs, or was down three times in a row.
 
@@ -59,6 +60,49 @@ gh workflow run weekly.yml
 ```
 
 The second line starts a run at once, which is also a good last step after a change at Cloudflare.
+
+## How visits go, and what fails
+
+The page tells the Worker in short notes how a visit goes, and the Worker writes each as one line into its log at Cloudflare. Neither the API nor the database hears of it. [ADR 22](adr/0022-the-page-tells-its-own-worker-how-a-visit-goes.md) says what is in a line, and why nothing about the visitor is.
+
+**In the dashboard:** open **Workers & Pages**, `longhall` and **Observability**. A new line is there after 15 to 60 seconds. Choose what to show under **Visualization**, and add a filter and a group:
+
+| Question | Filter | Group By | Visualization |
+|---|---|---|---|
+| How many visits saw the hall, and where they began | `kind` equals `shown` | `place` | Count |
+| How far they went | `kind` does not equal `failed` | `kind` | Count |
+| How long they waited | `kind` equals `shown` | `system` or `browser` | Median and P90 of `shownAfter` |
+| What failed | `kind` equals `failed` | `failure` | Count. The causes are under **Events** |
+
+**Save Query** keeps a question for the next time.
+
+**In a terminal**, in `web/`, each line shows up while the visitor is there, and nothing is stored:
+
+```powershell
+npx wrangler tail longhall --format pretty --search kind
+```
+
+The first time it opens the browser to sign in to Cloudflare. Do not take `--format json`: it prints the headers of each call, with the visitor's address.
+
+**What the words mean**
+
+- `place`: the page where the visit began, so `street`, `hall`, `car`, `configure`, `link` for a short link, or `page` for About, Credits and unknown addresses. Whoever has been in the hall before starts there, so on the street most are new.
+- `before`: this browser has been in the hall on an earlier visit.
+- `filesAfter` and `shownAfter`: the seconds from the address to the last file of the first picture, and to the picture itself. They are missing when the visit began on a page without the hall, or in a tab that nobody was looking at.
+- `chosen`: the first option that was changed by hand. What a link brings does not count.
+- `failure`: `engine`, the 3D program did not come or broke off. `webgl`, the browser has no WebGL 2. `model`, a file of the hall or of a car did not come or could not be unpacked. `part`, a model lacks a part that an option changes. `flaw`, something small is missing in the picture. `card-lost`, the graphics card dropped the picture, and `card-gone`, it did not come back. `catalogue`, the cars did not come. `page`, a mistake in the page itself, with its place in the program.
+
+**What the numbers leave out:** visits that end before the first picture, unless something failed. Whoever asks not to be tracked, which Brave does for everybody. Robots that say so, and our own tests and tours. Brave calls itself Chrome or Safari, an iPad mostly calls itself a Mac, and a browser with a name of its own, such as Opera, is `other`. And anybody can send made-up notes, so take the numbers as hints.
+
+**After the first deploy with these notes**, look at one stored line under **Events**. Cloudflare adds a few fields to each, such as the number of the call. Its documentation names the visitor's address only in the automatic line of a call, which is off, but does not say in so many words that no other line has it. If one does, switch the counting off.
+
+**The settings and the limits**, as Cloudflare's documentation gave them on 25 December 2026. Under `observability.logs` in `web/wrangler.jsonc`, `enabled` stores the lines that the Worker writes, and `invocation_logs` would add one with the headers of each call, so it is `false`. Lines stay for [seven days](https://developers.cloudflare.com/workers/observability/logs/workers-logs/). The free plan takes [0.5 GB a day](https://developers.cloudflare.com/observability/pricing/) for all Workers together. After that it stores nothing until 00:00 UTC, and costs nothing. It counts [about 5 KB a line](https://developers.cloudflare.com/observability/logs/datasets/), so that is about 100,000 lines. The Worker answers [100,000 calls a day](https://developers.cloudflare.com/workers/platform/limits/#daily-requests), and each note is one of them. Files are [free and without a limit](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/). Whoever wants to compare months writes the numbers down.
+
+**Cloudflare also counts by itself** what the domain gets: calls, bytes and visitors, robots among them. That stands under **Analytics** at `longhall.dev`, for [the last 30 days at least](https://developers.cloudflare.com/analytics/account-and-zone-analytics/zone-analytics/).
+
+**When somebody floods the address**, or the day's calls are used up in another way, Cloudflare answers every call of the Worker with its error 1027 until 00:00 UTC. The start page and every file still come, because they need no Worker, and a page that is open does not notice that its notes are lost. *Save*, short links and the prices of today do not work until then. Neither does opening or reloading any other address than the start page, such as `/hall`. That was so before there were notes, because every address that is no file asks the Worker. One [rate limiting rule](https://developers.cloudflare.com/waf/rate-limiting-rules/) is free and stands before the Worker, so what it blocks does not count: under **Security** at `longhall.dev`, for the path `/note`, with 20 calls in 10 seconds from one address.
+
+**To switch the counting off**, write `"enabled": false` for the `logs` in `web/wrangler.jsonc` and deploy. Cloudflare then stores no line. The page still sends its notes, and they are gone with the answer. To silence the page as well, take the line with `Notes` out of `web/src/main.ts`, with its imports and with `e2e/notes.spec.ts`. Either way the part *What is counted* leaves the About page.
 
 ## When Dependabot opens pull requests
 
@@ -298,4 +342,4 @@ No deploy changes this. `web/wrangler.jsonc` names no routes and no domains, and
 (curl.exe -s -A "Mozilla/5.0" -H "Accept: text/html" https://longhall.dev/ | Select-String cloudflareinsights | Measure-Object).Count
 ```
 
-Whoever wants the statistics back lets `script-src` in `_headers` name `https://static.cloudflareinsights.com` first, and looks in the browser's console for whatever else is refused.
+The page counts its visits without that script ([how visits go](#how-visits-go-and-what-fails)). Whoever wants Cloudflare's statistics as well lets `script-src` in `_headers` name `https://static.cloudflareinsights.com` first, and looks in the browser's console for whatever else is refused.

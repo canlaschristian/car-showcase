@@ -110,9 +110,12 @@ export interface EngineEvents {
    * "context-lost": the graphics card has dropped everything that it held for the page, and with it the picture, as a
    * phone does that runs out of memory. The picture comes back, one level lower, and the event "quality" says when.
    * "context-gone": it does not come back.
+   * "flaw": the picture stands, but something in it is missing or came late, such as the name on a light wall. The
+   * visitor needs to hear nothing of it.
    */
   problem: {
-    kind: 'missing-target' | 'model-failed' | 'context-lost' | 'context-gone';
+    kind: 'missing-target' | 'model-failed' | 'context-lost' | 'context-gone' | 'flaw';
+    /** What it is about, such as a file, and why. */
     detail: string;
   };
   /** Only for the ?perf panel, from an engine started to measure: what the frames of the last second cost. */

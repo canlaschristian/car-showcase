@@ -420,7 +420,7 @@ export interface EngineEvents {
   opening: 'waiting' | 'playing' | 'over';  // waiting for the hall, playing, landed or skipped
   clicked: { thing: 'doors' } | { thing: 'car'; slug: string };   // the engine reports, Angular decides
   quality: { level: Quality; reason: 'start' | 'slow' | 'visitor' | 'lost' };     // 'lost': the picture is back
-  problem: { kind: 'missing-target' | 'model-failed' | 'context-lost' | 'context-gone'; detail: string };
+  problem: { kind: 'missing-target' | 'model-failed' | 'context-lost' | 'context-gone' | 'flaw'; detail: string };   // 'flaw': the picture stands all the same
   measured: { frameMs: number; slowestFrameMs: number; graphicsMs: number | null; drawCalls: number; triangles: number;
     pixels: { width: number; height: number } };                     // only with ?perf and ?bench, once a second
   frame: { ms: number; loading: boolean };                           // only with ?perf and ?bench: how long each frame was on the screen
@@ -698,7 +698,7 @@ Where each group stands in the panel, and which views show it. The first of its 
 
 | Part | Where | Cost | Limits that matter |
 |---|---|---|---|
-| Web app, models, catalogue file, forwarding of `/api` | Cloudflare Worker with static files | $0 | [25 MiB per file; static files are free and unlimited](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/); 100,000 Worker calls a day |
+| Web app, models, catalogue file, forwarding of `/api`, notes about visits | Cloudflare Worker with static files | $0 | [25 MiB per file; static files are free and unlimited](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/); 100,000 Worker calls a day |
 | API | Azure Container Apps, East Asia, 0.25 vCPU, 0 to 1 instance | $0 within the [monthly grant](https://learn.microsoft.com/en-us/azure/container-apps/billing) | Sleeps when unused, and the first call then takes 20 to 50 s. The newer Express type wakes faster but [does not accept personal Microsoft accounts](https://learn.microsoft.com/en-us/azure/container-apps/express-faq) |
 | Database | Azure SQL Database [free offer](https://learn.microsoft.com/en-us/azure/azure-sql/database/free-tier?view=azuresql) | $0 | Sleeps after 15 quiet minutes. The first connection then fails and waking takes up to a minute. 100,000 vCore-seconds a month |
 | API image | GitHub Container Registry | $0 | Public image, built by the .NET SDK, so you need no Docker on your machine |
@@ -713,7 +713,7 @@ Where each group stands in the panel, and which views show it. The first of its 
 - Files under `/models/` sit in versioned folders and are cached for a year. The rule is in `web/public/_headers`: `/models/*` gets `Cache-Control: public, max-age=31536000, immutable`. So does `/media/*`, where the build puts the typeface under a name that changes with its content, and since milestone 10 the program and its styles, whose names change the same way.
 - The small `far` cars load first, together with the hall. `hero` loads when you head for a car or come near it in the hall, its neighbours one after another when the hall is quiet. A download that nobody needs any more is given up ([ADR 19](docs/adr/0019-detailed-models-for-the-nearest-cars-prepared-in-pieces.md)).
 - Meshopt shrinks the files themselves, because Cloudflare does not compress GLB on the way. `npm run build` then puts a copy packed with gzip beside each of them, `hero.glb.gz` beside `hero.glb`, which is a fifth smaller again. The page fetches these copies, and its loader unpacks them while they come, in pieces, so that no frame waits. They are never in git, and `npm start` has none: there the page takes the files as they are.
-- A missing file must answer 404, or the loader fails with a confusing message. Cloudflare sends existing files without running the Worker and hands it every other path. The Worker forwards `/api/`, answers 404 for a path with a file extension, and returns the app for the rest: `env.ASSETS.fetch(new URL('/', request.url))`. Where the app has no page, it returns the app with the status 404, so that a program that checks links notices.
+- A missing file must answer 404, or the loader fails with a confusing message. Cloudflare sends existing files without running the Worker and hands it every other path. The Worker forwards `/api/`, takes the page's notes about a visit at `/note` ([ADR 22](docs/adr/0022-the-page-tells-its-own-worker-how-a-visit-goes.md)), answers 404 for a path with a file extension, and returns the app for the rest: `env.ASSETS.fetch(new URL('/', request.url))`. Where the app has no page, it returns the app with the status 404, so that a program that checks links notices.
 
 ```jsonc
 // web/wrangler.jsonc, the part that matters
@@ -750,7 +750,7 @@ GitHub signs in to Azure without a stored password (OIDC), and the API signs in 
 | Agreement between parts | Node scripts in CI | Same prices on both sides, client matches the API, every effect target exists in the car files, file budgets |
 | Whole site | Playwright, in Chromium and since milestone 10 also in Safari's engine | Main journeys, keyboard only, with the API blocked, without WebGL 2, a picture that the graphics card drops, the accessibility of every page (axe), and what the page weighs |
 | Links | A Node script | Every link inside the repository leads to a file or a heading, on every push. Links to other sites are asked once a week, because one that is down for an hour must not stop a deploy |
-| The site online, once a week | Playwright in both engines, without waking the database | The hall, a car and the pages to read open, with no error in the browser and no call of the API |
+| The site online, once a week | Playwright in both engines, without waking the database | The hall, a car and the pages to read open, with no error in the browser and no call of the API. On a slow line the files of the hall come within [their limit](#36-performance-budget) |
 
 **The 3D part is tested through its state, not through screenshots.** Every build exposes `window.__showroom` with the current place, view, quality and material colours, and tests wait until those match. It can only be read. There is no separate build for tests, because the build that the browser tests use is the one that goes online. CI machines have no graphics card, so Chromium needs `--use-gl=angle --use-angle=swiftshader-webgl --enable-unsafe-swiftshader`, a small window and the Low level. Pictures are compared by eye on a real machine.
 
@@ -1013,6 +1013,8 @@ export async function buildLevel(doc, level, encoder) {
 | App code, compressed | ≤ 0.5 MB | | | 0.35 MB (milestone 10) |
 
 **Whole page.** First view (hall, five `far` cars, code, fonts) ≤ 4.5 MB: the hall's own limit grew from 0.3 to 0.8 MB in milestone 4. After visiting every car ≤ 26 MB. The heaviest view: ≤ 260 draw calls and ≤ 500,000 triangles on High, ≤ 200 and ≤ 400,000 on Medium on a device that is touched. A computer keeps the `hero` models on Medium ([section 2.4](#24-the-3d-engine)), so the limits of High hold for it there. Measured with all five cars in milestone 10: 2.68 MB for the first view and 10.31 MB after every car on High. Since the models travel packed (25 December 2026) it is 2.15 MB and 8.23 MB. The most draw calls are 143, on the street, and the most triangles 497,032, in the hall with three detailed cars. With `lite` they are 320,949.
+
+**On a slow line**, 1.6 Mbit/s and 150 ms, every file of the hall's first picture is there after 16 s. That is what today's 2.16 MB need, and a third more. The weekly check measures it on the live site ([how the limit came about](docs/performance.md#files)).
 
 **Frame rate, with bloom and reflections on unless the level says otherwise**
 

@@ -40,10 +40,11 @@ describe('CatalogueStore', () => {
     expect(store.cars()).toEqual([porsche, bmw, mazda]);
   });
 
-  it('says that the file did not come, and can try again', async () => {
+  it('says that the file did not come and why, and can try again', async () => {
     http.expectOne(file).error(new ProgressEvent('error'));
     await settled();
     expect(store.state()).toBe('failed');
+    expect(store.cause()?.message).toContain('Http failure response for /catalogue/catalogue.json');
     expect(store.cars()).toEqual([]);
 
     store.reload();
@@ -52,6 +53,7 @@ describe('CatalogueStore', () => {
     await open();
 
     expect(store.state()).toBe('ready');
+    expect(store.cause()).toBeUndefined();
     expect(store.cars()).toEqual([porsche, bmw, mazda]);
   });
 

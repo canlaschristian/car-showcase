@@ -57,6 +57,13 @@ export class BuildStore {
   private readonly ids = new Map<string, string>();
   /** The builds of this visit that are in the database for sure. */
   private readonly stored = new Map<string, BuildDto>();
+  private readonly chosen = signal(false);
+  private readonly savedOne = signal(false);
+
+  /** Whether the visitor has chosen an option by hand on this visit, for any car. What a link brings does not count. */
+  readonly hasChosen = this.chosen.asReadonly();
+  /** Whether a build has been saved on this visit. */
+  readonly hasSavedOne = this.savedOne.asReadonly();
 
   /** The car in the configurator. Empty on every other page. */
   readonly slug = this.current.asReadonly();
@@ -173,6 +180,7 @@ export class BuildStore {
     if (car) {
       const { slug } = car.card;
       this.ask(slug, withChoice(car, this.asked().get(slug), group, option));
+      this.chosen.set(true);
     }
   }
 
@@ -235,6 +243,7 @@ export class BuildStore {
       answers.subscribe((now) => {
         if (now.state === 'saved') {
           this.stored.set(key, now.build);
+          this.savedOne.set(true);
         }
         tell(now);
       }),

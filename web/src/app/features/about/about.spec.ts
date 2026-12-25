@@ -64,6 +64,20 @@ describe('About', () => {
     ]);
   });
 
+  it('says what is counted and what is not, with a link to all of it', async () => {
+    const counted = part(await open(), 'What is counted');
+
+    expect(words(counted)).toContain(
+      'counts how far visits get, how long the hall took to show, and what fails',
+    );
+    expect(words(counted)).toContain('the names of the system and the browser');
+    expect(words(counted)).toContain('keeps no address and nothing else that says who was here');
+    expect(words(counted)).toContain('asks not to be tracked, it notes only what fails');
+    expect(links(counted)).toEqual([
+      'https://github.com/canlaschristian/car-showcase/blob/main/docs/adr/0022-the-page-tells-its-own-worker-how-a-visit-goes.md',
+    ]);
+  });
+
   it('is not affiliated with any car maker, and says where to complain', async () => {
     const makers = part(await open(), 'The cars and their makers');
 

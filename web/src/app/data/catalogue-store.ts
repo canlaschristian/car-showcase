@@ -18,6 +18,9 @@ export class CatalogueStore {
     this.file.hasValue() ? 'ready' : this.file.isLoading() ? 'loading' : 'failed',
   );
 
+  /** Why the file did not come. Empty while it may still come, and once it is here. */
+  readonly cause = this.file.error;
+
   /**
    * In the order of the bays. A car keeps the model of the file, which came online together with this page: during a
    * deploy the API already names the next one before its files are there.

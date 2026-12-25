@@ -27,7 +27,7 @@ No view may take more than 260 draw calls and 500,000 triangles on High. The one
 - **While a car loads**: only the frames in which a detailed model was on its way or was drawn for the first time.
 - **Slowest frames**: the five longest one by one, each with its stop and how long after setting off for it the frame began. What a page costs that opens shows at 0.0 s, and what the camera meets on its way later.
 - **First words**: how long after the start of the visit the first text of the page showed, which on the street is the headline, and how much had come over the line by then. For the time of a first visit, open the address in a private tab: a browser that has the page already loads almost nothing.
-- **Hall shown**: when the first 3D picture was on the canvas, and how much of that came after the last file it needs, while the browser got everything ready for the graphics card. A test tool that asks for the largest picture of a page does not see it, because a canvas does not count there. The engine writes both moments into the browser's own clock (`performance.mark`), under the names in `MARKS` of `contract.ts`.
+- **Hall shown**: when the first 3D picture was on the canvas, and how much of that came after the last file it needs, while the browser got everything ready for the graphics card. A test tool that asks for the largest picture of a page does not see it, because a canvas does not count there. The engine writes both moments into the browser's own clock (`performance.mark`), under the names in `MARKS` of `contract.ts`. For the first of them there is [a limit on a slow line](#files).
 
 The frames behind the loading screen do not count, and neither does the time in a hidden tab.
 
@@ -100,6 +100,17 @@ Do not measure this on `ng serve`, also not with the production configuration: i
 | 50 Mbit/s and 20 ms | Four times slower | 3.1 s | 3.0 s |
 
 Unpacking has a price: with the processor four times slower, 20 ms for the detailed Porsche in all. The browser unpacks each part that it is given in one go, and it brings a file that it has kept in one or two large parts, so that held the page for 23 ms. In pieces of 128 KB, with a pause after each, the longest hold is 8 ms, and it was 18 ms with the plain file. `measure-moves.mjs --late` counted as many late frames as before, 16 to 18 in seven moves.
+
+**The limit on a slow line.** Every Monday `e2e/live.ts` opens the live hall on a line of 1.6 Mbit/s and 150 ms, and fails when the last file of its first picture is there later than after 16 s. It does not look at the picture itself: GitHub's machines have no graphics card, so that would tell how fast their processor is. Measured on 2026-12-25 (`dc47d6c`) in Chromium, which draws on the processor of the desktop:
+
+| What comes over the line | Processor | Size | All files there after |
+|---|---|---|---|
+| The hall as it is, on Low | As it is | 2.16 MB | 12.1 s |
+| The same | Four times slower | 2.16 MB | 13.1 to 13.3 s |
+| One car with its detailed model in place of the light one | As it is | 2.75 MB | 14.7 to 14.8 s |
+| Two such cars | As it is | 3.29 MB | 17.4 to 18.0 s |
+
+The line alone needs 10.8 s for 2.16 MB, and 14.4 s for a third more. Five ways there and back and the unpacking come on top, 1.3 s here and up to 2.5 s with the slower processor. So the limit is 16 s: the first picture may grow by about a third before the check says so.
 
 ## Tours
 

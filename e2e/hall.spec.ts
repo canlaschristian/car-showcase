@@ -273,7 +273,8 @@ test.describe('the hall', () => {
     await expect
       .poll(async () => (await showroom(page))?.models)
       .toEqual(modelsAt(1, 'hero').map((file) => (file === detailed ? light : file)));
-    expect((await showroom(page))?.problems).toEqual([`model-failed: ${detailed}`]);
+    // And why, in the words of the browser.
+    expect((await showroom(page))?.problems).toEqual([expect.stringContaining(`model-failed: ${detailed}: `)]);
 
     await page.unroute(`**/models/${detailed}*`);
     await page.getByRole('button', { name: 'Try again' }).click();

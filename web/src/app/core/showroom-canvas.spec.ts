@@ -326,13 +326,18 @@ describe('ShowroomCanvas', () => {
       await open('/hall', () =>
         offline ? Promise.reject(new Error('offline')) : Promise.resolve(engine),
       );
+      const { problems } = TestBed.inject(SceneStore);
       expect(alerts()).toEqual(['The hall did not load. Try again']);
+      expect(problems()).toEqual([
+        { kind: 'engine-failed', detail: 'It did not come: Error: offline' },
+      ]);
 
       offline = false;
       await click('Try again');
 
       expect(starts).toHaveLength(2);
       expect(alerts()).toEqual([]);
+      expect(problems()).toEqual([]);
       expect(told('go to')).toEqual(['go to hall 0']);
     });
 
