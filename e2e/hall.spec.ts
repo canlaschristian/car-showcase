@@ -287,7 +287,7 @@ test.describe('the hall', () => {
     // As on a phone that has ended the thread because its memory was short. Nothing tells the page.
     await page.addInitScript(() => {
       window.Worker = class extends Worker {
-        postMessage() {}
+        override postMessage() {}
       };
     });
     await withOnly(page, cars.slice(0, 1));
