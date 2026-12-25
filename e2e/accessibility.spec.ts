@@ -14,6 +14,8 @@ for (const address of ['/', '/hall', `/cars/${cars[0].slug}`, `/cars/${cars[0].s
     await withOnly(page, cars.slice(0, 2));
     await page.goto(`${address}?quality=low`);
     await arrival(page);
+    // In the doorway a line fades in, and half-way axe would find it too dark.
+    if (address === '/hall') await expect(page.locator('.how-to-walk')).toHaveCSS('opacity', '1');
     expect(await brokenRules(page)).toEqual([]);
 
     await page.setViewportSize(phone);
