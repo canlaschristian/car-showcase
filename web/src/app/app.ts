@@ -12,7 +12,9 @@ import { GivesWay } from './core/side-panel';
 import { TopBar } from './core/top-bar';
 import { UnexpectedErrors } from './core/unexpected-errors';
 import { CatalogueStore } from './data/catalogue-store';
+import { DeveloperTools } from './data/developer-tools';
 import { PAGE_COMMIT } from './data/page-commit';
+import { Place } from './data/place';
 import { SceneStore } from './data/scene-store';
 
 /** The frame around every page: the bar on top, the picture behind it, and the last line. */
@@ -30,7 +32,7 @@ import { SceneStore } from './data/scene-store';
     Bench,
   ],
   host: {
-    '[class.over-hall]': 'scene.overHall()',
+    '[class.over-hall]': 'place.overHall()',
     '[class.at-street]': "frame() === 'street'",
     '[class.at-hall]': "frame() === 'hall'",
     '[class.at-car]': "frame() === 'car'",
@@ -60,7 +62,7 @@ import { SceneStore } from './data/scene-store';
       <p class="for-screen-readers" aria-live="polite">{{ focus.says() }}</p>
       <router-outlet />
     </main>
-    @if (scene.overHall()) {
+    @if (place.overHall()) {
       <!-- One line, because the picture needs the room. The whole text stands on the pages to read. -->
       <footer class="line" appGivesWay>
         <p>
@@ -103,13 +105,13 @@ import { SceneStore } from './data/scene-store';
       <app-settings />
     }
     <!-- This panel and the tour after it are only for measuring. Each is a file of its own, which no visitor loads. -->
-    @if (scene.measuring() && scene.destination()) {
+    @if (tools.measuring() && place.now()) {
       @defer (on immediate) {
         <app-perf-panel />
       }
     }
     <!-- It outlives the pages, because its tour leads from one to the next. -->
-    @if (scene.benching()) {
+    @if (tools.benching()) {
       @defer (on immediate) {
         <app-bench />
       }
@@ -120,6 +122,8 @@ import { SceneStore } from './data/scene-store';
 export class App {
   protected readonly catalogue = inject(CatalogueStore);
   protected readonly scene = inject(SceneStore);
+  protected readonly place = inject(Place);
+  protected readonly tools = inject(DeveloperTools);
   protected readonly focus = inject(PageFocus);
   protected readonly errors = inject(UnexpectedErrors);
   protected readonly reload = inject(Reload);
@@ -130,10 +134,10 @@ export class App {
    * read. A page of a car lies over the hall before the catalogue tells where it stands.
    */
   protected readonly frame = computed(() => {
-    if (!this.scene.overHall()) {
+    if (!this.place.overHall()) {
       return 'reads';
     }
-    const at = this.scene.destination()?.at;
+    const at = this.place.now()?.at;
     return at === 'entrance' ? 'street' : at === 'hall' ? 'hall' : 'car';
   });
 

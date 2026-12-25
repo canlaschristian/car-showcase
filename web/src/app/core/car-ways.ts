@@ -2,7 +2,7 @@ import { computed, inject, Injectable } from '@angular/core';
 import { Params } from '@angular/router';
 import { BuildStore } from '../data/build-store';
 import { CatalogueStore } from '../data/catalogue-store';
-import { SceneStore } from '../data/scene-store';
+import { Place } from '../data/place';
 import { CurrentPage } from './current-page';
 
 /** A car, and the way to it. */
@@ -26,12 +26,12 @@ export interface CarWay {
 export class CarWays {
   private readonly build = inject(BuildStore);
   private readonly catalogue = inject(CatalogueStore);
-  private readonly scene = inject(SceneStore);
+  private readonly destination = inject(Place).now;
   private readonly page = inject(CurrentPage).now;
 
   /** In the order of the hall. */
   readonly cars = computed<readonly CarWay[]>(() => {
-    const configures = this.scene.destination()?.at === 'configure';
+    const configures = this.destination()?.at === 'configure';
     const query = this.page()?.query;
     return this.catalogue.cars().map(({ card: { slug, make, model } }) => {
       const car = { slug, make, model, name: `${make} ${model}` };
@@ -47,7 +47,7 @@ export class CarWays {
 
   /** Where the car of this page stands among them: 1 is the first. Empty on a page without a car. */
   readonly place = computed(() => {
-    const at = this.scene.destination();
+    const at = this.destination();
     const index = at && 'slug' in at ? this.cars().findIndex(({ slug }) => slug === at.slug) : -1;
     return index < 0 ? null : index + 1;
   });

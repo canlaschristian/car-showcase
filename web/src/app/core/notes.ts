@@ -15,6 +15,8 @@ import type { Note } from '../../../worker/note';
 import { MARKS } from '../../showroom/contract';
 import { BuildStore } from '../data/build-store';
 import { CatalogueStore } from '../data/catalogue-store';
+import { DeveloperTools } from '../data/developer-tools';
+import { Place } from '../data/place';
 import { Problem, SceneStore } from '../data/scene-store';
 import { ShortLinks } from '../data/short-links';
 import { Visits } from '../data/visits';
@@ -67,6 +69,8 @@ const OWN_COMPUTER = ['localhost', '127.0.0.1', '[::1]'];
 @Injectable({ providedIn: 'root' })
 export class Notes {
   private readonly scene = inject(SceneStore);
+  private readonly destination = inject(Place).now;
+  private readonly tools = inject(DeveloperTools);
   private readonly build = inject(BuildStore);
   private readonly links = inject(ShortLinks);
   private readonly catalogue = inject(CatalogueStore);
@@ -82,7 +86,7 @@ export class Notes {
     const { scene } = this;
     const mayCome = scene.canDraw() && !scene.failed();
     return (
-      scene.destination() !== null &&
+      this.destination() !== null &&
       !scene.ready() &&
       mayCome &&
       this.catalogue.state() !== 'failed'
@@ -239,7 +243,7 @@ export class Notes {
 
   private send(): void {
     const notes = this.waiting.splice(0);
-    if (this.scene.measuring() || this.scene.benching()) {
+    if (this.tools.measuring() || this.tools.benching()) {
       return;
     }
     for (const note of notes) {

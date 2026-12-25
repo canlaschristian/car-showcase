@@ -4,6 +4,7 @@ import { Quality } from '../../showroom/contract';
 import { CarDto, CarViewDto, OptionDto } from '../data/api/models';
 import { CatalogueStore } from '../data/catalogue-store';
 import { choicesOf } from '../data/choices';
+import { DeveloperTools } from '../data/developer-tools';
 import { paintsOf } from '../data/paints';
 import { SceneStore } from '../data/scene-store';
 
@@ -16,7 +17,7 @@ import { SceneStore } from '../data/scene-store';
   selector: 'app-perf-panel',
   template: `
     <section aria-label="Performance">
-      @if (scene.measured(); as second) {
+      @if (tools.measured(); as second) {
         <dl>
           <dt>Frame</dt>
           <dd>{{ ms(second.frameMs) }}, slowest {{ ms(second.slowestFrameMs) }}</dd>
@@ -35,7 +36,7 @@ import { SceneStore } from '../data/scene-store';
           <button
             type="button"
             [attr.aria-pressed]="scene.quality() === level.value"
-            (click)="scene.chosenQuality.set(level.value)"
+            (click)="scene.chooseQuality(level.value)"
           >
             {{ level.label }}
           </button>
@@ -67,15 +68,15 @@ import { SceneStore } from '../data/scene-store';
       <div role="group" aria-label="Light walls">
         <button
           type="button"
-          [attr.aria-pressed]="scene.wallsLit() !== false"
-          (click)="scene.wallsLit.set(true)"
+          [attr.aria-pressed]="tools.wallsLit() !== false"
+          (click)="tools.lightWalls(true)"
         >
           Fade up
         </button>
         <button
           type="button"
-          [attr.aria-pressed]="scene.wallsLit() === false"
-          (click)="scene.wallsLit.set(false)"
+          [attr.aria-pressed]="tools.wallsLit() === false"
+          (click)="tools.lightWalls(false)"
         >
           Fade down
         </button>
@@ -154,6 +155,7 @@ import { SceneStore } from '../data/scene-store';
 })
 export class PerfPanel {
   protected readonly scene = inject(SceneStore);
+  protected readonly tools = inject(DeveloperTools);
   private readonly catalogue = inject(CatalogueStore);
   private readonly router = inject(Router);
   private readonly document = inject(DOCUMENT);
@@ -178,12 +180,12 @@ export class PerfPanel {
 
   /** Shows the car in a paint, with the default options of its other groups. */
   protected tryPaint(car: CarDto, paint: OptionDto): void {
-    this.scene.tried.set({ slug: car.card.slug, choices: choicesOf(car, { paint: paint.code }) });
+    this.scene.tryOn({ slug: car.card.slug, choices: choicesOf(car, { paint: paint.code }) });
   }
 
   /** Shows a name on the light wall of a car, to see that it fits. */
   protected tryWallText(car: CarDto, text: string): void {
-    this.scene.triedWallText.set({ slug: car.card.slug, text });
+    this.tools.tryWallText(car.card.slug, text);
   }
 
   protected show(slug: string, view: CarViewDto): void {

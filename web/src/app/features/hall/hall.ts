@@ -1,7 +1,6 @@
 import {
   Component,
   computed,
-  DestroyRef,
   effect,
   ElementRef,
   inject,
@@ -12,6 +11,7 @@ import { HallDial } from '../../core/hall-dial';
 import { keyForThePage } from '../../core/keys';
 import { PageFocus } from '../../core/page-focus';
 import { GivesWay } from '../../core/side-panel';
+import { Place } from '../../data/place';
 import { SceneStore } from '../../data/scene-store';
 import { Visits } from '../../data/visits';
 import { NearestCar } from './nearest-car';
@@ -68,9 +68,10 @@ export class Hall {
   protected readonly saysHowToWalk = computed(() => this.standsInTheHall() && !this.scene.walked());
 
   constructor() {
+    const place = inject(Place);
     // A visitor who comes back stands where they left the hall. The first time that is the doorway.
-    const position = untracked(this.scene.standingInHall);
-    this.scene.destination.set({ at: 'hall', position });
+    const position = untracked(place.standingInHall);
+    place.leadTo(() => ({ at: 'hall', position }));
     effect(() => {
       // Whoever leaves while the hall loads, or in the middle of the opening, sees it from the start the next time.
       if (this.standsInTheHall()) {
@@ -84,11 +85,10 @@ export class Hall {
         this.focus.toHeading();
       }
     });
-    inject(DestroyRef).onDestroy(() => this.scene.destination.set(null));
   }
 
   protected skip(): void {
-    this.scene.skips.update((skips) => skips + 1);
+    this.scene.skipOpening();
   }
 
   protected escape(event: Event): void {

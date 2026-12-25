@@ -4,6 +4,7 @@ import { CatalogueStore } from '../data/catalogue-store';
 import { Choice } from '../data/choices';
 import { OwnCars } from '../data/own-cars';
 import { PAINT } from '../data/paints';
+import { Place } from '../data/place';
 import { SceneStore } from '../data/scene-store';
 import { CarStill, stillLike, stillOfCar } from '../data/stills';
 import { PictureScreen } from './picture-screen';
@@ -37,6 +38,7 @@ export class StillPictures {
   private readonly catalogue = inject(CatalogueStore);
   private readonly own = inject(OwnCars);
   private readonly scene = inject(SceneStore);
+  private readonly destination = inject(Place).now;
   private readonly screen = inject(PictureScreen);
 
   /** Whether still pictures stand in for the 3D picture, because there is none to wait for. */
@@ -44,7 +46,7 @@ export class StillPictures {
 
   /** The place for which a visitor waits. The opening begins on the street. */
   private readonly place = computed(() => {
-    const place = this.scene.destination();
+    const place = this.destination();
     return place && this.scene.opening() ? { at: 'entrance' as const } : place;
   });
 
@@ -73,7 +75,7 @@ export class StillPictures {
   /** What stands in for a place when there is no 3D picture: of a car the paint that the visitor chose, and no more. */
   private readonly photo = computed<StillPicture | null>(
     () => {
-      const place = this.scene.destination();
+      const place = this.destination();
       if (!place || place.at === 'entrance' || place.at === 'hall') {
         return place && (place.at === 'hall' ? HALL : STREET);
       }
@@ -133,12 +135,12 @@ export class StillPictures {
 
   /** Whether the 3D picture is as the still one, or not any more: the visitor walks, or turns the car. */
   private isLeft(): boolean {
-    const { complete, arrived, turned, hallPosition, destination } = this.scene;
+    const { complete, arrived, turned, hallPosition } = this.scene;
     return (
       complete() ||
       !arrived() ||
       Boolean(turned()?.byHand) ||
-      (destination()?.at === 'hall' && hallPosition() !== 0)
+      (this.destination()?.at === 'hall' && hallPosition() !== 0)
     );
   }
 

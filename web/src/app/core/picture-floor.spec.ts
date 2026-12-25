@@ -13,8 +13,8 @@ describe('PictureFloor', () => {
 
   /** The engine says that the camera stands before the car. */
   const arrive = async (ends: Turn[] = ['farther']) => {
-    site.scene.arrived.set(site.scene.destination());
-    site.scene.turned.set({ ...stored, byHand: false, ends });
+    site.scene.arriveAt(site.place.now()!);
+    site.scene.seeFrom({ ...stored, byHand: false, ends });
     await site.settled();
   };
   const turnButton = () => site.all<HTMLButtonElement>('[aria-label="Turn and zoom"]')[0];
@@ -112,7 +112,7 @@ describe('PictureFloor', () => {
       const early = off();
       await arrive(['lower', 'farther']);
       const there = off();
-      site.scene.turned.set(null);
+      site.scene.depart();
       await site.settled();
 
       expect([early, there, off()]).toEqual([
@@ -142,7 +142,7 @@ describe('PictureFloor', () => {
     });
 
     it('and none in a browser that cannot draw in 3D, whose picture nobody can turn', async () => {
-      site.scene.canDraw.set(false);
+      site.scene.drawNothing();
       await site.go(BMW);
       await arrive();
 
@@ -151,10 +151,10 @@ describe('PictureFloor', () => {
 
     it('and which nobody hears any more once the visitor has left the car', async () => {
       await site.go(BMW);
-      const atTheCar = site.scene.turns.observed;
+      const atTheCar = site.scene['turnSteps'].observed;
       await site.go('/hall');
 
-      expect([atTheCar, site.scene.turns.observed]).toEqual([true, false]);
+      expect([atTheCar, site.scene['turnSteps'].observed]).toEqual([true, false]);
     });
   });
 
@@ -216,7 +216,7 @@ describe('PictureFloor', () => {
     /** The engine turns the car by a step of a button. */
     const step = (turned: Partial<Turned>) => {
       padButton('Turn right').click();
-      site.scene.turned.set({ ...stored, ...turned, byHand: true, ends: [] });
+      site.scene.seeFrom({ ...stored, ...turned, byHand: true, ends: [] });
       TestBed.tick();
     };
     const wait = (ms: number) => {
@@ -256,14 +256,14 @@ describe('PictureFloor', () => {
     });
 
     it('and not after a drag, whose end the visitor sees', () => {
-      site.scene.turned.set({ ...stored, azimuthDeg: 0, byHand: true, ends: [] });
+      site.scene.seeFrom({ ...stored, azimuthDeg: 0, byHand: true, ends: [] });
 
       expect(wait(2000)).toBe('');
     });
 
     it('and not when the visitor has gone on to another place meanwhile', () => {
       step({ azimuthDeg: 10 });
-      site.scene.turned.set(null);
+      site.scene.depart();
 
       expect(wait(1100)).toBe('');
     });
@@ -296,7 +296,7 @@ describe('PictureFloor', () => {
     it('until the visitor has turned a car, and never again in this visit', async () => {
       await site.go(BMW);
       await arrive();
-      site.scene.lookedAround.set(true);
+      site.scene.lookAround();
       await site.settled();
       const after = hint();
       await site.go(PORSCHE);

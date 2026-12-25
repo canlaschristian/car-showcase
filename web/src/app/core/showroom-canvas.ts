@@ -14,7 +14,9 @@ import {
 import { Router } from '@angular/router';
 import { Quality, ShowroomEngine } from '../../showroom/contract';
 import { NullShowroom } from '../../showroom/null-showroom';
+import { DeveloperTools } from '../data/developer-tools';
 import { LostCard } from '../data/lost-card';
+import { Place } from '../data/place';
 import { Preferences } from '../data/preferences';
 import { SceneStore } from '../data/scene-store';
 import { LoadingScreen } from '../ui/loading-screen';
@@ -39,10 +41,10 @@ const levels: readonly Quality[] = ['high', 'medium', 'low'];
   // The hall lies behind every page, outside its main part: a landmark of its own while it shows, so that it is not
   // lost there. The words that take the place of the picture stand in the middle of what no panel covers.
   host: {
-    '[attr.role]': "scene.overHall() ? 'region' : null",
-    '[attr.aria-label]': "scene.overHall() ? 'Showroom' : null",
-    '[class.above-the-dial]': "scene.destination()?.at === 'hall' && !scene.opens()",
-    '[class.on-the-street]': "scene.destination()?.at === 'entrance'",
+    '[attr.role]': "place.overHall() ? 'region' : null",
+    '[attr.aria-label]': "place.overHall() ? 'Showroom' : null",
+    '[class.above-the-dial]': "place.now()?.at === 'hall' && !scene.opens()",
+    '[class.on-the-street]': "place.now()?.at === 'entrance'",
     '[style.padding-right.px]': 'scene.covered().right',
     '[style.padding-bottom.px]': 'scene.covered().bottom',
   },
@@ -53,7 +55,7 @@ const levels: readonly Quality[] = ['high', 'medium', 'low'];
       role="img"
       [class.at-car]="atCar()"
       [attr.aria-label]="words.now()"
-      [hidden]="!scene.destination() || !scene.canDraw()"
+      [hidden]="!place.now() || !scene.canDraw()"
       [style.visibility]="scene.picture() === 'there' ? null : 'hidden'"
     ></canvas>
     @if (stills.shown(); as still) {
@@ -110,7 +112,7 @@ const levels: readonly Quality[] = ['high', 'medium', 'low'];
       }
       @case ('loading') {
         <!-- On the street it stands with the words of the page (features/entrance/entrance.ts). -->
-        @if (scene.destination()?.at !== 'entrance') {
+        @if (place.now()?.at !== 'entrance') {
           <app-loading-screen
             [class.below]="beforeTheHall()"
             [class.on-picture]="onPhoto() && !beforeTheHall()"
@@ -339,6 +341,8 @@ const levels: readonly Quality[] = ['high', 'medium', 'low'];
 })
 export class ShowroomCanvas {
   protected readonly scene = inject(SceneStore);
+  protected readonly place = inject(Place);
+  private readonly tools = inject(DeveloperTools);
   protected readonly words = inject(PictureWords);
   protected readonly screen = inject(PictureScreen);
   protected readonly stills = inject(StillPictures);
@@ -356,13 +360,13 @@ export class ShowroomCanvas {
   private gone = false;
 
   protected readonly atCar = computed(() => {
-    const place = this.scene.destination();
-    return place?.at === 'car' || place?.at === 'configure';
+    const at = this.place.now()?.at;
+    return at === 'car' || at === 'configure';
   });
 
   /** Whether the picture shows the hall from the street, or will: also while the opening waits there. */
   protected readonly beforeTheHall = computed(
-    () => this.scene.destination()?.at === 'entrance' || this.scene.opening(),
+    () => this.place.now()?.at === 'entrance' || this.scene.opening(),
   );
 
   /** Whether words lie on a still picture, and need a ground of their own. */
@@ -379,7 +383,7 @@ export class ShowroomCanvas {
     const page = inject(CurrentPage);
     afterRenderEffect(() => {
       // Until the page knows where the visitor is, the picture stays that index.html shows. Then it shows its own.
-      if (page.now() && (this.scene.destination() || !this.scene.overHall())) {
+      if (page.now() && (this.place.now() || !this.place.overHall())) {
         firstStill(document)?.remove();
       }
     });
@@ -391,7 +395,7 @@ export class ShowroomCanvas {
     afterRenderEffect(() => {
       // "Try again" also asks once more for an engine that did not come.
       this.scene.attempts();
-      if (this.scene.destination()) {
+      if (this.place.now()) {
         untracked(() => this.start());
       }
     });
@@ -420,7 +424,7 @@ export class ShowroomCanvas {
   private standIn(): void {
     const dead = this.engine;
     this.engine = new NullShowroom();
-    this.scene.canDraw.set(false);
+    this.scene.drawNothing();
     this.bridge.attach(this.engine);
     dead?.dispose();
   }
@@ -428,7 +432,7 @@ export class ShowroomCanvas {
   /** Still pictures take the place of the 3D picture, with the button that tries it again. */
   private didNotStart(why: string): void {
     this.scene.report({ kind: 'engine-failed', detail: `It did not start: ${why}` });
-    this.scene.picture.set('gone');
+    this.scene.giveUp();
   }
 
   private start(): void {
@@ -451,7 +455,7 @@ export class ShowroomCanvas {
     const quality =
       levels.find((level) => level === asked.get('quality')) ?? (set === 'auto' ? undefined : set);
     if (quality) {
-      this.scene.chosenQuality.set(quality);
+      this.scene.chooseQuality(quality);
     }
     const startOn = cardGaveUp ? 'low' : (this.preferences.foundLevel() ?? undefined);
     const start = { quality, startOn, measure: perf || bench };
@@ -468,11 +472,12 @@ export class ShowroomCanvas {
           this.didNotStart('no WebGL 2 since the graphics card gave up');
           return;
         }
-        this.scene.canDraw.set(engine !== null);
+        if (!engine) {
+          this.scene.drawNothing();
+        }
         // Without WebGL 2 an engine that draws nothing takes its place, and nobody else needs to know.
         this.engine = engine ?? new NullShowroom();
-        this.scene.measuring.set(perf);
-        this.scene.benching.set(bench);
+        this.tools.open({ perf, bench });
         this.bridge.attach(this.engine);
       } catch (cause) {
         if (cause instanceof EngineDidNotStart) {

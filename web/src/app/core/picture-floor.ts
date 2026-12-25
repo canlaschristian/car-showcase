@@ -8,6 +8,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { EngineEvents, Turn } from '../../showroom/contract';
+import { Place } from '../data/place';
 import { SceneStore } from '../data/scene-store';
 import { Icon } from '../ui/icon';
 import { TurnPad } from '../ui/turn-pad';
@@ -51,7 +52,7 @@ import { GivesWay } from './side-panel';
           id="turn-pad"
           [hidden]="!padShows()"
           [ends]="ends()"
-          (turn)="scene.turns.next($event)"
+          (turn)="scene.turn($event)"
           (leave)="closePad()"
         />
         <ng-content />
@@ -72,6 +73,7 @@ export class PictureFloor {
   readonly hasRoom = input(true);
 
   protected readonly scene = inject(SceneStore);
+  private readonly destination = inject(Place).now;
   private readonly screen = inject(PictureScreen);
   private readonly turnButton = viewChild<ElementRef<HTMLElement>>('turnButton');
 
@@ -89,7 +91,7 @@ export class PictureFloor {
   protected readonly said = saidAfterAPause(
     this.scene.turns,
     () => this.fromWhere(),
-    this.scene.destination,
+    this.destination,
   );
 
   /** Gives the focus to the button that opens the others. */
@@ -98,16 +100,17 @@ export class PictureFloor {
   }
 
   protected openOrClosePad(): void {
-    if (this.canTurn()) {
-      this.scene.lookedAround.set(true);
-      this.scene.padIsOpen.update((isOpen) => !isOpen);
+    if (this.padShows()) {
+      this.scene.closePad();
+    } else if (this.canTurn()) {
+      this.scene.openPad();
     }
   }
 
   /** The button that opened them keeps the visitor's place. */
   protected closePad(): void {
     this.focus();
-    this.scene.padIsOpen.set(false);
+    this.scene.closePad();
   }
 
   /** Once they are closed, the key leads up from the car again. */
@@ -120,7 +123,7 @@ export class PictureFloor {
 
   /** Such as "From the front corner, from above, close." Empty when the visitor has gone on to another place meanwhile. */
   private fromWhere(): string {
-    const [place, turned] = [this.scene.destination(), this.scene.turned()];
+    const [place, turned] = [this.destination(), this.scene.turned()];
     const isAtTheWheels = !!place && 'view' in place && place.view.alongM > 0;
     const words = turned && seenFrom(turned, isAtTheWheels);
     return words ? `${words[0].toUpperCase()}${words.slice(1)}.` : '';

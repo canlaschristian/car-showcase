@@ -1,4 +1,4 @@
-import { ApplicationRef, signal } from '@angular/core';
+import { ApplicationRef, signal, WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { of, Subject } from 'rxjs';
@@ -11,7 +11,10 @@ import { SceneBridge } from './scene-bridge';
 import { Destination, EngineEvents, OptionEffect } from '../../showroom/contract';
 import { BuildStore } from '../data/build-store';
 import { choicesOf } from '../data/choices';
+import { DeveloperTools } from '../data/developer-tools';
 import { LostCard } from '../data/lost-card';
+import { Place, PlaceOfPage } from '../data/place';
+import { openPageAt } from '../data/place.testing';
 import { Preferences } from '../data/preferences';
 
 /** The colours that effects give, in a few words. */
@@ -24,6 +27,10 @@ const threeCars =
 describe('SceneBridge', () => {
   let engine: ScriptedShowroom;
   let scene: SceneStore;
+  let place: Place;
+  let tools: DeveloperTools;
+  /** What the page that is open says, for a test to change. */
+  let page: WritableSignal<PlaceOfPage>;
   let bridge: SceneBridge;
   const reduced = signal(false);
   const side = {
@@ -47,6 +54,9 @@ describe('SceneBridge', () => {
     });
     engine = new ScriptedShowroom();
     scene = TestBed.inject(SceneStore);
+    place = TestBed.inject(Place);
+    tools = TestBed.inject(DeveloperTools);
+    page = openPageAt();
     bridge = TestBed.inject(SceneBridge);
   };
   const told = (start: string) => engine.told.filter((command) => command.startsWith(start));
@@ -59,7 +69,7 @@ describe('SceneBridge', () => {
   describe('commands', () => {
     it('sends the engine to the place of the address', () => {
       start();
-      scene.destination.set({ at: 'hall', position: 0 });
+      page.set({ at: 'hall', position: 0 });
 
       bridge.attach(engine);
       TestBed.tick();
@@ -69,11 +79,11 @@ describe('SceneBridge', () => {
 
     it('sends it on when the address names another place', () => {
       start();
-      scene.destination.set({ at: 'hall', position: 0 });
+      page.set({ at: 'hall', position: 0 });
       bridge.attach(engine);
       TestBed.tick();
 
-      scene.destination.set({ at: 'hall', position: 2 });
+      page.set({ at: 'hall', position: 2 });
       TestBed.tick();
 
       expect(told('go to')).toEqual(['go to hall 0', 'go to hall 2']);
@@ -81,11 +91,11 @@ describe('SceneBridge', () => {
 
     it('does not send it twice to a place that the address only repeats', () => {
       start();
-      scene.destination.set({ at: 'hall', position: 2 });
+      page.set({ at: 'hall', position: 2 });
       bridge.attach(engine);
       TestBed.tick();
 
-      scene.destination.set({ at: 'hall', position: 2 });
+      page.set({ at: 'hall', position: 2 });
       TestBed.tick();
 
       expect(told('go to')).toEqual(['go to hall 2']);
@@ -205,13 +215,13 @@ describe('SceneBridge', () => {
       build.close();
       const shown = () => colours(engine.chosen.get('bmw-m3-1986') ?? []);
 
-      scene.tried.set({ slug: 'bmw-m3-1986', choices: choicesOf(bmw) });
+      scene.tryOn({ slug: 'bmw-m3-1986', choices: choicesOf(bmw) });
       TestBed.tick();
       const tried = shown();
-      scene.tried.set({ slug: 'porsche-911-turbo-1975', choices: choicesOf(porsche) });
+      scene.tryOn({ slug: 'porsche-911-turbo-1975', choices: choicesOf(porsche) });
       TestBed.tick();
       const once = shown();
-      scene.tried.set(null);
+      scene.tryOn(null);
       TestBed.tick();
 
       expect([tried, once]).toEqual([
@@ -233,7 +243,7 @@ describe('SceneBridge', () => {
       bridge.attach(engine);
       TestBed.tick();
 
-      scene.tried.set(null);
+      scene.tryOn(null);
       TestBed.tick();
 
       expect(told('change')).toEqual([]);
@@ -242,7 +252,7 @@ describe('SceneBridge', () => {
     it('shows a car that somebody tries something on so from the start, when the engine comes later', () => {
       start();
       const blue = choicesOf(catalogue.cars[1], { paint: 'paint-lagoon-blue' });
-      scene.tried.set({ slug: 'bmw-m3-1986', choices: blue });
+      scene.tryOn({ slug: 'bmw-m3-1986', choices: blue });
       TestBed.tick();
 
       bridge.attach(engine);
@@ -258,7 +268,7 @@ describe('SceneBridge', () => {
       bridge.attach(engine);
       TestBed.tick();
 
-      scene.triedWallText.set({ slug: 'bmw-m3-1986', text: 'WWWWWWWWWWWWWWWW' });
+      tools.tryWallText('bmw-m3-1986', 'WWWWWWWWWWWWWWWW');
       TestBed.tick();
 
       expect(told('load')).toHaveLength(2);
@@ -272,11 +282,11 @@ describe('SceneBridge', () => {
     it('cuts with a short fade for a visitor who asked for less motion', () => {
       start();
       bridge.attach(engine);
-      scene.destination.set({ at: 'hall', position: 0 });
+      page.set({ at: 'hall', position: 0 });
       TestBed.tick();
 
       reduced.set(true);
-      scene.destination.set({ at: 'car', slug: 'bmw-m3-1986', view: side });
+      page.set({ at: 'car', slug: 'bmw-m3-1986', view: side });
       TestBed.tick();
 
       expect(told('go to')).toEqual(['go to hall 0', 'go to car bmw-m3-1986 side, cut']);
@@ -296,10 +306,10 @@ describe('SceneBridge', () => {
     it('sends it to the same view again when its button is pressed again', () => {
       start();
       bridge.attach(engine);
-      scene.destination.set({ at: 'configure', slug: 'bmw-m3-1986', view: side });
+      page.set({ at: 'configure', slug: 'bmw-m3-1986', view: side });
       TestBed.tick();
 
-      scene.viewPresses.update((presses) => presses + 1);
+      place.repeat();
       TestBed.tick();
 
       expect(told('go to')).toEqual([
@@ -326,19 +336,19 @@ describe('SceneBridge', () => {
 
     it('turns and zooms the car by every step of a button, also when two come at once', () => {
       start();
-      scene.turns.next({ way: 'left', share: 1 });
+      scene.turn({ way: 'left', share: 1 });
       bridge.attach(engine);
       TestBed.tick();
       const all = () => engine.told.filter((command) => /^(turn|zoom) /.test(command));
       const early = all();
 
       for (const way of ['left', 'right', 'higher', 'lower', 'closer', 'farther'] as const) {
-        scene.turns.next({ way, share: 1 });
+        scene.turn({ way, share: 1 });
       }
       // A button that is held goes on in pieces.
-      scene.turns.next({ way: 'right', share: 0.2 });
+      scene.turn({ way: 'right', share: 0.2 });
       bridge.detach();
-      scene.turns.next({ way: 'left', share: 1 });
+      scene.turn({ way: 'left', share: 1 });
 
       expect(early).toEqual([]);
       expect(all()).toEqual([
@@ -358,9 +368,9 @@ describe('SceneBridge', () => {
       TestBed.tick();
       const before = told('skip').length;
 
-      scene.skips.update((skips) => skips + 1);
+      scene.skipOpening();
       TestBed.tick();
-      scene.skips.update((skips) => skips + 1);
+      scene.skipOpening();
       TestBed.tick();
 
       expect([before, told('skip').length]).toEqual([0, 2]);
@@ -369,8 +379,8 @@ describe('SceneBridge', () => {
     describe('for a visitor who opens the hall from the street before the engine has come', () => {
       const go = (to: Destination) => {
         // One page goes, and the next one comes.
-        scene.destination.set(null);
-        scene.destination.set(to);
+        page.set(null);
+        page.set(to);
         TestBed.tick();
       };
       const openTheHall = () => {
@@ -396,7 +406,7 @@ describe('SceneBridge', () => {
 
       it('leads it straight into the hall when the visitor has skipped the opening meanwhile', () => {
         openTheHall();
-        scene.skips.update((skips) => skips + 1);
+        scene.skipOpening();
         TestBed.tick();
 
         expect(scene.opening()).toBe(false);
@@ -445,9 +455,9 @@ describe('SceneBridge', () => {
       TestBed.tick();
       const untouched = engine.told.filter((command) => command.includes('walls'));
 
-      scene.wallsLit.set(false);
+      tools.lightWalls(false);
       TestBed.tick();
-      scene.wallsLit.set(true);
+      tools.lightWalls(true);
       TestBed.tick();
 
       expect(untouched).toEqual([]);
@@ -511,7 +521,7 @@ describe('SceneBridge', () => {
 
       it('leaves the picture that stands already', async () => {
         start();
-        scene.ready.set(true);
+        scene.arriveAt({ at: 'hall', position: 0 });
 
         await breakOff();
 
@@ -529,11 +539,11 @@ describe('SceneBridge', () => {
 
     it('sends the level that was chosen, also to an engine that comes later', () => {
       start();
-      scene.chosenQuality.set('low');
+      scene.chooseQuality('low');
       bridge.attach(engine);
       TestBed.tick();
 
-      scene.chosenQuality.set('high');
+      scene.chooseQuality('high');
       TestBed.tick();
 
       expect(told('quality')).toEqual(['quality low', 'quality high']);
@@ -544,7 +554,7 @@ describe('SceneBridge', () => {
       bridge.attach(engine);
       TestBed.tick();
 
-      scene.chosenQuality.set('auto');
+      scene.chooseQuality('auto');
       TestBed.tick();
 
       expect(told('quality')).toEqual(['quality auto']);
@@ -552,14 +562,14 @@ describe('SceneBridge', () => {
 
     it('leads the engine that takes the place of another one to where the visitor is', () => {
       start();
-      scene.destination.set({ at: 'hall', position: 2 });
+      page.set({ at: 'hall', position: 2 });
       bridge.attach(engine);
       TestBed.tick();
       const [first, second] = [engine, new ScriptedShowroom()];
       first.told.length = 0;
 
       bridge.attach(second);
-      scene.destination.set({ at: 'hall', position: 1 });
+      page.set({ at: 'hall', position: 1 });
       TestBed.tick();
 
       expect(first.told).toEqual([]);
@@ -573,7 +583,7 @@ describe('SceneBridge', () => {
       TestBed.tick();
 
       bridge.detach();
-      scene.destination.set({ at: 'hall', position: 1 });
+      page.set({ at: 'hall', position: 1 });
       TestBed.tick();
 
       expect(told('go to')).toEqual([]);
@@ -645,11 +655,11 @@ describe('SceneBridge', () => {
     });
 
     it('forgets that the ?perf panel faded the walls, as the engine does, once the camera moves on', () => {
-      scene.wallsLit.set(false);
+      tools.lightWalls(false);
 
       engine.say('departed', { at: 'hall', position: 3 });
 
-      expect(scene.wallsLit()).toBeNull();
+      expect(tools.wallsLit()).toBeNull();
     });
 
     it('opens the page of a car that the visitor clicked in the picture', async () => {
@@ -679,7 +689,7 @@ describe('SceneBridge', () => {
     it('remembers where the visitor stood in the hall, not where the needle passed in a flight', () => {
       engine.say('arrived', { at: 'hall', position: 0 });
       engine.say('hallPosition', 1);
-      const walked = scene.standingInHall();
+      const walked = place.standingInHall();
 
       engine.say('departed', { at: 'car', slug: 'bmw-m3-1986', view: side });
       engine.say('hallPosition', 1.6);
@@ -687,19 +697,7 @@ describe('SceneBridge', () => {
       engine.say('arrived', { at: 'car', slug: 'bmw-m3-1986', view: side });
 
       expect(walked).toBe(1);
-      expect([scene.hallPosition(), scene.standingInHall()]).toEqual([2, 1]);
-    });
-
-    it('lets a visitor come back to the hall before the car where they have been', () => {
-      const stood = [scene.standingInHall()];
-
-      for (const slug of ['mazda-rx7-1992', 'porsche-911-turbo-1975']) {
-        scene.destination.set({ at: 'configure', slug, view: side });
-        TestBed.tick();
-        stood.push(scene.standingInHall());
-      }
-
-      expect(stood).toEqual([0, 3, 1]);
+      expect([scene.hallPosition(), place.standingInHall()]).toEqual([2, 1]);
     });
 
     it('knows whether the visitor has turned the car themself, until the camera sets off again', () => {
@@ -824,12 +822,12 @@ describe('SceneBridge', () => {
 
       engine.say('measured', second);
 
-      expect(scene.measured()).toEqual(second);
+      expect(tools.measured()).toEqual(second);
     });
 
     it('hands on every frame, also two that come before the page looks, for the ?bench tour', () => {
       const frames: EngineEvents['frame'][] = [];
-      scene.frames.subscribe((frame) => frames.push(frame));
+      tools.frames.subscribe((frame) => frames.push(frame));
 
       engine.say('frame', { ms: 16.7, loading: true });
       engine.say('frame', { ms: 33.3, loading: false });

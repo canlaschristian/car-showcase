@@ -4,6 +4,7 @@ import { of } from 'rxjs';
 import { BuildStore } from '../data/build-store';
 import { catalogue, VIEWS } from '../data/catalogue.testing';
 import { CatalogueRepository } from '../data/catalogue-repository';
+import { openPageAt } from '../data/place.testing';
 import { SceneStore } from '../data/scene-store';
 import { letPopoversWork } from '../ui/popover.testing';
 import { TopBar } from './top-bar';
@@ -49,7 +50,7 @@ describe('TopBar', () => {
   const go = async (address: string) => {
     await router.navigateByUrl(address);
     const [, kind, slug, configure] = address.split(/[/?]/);
-    scene.destination.set(
+    openPageAt(
       kind === 'cars'
         ? { at: configure ? 'configure' : 'car', slug, view: VIEWS[2] }
         : kind === 'hall'
@@ -253,7 +254,7 @@ describe('TopBar', () => {
       ]);
     const before = tools();
 
-    scene.canDraw.set(false);
+    scene.drawNothing();
     await bar.whenStable();
 
     expect(before).toEqual([
@@ -268,10 +269,10 @@ describe('TopBar', () => {
     const waits = () => element().classList.contains('waits');
     const seen = [waits()];
 
-    scene.opening.set(true);
+    scene.playOpening('waiting');
     await bar.whenStable();
     seen.push(waits());
-    scene.opening.set(false);
+    scene.playOpening('over');
     await bar.whenStable();
 
     expect([...seen, waits()]).toEqual([false, true, false]);

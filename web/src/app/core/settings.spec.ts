@@ -83,16 +83,16 @@ describe('Settings', () => {
 
   it('says which level the engine has chosen, and where it is on another one than the visitor asked for', async () => {
     const seen: (string | undefined)[] = [];
-    scene.quality.set('medium');
+    scene.drawOn({ level: 'medium', reason: 'start' });
     await settings.whenStable();
     seen.push(chosen());
 
     await choose('Best');
-    scene.quality.set('high');
+    scene.drawOn({ level: 'high', reason: 'start' });
     await settings.whenStable();
     seen.push(chosen());
     // The graphics card has dropped the picture, and it came back one level lower.
-    scene.quality.set('medium');
+    scene.drawOn({ level: 'medium', reason: 'start' });
     await settings.whenStable();
     seen.push(chosen());
 
@@ -104,7 +104,7 @@ describe('Settings', () => {
   });
 
   it('offers the level between them only while it is chosen, as in an address or on an earlier visit', async () => {
-    scene.chosenQuality.set('medium');
+    scene.chooseQuality('medium');
     await settings.whenStable();
     expect([levels().length, chosen()]).toEqual([4, 'Medium Between Best and Save battery']);
 

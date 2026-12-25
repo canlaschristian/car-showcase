@@ -957,10 +957,10 @@ describe('ShowroomCanvas', () => {
         await open('/cars/bmw-m3-1986', noEngine);
         const [bmw] = catalogue.cars.filter(({ card }) => card.slug === 'bmw-m3-1986');
 
-        TestBed.inject(SceneStore).tried.set({ slug: 'bmw-m3-1986', choices: choicesOf(bmw) });
+        TestBed.inject(SceneStore).tryOn({ slug: 'bmw-m3-1986', choices: choicesOf(bmw) });
         await app.whenStable();
         const refused = note();
-        TestBed.inject(SceneStore).picture.set('gone');
+        TestBed.inject(SceneStore).giveUp();
         await app.whenStable();
 
         expect(refused).toContain('The picture keeps the stored colours.');

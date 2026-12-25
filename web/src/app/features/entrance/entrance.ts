@@ -1,7 +1,8 @@
-import { Component, DestroyRef, inject } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Covers } from '../../core/covers';
 import { PictureScreen } from '../../core/picture-screen';
+import { Place } from '../../data/place';
 import { SceneStore } from '../../data/scene-store';
 import { LoadingScreen } from '../../ui/loading-screen';
 
@@ -168,9 +169,6 @@ export class Entrance {
   protected readonly screen = inject(PictureScreen).shows;
 
   constructor() {
-    this.scene.destination.set({ at: 'entrance' });
-    // Whoever comes in from here starts in the doorway, wherever they left the hall.
-    this.scene.standingInHall.set(0);
-    inject(DestroyRef).onDestroy(() => this.scene.destination.set(null));
+    inject(Place).leadTo(() => ({ at: 'entrance' }));
   }
 }

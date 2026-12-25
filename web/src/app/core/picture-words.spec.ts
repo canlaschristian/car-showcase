@@ -1,3 +1,4 @@
+import { WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { Destination } from '../../showroom/contract';
@@ -5,6 +6,8 @@ import { BuildStore } from '../data/build-store';
 import { catalogue, VIEWS, withoutTheBmw } from '../data/catalogue.testing';
 import { CatalogueRepository } from '../data/catalogue-repository';
 import { choicesOf } from '../data/choices';
+import { PlaceOfPage } from '../data/place';
+import { openPageAt } from '../data/place.testing';
 import { SceneStore } from '../data/scene-store';
 import { PictureWords } from './picture-words';
 
@@ -12,6 +15,7 @@ describe('PictureWords', () => {
   let scene: SceneStore;
   let build: BuildStore;
   let words: PictureWords;
+  let page: WritableSignal<PlaceOfPage>;
 
   const open = (file = catalogue) => {
     TestBed.resetTestingModule();
@@ -21,6 +25,7 @@ describe('PictureWords', () => {
     scene = TestBed.inject(SceneStore);
     build = TestBed.inject(BuildStore);
     words = TestBed.inject(PictureWords);
+    page = openPageAt();
     TestBed.tick();
   };
 
@@ -33,7 +38,7 @@ describe('PictureWords', () => {
   afterEach(() => localStorage.clear());
 
   const at = (place: Destination | null) => {
-    scene.destination.set(place);
+    page.set(place);
     return words.now();
   };
   const [threeQuarter, , side, , , detail] = VIEWS;
@@ -53,10 +58,10 @@ describe('PictureWords', () => {
   it('follow the visitor through the hall, to the car where they stand', () => {
     at({ at: 'hall', position: 0 });
 
-    scene.hallPosition.set(1.4);
+    scene.moveNeedle(1.4);
     expect(words.now()).toBe('The hall, before the Porsche 911 Turbo, car 1 of 3.');
 
-    scene.hallPosition.set(1.6);
+    scene.moveNeedle(1.6);
     expect(words.now()).toBe('The hall, before the BMW M3, car 2 of 3.');
   });
 
@@ -64,10 +69,10 @@ describe('PictureWords', () => {
     open(withoutTheBmw);
     expect(at({ at: 'hall', position: 0 })).toMatch(/^The hall from its doorway: .* 2 cars/);
 
-    scene.hallPosition.set(2);
+    scene.moveNeedle(2);
     expect(words.now()).toBe('The hall, before an empty bay.');
 
-    scene.hallPosition.set(3);
+    scene.moveNeedle(3);
     expect(words.now()).toBe('The hall, before the Mazda RX-7, car 2 of 2.');
   });
 
@@ -91,9 +96,9 @@ describe('PictureWords', () => {
 
     it('say from where one sees it, and not the view from which they began', () => {
       at(place);
-      scene.turned.set({ ...turned, byHand: true, ends: [] });
+      scene.seeFrom({ ...turned, byHand: true, ends: [] });
       const byHand = words.now();
-      scene.turned.set({ ...turned, byHand: false, ends: [] });
+      scene.seeFrom({ ...turned, byHand: false, ends: [] });
 
       expect(byHand).toBe(`${seen} Paint: Signal red.`);
       expect(words.now()).toMatch(/^BMW M3, three-quarter view, before its light wall\./);
@@ -105,7 +110,7 @@ describe('PictureWords', () => {
 
     it('say in the close view that one is at its wheels', () => {
       at({ ...place, view: detail });
-      scene.turned.set({ ...turned, byHand: true, ends: [] });
+      scene.seeFrom({ ...turned, byHand: true, ends: [] });
 
       expect(words.now()).toMatch(
         /^BMW M3, from the rear corner, from above, close to its wheels, before its light wall\./,
@@ -129,11 +134,11 @@ describe('PictureWords', () => {
     const blue = choicesOf(bmw, { paint: 'paint-lagoon-blue' });
     at({ at: 'car', slug: 'bmw-m3-1986', view: threeQuarter });
 
-    scene.tried.set({ slug: 'porsche-911-turbo-1975', choices: blue });
+    scene.tryOn({ slug: 'porsche-911-turbo-1975', choices: blue });
     const another = words.now();
-    scene.tried.set({ slug: 'bmw-m3-1986', choices: blue });
+    scene.tryOn({ slug: 'bmw-m3-1986', choices: blue });
     const tried = words.now();
-    scene.tried.set(null);
+    scene.tryOn(null);
 
     expect(another).toContain('Paint: Signal red.');
     expect(tried).toContain('Paint: Lagoon blue.');

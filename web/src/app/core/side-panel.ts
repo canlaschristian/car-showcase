@@ -14,7 +14,7 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { SceneStore } from '../data/scene-store';
+import { Place } from '../data/place';
 import { Icon } from '../ui/icon';
 import { CurrentPage } from './current-page';
 
@@ -104,14 +104,14 @@ export class SidePanel {
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly injector = inject(Injector);
   private readonly panels = inject(SidePanels);
-  private readonly scene = inject(SceneStore);
+  private readonly destination = inject(Place).now;
   /** What gets the focus back. */
   private opener: Element | null = null;
 
   readonly heading = input.required<string>();
   protected readonly titleId = `${this.element.id}-title`;
   /** Then it lies over the panel of the car, and is as high and as wide as that one. */
-  protected readonly atACar = computed(() => 'slug' in (this.scene.destination() ?? {}));
+  protected readonly atACar = computed(() => 'slug' in (this.destination() ?? {}));
 
   constructor() {
     // The browser tells of a panel that closes a moment later. One that goes away with its page no longer hears that.

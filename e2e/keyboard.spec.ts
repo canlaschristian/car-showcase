@@ -1,4 +1,4 @@
-import { expect, Page } from '@playwright/test';
+import { expect, Locator, Page } from '@playwright/test';
 import { cars } from './catalogue';
 import { share, spoken, standsAt, tab, test, withoutModels, withOnly } from './showroom';
 
@@ -30,7 +30,8 @@ for (const size of [laptop, zoomed]) {
       await expect(heading(page, 'How it works')).toBeInViewport();
       await expect(heading(page, 'How it works')).toHaveCSS('outline-style', 'solid');
 
-      // The bar stands above the heading, and everything else below it, the paints of a car first.
+      // The bar stands above the heading, and everything else below it, the paints of a car first, once they are here.
+      await expect(page.getByRole('table')).toBeVisible();
       await page.keyboard.press('Tab');
       await expect(page.getByRole('radio', { checked: true })).toBeFocused();
     });
@@ -109,7 +110,9 @@ async function walkWithTab(page: Page): Promise<{ places: number; hidden: string
   const hidden: string[] = [];
   for (let places = 0; ; places++) {
     await page.keyboard.press('Tab');
-    const stop = await visited.evaluate((visited) => {
+    const stop = await visited.evaluate(async (visited) => {
+      // What lies over the place that gets the focus closes before the next picture.
+      await new Promise(requestAnimationFrame);
       const focused = document.activeElement;
       if (!focused || focused === document.body || visited.has(focused)) return null;
       visited.add(focused);
@@ -130,15 +133,20 @@ async function walkWithTab(page: Page): Promise<{ places: number; hidden: string
 // None of it needs the hall, whose words "Try again" then take a place on the way too.
 const [car] = cars;
 const settings = (page: Page) => page.getByRole('button', { name: 'Settings', exact: true });
+/** Opens a panel with its button. Its heading gets the focus a moment later. */
+const withPanel = (button: (page: Page) => Locator) => async (page: Page) => {
+  await button(page).press('Enter');
+  await expect(page.locator(':popover-open').getByRole('heading', { level: 2 })).toBeFocused();
+};
 const pages: [name: string, address: string, opens?: (page: Page) => Promise<void>][] = [
   ['the street', '/'],
-  ['the street with Settings open', '/', (page) => settings(page).press('Enter')],
+  ['the street with Settings open', '/', withPanel(settings)],
   ['the hall', '/hall'],
   ['the hall with its list open', '/hall', (page) => page.getByRole('button', { name: 'All cars' }).press('Enter')],
   ['a car', `/cars/${car.slug}`],
-  ['a car with Settings open', `/cars/${car.slug}`, (page) => settings(page).press('Enter')],
+  ['a car with Settings open', `/cars/${car.slug}`, withPanel(settings)],
   ['the options', `/cars/${car.slug}/configure`],
-  ['the options with Share open', `/cars/${car.slug}/configure`, (page) => share(page).press('Enter')],
+  ['the options with Share open', `/cars/${car.slug}/configure`, withPanel(share)],
   ['the rows of a paint', '/about/rows'],
   ['a car on its way', '/b/7kq2m9xt'],
   ['How it works', '/about'],

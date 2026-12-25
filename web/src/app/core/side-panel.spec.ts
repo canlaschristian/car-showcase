@@ -2,8 +2,8 @@ import { Component, inject, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { catalogue } from '../data/catalogue.testing';
+import { openPageAt } from '../data/place.testing';
 import { letPopoversWork } from '../ui/popover.testing';
-import { SceneStore } from '../data/scene-store';
 import { CurrentPage } from './current-page';
 import { GivesWay, SidePanel, SidePanels } from './side-panel';
 
@@ -187,13 +187,12 @@ describe('SidePanel', () => {
   });
 
   it('is as high as the panel of the car where it lies over that one', async () => {
-    const scene = TestBed.inject(SceneStore);
     const isAsHigh = () => find('#settings').classList.contains('at-a-car');
-    scene.destination.set({ at: 'hall', position: 1 });
+    openPageAt({ at: 'hall', position: 1 });
     await page.whenStable();
     const inTheHall = isAsHigh();
 
-    scene.destination.set({ at: 'car', slug: 'bmw-m3-1986', view: catalogue.cars[1].views[0] });
+    openPageAt({ at: 'car', slug: 'bmw-m3-1986', view: catalogue.cars[1].views[0] });
     await page.whenStable();
 
     expect([inTheHall, isAsHigh()]).toEqual([false, true]);
