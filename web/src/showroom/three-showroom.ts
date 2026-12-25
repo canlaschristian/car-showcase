@@ -39,6 +39,7 @@ import {
   BayCar,
   Destination,
   EngineEvents,
+  FileSizes,
   MARKS,
   OptionEffect,
   Quality,
@@ -62,6 +63,7 @@ import { AccentLight } from './stage/accent-light';
 import { CarLight } from './stage/car-light';
 import { ContactShadows } from './stage/contact-shadow';
 import { planDetails } from './stage/detail-plan';
+import { Downloads } from './stage/downloads';
 import { freeModel } from './stage/free-model';
 import { drawFrontSign, DrawSign, FrontSign, SIGN_TEXT, signSpec } from './stage/front-sign';
 import { Hall } from './stage/hall';
@@ -79,8 +81,8 @@ const NIGHT = '#07080A';
 const MODELS = '/models/';
 const HALL_FILE = 'hall/v3/hall.glb';
 /**
- * Stands for the hall's picture of light on the loading screen, until the file of the hall names it. A slash
- * cannot begin the name of a file.
+ * Stands for the hall's pictures of light on the loading screen, until the file of the hall names them, where the page
+ * does not know its files. A slash cannot begin the name of a file.
  */
 const LIGHT_TO_COME = '/light of the hall';
 
@@ -230,6 +232,20 @@ interface CarModel extends Model {
   wheels: WheelSlots | null;
   /** What its options change: its parts, and its wheels. */
   targets: Targets;
+}
+
+/** The hall, and the light that Blender baked for it: that of its lamps, and that of its light walls. */
+interface HallFiles {
+  hall: Hall;
+  lamps: Texture | null;
+  wallsLight: Texture | null;
+}
+
+/** A car on its way into its bay. */
+interface Parking {
+  came: Promise<void>;
+  shown: Promise<void>;
+  done: Promise<void>;
 }
 
 /** What stands in a bay: the light model of its car, and the detailed one, which takes its place once it came. */
@@ -399,14 +415,21 @@ export class ThreeShowroom implements ShowroomEngine {
   private loadingFor = 0;
   /** The files of detailed models that did not come. They wait for "Try again". */
   private readonly failed = new Set<string>();
-  /** Whether the hall and the light models are on the graphics card, so that the first picture can be drawn. */
+  /** Whether the first picture can be drawn: the hall is on the graphics card, with the cars that stand in it. */
   private ready = false;
   /** A picture without light, which whatever mirrors takes until there is a real one. */
   private noLight: Light | null = null;
   /** The work that needed no file (doEarly). */
   private early: Promise<unknown>;
-  /** The way there, once the hall and the light models have come. */
+  /** The way there, once the hall has come with the cars that its first picture shows, and whether it is done. */
   private readying: Promise<void> | null = null;
+  private sent = false;
+  /** The bays whose light model has come, or does not come. */
+  private readonly here = new Set<string>();
+  /** The bays whose car still gets its shadows and its picture of light. */
+  private readonly settling = new Set<string>();
+  /** Whether the visitor waits for a picture, as the page knows it. */
+  private waited = true;
   /** Empty while the graphics card is there. */
   private away: Away | null = null;
   /** Whether the page has to learn that there is a picture again, once everything is back on the card. */
@@ -415,8 +438,12 @@ export class ThreeShowroom implements ShowroomEngine {
   private lostOnLow = false;
   /** Whether the card does not come back. Then there is no frame any more. */
   private gone = false;
-  /** How much of each file has come, for the loading screen. */
-  private readonly downloads = new Map<string, { loaded: number; total: number }>();
+  /** How much has come of the files that the visitor waits for. */
+  private readonly downloads = new Downloads((progress) => this.events.emit('progress', progress));
+  /** The files of the hall, as far as somebody has named them: the page, or else the hall's own file. */
+  private hallFiles: readonly string[] = [HALL_FILE, LIGHT_TO_COME];
+  /** Comes with the last of them. The cars that the first picture does not show wait for it. */
+  private hallCame: Promise<unknown> = Promise.resolve();
   /** Ends the frames that follow one another while the visitor moves. Empty while everything stands still. */
   private endMoving: (() => void) | null = null;
   /** Ends the frames that only show how fast the level is. Empty while there is no need for them. */
@@ -519,50 +546,111 @@ export class ThreeShowroom implements ShowroomEngine {
   }
 
   /** It never fails: what could not be loaded is reported as a "problem", and the next call tries again. */
-  async load(cars: readonly BayCar[]): Promise<void> {
+  async load(cars: readonly BayCar[], sizes: FileSizes = {}): Promise<void> {
     this.cars = cars;
     this.failed.clear();
+    this.downloads.know(sizes);
     // The detailed models follow the visitor in every frame, and a hall that stands still has none.
     this.loop.wake();
     if (!this.levelAnnounced) {
       this.levelAnnounced = true;
       this.events.emit('quality', { level: this.level, reason: 'start' });
     }
-    if (!this.stage) {
-      this.fetching ??= this.fetchHall().finally(() => (this.fetching = null));
+    if (!this.stage && !this.fetching) {
+      // Cars that came before had no hall to stand in.
+      this.here.clear();
+      const ofTheHall = Object.keys(sizes).filter((file) => folderOf(file) === folderOf(HALL_FILE));
+      this.hallFiles = ofTheHall.length > 0 ? ofTheHall : [HALL_FILE, LIGHT_TO_COME];
+      this.countFiles();
+      const files = this.fetchHall();
+      this.hallCame = files;
+      this.fetching = files
+        .then((hall) => this.buildHall(hall))
+        .finally(() => (this.fetching = null));
     }
-    // The cars come together with the hall, so that the loading screen soon knows how much is to come, and first the
-    // one that the visitor sees first. These are the light models. The detailed ones follow the visitor (followPlan).
-    const parking = this.nearestFirst(cars).map((car) => this.park(car));
+    // Together with the hall come the cars that its first picture shows, and then the others, so that they take no
+    // part of the line from it: first those next to the visitor. These are the light models. The detailed ones follow
+    // the visitor (followPlan).
+    const shows = this.carsAt(this.place);
+    const parking = this.nearestFirst(shows).map((car) => this.park(car));
+    const first = Promise.all([this.hallCame, ...parking.map(({ came }) => came)]);
+    const others = this.nearestFirst(cars).filter((car) => !shows.includes(car));
+    parking.push(...others.map((car) => this.park(car, first)));
     await Promise.all([this.fetching, ...parking.map(({ shown }) => shown)]);
-    if (this.stage) {
-      this.mark('files');
-      await this.sendAll(this.stage);
-    }
+    await this.readying;
     await Promise.all(parking.map(({ done }) => done));
+  }
+
+  /**
+   * The cars that have to stand in the hall before a picture shows this place for the first time, or a cut leads there.
+   * On the street the gate is closed, and at a car the others are hardly in the picture.
+   */
+  private carsAt(place: Destination | null): readonly BayCar[] {
+    if (place?.at === 'entrance' || this.opening) {
+      return [];
+    }
+    return place?.at === 'car' || place?.at === 'configure'
+      ? this.cars.filter(({ slug }) => slug === place.slug)
+      : this.cars;
+  }
+
+  /** Whether these cars stand in the hall as they will stay: with their shadows and in the light of their bays. */
+  private stand(cars: readonly BayCar[]): boolean {
+    return cars.every(({ anchor }) => this.here.has(anchor) && !this.settling.has(anchor));
+  }
+
+  /**
+   * Goes on with the first picture whenever something has come, or the visitor asks for another place. Once the cars
+   * are there that it shows, everything goes to the graphics card, and then it can be drawn.
+   */
+  private goOnLoading(): void {
+    const { stage } = this;
+    if (!stage || this.ready || this.away || this.disposed) {
+      return;
+    }
+    const cars = this.carsAt(this.place);
+    if (!this.readying && cars.every(({ anchor }) => this.here.has(anchor))) {
+      this.mark('files');
+      this.readying = this.sendAll(stage);
+    } else if (this.sent && this.stand(cars)) {
+      this.ready = true;
+      this.loop.invalidate();
+      if (this.returns) {
+        this.returns = false;
+        this.events.emit('quality', { level: this.level, reason: 'lost' });
+      }
+    }
   }
 
   /**
    * Sends everything to the graphics card, in pieces and behind the loading screen, so that the first picture and the
    * first move find it there.
    */
-  private sendAll(stage: Stage): Promise<void> {
-    this.readying ??= this.chores
-      .add(this.everything(stage), 'always')
-      .catch(() => true)
-      .then((done) => {
-        if (!done) {
-          // The card has dropped everything on the way, and gets it anew once it is back.
-          return;
-        }
-        this.ready = true;
-        this.loop.invalidate();
-        if (this.returns) {
-          this.returns = false;
-          this.events.emit('quality', { level: this.level, reason: 'lost' });
-        }
-      });
-    return this.readying;
+  private async sendAll(stage: Stage): Promise<void> {
+    const done = await this.chores.add(this.everything(stage), 'always').catch(() => true);
+    if (done) {
+      this.sent = true;
+      this.goOnLoading();
+    }
+    // Otherwise the card has dropped everything on the way, and gets it anew once it is back.
+  }
+
+  /** The loading bar counts what the visitor waits for. For the opening that is every car. */
+  private countFiles(): void {
+    const cars = this.opening ? this.cars : this.carsAt(this.place);
+    this.downloads.waitFor([
+      ...this.hallFiles,
+      ...cars.map(({ assetFolder }) => farOf(assetFolder)),
+    ]);
+  }
+
+  /** Tells the page when the visitor begins to wait for the picture that they asked for, and when it is there. */
+  private tellWaiting(): void {
+    const waits = !this.ready || (this.opening !== null && !this.opens()) || this.cutWaitsForCars;
+    if (waits !== this.waited) {
+      this.waited = waits;
+      this.events.emit('waiting', waits);
+    }
   }
 
   /**
@@ -628,6 +716,7 @@ export class ThreeShowroom implements ShowroomEngine {
     this.away = { level, sent, waitedMs: 0, endWaiting: this.loop.keepRunning(), over, tell };
     this.ready = false;
     this.readying = null;
+    this.sent = false;
     this.arrived = false;
     this.steady = false;
     // The next picture is a first one again, and may hold the browser for a while.
@@ -638,6 +727,7 @@ export class ThreeShowroom implements ShowroomEngine {
     // Whatever waits for the card is given up, and done anew once it is back.
     this.chores.stop();
     this.shadowed.clear();
+    this.settling.clear();
     this.stage?.light.lose();
     this.painter.dispose();
     const again = level !== 'low' || !this.lostOnLow;
@@ -677,11 +767,11 @@ export class ThreeShowroom implements ShowroomEngine {
     away.tell();
     if (away.sent && this.stage) {
       this.returns = true;
-      void this.sendAll(this.stage);
     } else {
       // The hall is still on its way, behind the loading screen.
       this.events.emit('quality', { level: this.level, reason: 'lost' });
     }
+    this.goOnLoading();
   }
 
   /** There is no picture any more: the graphics card does not come back, or drops everything also on the lowest level. */
@@ -751,6 +841,14 @@ export class ThreeShowroom implements ShowroomEngine {
       }
     }
     this.lightWalls(false);
+    this.followPlace();
+  }
+
+  /** The visitor may wait for other files now. */
+  private followPlace(): void {
+    this.countFiles();
+    this.goOnLoading();
+    this.tellWaiting();
     this.loop.invalidate();
   }
 
@@ -766,7 +864,7 @@ export class ThreeShowroom implements ShowroomEngine {
       this.cutTo(this.place);
     }
     this.lightWalls(false);
-    this.loop.invalidate();
+    this.followPlace();
   }
 
   turnBy(right: number, up: number): void {
@@ -906,29 +1004,41 @@ export class ThreeShowroom implements ShowroomEngine {
     }
   }
 
-  private async fetchHall(): Promise<void> {
-    // The pictures of light come after the file and count from now on, so that the total does not grow.
-    this.downloads.set(LIGHT_TO_COME, { loaded: 0, total: 0 });
-    const file = await this.fetchModel(HALL_FILE);
-    if (!file) {
-      this.downloads.delete(LIGHT_TO_COME);
+  /**
+   * Fetches the file of the hall, and the light that Blender baked for it, which comes in pictures next to the file: that
+   * of its lamps, and that of its light walls. The file names them. Where the page has named them before, all three come
+   * together.
+   */
+  private async fetchHall(): Promise<HallFiles | null> {
+    const file = this.fetchModel(HALL_FILE);
+    const named = this.hallFiles.filter((name) => name !== HALL_FILE && name !== LIGHT_TO_COME);
+    const early = new Map(named.map((picture) => [picture, this.fetchPicture(picture)]));
+    const model = await file;
+    if (!model) {
+      return null;
+    }
+    const hall = new Hall(model.root, (name) => this.report('missing-target', name));
+    const pictures = [hall.baked, hall.wallsLight].map((light) =>
+      light ? folderOf(HALL_FILE) + light.picture : null,
+    );
+    if (named.length === 0) {
+      this.hallFiles = [HALL_FILE, ...pictures.filter((picture) => picture !== null)];
+      this.countFiles();
+    }
+    const [lamps, wallsLight] = await Promise.all(
+      pictures.map((picture) =>
+        picture && !this.disposed ? (early.get(picture) ?? this.fetchPicture(picture)) : null,
+      ),
+    );
+    return { hall, lamps, wallsLight };
+  }
+
+  /** Puts up the hall in its light. The cars and their walls come into it as soon as they are there. */
+  private async buildHall(files: HallFiles | null): Promise<void> {
+    if (!files) {
       return;
     }
-    const hall = new Hall(file.root, (name) => this.report('missing-target', name));
-    // The light of a hall that Blender baked comes in pictures next to its file: that of its lamps, and that of
-    // its light walls. Both count before either reports, and they come together.
-    const pictures = [hall.baked, hall.wallsLight].map((named) =>
-      named ? folderOf(HALL_FILE) + named.picture : null,
-    );
-    for (const picture of pictures) {
-      if (picture) {
-        this.downloads.set(picture, { loaded: 0, total: 0 });
-      }
-    }
-    this.downloads.delete(LIGHT_TO_COME);
-    const [lamps, wallsLight] = await Promise.all(
-      pictures.map((picture) => (picture && !this.disposed ? this.fetchPicture(picture) : null)),
-    );
+    const { hall, lamps, wallsLight } = files;
     if (lamps) {
       hall.useBakedLight(lamps);
     }
@@ -978,6 +1088,7 @@ export class ThreeShowroom implements ShowroomEngine {
       this.walkedTo(walk.position);
     }
     void this.raiseSign(hall);
+    this.goOnLoading();
     this.loop.invalidate();
   }
 
@@ -1010,19 +1121,26 @@ export class ThreeShowroom implements ShowroomEngine {
    * Puts the light model of a car into its bay, and raises its light wall. A call for a bay waits for the one before
    * it, and then does what is left.
    *
-   * @returns When the light model is shown, or did not come, and when the wall is up as well.
+   * @param after What comes first. Until then the car is not fetched.
+   * @returns When the light model has come, when it is shown, or did not come, and when the wall is up as well.
    */
-  private park(car: BayCar): { shown: Promise<void>; done: Promise<void> } {
-    let showing!: () => void;
-    const shown = new Promise<void>((resolve) => (showing = resolve));
-    const done = (this.parking.get(car.anchor) ?? Promise.resolve())
-      .then(() => this.parkNow(car, showing))
-      .finally(showing);
+  private park(car: BayCar, after?: Promise<unknown>): Parking {
+    let tellCame!: () => void;
+    let tellShown!: () => void;
+    const came = new Promise<void>((resolve) => (tellCame = resolve));
+    const shown = new Promise<void>((resolve) => (tellShown = resolve));
+    const before = this.parking.get(car.anchor) ?? Promise.resolve();
+    const done = (after?.then(() => before) ?? before)
+      .then(() => this.parkNow(car, tellCame, tellShown))
+      .finally(() => {
+        tellCame();
+        tellShown();
+      });
     this.parking.set(car.anchor, done);
-    return { shown, done };
+    return { came, shown, done };
   }
 
-  private async parkNow(car: BayCar, shown: () => void): Promise<void> {
+  private async parkNow(car: BayCar, came: () => void, shown: () => void): Promise<void> {
     if (this.disposed) {
       return;
     }
@@ -1030,14 +1148,19 @@ export class ThreeShowroom implements ShowroomEngine {
       this.parked.get(car.anchor)?.far?.file === farOf(car.assetFolder)
         ? null
         : await this.fetchCar(farOf(car.assetFolder));
-    if (far && !this.ready) {
+    came();
+    if (far) {
+      // Dressed first, so that the graphics card compiles the shaders of the options that the visitor chose.
       this.dress(far, this.chosen.get(car.slug) ?? car.effects, atOnce);
-      void this.compile(far.root);
+      if (!this.readying) {
+        void this.compile(far.root);
+      }
     }
     // Only the hall knows where the bay is, and it may still be on its way.
     await this.fetching;
-    if (far && this.ready) {
-      // After "Try again", when the hall is shown already.
+    if (far && this.readying) {
+      // It comes later than the first picture, which nothing may hold.
+      this.lend(far, car.anchor);
       await this.getReady(far.root);
     }
     const bay = this.bayAt(car.anchor);
@@ -1046,6 +1169,9 @@ export class ThreeShowroom implements ShowroomEngine {
     if (far) {
       this.put(far, car.anchor, bay);
     }
+    this.here.add(car.anchor);
+    this.goOnLoading();
+    this.loop.invalidate();
     shown();
     // Asked again, after "Try again": a rim that did not come is fetched once more.
     this.parked.get(car.anchor)?.detailed?.wheels?.retry();
@@ -1060,7 +1186,9 @@ export class ThreeShowroom implements ShowroomEngine {
   private followPlan(): void {
     const stage = this.stage;
     const stop = stage && this.ready && !this.disposed ? this.stopNow(stage) : null;
-    if (!stage || stop === null) {
+    // Through the gate nobody sees them, and the opening waits for every light model.
+    const outside = this.place?.at === 'entrance' || this.opening !== null;
+    if (!stage || stop === null || (outside && !this.stand(this.cars))) {
       return;
     }
     const at = new Map(
@@ -1297,7 +1425,14 @@ export class ThreeShowroom implements ShowroomEngine {
     this.lend(model, anchor);
     if (this.shadowed.get(anchor) !== folderOf(model.file) && !this.away) {
       this.shadowed.set(anchor, folderOf(model.file));
-      void this.chores.add(this.settleIn(anchor, bay), 'standing');
+      this.settling.add(anchor);
+      void this.chores.add(this.settleIn(anchor, bay), 'standing').then((done) => {
+        // When the graphics card has gone, all of them are done anew.
+        if (done) {
+          this.settling.delete(anchor);
+          this.goOnLoading();
+        }
+      });
     }
     // The accent light may glide to the colour of a new car in the bay.
     this.keepChanging();
@@ -1532,19 +1667,15 @@ export class ThreeShowroom implements ShowroomEngine {
 
   /** Fetches a model. One that does not come is reported, unless it was given up, and the answer is empty. */
   private async fetchModel(file: string, signal?: AbortSignal): Promise<Model | null> {
-    // The file counts from now on, with its size unknown: the total must not grow while the bar fills.
-    this.downloads.set(file, { loaded: 0, total: 0 });
     try {
       const root = await this.loadModel(
         MODELS + file,
-        (loaded, total) => this.downloaded(file, loaded, total),
+        (loaded, total) => this.downloads.count(file, loaded, total),
         signal,
       );
       return { file, root };
     } catch {
-      if (signal?.aborted) {
-        this.downloads.delete(file);
-      } else {
+      if (!signal?.aborted) {
         this.report('model-failed', file);
       }
       return null;
@@ -1553,27 +1684,14 @@ export class ThreeShowroom implements ShowroomEngine {
 
   /** Fetches a picture below /models/, which the loading screen counts as it counts a model. */
   private async fetchPicture(file: string): Promise<Texture | null> {
-    this.downloads.set(file, { loaded: 0, total: 0 });
     try {
       return await this.loadPicture(MODELS + file, (loaded, total) =>
-        this.downloaded(file, loaded, total),
+        this.downloads.count(file, loaded, total),
       );
     } catch {
       this.report('model-failed', file);
       return null;
     }
-  }
-
-  /** Tells the loading screen how much of all files has come. While one file does not know its size, nobody does. */
-  private downloaded(file: string, loaded: number, total: number): void {
-    this.downloads.set(file, { loaded, total });
-    const all = [...this.downloads.values()];
-    const sum = (part: 'loaded' | 'total') =>
-      all.reduce((sum, download) => sum + download[part], 0);
-    this.events.emit('progress', {
-      loaded: sum('loaded'),
-      total: all.some((download) => download.total === 0) ? 0 : sum('total'),
-    });
   }
 
   /**
@@ -1735,9 +1853,17 @@ export class ThreeShowroom implements ShowroomEngine {
     this.events.emit('opening', 'waiting');
   }
 
-  /** Whether an opening plays, or can begin: the hall is there, and the canvas shows it. Until then the loop rests. */
+  /**
+   * Whether an opening plays, or can begin: the hall is there with every car, and the canvas shows it. Until then the
+   * loop rests.
+   */
   private opens(): boolean {
-    return this.opening !== null && this.ready && this.canvasSize !== null;
+    return (
+      this.opening !== null &&
+      this.ready &&
+      this.canvasSize !== null &&
+      (this.opening.from !== null || this.stand(this.cars))
+    );
   }
 
   /** @returns Whether an opening was under way. */
@@ -2244,10 +2370,14 @@ export class ThreeShowroom implements ShowroomEngine {
     if (veil) {
       veil.elapsedMs += elapsedMs;
       if (!veil.cut && veil.elapsedMs >= FADE_MS) {
-        // Now that the picture is dark, the camera moves, and the picture leaves the panels their place.
-        veil.cut = true;
-        this.covered.shown = { ...this.covered.wanted };
-        this.putCamera(this.place);
+        if (this.cutWaitsForCars) {
+          veil.elapsedMs = FADE_MS;
+        } else {
+          // Now that the picture is dark, the camera moves, and the picture leaves the panels their place.
+          veil.cut = true;
+          this.covered.shown = { ...this.covered.wanted };
+          this.putCamera(this.place);
+        }
       }
       if (veil.elapsedMs >= 2 * FADE_MS) {
         this.veil = null;
@@ -2403,7 +2533,8 @@ export class ThreeShowroom implements ShowroomEngine {
       return;
     }
     this.draw();
-    this.steady = !works && this.chores.waiting === 0 && this.coming.size === 0;
+    this.tellWaiting();
+    this.steady = !works && this.isQuiet();
     this.tryLevel();
     // The first picture may take long: the visitor arrives when it is there.
     this.arriveWhenLoaded();
@@ -2436,14 +2567,18 @@ export class ThreeShowroom implements ShowroomEngine {
       !this.stepDown.settled &&
       this.rig === 'entrance' &&
       this.arrived &&
-      this.chores.waiting === 0 &&
-      this.coming.size === 0;
+      this.isQuiet();
     if (tries) {
       this.endTrying ??= this.loop.keepRunning();
     } else {
       this.endTrying?.();
       this.endTrying = null;
     }
+  }
+
+  /** Whether nothing is on its way, and nothing waits: then a frame takes only what its picture costs. */
+  private isQuiet(): boolean {
+    return this.chores.waiting === 0 && this.coming.size === 0 && this.stand(this.cars);
   }
 
   /** How far a frame that took so long moves things on, in ms: a late one less far, so that nothing jumps. */
@@ -2459,9 +2594,18 @@ export class ThreeShowroom implements ShowroomEngine {
     return Math.min(elapsedMs, mostMs);
   }
 
-  /** Whether the camera stands and the visitor does not hold the canvas: then no work can make a move stutter. */
+  /**
+   * Whether the camera stands and the visitor does not hold the canvas: then no work can make a move stutter. In the
+   * dark of a cut that waits for cars nobody sees one.
+   */
   private stands(): boolean {
-    return !this.endFlying && !this.endMoving && !this.holding;
+    const dark = this.cutWaitsForCars && this.veil!.elapsedMs >= FADE_MS;
+    return (!this.endFlying || dark) && !this.endMoving && !this.holding;
+  }
+
+  /** Whether a cut leads to a place whose cars are not there yet. It fades the picture down, and waits in the dark. */
+  private get cutWaitsForCars(): boolean {
+    return this.veil !== null && !this.veil.cut && !this.stand(this.carsAt(this.place));
   }
 
   private draw(): void {

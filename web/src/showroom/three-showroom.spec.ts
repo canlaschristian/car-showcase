@@ -27,6 +27,7 @@ import {
   CarView,
   Destination,
   EngineEvents,
+  FileSizes,
   MARKS,
   OptionEffect,
   Quality,
@@ -3113,14 +3114,13 @@ describe('ThreeShowroom', () => {
       await load([porsche]);
 
       // A total that grows file by file would make the bar run back: 33 %, then 48 %, then 43 %. The detailed
-      // car comes after the visitor has arrived, when the loading screen is gone.
+      // car comes after the visitor has arrived, when the loading screen is gone, and does not count.
       expect(heard).toEqual([
         'progress 100 of 0',
         'progress 1100 of 0',
         // The pictures of the lamps' light and of the light walls' light, 400 bytes each.
         'progress 1150 of 0',
         'progress 1200 of 3100',
-        'progress 2200 of 5100',
       ]);
     });
 
@@ -3137,7 +3137,7 @@ describe('ThreeShowroom', () => {
 
       await load([porsche]);
 
-      expect(heard).toEqual(['progress 100 of 0', 'progress 1100 of 0', 'progress 2100 of 0']);
+      expect(heard).toEqual(['progress 100 of 0', 'progress 1100 of 0']);
     });
 
     it('gives back the memory of both models of its car', async () => {
@@ -4718,6 +4718,8 @@ describe('ThreeShowroom', () => {
           clock.tick(0);
         }
         expect(painter.view!.shapes).not.toEqual([]);
+        // The cars come behind the closed gate.
+        await work();
 
         // The first picture of the hall holds a slow phone for so long.
         clock.tick(1500);
@@ -4967,6 +4969,292 @@ describe('ThreeShowroom', () => {
         }
 
         expect(Math.max(...made)).toBe(0);
+      });
+    });
+
+    describe('when the cars take longer than the hall', () => {
+      const audi: BayCar = {
+        ...porsche,
+        anchor: 'Bay_03',
+        slug: 'audi-r8-2015',
+        assetFolder: 'audi/v1',
+        wallText: 'R8',
+      };
+      const cars = [porsche, { ...bmw, assetFolder: 'bmw/v1' }, audi];
+      const HALL = ['hall.glb', 'light.webp', 'walls.webp'].map(
+        (file) => `/models/hall/v3/${file}`,
+      );
+      const farOf = ({ assetFolder }: BayCar) => `/models/${assetFolder}/far.glb`;
+      const hall: Destination = { at: 'hall', position: 0 };
+      /** The files of cars that were asked for, and how each of them comes, or does not. */
+      let coming: Map<string, { come: () => void; fail: () => void }>;
+
+      /** Lets files come, and the engine do its work with them. */
+      const come = async (...files: string[]) => {
+        files.forEach((file) => coming.get(file)!.come());
+        await work();
+      };
+      /** Loads the three cars, none of which comes yet. */
+      const begin = async (at: Destination, sizes?: FileSizes) => {
+        engine.goTo(at);
+        void engine.load(cars, sizes);
+        await work();
+        await work();
+      };
+      const standing = () => window.__showroom!.models.filter((file) => file.endsWith('far.glb'));
+      const passes = (ms: number) => {
+        for (let passed = 0; passed < ms; passed += 10) {
+          clock.tick(10);
+        }
+      };
+
+      beforeEach(() => {
+        engine.dispose();
+        asked = [];
+        coming = new Map();
+        fetchHall = () => Promise.resolve(withBayLamps(madeUpHall()));
+        fetchCar = (url) =>
+          new Promise((resolve, reject) =>
+            coming.set(url, {
+              come: () => resolve(madeUpCar()),
+              fail: () => reject(new Error('offline')),
+            }),
+          );
+        start();
+        canvasIs(1280, 720);
+        listen('arrived', place);
+        listen('waiting', String);
+      });
+
+      it('shows the street without them, because the gate is closed, and asks for them after the hall', async () => {
+        let hallComes!: () => void;
+        fetchHall = () =>
+          new Promise((resolve) => (hallComes = () => resolve(withBayLamps(madeUpHall()))));
+        await begin({ at: 'entrance' });
+        expect(asked).toEqual([HALL[0]]);
+        expect(heard).toEqual([]);
+
+        hallComes();
+        await work();
+
+        expect(heard).toEqual(['waiting false', 'arrived entrance']);
+        expect(asked).toEqual([...HALL, ...cars.map(farOf)]);
+        expect(standing()).toEqual([]);
+        await come(farOf(porsche));
+        expect(standing()).toEqual(['stand-in/v1/far.glb']);
+      });
+
+      it('shows a car without the others, whose files come after its own', async () => {
+        await begin(configuring());
+        expect(asked).toEqual([HALL[0], farOf(porsche), ...HALL.slice(1)]);
+        expect(heard).toEqual([]);
+
+        await come(farOf(porsche));
+
+        expect(heard).toEqual(['waiting false', 'arrived configure']);
+        expect(standing()).toEqual(['stand-in/v1/far.glb']);
+        expect(asked).toEqual(expect.arrayContaining(cars.map(farOf)));
+      });
+
+      it('shows the hall only with every car in its light, and waits for none that does not come', async () => {
+        await begin(hall);
+        expect(asked).toEqual([HALL[0], ...cars.map(farOf), ...HALL.slice(1)]);
+
+        await come(...cars.slice(0, 2).map(farOf));
+        passes(1000);
+        expect(heard).toEqual([]);
+        expect(painter.view?.shapes ?? []).toEqual([]);
+
+        coming.get(farOf(audi))!.fail();
+        await work();
+        expect(heard).toEqual(['waiting false', 'arrived hall 0']);
+      });
+
+      it('gets a car that comes later ready piece by piece before it shows it', async () => {
+        await begin({ at: 'entrance' });
+        const before = painter.prepared.length;
+
+        await come(farOf(porsche));
+
+        // It was in no scene yet, so nobody saw it before.
+        const [car, ...others] = painter.prepared.slice(before);
+        expect(others).toEqual([]);
+        expect(car.model).toBe(painter.scene!.getObjectByName('stand-in/v1/far.glb'));
+        expect(car.cars).toEqual([]);
+        expect(window.__showroom!.problems).toEqual([]);
+      });
+
+      it('opens the gate only when every car stands behind it with its shadows, and says that it waits', async () => {
+        await begin({ at: 'entrance' });
+        engine.on('opening', (stage) => heard.push(`opening ${stage}`));
+        heard = [];
+
+        engine.goTo(hall);
+        await come(...cars.slice(0, 2).map(farOf));
+        passes(1000);
+        expect(heard).toEqual(['opening waiting', 'waiting true']);
+        expect(window.__showroom).toMatchObject({ rig: 'opening', gate: 0 });
+        expect(painter.view!.from).toEqual([0, 1.7, 24]);
+
+        // Each car brings the picture of light of its bay, which is made last.
+        const lit = () =>
+          painter.lights.filter(({ from, freed }) => from[1] === 1.6 && !freed).length;
+        let first = 0;
+        engine.on('opening', (stage) => (first ||= stage === 'playing' ? lit() : 0));
+        await come(farOf(audi));
+        untilItRests();
+
+        expect(first).toBe(3);
+        expect(heard).toEqual([
+          'opening waiting',
+          'waiting true',
+          'opening playing',
+          'waiting false',
+          'opening over',
+          'arrived hall 0',
+        ]);
+      });
+
+      it('waits in the dark when the visitor skips the opening before the cars are there', async () => {
+        await begin({ at: 'entrance' });
+        engine.goTo(hall);
+        clock.tick();
+        heard = [];
+
+        engine.skipOpening();
+        passes(2000);
+        await work();
+        expect(painter.exposure).toBe(0);
+        expect(heard).toEqual([]);
+
+        await come(...cars.map(farOf));
+        passes(400);
+
+        expect(heard).toEqual(['waiting false', 'arrived hall 0']);
+        expect(painter.exposure).toBe(2);
+        expect(window.__showroom).toMatchObject({ rig: 'hall', gate: 1 });
+      });
+
+      it('does the same for a visitor who asked for less motion', async () => {
+        engine.setMoveStyle('cut');
+        await begin({ at: 'entrance' });
+        heard = [];
+
+        engine.goTo(hall);
+        passes(1000);
+        expect([painter.exposure, heard]).toEqual([0, ['waiting true']]);
+
+        await come(...cars.map(farOf));
+        passes(400);
+        expect(heard).toEqual(['waiting true', 'waiting false', 'arrived hall 0']);
+      });
+
+      it('waits for every car when the visitor has skipped the opening before the first picture', async () => {
+        let hallComes!: () => void;
+        fetchHall = () =>
+          new Promise((resolve) => (hallComes = () => resolve(withBayLamps(madeUpHall()))));
+        await begin({ at: 'entrance' });
+        engine.goTo(hall);
+        engine.skipOpening();
+
+        hallComes();
+        await work();
+        expect(heard).toEqual([]);
+        expect(painter.view?.shapes ?? []).toEqual([]);
+
+        await come(...cars.map(farOf));
+        expect(heard).toEqual(['waiting false', 'arrived hall 0']);
+      });
+
+      it('flies on to another car without waiting for it', async () => {
+        await begin(atPorsche());
+        await come(farOf(porsche));
+        heard = [];
+
+        engine.goTo(atBmw());
+        untilItRests();
+
+        expect(heard).toEqual(['arrived car']);
+        expect(painter.view?.from).toEqual(BMW_SIDE);
+      });
+
+      it('fetches no detailed model on the street before the light ones have come', async () => {
+        const detailed = () => asked.filter((file) => /hero|lite/.test(file));
+        await begin({ at: 'entrance' });
+        passes(3000);
+        expect(detailed()).toEqual([]);
+
+        await come(...cars.map(farOf));
+        passes(100);
+        expect(detailed()).toEqual(['/models/stand-in/v1/hero.glb']);
+      });
+
+      it('does not judge the level by frames in which cars still come', async () => {
+        listen('quality', ({ level, reason }) => `${level} by ${reason}`);
+        await begin({ at: 'entrance' });
+
+        for (let frame = 0; frame < 200; frame++) {
+          clock.tick(50);
+        }
+
+        expect(heard.filter((what) => what.startsWith('quality'))).toEqual([
+          'quality high by start',
+        ]);
+      });
+
+      describe('and the page says how large the files are', () => {
+        const sizes: FileSizes = {
+          'hall/v3/hall.glb': 600,
+          'hall/v3/light.webp': 200,
+          'hall/v3/walls.webp': 100,
+          'stand-in/v1/far.glb': 40,
+          'stand-in/v1/hero.glb': 5000,
+          'bmw/v1/far.glb': 50,
+          'audi/v1/far.glb': 60,
+        };
+
+        it('asks for the pictures of the hall together with its file, once', async () => {
+          let hallComes!: () => void;
+          fetchHall = () =>
+            new Promise((resolve) => (hallComes = () => resolve(withBayLamps(madeUpHall()))));
+          await begin({ at: 'entrance' }, sizes);
+          expect(asked).toEqual(HALL);
+
+          hallComes();
+          await work();
+
+          expect(asked.slice(0, 4)).toEqual([...HALL, farOf(porsche)]);
+          expect(heard).toEqual(['waiting false', 'arrived entrance']);
+          expect(window.__showroom!.problems).toEqual([]);
+        });
+
+        it('says from the start how much there is of what the visitor waits for', async () => {
+          fetchHall = async (progress) => {
+            await settle();
+            progress(600, 600);
+            return withBayLamps(madeUpHall());
+          };
+          fetchPicture = async (progress, url) => {
+            await settle();
+            progress(
+              ...((url.endsWith('light.webp') ? [200, 200] : [100, 100]) as [number, number]),
+            );
+            return new Texture();
+          };
+          heard = [];
+          listen('progress', ({ loaded, total }) => `${loaded} of ${total}`);
+          const counts = () => heard.filter((what) => what.startsWith('progress'));
+
+          await begin({ at: 'entrance' }, sizes);
+          expect([counts()[0], counts().at(-1)]).toEqual([
+            'progress 0 of 900',
+            'progress 900 of 900',
+          ]);
+
+          // Now the visitor waits for the cars too.
+          engine.goTo(hall);
+          expect(counts().at(-1)).toBe('progress 900 of 1050');
+        });
       });
     });
 
@@ -5309,7 +5597,7 @@ describe('ThreeShowroom', () => {
         let theCarsCome!: () => void;
         const come = new Promise<void>((resolve) => (theCarsCome = resolve));
         fetchCar = () => come.then(() => madeUpCar());
-        startAnew(atPorsche());
+        startAnew({ at: 'hall', position: 0 });
         const loaded = engine.load([porsche, bmw]);
         await work();
 
