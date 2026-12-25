@@ -16,7 +16,7 @@ import {
 } from './contract';
 import { Emitter } from './events';
 import { Problems } from './problems';
-import { colorsOf, exposeState, rounded, ShowroomState, wallOf } from './probe';
+import { exposeState, stateOf } from './probe';
 import { CardKeeper, CardParts } from './render/card-keeper';
 import { Chores, Work } from './render/chores';
 import { browserClock, FrameClock, FrameLoop } from './render/frame-loop';
@@ -226,7 +226,11 @@ export class ThreeShowroom implements ShowroomEngine {
         this.picker.over(point);
       },
     });
-    this.hideState = exposeState(() => this.state());
+    const { camera, card, garage } = this;
+    const probed = { bays, camera, eye, card, garage, chores, problems };
+    this.hideState = exposeState(() =>
+      stateOf(probed, HALL_FILE, { exposure: this.exposure(), frames: this.frames }),
+    );
   }
 
   /** It never fails: what could not be loaded is reported as a "problem", and the next call tries again. */
@@ -708,42 +712,5 @@ export class ThreeShowroom implements ShowroomEngine {
       this.marked.add(moment);
       performance.mark(MARKS[moment]);
     }
-  }
-
-  private state(): ShowroomState {
-    const { camera, eye } = this;
-    const { hall } = this.bays;
-    const { canvasSize, coveredNow, screen } = camera.framing;
-    const picture = camera.standsAt && canvasSize ? { camera: eye, screen } : null;
-    return {
-      place: camera.place,
-      arrived: camera.arrived,
-      hallPosition: camera.hallPosition,
-      rig: camera.rig,
-      eye: camera.standsAt?.toArray().map((value) => rounded(value, 3)) ?? null,
-      gate: hall ? rounded(hall.gate.open, 2) : null,
-      lens: rounded(camera.lensDeg, 1),
-      exposure: rounded(this.exposure(), 3),
-      covered: coveredNow,
-      quality: this.card.level,
-      frames: this.frames,
-      memory: this.card.painter.memory(),
-      models: [
-        ...(hall ? [HALL_FILE] : []),
-        ...this.bays.parked.flatMap(({ shown }) => shown?.files ?? []),
-      ].sort(),
-      waiting: this.garage.coming + this.chores.waiting,
-      colors: Object.fromEntries(
-        this.bays.cars.flatMap((car) => {
-          const { shown } = this.bays.named(car.anchor);
-          return shown ? [[car.slug, colorsOf(shown, this.bays.effectsOf(car))]] : [];
-        }),
-      ),
-      // By their bay: the walls go up in the order in which their names are drawn.
-      walls: this.bays.walls
-        .map((standing) => wallOf(standing, picture))
-        .sort((one, other) => one.bay.localeCompare(other.bay)),
-      problems: this.problems.list,
-    };
   }
 }
