@@ -17,6 +17,7 @@ import { Covers } from '../../core/covers';
 import { CAR_STEPS, keyForThePage } from '../../core/keys';
 import { NotFound } from '../../core/not-found';
 import { CarDto } from '../../data/api/models';
+import { firstOf } from '../../data/build-link';
 import { BuildStore } from '../../data/build-store';
 import { LatestCar } from '../../data/catalogue-repository';
 import { CatalogueStore } from '../../data/catalogue-store';
@@ -53,6 +54,18 @@ const NEWS: Record<LatestCar['state'], string> = {
 /** "a", "a and b", "a, b and c". */
 const listed = (words: readonly string[]) =>
   words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`;
+
+/** A link can ask for thousands of options that the car does not have. So many of them the page names, and so much of each. */
+const NAMED = 3;
+const LETTERS = 30;
+
+/** The first codes, each short enough for a line, and how many more there are. */
+const named = (codes: readonly string[]) => [
+  ...codes
+    .slice(0, NAMED)
+    .map((code) => (code.length > LETTERS ? `${code.slice(0, LETTERS)}…` : code)),
+  ...(codes.length > NAMED ? [`${codes.length - NAMED} more`] : []),
+];
 
 /**
  * The configurator of a car (section 1.1 of PLAN.md): a panel with a control for every group of options, the
@@ -91,9 +104,9 @@ export class Configurator {
   /** From the address. */
   readonly slug = input.required<string>();
   /** The view from the address, as "?v=side". */
-  readonly v = input<string>();
+  readonly v = input(undefined, { transform: firstOf });
   /** The choices from the address, as "?o=paint-lagoon-blue.finish-gloss…". */
-  readonly o = input<string>();
+  readonly o = input(undefined, { transform: firstOf });
 
   private readonly known = computed(() => this.catalogue.find(this.slug()));
   /** Only a car that exists is worth waking the API for. */
@@ -192,7 +205,8 @@ export class Configurator {
           option.isDefault && unknown.some((code) => code.group?.code === group.code),
       )
       .map(({ group, option }) => ` ${group.label} shows ${option.label}, its standard option.`);
-    return `This link asks for ${listed(unknown.map(({ code }) => code))}, which the ${card.model} does not have.${instead.join('')}`;
+    const codes = listed(named(unknown.map(({ code }) => code)));
+    return `This link asks for ${codes}, which the ${card.model} does not have.${instead.join('')}`;
   });
 
   constructor() {

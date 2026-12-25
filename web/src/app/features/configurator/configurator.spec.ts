@@ -103,6 +103,13 @@ describe('Configurator', () => {
     expect(router.url).toBe('/cars/bmw-m3-1986/configure?v=three-quarter&o=paint-signal-red');
   });
 
+  it('takes the first view and the first choices of an address that holds them twice', async () => {
+    await go('/cars/bmw-m3-1986/configure?v=side&v=top&o=paint-lagoon-blue&o=paint-signal-red');
+
+    expect(scene.destination()).toMatchObject({ view: { code: 'side' } });
+    expect(paint()).toBe('paint-lagoon-blue');
+  });
+
   it('shows a button for every view, and marks the view that it shows', async () => {
     await go('/cars/bmw-m3-1986/configure?v=side');
 
@@ -299,6 +306,22 @@ describe('Configurator', () => {
 
       expect(paint()).toBe('paint-lagoon-blue');
       expect(text('.notice')).toBe('This link asks for sunroof-open, which the M3 does not have.');
+    });
+
+    it('names three of the options that the car does not have, and counts the others', async () => {
+      await go('/cars/bmw-m3-1986/configure?o=sunroof-open.tow-bar.roof-rack.ski-box.spoiler-tall');
+
+      expect(text('.notice')).toBe(
+        'This link asks for sunroof-open, tow-bar, roof-rack and 2 more, which the M3 does not have.',
+      );
+    });
+
+    it('cuts a name that would fill the panel', async () => {
+      await go(`/cars/bmw-m3-1986/configure?o=paint-${'gold'.repeat(400)}`);
+
+      expect(text('.notice')).toBe(
+        'This link asks for paint-goldgoldgoldgoldgoldgold…, which the M3 does not have. Paint shows Signal red, its standard option.',
+      );
     });
 
     it('keeps the choices of a car when the visitor goes to the next car and back', async () => {
