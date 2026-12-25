@@ -3,7 +3,13 @@ import { hallPositionOf } from '../data/bays';
 import { BuildStore } from '../data/build-store';
 import { CatalogueStore } from '../data/catalogue-store';
 import { Choice, choicesOf } from '../data/choices';
+import { PAINT } from '../data/paints';
 import { SceneStore } from '../data/scene-store';
+import type { StillPicture } from './still-pictures';
+
+const STREET =
+  'The street before the hall at night: a brick front with the sign LONGHALL, and the cars in their light behind its ' +
+  'glass gate.';
 
 /** "a", "a and b", "a, b and c". */
 const list = new Intl.ListFormat('en-GB');
@@ -23,10 +29,7 @@ export class PictureWords {
     const place = this.scene.destination();
     switch (place?.at) {
       case 'entrance':
-        return (
-          'The street before the hall at night: a brick front with the sign LONGHALL, and the cars in their light ' +
-          'behind its glass gate.'
-        );
+        return STREET;
       case 'hall':
         return this.hall(Math.round(this.scene.hallPosition()));
       case 'car':
@@ -57,10 +60,15 @@ export class PictureWords {
       : 'Part of the showroom did not load.';
   });
 
-  /** Those of a car's still picture, which was taken in its first view and with its standard options. */
-  ofStill(slug: string): string {
-    const car = this.catalogue.find(slug);
-    return car ? this.car(slug, car.views[0]?.code, choicesOf(car)) : '';
+  /** Those of a still picture. It shows the hall from its doorway, or a car in its first view and in one of its paints. */
+  ofStill(picture: StillPicture): string {
+    if (picture.kind !== 'car') {
+      return picture.kind === 'street' ? STREET : this.hall(0);
+    }
+    const car = this.catalogue.find(picture.slug);
+    return car
+      ? this.car(picture.slug, car.views[0]?.code, choicesOf(car, { [PAINT]: picture.paint }))
+      : '';
   }
 
   private hall(stop: number): string {

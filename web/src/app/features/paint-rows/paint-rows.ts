@@ -128,11 +128,9 @@ export class PaintRows {
       color: (written.get(place) ?? effect).color,
     }));
     const isOther = effects.some(({ color }, place) => color !== paint.effects[place].color);
-    const option = {
-      ...paint,
-      label: isOther ? `${paint.label} with other colours` : paint.label,
-      effects,
-    };
+    const option = isOther
+      ? { ...paint, label: `${paint.label} with other colours`, effects }
+      : paint;
     return choicesOf(car, { [group.code]: paint.code }).map((choice) =>
       choice.group === group ? { group, option } : choice,
     );

@@ -170,6 +170,19 @@ How long somebody waits on a first visit, with nothing of the page in the browse
 - **The shaders that need no file are made while the files come,** and not one after another at the end. From the last file to the 3D picture of the street it took 0.30 to 1.13 s, and now 0.04 to 0.20 s.
 - **The street has a still picture of itself** in `index.html`, 43 kB, and 28 kB for an upright phone. It is there after 0.5 s on the slowest line. The first words come 0.2 s later there, because they share the line with it.
 
+**Since 26 December 2026 the hall and every car have a still picture too** ([ADR 24](adr/0024-a-still-picture-until-the-3d-picture-is-complete.md)). The same visits, on the last commit before it, `872e266`, and on the one that brings this table. *Complete* is the moment when the still picture has gone, because the detailed car stands before its lit wall:
+
+| Address | Line | First picture | 3D picture | Complete |
+|---|---|---|---|---|
+| `/hall` | Computer, 40 Mbit/s | 0.31, now 0.16 | 1.42, now 1.22 | 2.54 |
+| `/hall` | Phone, 9 Mbit/s | 0.74, now 0.32 | 3.70, now 3.65 | 4.97 |
+| `/hall` | Phone, 1.6 Mbit/s | 2.28, now 0.49 | 14.23, now 14.12 | 18.89 |
+| `/cars/audi-r8-2015/configure` | Computer, 40 Mbit/s | 0.26, now 0.16 | 0.96, now 0.90 | 2.23 |
+| `/cars/audi-r8-2015/configure` | Phone, 9 Mbit/s | 0.66, now 0.28 | 2.55, now 2.49 | 4.01 |
+| `/cars/audi-r8-2015/configure` | Phone, 1.6 Mbit/s | 2.13, now 0.47 | 9.20, now 9.46 | 17.02 |
+
+So there is something to see after 0.5 s at every place and on every line. The first picture before was the black page with its bar. The 3D picture comes as quickly as it did: only on the slowest line a car waits 0.26 s longer, as long as its still picture is on the way there. On that line the still picture stays 5 to 8 s after the first 3D picture could show, until the detailed car is here. Whoever turns the car or walks on in this time gets the 3D picture at once. The street is as it was, in three rounds in turns.
+
 In two of 16 visits to `/hall` on the slowest line, one after the other and while other programs kept this computer busy, everything came 4 s later. In the 13 visits after them it did not happen again. That is as long as the page waits for its unpacking thread before it does the work itself, so the thread probably got no turn on the busy processor.
 
 ## First words and Lighthouse

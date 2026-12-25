@@ -105,7 +105,7 @@ test('with the keyboard alone the way in is told, and goes on from the doorway t
   // The button has become the way to the car, and has kept the focus.
   const toTheCar = page.getByRole('link', { name: 'See the car' });
   await expect(toTheCar).toBeFocused();
-  await expect(toTheCar).toContainText(name);
+  await expect(toTheCar).toHaveAccessibleName(`See the car: ${name}`);
 });
 
 test('Skip works at any moment, with a click and with Escape', async ({ page }) => {

@@ -8,7 +8,6 @@ import {
   ElementRef,
   inject,
   PendingTasks,
-  signal,
   untracked,
   viewChild,
 } from '@angular/core';
@@ -19,12 +18,14 @@ import { LostCard } from '../data/lost-card';
 import { Preferences } from '../data/preferences';
 import { SceneStore } from '../data/scene-store';
 import { LoadingScreen } from '../ui/loading-screen';
+import { CurrentPage } from './current-page';
 import { PictureScreen } from './picture-screen';
 import { PictureWords } from './picture-words';
 import { Reload } from './reload';
 import { SceneBridge } from './scene-bridge';
 import { EngineDidNotStart, START_ENGINE } from './showroom-engine';
-import { makeStreetPicture, StreetStill, takeStreetPicture } from './street-still';
+import { firstStill, Still } from './still';
+import { StillPictures } from './still-pictures';
 
 const levels: readonly Quality[] = ['high', 'medium', 'low'];
 
@@ -34,7 +35,7 @@ const levels: readonly Quality[] = ['high', 'medium', 'low'];
  */
 @Component({
   selector: 'app-showroom-canvas',
-  imports: [LoadingScreen, StreetStill],
+  imports: [LoadingScreen, Still],
   // The hall lies behind every page, outside its main part: a landmark of its own while it shows, so that it is not
   // lost there. The words that take the place of the picture stand in the middle of what no panel covers.
   host: {
@@ -55,22 +56,13 @@ const levels: readonly Quality[] = ['high', 'medium', 'low'];
       [hidden]="!scene.destination() || !scene.canDraw()"
       [style.visibility]="scene.picture() === 'there' ? null : 'hidden'"
     ></canvas>
-    <!-- e2e/take-stills.mjs takes the still pictures. -->
-    @if (streetPicture(); as picture) {
-      <app-street-still
+    @if (stills.shown(); as still) {
+      <app-still
         animate.leave="gone"
-        [picture]="picture"
-        [words]="standsIn() ? words.now() : ''"
+        [class.of-another-place]="!still.isSame"
+        [picture]="still.picture"
+        [words]="stills.standIn() ? words.ofStill(still.picture) : ''"
       />
-    }
-    @if (still(); as slug) {
-      <div
-        class="still"
-        [style.right.px]="scene.covered().right"
-        [style.bottom.px]="scene.covered().bottom - scene.covered().top"
-      >
-        <img [src]="'stills/' + slug + '.webp'" [alt]="words.ofStill(slug)" />
-      </div>
     }
     @if (screen.lacks()) {
       <p role="alert" class="notice">
@@ -81,8 +73,8 @@ const levels: readonly Quality[] = ['high', 'medium', 'low'];
     @switch (screen.shows()) {
       @case ('cannot-draw') {
         <p [class.notice]="onPhoto()">
-          @if (still()) {
-            This browser cannot draw in 3D (no WebGL 2). The picture does not follow your choices.
+          @if (onPhotoOfCar()) {
+            This browser cannot draw in 3D (no WebGL 2). The picture {{ follows() }}.
           } @else {
             This browser cannot draw the hall in 3D, which needs WebGL 2. Each car shows a picture
             instead.
@@ -97,10 +89,13 @@ const levels: readonly Quality[] = ['high', 'medium', 'low'];
       @case ('gone') {
         <p role="alert" [class.notice]="onPhoto()">
           There is no 3D picture right now.
-          @if (still()) {
-            This is a photo of the standard car. Options, prices and sharing work as always.
-          } @else {
+          @if (!onPhotoOfCar()) {
             Each car shows a photo instead.
+          } @else {
+            This is a photo, and {{ follows() }}.
+            @if (!scene.tried()) {
+              Options, prices and sharing work as always.
+            }
           }
           <button type="button" class="button" (click)="beginAnew()">
             Try the 3D picture again
@@ -118,6 +113,7 @@ const levels: readonly Quality[] = ['high', 'medium', 'low'];
         @if (scene.destination()?.at !== 'entrance') {
           <app-loading-screen
             [class.below]="beforeTheHall()"
+            [class.on-picture]="onPhoto() && !beforeTheHall()"
             [progress]="scene.progress()"
             [forCars]="scene.ready()"
           />
@@ -131,6 +127,7 @@ const levels: readonly Quality[] = ['high', 'medium', 'low'];
       inset: 0;
       box-sizing: border-box;
       display: grid;
+      grid-template: minmax(100%, auto) / 100%;
       place-items: center;
       /* Its inside is what neither the bar nor a panel covers. */
       padding-top: var(--bar);
@@ -158,9 +155,28 @@ const levels: readonly Quality[] = ['high', 'medium', 'low'];
     }
 
     /* The 3D picture below shows the same, so the one melts into the other. */
-    app-street-still.gone {
+    app-still.gone {
       opacity: 0;
       transition: opacity 0.2s;
+    }
+
+    /* It shows something else. So it goes dark first, and then the 3D picture comes up. */
+    app-still.of-another-place.gone {
+      transition: opacity 0.3s 0.2s;
+    }
+
+    app-still.of-another-place.gone::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: #000;
+      animation: darken 0.2s both;
+    }
+
+    @keyframes darken {
+      from {
+        opacity: 0;
+      }
     }
 
     /* A notice and the loading bar can be there together. */
@@ -168,6 +184,33 @@ const levels: readonly Quality[] = ['high', 'medium', 'low'];
     app-loading-screen {
       grid-area: 1 / 1;
       position: relative;
+    }
+
+    /* On a still picture it has a ground, and it stands above the car, as a notice does, or below one. */
+    app-loading-screen.on-picture {
+      /* The line about a shared car goes below it (shared-car-line.scss). */
+      anchor-name: --picture-loading;
+      grid-area: 1 / 1 / 2 / 2;
+      position: absolute;
+      top: var(--s3);
+      box-sizing: border-box;
+      width: min(20rem, 100cqw - 1rem);
+      padding: var(--s2) var(--s3);
+      border: 1px solid var(--lines);
+      border-radius: 0.25rem;
+      background: rgb(from var(--panel) r g b / 85%);
+    }
+
+    /* An older browser does not know where the notice ends. There it stands in the middle, as without a picture. */
+    .notice ~ app-loading-screen.on-picture {
+      top: auto;
+    }
+
+    @supports (top: anchor(--picture-notice bottom, 0px)) {
+      app-loading-screen.on-picture,
+      .notice ~ app-loading-screen.on-picture {
+        top: max(var(--s3), anchor(--picture-notice bottom, 0px) + var(--below-notice, var(--s2)));
+      }
     }
 
     /*
@@ -179,10 +222,18 @@ const levels: readonly Quality[] = ['high', 'medium', 'low'];
         grid-template-rows: max(7.75rem, 100% - 14rem);
       }
 
-      /* Below a notice there is room for the bar, but not for its words. */
-      :host(.above-the-dial) .notice ~ app-loading-screen {
+      /* Below a notice there is room for the bar, but not for its words, nor for a ground on a still picture. */
+      :host(.above-the-dial) .notice ~ app-loading-screen,
+      .notice ~ app-loading-screen.on-picture {
         --loading-words: none;
+        --below-notice: var(--s1);
 
+        padding: 0;
+        border: 0;
+        background: none;
+      }
+
+      :host(.above-the-dial) .notice ~ app-loading-screen {
         align-self: end;
         margin-bottom: 0.25rem;
       }
@@ -192,31 +243,6 @@ const levels: readonly Quality[] = ['high', 'medium', 'low'];
     app-loading-screen.below {
       align-self: end;
       margin-bottom: max(5rem, 12dvh);
-    }
-
-    /*
-     * It fills what no panel covers, and lies under the bar on top. So it goes on below that for as much, and its middle
-     * is where the car stands in 3D. The picture has room around the car for what this cuts off.
-     */
-    .still {
-      position: absolute;
-      top: 0;
-      left: 0;
-      container-type: size;
-    }
-
-    .still img {
-      position: absolute;
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-    }
-
-    /* On an upright tablet it would cut off the car. */
-    @container (aspect-ratio < 1.05) {
-      .still img {
-        object-fit: contain;
-      }
     }
 
     p {
@@ -321,6 +347,7 @@ export class ShowroomCanvas {
   protected readonly scene = inject(SceneStore);
   protected readonly words = inject(PictureWords);
   protected readonly screen = inject(PictureScreen);
+  protected readonly stills = inject(StillPictures);
   private readonly reload = inject(Reload);
   private readonly bridge = inject(SceneBridge);
   private readonly startEngine = inject(START_ENGINE);
@@ -334,50 +361,32 @@ export class ShowroomCanvas {
   private starting = false;
   private gone = false;
 
-  /** Whether still pictures stand in for the 3D picture, because there is none to wait for. */
-  protected readonly standsIn = computed(() =>
-    ['gone', 'cannot-draw'].includes(this.screen.shows()),
-  );
-
-  private readonly car = computed(() => {
+  protected readonly atCar = computed(() => {
     const place = this.scene.destination();
-    return place?.at === 'car' || place?.at === 'configure' ? place.slug : null;
+    return place?.at === 'car' || place?.at === 'configure';
   });
-
-  protected readonly atCar = computed(() => this.car() !== null);
-
-  /** The car that such a picture shows. */
-  protected readonly still = computed(() => (this.standsIn() ? this.car() : null));
 
   /** Whether the picture shows the hall from the street, or will: also while the opening waits there. */
   protected readonly beforeTheHall = computed(
     () => this.scene.destination()?.at === 'entrance' || this.scene.opening(),
   );
 
-  private readonly page = inject(DOCUMENT);
-  /** Only whoever has come in from the street has got its still picture. */
-  private readonly street = signal<Element | null>(null);
-  private readonly anotherStreet = computed(() => makeStreetPicture(this.page));
-  /** As long as the 3D picture is not there yet, for whoever has it already, and for everybody when none will come. */
-  protected readonly streetPicture = computed(() => {
-    if (this.standsIn()) {
-      const onTheStreet = this.scene.destination()?.at === 'entrance';
-      return onTheStreet ? (this.street() ?? this.anotherStreet()) : null;
-    }
-    const waits = ['loading', 'nothing'].includes(this.screen.shows());
-    return waits && this.beforeTheHall() && !this.scene.ready() ? this.street() : null;
-  });
+  /** Whether words lie on a still picture, and need a ground of their own. */
+  protected readonly onPhoto = computed(() => this.stills.shown() !== null);
+  protected readonly onPhotoOfCar = computed(() => this.stills.shown()?.picture.kind === 'car');
 
-  /** Whether the words about them lie on one. In the hall there is none. */
-  protected readonly onPhoto = computed(
-    () => this.still() !== null || this.streetPicture() !== null,
+  /** Where somebody tries other colours for a paint, a photo cannot follow either (features/paint-rows). */
+  protected readonly follows = computed(() =>
+    this.scene.tried() ? 'keeps the stored colours' : 'follows only the paint',
   );
 
   constructor() {
-    effect(() => {
-      // Until the page knows where the visitor is, the picture stays where index.html has put it.
-      if (this.scene.destination() && !untracked(this.street)) {
-        this.street.set(takeStreetPicture(this.page));
+    const document = inject(DOCUMENT);
+    const page = inject(CurrentPage);
+    afterRenderEffect(() => {
+      // Until the page knows where the visitor is, the picture stays that index.html shows. Then it shows its own.
+      if (page.now() && (this.scene.destination() || !this.scene.overHall())) {
+        firstStill(document)?.remove();
       }
     });
     effect(() => {

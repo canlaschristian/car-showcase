@@ -2,6 +2,7 @@ import { expect, Page, test } from '@playwright/test';
 import { anotherOf, cars, codesOf, Option, standardOf } from './catalogue';
 import { apiAddress, commit } from './playwright.config';
 import { contrastOver, paintByName } from './showroom';
+import { still } from './still-pictures';
 
 const shortCommit = commit.slice(0, 7);
 
@@ -169,7 +170,7 @@ test.describe('a page whose program is gone, as the old one is that may still co
 
     await expect(page.getByRole('alert')).toHaveText('This page did not load. Reload it in a minute.');
     // The still picture of the street would lie over these words.
-    await expect(page.locator('.street-still')).toHaveCount(0);
+    await expect(still(page)).toHaveCount(0);
     let pages = 0;
     page.on('framenavigated', () => pages++);
     await page.clock.fastForward(30_000);
@@ -232,6 +233,15 @@ test.describe('the Worker', () => {
     expect(files.length).toBeGreaterThanOrEqual(2);
     for (const file of files) {
       expect(file).toMatch(/^\/(main|chunk|styles)-[\w-]{8}\.(js|css) public, max-age=31536000, immutable$/);
+    }
+  });
+
+  test('lets them keep the pictures for as long: a new one gets another name', async ({ request }) => {
+    for (const picture of ['/stills/v1/hall.webp', '/preview/cars-v1/hall.webp']) {
+      const response = await request.get(picture);
+
+      expect(response.status(), picture).toBe(200);
+      expect(response.headers(), picture).toMatchObject({ 'cache-control': 'public, max-age=31536000, immutable' });
     }
   });
 

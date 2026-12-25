@@ -1,7 +1,7 @@
 import { CarDto, OptionDto, OptionGroupDto } from './api/models';
 
-/** The group of options that every car has, and that some pages show by itself. */
-const PAINT = 'paint';
+/** The group of options that every car has, and that some pages and every picture show by itself. */
+export const PAINT = 'paint';
 
 /** The paints of a car. Empty when there is none to choose. */
 export function paintsOf(car: CarDto | undefined): OptionGroupDto | undefined {

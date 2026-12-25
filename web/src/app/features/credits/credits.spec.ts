@@ -53,7 +53,7 @@ describe('Credits', () => {
 
     const [card] = page.querySelectorAll('li');
     expect(card.querySelector('img')?.getAttribute('src')).toBe(
-      '/stills/porsche-911-turbo-1975.webp',
+      '/preview/cars-v1/porsche-911-turbo-1975-paint-signal-red.jpg',
     );
     expect(words(card.querySelector('h2'))).toBe('Porsche 911 Turbo, 1975');
     expect([...card.querySelectorAll('p')].map(words)).toEqual([

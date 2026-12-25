@@ -588,6 +588,19 @@ describe('SceneBridge', () => {
       expect(scene.ready()).toBe(true);
     });
 
+    it('knows whether the picture looks as it will stay, until the camera sets off again', () => {
+      const heard = [scene.complete()];
+
+      engine.say('arrived', { at: 'hall', position: 0 });
+      heard.push(scene.complete());
+      engine.say('complete', { at: 'hall', position: 0 });
+      heard.push(scene.complete());
+      engine.say('departed', { at: 'hall', position: 3 });
+      heard.push(scene.complete());
+
+      expect(heard).toEqual([false, false, true, false]);
+    });
+
     it('knows when the opening is under way, and that the hall is on the screen once it plays', () => {
       const heard: [boolean, boolean][] = [];
 

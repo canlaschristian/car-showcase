@@ -12,10 +12,11 @@
   pointer-events: none;
 }
 
-/* A notice about the picture can stand there already (showroom-canvas.ts). Then the line lies below that one. */
+/* A notice about the picture, or how much of it has come, can stand there already (showroom-canvas.ts). Then the line lies
+   below that one. */
 @supports (top: anchor(--picture-notice bottom, 0px)) {
   :host {
-    top: #{'max(calc(var(--bar) + var(--s3)), calc(anchor(--picture-notice bottom, 0px) + var(--s2)))'};
+    top: #{'max(calc(var(--bar) + var(--s3)), calc(anchor(--picture-notice bottom, 0px) + var(--s2)), calc(anchor(--picture-loading bottom, 0px) + var(--s2)))'};
   }
 }
 

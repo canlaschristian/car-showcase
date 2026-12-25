@@ -126,7 +126,7 @@ test('without WebGL 2 the rows are there, and the page does not promise a car th
   });
   await page.goto(address);
 
-  await expect(page.getByRole('region', { name: 'Showroom' })).toContainText('The picture does not follow your choices.');
+  await expect(page.getByRole('region', { name: 'Showroom' })).toContainText('The picture keeps the stored colours.');
   await expect(page.locator('caption')).toHaveText('Its rows in the table OptionEffects.');
   await colour(page, 'Body_Paint').fill('#74897A');
   await expect(statement(page)).toContainText("SET ColorHex = '#74897A'");

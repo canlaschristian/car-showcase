@@ -153,6 +153,7 @@ export class SceneBridge {
     engine.on('waiting', (waiting) => this.scene.waiting.set(waiting));
     engine.on('departed', () => {
       this.scene.arrived.set(null);
+      this.scene.complete.set(false);
       this.scene.turned.set(null);
       // The engine follows its rule for the light walls again after every move.
       this.scene.wallsLit.set(null);
@@ -173,6 +174,7 @@ export class SceneBridge {
       this.scene.arrived.set(place);
       this.scene.ready.set(true);
     });
+    engine.on('complete', () => this.scene.complete.set(true));
     engine.on('hallPosition', (position) => {
       this.scene.hallPosition.set(position);
       // Only a step in the hall moves the visitor's place there. In a flight the needle goes on alone.

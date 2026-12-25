@@ -48,6 +48,12 @@ export class SceneStore {
   readonly ready = signal(false);
 
   /**
+   * Whether the picture of this place looks as it will stay: the car is detailed, and the light walls are as bright as
+   * they get.
+   */
+  readonly complete = signal(false);
+
+  /**
    * "lost" while the graphics card has dropped the picture and the engine gets it back, "gone" when there will be none
    * any more: the card does not bring it back, or the engine did not start or broke off. Still pictures stand in then.
    */

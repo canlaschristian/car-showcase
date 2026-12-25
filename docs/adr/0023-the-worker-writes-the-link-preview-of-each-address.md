@@ -14,7 +14,7 @@ Three limits hold for every way to change that:
 
 ## Decision
 
-The Worker answers for every address inside the app already. On the way it changes six tags in the head of `index.html` (`web/worker/preview.ts`): the name of the tab, the title, the sentence, and the picture with its words. The rest of the page stays as the build made it.
+The Worker answers for every address inside the app already. On the way it changes six tags in the head of `index.html` (`web/worker/preview.ts`): the name of the tab, the title, the sentence, and the picture with its words. The rest of the page stays as the build made it, but for the still picture of a car, which came a day later ([ADR 24](0024-a-still-picture-until-the-3d-picture-is-complete.md)).
 
 | Address | What a chat shows |
 |---|---|
