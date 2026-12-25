@@ -421,7 +421,7 @@ export class ThreeShowroom implements ShowroomEngine {
   /** How many of the next frames still belong to the start of a move. */
   private firstFrames = 0;
   private readonly problems: string[] = [];
-  /** What the options looked for in vain. */
+  /** What the hall lacks, and what the options looked for in vain. */
   private readonly missing = new Set<string>();
   private disposed = false;
   /** Where the wheels of a detailed model get the rims of other cars. Nothing comes once the page has closed. */
@@ -872,7 +872,7 @@ export class ThreeShowroom implements ShowroomEngine {
       this.downloads.delete(LIGHT_TO_COME);
       return;
     }
-    const hall = new Hall(file.root, (name) => this.report('missing-target', name));
+    const hall = new Hall(file.root, (name) => this.reportMissing(name));
     // The light of a hall that Blender baked comes in pictures next to its file: that of its lamps, and that of
     // its light walls. Both count before either reports, and they come together.
     const pictures = [hall.baked, hall.wallsLight].map((named) =>
@@ -1272,9 +1272,12 @@ export class ThreeShowroom implements ShowroomEngine {
     this.lightCar(model);
   }
 
-  /** Reports what an option looks for in vain, once for each place. The other options still work. */
-  private reportMissing(target: string, place: string): void {
-    const detail = `${target} in ${place}`;
+  /**
+   * Reports once what the hall lacks, however often somebody asks for it, and what an option looks for in vain, once
+   * for each place. The rest still works.
+   */
+  private reportMissing(target: string, place = ''): void {
+    const detail = place ? `${target} in ${place}` : target;
     if (!this.missing.has(detail)) {
       this.missing.add(detail);
       this.report('missing-target', detail);
