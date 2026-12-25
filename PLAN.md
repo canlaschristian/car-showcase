@@ -220,7 +220,8 @@ web/                        Angular workspace
     effects/                one handler per action
     camera/                 rig, states, views, paths
   public/models/            finished GLB files in versioned folders, kept in git
-  public/_headers           what the page may load, and a one-year cache for models, typeface and program
+  public/_headers           what the page may load, and a one-year cache for models, pictures, typeface and program
+  public/preview/           the picture for link previews, and one of every car in each of its paints
   public/catalogue/         catalogue file, made by the script in tools/, not in git
   public/stills/            one picture per car for devices without 3D
   tools/make-catalogue.mjs  saves the API's answers as the catalogue file
