@@ -109,6 +109,7 @@ A single late frame moves the opening and every other move on by 0.1 s at most, 
 - **Three.js stays at one exact version**, because an upgrade can change how light looks. Compare pictures before and after ([how](runbook.md#compare-two-versions-of-the-picture)). `postprocessing` works only with `WebGLRenderer` and names the highest version of Three.js that it takes.
 - **Refracting glass** alone made a frame about 2.5 times as expensive. Glass is plain and transparent here.
 - **At exactly 0** some values, such as the clear coat of a paint, make Three.js prepare another shader, and the picture stops while it does. The handler stays just above 0.
+- **The processor draws the names on the walls and the sign** (`penFor` in `stage/wall-pattern.ts`). On the graphics card a browser first makes a program for each new kind of shape, and the picture stops while it does ([numbers](performance.md#tours)).
 - **A light map is divided by π** in Three.js, as all light from around. The hall's parts multiply by π again.
 - **Three.js removes** `.`, `:`, `/`, `[` and `]` from the names of objects while loading.
 
