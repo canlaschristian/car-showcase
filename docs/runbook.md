@@ -133,6 +133,16 @@ sqlcmd -S localhost -E -C -d Longhall_Rights -b -I -i "$rights/1-as-the-deploy.s
 
 The last line names each right that is missing, for example "CREATE TABLE permission denied". Without such a line the rights are enough. Then delete the copy `Longhall_Rights` as in step 3, and the folder `$rights`.
 
+## Compare two versions of the picture
+
+Before a change of the light, a model or Three.js goes online, look at what it does to the picture. With the page of the new version on port 4200 (`npm start --prefix web`):
+
+```powershell
+node e2e/compare-pictures.mjs $env:TEMP\longhall
+```
+
+It takes ten pictures from the live site and from the new version, on High and on Low, in about a minute, and puts each pair side by side with its difference. The table that it prints names the largest differences first: the same version twice gives 0.00 everywhere. A second and a third address behind the folder compare two other versions. It needs a graphics card, so GitHub does not run it.
+
 ## Change the secret between Worker and API
 
 Only GitHub stores it. Make a new one with the lines for `WORKER_SECRET` [below](#4-secrets-on-github). Then start a deploy with an empty commit on `main`:
