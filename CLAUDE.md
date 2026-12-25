@@ -46,6 +46,7 @@ Some files are made by a program. Make them again after such a change:
 | Page and Worker, and every link inside the repository | in `web/`: `npm run lint`, `npm test` and `npm run build` |
 | Model scripts on made-up models, and the hall file in git | in `assets/pipeline/`: `npm run lint` and `npm test` |
 | The finished models, by the rules of section 3.7 of the plan | in `assets/pipeline/`: `node check-models.mjs` |
+| The types of the browser tests, with the TypeScript of `web/` | in `e2e/`: `npm run types` |
 | Everything together in a browser | in `e2e/`: `npm test`. It starts the real Worker and the API by itself, and needs 7 to 10 minutes, because its browser draws without the graphics card. Stop an API that you started yourself first: on Windows it locks the files that the test's build writes. |
 
 Two more checks look at what is online, and GitHub runs them every Monday ([weekly.yml](.github/workflows/weekly.yml), [runbook](docs/runbook.md#when-the-weekly-check-writes-an-e-mail)). None of them wakes the database:
@@ -61,7 +62,7 @@ The browser tests save builds in your local database `Longhall`, and they stay t
 
 `npm run test:safari` runs the browser tests in Safari's engine (`safari.config.ts`). So far only GitHub's machines have done that, with the engine from Playwright's own image: here it downloads it first, about 100 MB. What only Chromium can do needs another way there, as in `phone.spec.ts` and `stills.spec.ts`, or `test.skip`. Playwright's engine is not Safari itself, so a phone still has to see the page.
 
-The browser tests in `e2e/` have no formatter and no lint, and Playwright only strips their types. Write them in the style they have, with single quotes and lines of up to about 115 characters, and do not run Prettier there: with the page's settings it rewrites whole files.
+The browser tests in `e2e/` have no formatter and no lint, and Playwright only strips their types, so `npm run types` checks them. Write them in the style they have, with single quotes and lines of up to about 115 characters, and do not run Prettier there: with the page's settings it rewrites whole files. They take what they need of a car, such as a paint that costs extra, from the catalogue file (`catalogue.ts`), so a new price or name needs no change there. Only two tests in `configurator.spec.ts` have prices of the Porsche written out.
 
 ## The hall and the models
 

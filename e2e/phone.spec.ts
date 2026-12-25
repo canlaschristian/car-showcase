@@ -1,8 +1,9 @@
 import { devices, expect, Locator, Page } from '@playwright/test';
+import { anotherOf, cars, groupOf, Option, totalOf, viewOf } from './catalogue';
 import {
   arrival,
   asleep,
-  cars,
+  choices,
   option,
   save,
   saved,
@@ -10,6 +11,7 @@ import {
   standsAt,
   test,
   total,
+  viewButton,
   withOnly,
 } from './showroom';
 
@@ -18,7 +20,11 @@ const upright = { width: 390, height: 664 };
 const onItsSide = { width: 750, height: 331 };
 test.use({ viewport: upright, isMobile: true, hasTouch: true });
 
-const car = '/cars/porsche-911-turbo-1975';
+const [first] = cars;
+const car = `/cars/${first.slug}`;
+/** The cars with the shortest and with the longest name. */
+const byName = [...cars].sort((one, other) => one.name.length - other.name.length);
+const [short, long] = [byName[0], byName.at(-1)!].map(({ slug }) => `/cars/${slug}`);
 const sizeOf = ({ width, height }: { width: number; height: number }) => `${width} × ${height}`;
 /** What a browser leaves the page on every phone that Playwright knows, held upright, from 340 px of width on. */
 const phones = new Map(
@@ -76,7 +82,7 @@ async function swipe(page: Page, from: Point, to: Point): Promise<void> {
 }
 
 const handle = (page: Page) => page.getByRole('button', { name: 'Options', exact: true });
-const paints = (page: Page) => page.getByRole('group', { name: /^Paint/ });
+const paints = (page: Page) => choices(page, groupOf(first, 'paint'));
 
 test.describe('without the hall', () => {
   test.beforeEach(({ page }) => page.route('**/models/**', (route) => route.abort()));
@@ -105,7 +111,7 @@ test.describe('without the hall', () => {
     const wrong: string[] = [];
     for (const size of [upright, { width: 320, height: 568 }, onItsSide, { width: 568, height: 320 }]) {
       await page.setViewportSize(size);
-      for (const address of ['/cars/bmw-m3-1986', '/cars/lancia-delta-integrale-1993']) {
+      for (const address of [short, long]) {
         await page.goto(address);
         await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
         await page.evaluate(() => document.fonts.ready);
@@ -157,7 +163,7 @@ test.describe('without the hall', () => {
   test('on its side, the card of a car lies beside the car, and the page does not scroll', async ({ page }) => {
     for (const size of [onItsSide, { width: 667, height: 331 }, { width: 844, height: 390 }]) {
       await page.setViewportSize(size);
-      await page.goto('/cars/lancia-delta-integrale-1993');
+      await page.goto(long);
 
       const card = await edges(page.locator('.card'));
       const dial = await edges(page.locator('app-dial'));
@@ -183,7 +189,7 @@ test.describe('without the hall', () => {
     page,
   }) => {
     await page.goto(`${car}/configure`);
-    const always = [total(page), save(page), page.getByRole('button', { name: 'Top', exact: true })];
+    const always = [total(page), save(page), viewButton(page, first.views.at(-1)!)];
     const isOpen = async () => {
       await expect(handle(page)).toHaveAttribute('aria-expanded', 'true');
       await expect(paints(page)).toBeInViewport();
@@ -433,28 +439,27 @@ test('a whole configuration and its save take taps alone, all within reach of th
     await target.tap();
   };
   /** What the list does not show yet comes with strokes of the thumb, in Safari's engine by itself. */
-  const choose = async (name: string) => {
-    const choices = page.locator('.choices');
-    const list = await edges(choices);
-    const missing = async () => (await edges(option(page, name))).bottom - list.bottom;
+  const choose = async (each: Option) => {
+    const scroller = page.locator('.choices');
+    const list = await edges(scroller);
+    const missing = async () => (await edges(option(page, each))).bottom - list.bottom;
     for (let strokes = 0; strokes < 6 && (await missing()) > 0; strokes++) {
       const by = Math.min((await missing()) + 24, list.bottom - list.top - 20);
-      if (isSafari(page)) await choices.evaluate((element, way) => element.scrollBy(0, way), by);
+      if (isSafari(page)) await scroller.evaluate((element, way) => element.scrollBy(0, way), by);
       else await swipe(page, [195, list.bottom - 10], [195, list.bottom - 10 - by]);
     }
-    await tap(option(page, name));
+    await tap(option(page, each));
   };
 
   await tap(page.getByRole('link', { name: 'Configure' }));
   await standsAt(page, { at: 'configure' });
-  await choose('Lagoon blue');
-  await choose('Matte');
-  await choose('Mesh');
-  await tap(page.getByRole('button', { name: 'Side', exact: true }));
+  const chosen = ['paint', 'finish', 'rims'].map((group) => anotherOf(first, group));
+  for (const each of chosen) await choose(each);
+  await tap(viewButton(page, viewOf(first, 'side')));
   await standsAt(page, { at: 'configure', view: { code: 'side' } });
-  await expect(total(page)).toHaveText('Total $152,550');
+  await expect(total(page)).toHaveText(`Total ${totalOf(first, ...chosen)}`);
   await tap(save(page));
 
-  await expect(saved(page)).toContainText('at $152,550.');
+  await expect(saved(page)).toContainText(`at ${totalOf(first, ...chosen)}.`);
   await expect(saved(page).getByRole('link', { name: /\/b\// })).toBeVisible();
 });

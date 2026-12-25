@@ -6,7 +6,8 @@
     "pretest": "playwright install chromium --only-shell",
     "test": "playwright test",
     "pretest:safari": "playwright install webkit",
-    "test:safari": "playwright test --config safari.config.ts"
+    "test:safari": "playwright test --config safari.config.ts",
+    "types": "node ../web/node_modules/typescript/bin/tsc"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",

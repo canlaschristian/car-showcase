@@ -1,4 +1,19 @@
 import { expect, Locator, Page } from '@playwright/test';
+import type { CarDto, OptionDto } from '../web/src/app/data/api/models';
+import {
+  anotherOf,
+  Car,
+  cars,
+  codesOf,
+  coloursOf,
+  extraOf,
+  onLow,
+  Option,
+  optionsOf,
+  standardOf,
+  totalOf,
+  viewOf,
+} from './catalogue';
 import {
   asleep,
   blurCheaply,
@@ -9,40 +24,37 @@ import {
   save,
   saved,
   showroom,
-  standard,
   standsAt,
   standsInDetail,
   test,
+  toggle,
   total,
-  withOptions,
+  viewButton,
 } from './showroom';
 
 // CI machines draw without a graphics card. A small picture on the Low level keeps that quick.
 test.use({ viewport: { width: 640, height: 360 } });
 
-const slug = 'porsche-911-turbo-1975';
-const bmw = 'bmw-m3-1986';
-const porsche = `/cars/${slug}/configure`;
-/** The Porsche from its side, where most tests open its configurator. */
-const side = { at: 'configure', slug, view: { code: 'side' } };
-/** The bay of each car, as the seed files place them. */
-const bays: Record<string, string> = { [slug]: 'Bay_01', [bmw]: 'Bay_02' };
+const [car, next] = cars;
+const address = `/cars/${car.slug}/configure`;
+/** The first car from its side, where most tests open its configurator. */
+const side = { at: 'configure', slug: car.slug, view: { code: 'side' } };
 
 /** The colour of a car's paint and of its light wall, as the engine shows them. A colour glides there in 0.6 s. */
-async function looks(page: Page, car = slug): Promise<{ paint?: string; wall?: string }> {
+async function looks(page: Page, { slug, bay }: Car = car): Promise<{ paint?: string; wall?: string }> {
   const state = await showroom(page);
   return {
-    paint: state?.colors[car]?.['Body_Paint'],
-    wall: state?.walls.find(({ bay }) => bay === bays[car])?.color,
+    paint: state?.colors[slug]?.['Body_Paint'],
+    wall: state?.walls.find((wall) => wall.bay === bay)?.color,
   };
 }
 
 /**
- * Waits until a car's paint and light wall have these colours. On CI's processor the page can be busy for seconds
- * after the camera arrives, while it gets the car's shaders ready without a graphics card.
+ * Waits until the first car and its light wall have the colours of this paint. On CI's processor the page can be
+ * busy for seconds after the camera arrives, while it gets the car's shaders ready without a graphics card.
  */
-async function looksLike(page: Page, expected: { paint: string; wall: string }, car = slug): Promise<void> {
-  await expect.poll(() => looks(page, car)).toEqual(expected);
+async function looksLike(page: Page, paint: Option): Promise<void> {
+  await expect.poll(() => looks(page)).toEqual(coloursOf(paint));
 }
 
 /** The page's words about its prices. */
@@ -59,34 +71,48 @@ async function tabTo(page: Page, target: Locator): Promise<void> {
   throw new Error(`Tab does not reach ${target}`);
 }
 
+/** Goes from the standard option of a group to this one with the right arrow, past every option between them. */
+async function arrowTo(page: Page, { code, group }: Option): Promise<void> {
+  const options = optionsOf(car, group.code);
+  const start = options.findIndex(({ isDefault }) => isDefault);
+  // After the last one it goes on with the first.
+  for (const each of [...options.slice(start + 1), ...options.slice(0, start)]) {
+    await page.keyboard.press('ArrowRight');
+    await expect(radio(page, each)).toBeFocused();
+    if (each.code === code) return;
+  }
+}
+
 test('a click on a paint turns the car and its light wall to the colour, and the address and the total follow', async ({
   page,
 }) => {
+  const paint = extraOf(car, 'paint');
   const errors = errorsOf(page);
-  await page.goto(`${porsche}?quality=low&v=side`);
+  await page.goto(`${address}?quality=low&v=side`);
   await standsAt(page, side);
-  await looksLike(page, { paint: '#b5121b', wall: '#d8232d' });
+  await looksLike(page, standardOf(car, 'paint'));
 
-  await option(page, 'Lagoon blue').click();
+  await option(page, paint).click();
 
-  await expect(radio(page, 'Lagoon blue')).toBeChecked();
-  await expect(page).toHaveURL(`${porsche}?quality=low&v=side&o=${withOptions('paint-lagoon-blue')}`);
-  await expect(total(page)).toHaveText('Total $148,650');
-  await looksLike(page, { paint: '#0b4f8a', wall: '#1e78d2' });
+  await expect(radio(page, paint)).toBeChecked();
+  await expect(page).toHaveURL(`${address}?quality=low&v=side&o=${codesOf(car, paint)}`);
+  await expect(total(page)).toHaveText(`Total ${totalOf(car, paint)}`);
+  await looksLike(page, paint);
   expect(errors).toEqual([]);
 });
 
 test('a copied address opens the same car, options and view in a private window', async ({ page, browser }) => {
-  await page.goto(`${porsche}?quality=low&v=side`);
+  const [paint, finish] = [extraOf(car, 'paint'), extraOf(car, 'finish')];
+  const [rims, lightsOff] = [anotherOf(car, 'rims'), anotherOf(car, 'headlights')];
+  const rear = viewOf(car, 'rear');
+  await page.goto(`${address}?quality=low&v=side`);
   await standsAt(page, side);
-  await option(page, 'Lagoon blue').click();
-  await option(page, 'Matte').click();
-  await option(page, 'Mesh').click();
-  await page.getByRole('switch', { name: 'Headlights' }).click();
-  await page.getByRole('button', { name: 'Rear' }).click();
-  const chosen = withOptions('paint-lagoon-blue', 'finish-matte', 'rims-mesh', 'headlights-off');
-  await expect(page).toHaveURL(`${porsche}?quality=low&v=rear&o=${chosen}`);
-  await expect(total(page)).toHaveText('Total $152,550');
+  for (const each of [paint, finish, rims]) await option(page, each).click();
+  await toggle(page, lightsOff.group).click();
+  await viewButton(page, rear).click();
+  const chosen = [paint, finish, rims, lightsOff];
+  await expect(page).toHaveURL(`${address}?quality=low&v=rear&o=${codesOf(car, ...chosen)}`);
+  await expect(total(page)).toHaveText(`Total ${totalOf(car, ...chosen)}`);
 
   // A new context shares nothing with the first, as a private window shares nothing with the other windows.
   const privately = await browser.newContext({ viewport: { width: 640, height: 360 } });
@@ -96,102 +122,97 @@ test('a copied address opens the same car, options and view in a private window'
 
   await standsAt(copy, { ...side, view: { code: 'rear' } });
   await expect(copy).toHaveURL(page.url());
-  for (const name of ['Lagoon blue', 'Matte', 'Mesh']) {
-    await expect(radio(copy, name)).toBeChecked();
-  }
-  await expect(copy.getByRole('switch', { name: 'Headlights' })).toHaveAttribute('aria-checked', 'false');
-  await expect(copy.getByRole('button', { name: 'Rear' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(total(copy)).toHaveText('Total $152,550');
-  await looksLike(copy, { paint: '#0b4f8a', wall: '#1e78d2' });
+  for (const each of [paint, finish, rims]) await expect(radio(copy, each)).toBeChecked();
+  await expect(toggle(copy, lightsOff.group)).toHaveAttribute('aria-checked', 'false');
+  await expect(viewButton(copy, rear)).toHaveAttribute('aria-pressed', 'true');
+  await expect(total(copy)).toHaveText(`Total ${totalOf(car, ...chosen)}`);
+  await looksLike(copy, paint);
   // The rims of the option stand on all four wheels.
-  await expect
-    .poll(async () => (await showroom(copy))?.models)
-    .toContain('rims/mesh/v1/rim.glb');
+  const file = rims.effects.find(({ action }) => action === 'model-swap')?.assetPath;
+  await expect.poll(async () => (await showroom(copy))?.models).toContain(file);
   await privately.close();
 });
 
 test("an address with an unknown option opens with that group's standard option, and says so", async ({
   page,
 }) => {
-  // No car has a pink paint, and only the BMW has the turbo rims.
-  await page.goto(`${porsche}?quality=low&v=side&o=paint-chrome-pink.finish-matte.rims-turbo`);
+  const [paint, finish, rims] = [standardOf(car, 'paint'), anotherOf(car, 'finish'), standardOf(car, 'rims')];
+  // No car has a pink paint, and these rims only other cars have.
+  const own = optionsOf(car, 'rims').map(({ code }) => code);
+  const [foreign] = cars.flatMap((each) => optionsOf(each, 'rims')).filter(({ code }) => !own.includes(code));
+  await page.goto(`${address}?quality=low&v=side&o=paint-chrome-pink.${finish.code}.${foreign.code}`);
 
   await expect(page.getByText('This link asks for')).toHaveText(
-    'This link asks for paint-chrome-pink and rims-turbo, which the 911 Turbo does not have. ' +
-      'Paint shows Signal red, its standard option. Rims shows Original, its standard option.',
+    `This link asks for paint-chrome-pink and ${foreign.code}, which the ${car.card.model} does not have. ` +
+      `${paint.group.label} shows ${paint.label}, its standard option. ` +
+      `${rims.group.label} shows ${rims.label}, its standard option.`,
   );
-  await expect(radio(page, 'Signal red')).toBeChecked();
-  await expect(radio(page, 'Original')).toBeChecked();
+  await expect(radio(page, paint)).toBeChecked();
+  await expect(radio(page, rims)).toBeChecked();
   // What the car has, it shows.
-  await expect(radio(page, 'Matte')).toBeChecked();
-  await expect(total(page)).toHaveText('Total $150,100');
-  await expect(page).toHaveURL(`${porsche}?quality=low&v=side&o=${withOptions('finish-matte')}`);
+  await expect(radio(page, finish)).toBeChecked();
+  await expect(total(page)).toHaveText(`Total ${totalOf(car, finish)}`);
+  await expect(page).toHaveURL(`${address}?quality=low&v=side&o=${codesOf(car, finish)}`);
   await standsAt(page, side);
-  await looksLike(page, { paint: '#b5121b', wall: '#d8232d' });
+  await looksLike(page, paint);
 });
 
 test('going to the next car and back keeps the choices of both', async ({ page }) => {
-  await page.goto(`${porsche}?quality=low&v=side`);
+  const [paint, paintOfTheNext] = [extraOf(car, 'paint'), anotherOf(next, 'paint')];
+  await page.goto(`${address}?quality=low&v=side`);
   await standsAt(page, side);
-  await option(page, 'Lagoon blue').click();
-  await expect(total(page)).toHaveText('Total $148,650');
+  await option(page, paint).click();
+  await expect(total(page)).toHaveText(`Total ${totalOf(car, paint)}`);
 
   await page.getByRole('link', { name: 'Next car' }).click();
-  await standsAt(page, { ...side, slug: bmw });
-  await expect(radio(page, 'Paper white')).toBeChecked();
-  await option(page, 'Signal red').click();
+  await standsAt(page, { ...side, slug: next.slug });
+  await expect(radio(page, standardOf(next, 'paint'))).toBeChecked();
+  await option(page, paintOfTheNext).click();
   await page.getByRole('link', { name: 'Previous car' }).click();
 
   await standsAt(page, side);
-  await expect(page).toHaveURL(`${porsche}?v=side&o=${withOptions('paint-lagoon-blue')}`);
-  await expect(radio(page, 'Lagoon blue')).toBeChecked();
-  await expect(total(page)).toHaveText('Total $148,650');
+  await expect(page).toHaveURL(`${address}?v=side&o=${codesOf(car, paint)}`);
+  await expect(radio(page, paint)).toBeChecked();
+  await expect(total(page)).toHaveText(`Total ${totalOf(car, paint)}`);
   await expect(page.getByRole('link', { name: 'Next car' })).toHaveAttribute(
     'href',
-    `/cars/${bmw}/configure?v=side&o=${withOptions('paint-signal-red')}`,
+    `/cars/${next.slug}/configure?v=side&o=${codesOf(next, paintOfTheNext)}`,
   );
   await expect
-    .poll(async () => [await looks(page), await looks(page, bmw)])
-    .toEqual([
-      { paint: '#0b4f8a', wall: '#1e78d2' },
-      { paint: '#b5121b', wall: '#d8232d' },
-    ]);
+    .poll(async () => [await looks(page), await looks(page, next)])
+    .toEqual([coloursOf(paint), coloursOf(paintOfTheNext)]);
 });
 
 test('everything in the configurator works by keyboard, and a screen reader hears the new total', async ({
   page,
 }) => {
-  await page.goto(`${porsche}?quality=low&v=side`);
+  const [paint, finish] = [extraOf(car, 'paint'), extraOf(car, 'finish')];
+  await page.goto(`${address}?quality=low&v=side`);
   await standsAt(page, side);
   const announced = total(page);
   await expect(announced).toHaveAttribute('aria-atomic', 'true');
 
   // Tab goes to the chosen option of a group, and the arrows choose another, as in every group of radio buttons.
   // They stay in the group: they do not take the visitor to the neighbouring car.
-  await tabTo(page, radio(page, 'Signal red'));
-  for (const paint of ['Paper white', 'Night black', 'Lagoon blue']) {
-    await page.keyboard.press('ArrowRight');
-    await expect(radio(page, paint)).toBeFocused();
-  }
-  await expect(radio(page, 'Lagoon blue')).toBeChecked();
-  await expect(announced).toHaveText('Total $148,650');
+  await tabTo(page, radio(page, standardOf(car, 'paint')));
+  await arrowTo(page, paint);
+  await expect(radio(page, paint)).toBeChecked();
+  await expect(announced).toHaveText(`Total ${totalOf(car, paint)}`);
   await page.keyboard.press('Tab');
-  await expect(radio(page, 'Gloss')).toBeFocused();
-  await page.keyboard.press('ArrowRight');
-  await expect(radio(page, 'Metallic')).toBeChecked();
-  await expect(announced).toHaveText('Total $149,550');
-  await expect(page).toHaveURL(
-    `${porsche}?quality=low&v=side&o=${withOptions('paint-lagoon-blue', 'finish-metallic')}`,
-  );
+  await expect(radio(page, standardOf(car, 'finish'))).toBeFocused();
+  await arrowTo(page, finish);
+  await expect(radio(page, finish)).toBeChecked();
+  await expect(announced).toHaveText(`Total ${totalOf(car, paint, finish)}`);
+  await expect(page).toHaveURL(`${address}?quality=low&v=side&o=${codesOf(car, paint, finish)}`);
 
   // An option has the focus now, and the numbers still show the views.
-  await page.keyboard.press('2');
-  await expect(page.getByRole('button', { name: 'Front' })).toHaveAttribute('aria-pressed', 'true');
-  await page.keyboard.press('3');
-  await expect(page.getByRole('button', { name: 'Side' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(radio(page, 'Metallic')).toBeFocused();
+  for (const key of [2, 3]) {
+    await page.keyboard.press(`${key}`);
+    await expect(viewButton(page, car.views[key - 1])).toHaveAttribute('aria-pressed', 'true');
+  }
+  await expect(radio(page, finish)).toBeFocused();
 
-  const headlights = page.getByRole('switch', { name: 'Headlights' });
+  const headlights = toggle(page, standardOf(car, 'headlights').group);
   await tabTo(page, headlights);
   await page.keyboard.press('Space');
   await expect(headlights).toHaveAttribute('aria-checked', 'false');
@@ -199,22 +220,22 @@ test('everything in the configurator works by keyboard, and a screen reader hear
   const reset = page.getByRole('button', { name: 'Standard options' });
   await tabTo(page, reset);
   await page.keyboard.press('Enter');
-  await expect(announced).toHaveText('Total $148,000');
-  await expect(page).toHaveURL(`${porsche}?quality=low&v=side&o=${standard}`);
+  await expect(announced).toHaveText(`Total ${totalOf(car)}`);
+  await expect(page).toHaveURL(`${address}?quality=low&v=${car.views[2].code}&o=${codesOf(car)}`);
   // The button keeps the focus, so that the next Tab goes on from there and not from the top of the page.
   await expect(reset).toBeFocused();
 
-  await tabTo(page, page.getByRole('button', { name: 'Rear' }));
+  await tabTo(page, viewButton(page, viewOf(car, 'rear')));
   await page.keyboard.press('Enter');
   await standsAt(page, { ...side, view: { code: 'rear' } });
   await tabTo(page, page.getByRole('link', { name: 'Next car' }));
   await page.keyboard.press('Enter');
-  await standsAt(page, { ...side, slug: bmw, view: { code: 'rear' } });
+  await standsAt(page, { ...side, slug: next.slug, view: { code: 'rear' } });
 });
 
 test('the configurator breaks none of the rules of accessibility that axe checks', async ({ page }) => {
-  await page.goto(`${porsche}?quality=low&v=side`);
-  await standsInDetail(page, side);
+  await page.goto(`${address}?quality=low&v=side`);
+  await standsInDetail(page, side, onLow);
   await expect(news(page)).toContainText('These are the prices of today.');
   // With all that it can show.
   await save(page).click();
@@ -226,47 +247,37 @@ test('the configurator breaks none of the rules of accessibility that axe checks
 test('a paint that the data adds shows in the panel and paints the car, without a change of code', async ({
   page,
 }) => {
-  // As if the seed file had one paint more: the API's answer gets it. Its effects are those of Lagoon blue, in
-  // its own colours.
-  await page.route(`**/api/v1/cars/${slug}`, async (route) => {
+  // As if the seed file had one paint more: the API's answer gets it. It has the effects of the standard paint, in
+  // colours of its own.
+  const like = standardOf(car, 'paint');
+  const row: OptionDto = {
+    code: 'paint-test-green',
+    label: 'Test green',
+    price: 700,
+    isDefault: false,
+    swatchHex: '#1F4D3A',
+    effects: like.effects.map((effect) => ({
+      ...effect,
+      color: effect.targetKind === 'wall' ? '#2E8B57' : '#1F4D3A',
+    })),
+  };
+  const paint: Option = { ...row, group: like.group, name: 'Test green + $700' };
+  await page.route(`**/api/v1/cars/${car.slug}`, async (route) => {
     const response = await route.fetch();
-    const car: { optionGroups: { code: string; options: Paint[] }[] } = await response.json();
-    const paints = car.optionGroups.find(({ code }) => code === 'paint')?.options ?? [];
-    const blue = paints.find(({ code }) => code === 'paint-lagoon-blue');
-    if (blue) {
-      paints.push({
-        ...blue,
-        code: 'paint-racing-green',
-        label: 'Racing green',
-        price: 700,
-        swatchHex: '#1F4D3A',
-        effects: blue.effects.map((effect) => ({
-          ...effect,
-          color: effect.targetKind === 'wall' ? '#2E8B57' : '#1F4D3A',
-        })),
-      });
-    }
-    await route.fulfill({ response, json: car });
+    const answer: CarDto = await response.json();
+    answer.optionGroups.find(({ code }) => code === 'paint')!.options.push(row);
+    await route.fulfill({ response, json: answer });
   });
-  await page.goto(`${porsche}?quality=low&v=side`);
+  await page.goto(`${address}?quality=low&v=side`);
   await expect(news(page)).toContainText('These are the prices of today.');
 
-  await option(page, 'Racing green').click();
+  await option(page, paint).click();
 
-  await expect(page).toHaveURL(`${porsche}?quality=low&v=side&o=${withOptions('paint-racing-green')}`);
-  await expect(total(page)).toHaveText('Total $148,700');
+  await expect(page).toHaveURL(`${address}?quality=low&v=side&o=${codesOf(car, paint)}`);
+  await expect(total(page)).toHaveText(`Total ${totalOf(car, paint)}`);
   await standsAt(page, side);
-  await looksLike(page, { paint: '#1f4d3a', wall: '#2e8b57' });
+  await looksLike(page, paint);
 });
-
-/** An option of the API's answer, as far as the test of a new paint needs it. */
-interface Paint {
-  code: string;
-  label: string;
-  price: number;
-  swatchHex: string | null;
-  effects: { targetKind: string; color: string | null }[];
-}
 
 test.describe('the prices of today', () => {
   // These tests are about the API's words, not the hall. Readying the models in software blocks the page for seconds,
@@ -276,24 +287,43 @@ test.describe('the prices of today', () => {
     await page.route('**/models/**', (route) => route.abort());
   });
 
+  // The only two tests that repeat prices of the seed files. Every other one works them out as the page does
+  // (catalogue.ts), and a mistake that both make would show nowhere else. Whoever changes these prices changes them
+  // here too.
+  test('a car costs its base price and what each of its options costs extra', async ({ page }) => {
+    const options = 'paint-lagoon-blue.finish-matte.rims-mesh.caliper-red';
+    await page.goto(`/cars/porsche-911-turbo-1975/configure?o=${options}`);
+
+    // 148,000 + 650 + 2,100 + 1,800 + 350
+    await expect(total(page)).toHaveText('Total $152,900');
+  });
+
+  test('a price is written in whole dollars, with a comma between the thousands', async ({ page }) => {
+    await page.goto('/cars/porsche-911-turbo-1975/configure');
+
+    await expect(total(page)).toHaveText('Total $148,000');
+    await expect(page.locator('label', { hasText: 'Lagoon blue' })).toHaveText('Lagoon blue + $650');
+  });
+
   test('without the API the configurator works from the file, and says so', async ({ page }) => {
+    const paint = extraOf(car, 'paint');
     await page.route('**/api/**', (route) => route.abort());
-    await page.goto(`${porsche}?quality=low&v=side`);
+    await page.goto(`${address}?quality=low&v=side`);
 
     await expect(news(page)).toHaveText('Prices of the last update. Trying to reach the API.');
-    await expect(total(page)).toHaveText('Total $148,000');
-    await option(page, 'Lagoon blue').click();
-    await expect(total(page)).toHaveText('Total $148,650');
+    await expect(total(page)).toHaveText(`Total ${totalOf(car)}`);
+    await option(page, paint).click();
+    await expect(total(page)).toHaveText(`Total ${totalOf(car, paint)}`);
   });
 
   test('the configurator does not mistake another page for an answer of the API', async ({ page }) => {
-    await page.route(`**/api/v1/cars/${slug}`, (route) =>
+    await page.route(`**/api/v1/cars/${car.slug}`, (route) =>
       route.fulfill({ contentType: 'text/html', body: '<h1>Hello</h1>' }),
     );
-    await page.goto(`${porsche}?quality=low&v=side`);
+    await page.goto(`${address}?quality=low&v=side`);
 
     await expect(news(page)).toHaveText('Prices of the last update. Trying to reach the API.');
-    await expect(total(page)).toHaveText('Total $148,000');
+    await expect(total(page)).toHaveText(`Total ${totalOf(car)}`);
   });
 
   test('the configurator says when API and database are waking up, and then shows the prices of today', async ({
@@ -302,13 +332,13 @@ test.describe('the prices of today', () => {
     // Each of the two calls waits until the test has read the words before its answer.
     const read = [Promise.withResolvers<void>(), Promise.withResolvers<void>()];
     let calls = 0;
-    await page.route(`**/api/v1/cars/${slug}`, async (route) => {
+    await page.route(`**/api/v1/cars/${car.slug}`, async (route) => {
       const call = calls++;
       await read[call]?.promise;
       await (call === 0 ? route.fulfill(asleep) : route.continue());
     });
 
-    await page.goto(`${porsche}?quality=low&v=side`);
+    await page.goto(`${address}?quality=low&v=side`);
     // After 2 s without an answer. Until then it says "Asking", which e2e/look.spec.ts reads with a clock that stands.
     await expect(news(page)).toHaveText('Prices of the last update. The API is waking up.');
     read[0].resolve();
