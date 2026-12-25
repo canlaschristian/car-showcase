@@ -1036,7 +1036,8 @@ So never use refracting glass, lower the pixel ratio first, and switch off bloom
 - in `hero` or `lite`, the box around all parts of one material has moved by more than 2 cm compared with `export.glb` (checked on your machine, because the source files are not in git),
 - the newest `lite` of a car shows its paint on more than 20 cm² of one side where `hero` shows another part (`paint-spots.mjs` draws both from five sides, milestone 10),
 - a published car has no credit, or its folder is missing a file,
-- a rim on the website came from a car that is not published, because its author is credited only through that car (`rims.json`).
+- a rim on the website came from a car that is not published, because its author is credited only through that car (`rims.json`),
+- a bay of `bays.json` is missing in the newest hall file, has no light wall there or another place in its order, or there are more bays than the shader of the floor has places for their shadows.
 
 The tests for this plan showed why. One version of the script put all four wheels in the wrong place. Another merged three materials into one, because their values happened to be equal. Neither gave an error.
 
