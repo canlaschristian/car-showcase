@@ -30,6 +30,41 @@
           { "targetKind": "material", "targetName": "Body_Paint", "action": "color", "color": "#0B4F8A" },
           { "targetKind": "wall", "targetName": "Light_Wall", "action": "color", "color": "#1E78D2" }
         ]
+      },
+      {
+        "code": "paint-viper-green", "label": "Viper green", "swatchHex": "#4C945C",
+        "effects": [
+          { "targetKind": "material", "targetName": "Body_Paint", "action": "color", "color": "#4C945C" },
+          { "targetKind": "wall", "targetName": "Light_Wall", "action": "color", "color": "#0F8A45" }
+        ]
+      },
+      {
+        "code": "paint-salmon-silver", "label": "Salmon silver", "swatchHex": "#94979A",
+        "effects": [
+          { "targetKind": "material", "targetName": "Body_Paint", "action": "color", "color": "#94979A" },
+          { "targetKind": "wall", "targetName": "Light_Wall", "action": "color", "color": "#7A3CC0" }
+        ]
+      },
+      {
+        "code": "paint-montego-blue", "label": "Montego blue", "swatchHex": "#1D2F3E",
+        "effects": [
+          { "targetKind": "material", "targetName": "Body_Paint", "action": "color", "color": "#1D2F3E" },
+          { "targetKind": "wall", "targetName": "Light_Wall", "action": "color", "color": "#078A8C" }
+        ]
+      },
+      {
+        "code": "paint-camouflage-green", "label": "Camo green", "swatchHex": "#4B5A5A",
+        "effects": [
+          { "targetKind": "material", "targetName": "Body_Paint", "action": "color", "color": "#4B5A5A" },
+          { "targetKind": "wall", "targetName": "Light_Wall", "action": "color", "color": "#D6550A" }
+        ]
+      },
+      {
+        "code": "paint-ginestra-yellow", "label": "Ginestra yellow", "swatchHex": "#F0B31C",
+        "effects": [
+          { "targetKind": "material", "targetName": "Body_Paint", "action": "color", "color": "#F0B31C" },
+          { "targetKind": "wall", "targetName": "Light_Wall", "action": "color", "color": "#1F3FB0" }
+        ]
       }
     ]
   },

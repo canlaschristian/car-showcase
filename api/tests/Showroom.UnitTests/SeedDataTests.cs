@@ -88,6 +88,18 @@ public class SeedDataTests
 
     [Theory]
     [MemberData(nameof(Cars))]
+    public void Every_car_has_a_paint_that_no_other_car_has(string slug)
+    {
+        // With the same paints on every car, choosing one would be the same five times.
+        var ofOthers = Files.Cars.Where(car => car.Slug != slug).SelectMany(Paints);
+
+        Paints(Car(slug)).Except(ofOthers).ShouldNotBeEmpty();
+
+        static IEnumerable<string> Paints(CarSeed car) => car.Options.Select(option => option.Code).Where(code => GroupOf[code] == "paint");
+    }
+
+    [Theory]
+    [MemberData(nameof(Cars))]
     public void The_default_options_cost_nothing(string slug)
     {
         // The page says "From $148,000" and "standard". With a default that costs extra, both would be wrong.
