@@ -7,14 +7,21 @@ import porsche from '../../../../api/src/Showroom.Api/Data/Seed/cars/porsche-911
 import { CarView } from '../contract';
 import { CarPlace } from './car-view';
 
-/** The views of the car in each bay, from the first bay on, as the seed files have them. */
+/**
+ * The views of the car in each bay, from the first bay on, as the seed files have them. Without the close view of the
+ * wheels, which the page does not ask for yet (app/data/catalogue-store.ts).
+ */
 export const VIEWS_IN_BAYS: readonly (readonly CarView[])[] = [
   porsche,
   bmw,
   mazda,
   audi,
   lancia,
-].map((car) => car.views);
+].map((car) =>
+  car.views
+    .filter(({ code }) => code !== 'detail')
+    .map((view) => ({ ...view, alongM: view.alongM ?? 0 })),
+);
 
 /** Five views as those of a car, for the tests of moves and lenses, which stay when a seed file changes. */
 export const VIEWS: readonly CarView[] = [
@@ -37,7 +44,7 @@ export const VIEWS: readonly CarView[] = [
   { code: 'side', azimuthDeg: 0, elevationDeg: 4, distanceM: 7, targetHeightM: 1.1, fovDeg: 42 },
   { code: 'rear', azimuthDeg: -60, elevationDeg: 7, distanceM: 6.8, targetHeightM: 1, fovDeg: 42 },
   { code: 'top', azimuthDeg: 0, elevationDeg: 80, distanceM: 4.6, targetHeightM: 0.4, fovDeg: 55 },
-];
+].map((view) => ({ ...view, alongM: 0 }));
 
 export const view = (code: string): CarView => {
   const found = VIEWS.find((one) => one.code === code);

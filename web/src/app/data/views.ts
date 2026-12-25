@@ -23,6 +23,7 @@ function toEngine({
   distanceM,
   targetHeightM,
   fovDeg,
+  alongM,
 }: CarDto['views'][number]): CarView {
-  return { code, azimuthDeg, elevationDeg, distanceM, targetHeightM, fovDeg };
+  return { code, azimuthDeg, elevationDeg, distanceM, targetHeightM, fovDeg, alongM };
 }

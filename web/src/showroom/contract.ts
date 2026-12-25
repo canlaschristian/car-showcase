@@ -21,7 +21,7 @@ export interface OptionEffect {
 
 /** One row of CameraPresets. */
 export interface CarView {
-  /** 'three-quarter' | 'front' | 'side' | 'rear' | 'top' */
+  /** 'three-quarter' | 'front' | 'side' | 'rear' | 'top' | 'detail' */
   code: string;
   /** 0 looks straight at the light wall, positive turns towards the car's nose. */
   azimuthDeg: number;
@@ -29,6 +29,11 @@ export interface CarView {
   distanceM: number;
   targetHeightM: number;
   fovDeg: number;
+  /**
+   * For a view of the wheels: how far the front axle lies from the middle of the car, towards its nose. Where the free
+   * picture is too narrow for both wheels, the camera is to look at the front one. 0 in every other view.
+   */
+  alongM: number;
 }
 
 export interface BayCar {

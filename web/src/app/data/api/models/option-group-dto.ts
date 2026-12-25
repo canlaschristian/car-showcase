@@ -3,9 +3,13 @@
 
 import { OptionControl } from '../models/option-control';
 import { OptionDto } from '../models/option-dto';
+import { OptionPart } from '../models/option-part';
 export interface OptionGroupDto {
   code: string;
   control: OptionControl;
+  hiddenHint: (string | null);
   label: string;
   options: Array<OptionDto>;
+  part: OptionPart;
+  shownIn: Array<string>;
 }

@@ -125,13 +125,14 @@ EXECUTE AS USER = 'deploy_like';
 GO
 '@ | Out-File -Encoding utf8 $rights/1-as-the-deploy.sql
 dotnet ef migrations script AddCatalogue TheNewOne --project api/src/Showroom.Api --output $rights/2-the-migration.sql
+(Get-Content -Raw $rights/2-the-migration.sql) -replace ';\r?\n\r?\n', ";`r`nGO`r`n" | Out-File -Encoding utf8 $rights/2-the-migration.sql
 sqlcmd -S localhost -E -C -Q "CREATE DATABASE Longhall_Rights"
 $env:ConnectionStrings__Showroom = 'Server=localhost;Database=Longhall_Rights;Integrated Security=true;TrustServerCertificate=true;Encrypt=false'
 dotnet run --project $live/api/src/Showroom.Api --no-launch-profile -- --migrate
 sqlcmd -S localhost -E -C -d Longhall_Rights -b -I -i "$rights/1-as-the-deploy.sql,$rights/2-the-migration.sql"
 ```
 
-The last line names each right that is missing, for example "CREATE TABLE permission denied". Without such a line the rights are enough. Then delete the copy `Longhall_Rights` as in step 3, and the folder `$rights`.
+The last line names each right that is missing, for example "CREATE TABLE permission denied". Without such a line the rights are enough. The line with `GO` lets the script send one statement after the other, as the deploy does. `dotnet ef` sends them all at once, and then SQL Server refuses, for example, a check on a column that the same script only adds. Then delete the copy `Longhall_Rights` as in step 3, and the folder `$rights`.
 
 ## Compare two versions of the picture
 
