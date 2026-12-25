@@ -28,17 +28,17 @@ gh run rerun --job ((gh run view $run --json jobs | ConvertFrom-Json).jobs | Whe
 
 Going back also brings back the cars, options and prices of that version, because its deploy loads its own seed files. Tables and columns that a newer version added stay. Only the versions up to the tag `m1` have no seed files, and leave all rows as they are.
 
-Neither way works once a visitor has saved an option, a view or a car that only the newer version has. The older seed files would delete it, the database refuses that because a saved build uses it ([ADR 18](adr/0018-two-kinds-of-share-link-and-build-ids-made-by-the-browser.md)), and the deploy stops at *Bring the database up to date*. Nothing has changed online then, so the bad version is still there. In that case take back everything of it but its `Data` folder:
+Neither way works once a visitor has saved an option, a view or a car that only the newer version has. The older seed files would delete it, the database refuses that because a saved build uses it ([ADR 18](adr/0018-two-kinds-of-share-link-and-build-ids-made-by-the-browser.md)), and the deploy stops at *Bring the database up to date*. Nothing has changed online then, so the bad version is still there.
 
-```powershell
-$merge = git log --merges --format=%H -1 # the merge to take back, when it is the last one
-git revert --no-commit -m 1 $merge
-git restore --source HEAD --staged --worktree api/src/Showroom.Api/Data
-git commit -m "Take the last version back, but keep its rows"
-git push
-```
+In that case let only the page go back. Cloudflare keeps the last 100 versions of it, each with all its files, and [puts one back](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/) without GitHub and without the database:
 
-The deploy finds the migrations and the seed files unchanged and leaves the database alone. The older page and API show the new rows as well. Only an option with a kind of effect that the older page does not know needs more: keep its code in `web/src/showroom/effects/` too. Tried in a copy of the repository on 22 December 2026: all tests of the API pass on such a mix of an older version and a newer `Data` folder. Keeping only its `Migrations` and `Seed` is not enough when the newer version also changed tables, because EF Core misses their classes and the tests stop the deploy.
+1. Open **Workers & Pages** in Cloudflare's dashboard, then `longhall` and **Deployments**.
+2. Choose the three dots next to the last good version, then **Rollback**.
+3. Wait until the foot of the [Credits page](https://longhall.dev/credits) names the old commit.
+
+The API and the rows stay new, and an older page shows them as well. Tried on 26 December 2026 with two cars, the page of the day before and the rows of the version after it: their fifth paint and their sixth view were there, and nothing failed. The rollback itself is not tried yet. An option with a kind of effect that the older page does not know would do nothing on the car.
+
+Then correct the fault on `main`, because the next push puts the newer page online again. A fault in the API has no other way back by then. Do not take back everything but the `Data` folder: the tests of an older version speak of the rows and the tables of their time, and stop the deploy.
 
 ## Take a car down
 

@@ -48,7 +48,7 @@ GitHub signs in to Azure without a stored password, and the API signs in to the 
   node web/tools/check-live.mjs https://longhall.dev (git rev-parse main) --seconds 1800
   ```
 
-- **To go back**, start the deploy of the last good version again, which takes about two minutes ([runbook](runbook.md#go-back-to-an-earlier-version)). Database changes only add things, so the version before keeps running. Only when a visitor has saved something that the newer version brought does it stop.
+- **To go back**, start the deploy of the last good version again, which takes about two minutes ([runbook](runbook.md#go-back-to-an-earlier-version)). Database changes only add things, so the version before keeps running. Once a visitor has saved something that only the newer version has, that deploy stops, and only the page can go back, at Cloudflare.
 
 ## What the Worker does
 
