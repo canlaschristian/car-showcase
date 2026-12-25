@@ -1,4 +1,5 @@
 import { expect, Locator, Page } from '@playwright/test';
+import { onLow } from './catalogue';
 import {
   asleep,
   blurCheaply,
@@ -214,7 +215,7 @@ test('everything in the configurator works by keyboard, and a screen reader hear
 
 test('the configurator breaks none of the rules of accessibility that axe checks', async ({ page }) => {
   await page.goto(`${porsche}?quality=low&v=side`);
-  await standsInDetail(page, side);
+  await standsInDetail(page, side, onLow);
   await expect(news(page)).toContainText('These are the prices of today.');
   // With all that it can show.
   await save(page).click();

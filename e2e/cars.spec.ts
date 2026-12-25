@@ -1,8 +1,8 @@
 import { expect, Locator, Page } from '@playwright/test';
+import { cars } from './catalogue';
 import {
   arrival,
   atRest,
-  cars,
   dial,
   errorsOf,
   recordFrames,

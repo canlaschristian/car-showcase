@@ -1,16 +1,6 @@
 import { expect, Page } from '@playwright/test';
-import {
-  arrival,
-  atRest,
-  cars,
-  hallAtRest,
-  modelsAt,
-  showroom,
-  ShowroomState,
-  standsAt,
-  test,
-  withOnly,
-} from './showroom';
+import { cars, modelsAt } from './catalogue';
+import { arrival, atRest, hallAtRest, showroom, ShowroomState, standsAt, test, withOnly } from './showroom';
 
 /** One car is enough for a level, and much quicker without a graphics card. */
 const porsche = cars.slice(0, 1);

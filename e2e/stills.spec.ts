@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { brokenRules, cars, option, radio, total } from './showroom';
+import { cars } from './catalogue';
+import { brokenRules, option, radio, total } from './showroom';
 
 /** A browser that may not draw in 3D, as one with a blocked graphics card. The page shows still pictures then. */
 test.use({

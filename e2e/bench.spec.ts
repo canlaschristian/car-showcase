@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test';
-import { cars, errorsOf, showroom, test, withOnly } from './showroom';
+import { cars } from './catalogue';
+import { errorsOf, showroom, test, withOnly } from './showroom';
 
 // CI machines draw without a graphics card. A small picture keeps that quick.
 test.use({ viewport: { width: 640, height: 360 } });

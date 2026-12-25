@@ -1,14 +1,12 @@
 import { expect } from '@playwright/test';
+import { cars, modelsAt, onLow } from './catalogue';
 import {
   arrival,
   atRest,
-  cars,
   contrastOver,
   errorsOf,
   hallAtRest,
   misplaced,
-  modelsAt,
-  onLow,
   recordFrames,
   showroom,
   test,

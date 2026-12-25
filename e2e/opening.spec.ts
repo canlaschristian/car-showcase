@@ -1,4 +1,5 @@
 import { expect, Page } from '@playwright/test';
+import { onLow } from './catalogue';
 import {
   dial,
   errorsOf,
@@ -25,7 +26,7 @@ const state = async (page: Page) => (await showroom(page)) as ShowroomState;
 async function onTheStreet(page: Page): Promise<(ms: number) => Promise<void>> {
   await page.clock.install();
   await page.goto('/?quality=low');
-  await standsInDetail(page, { at: 'entrance' });
+  await standsInDetail(page, { at: 'entrance' }, onLow);
   return stopTheClock(page);
 }
 

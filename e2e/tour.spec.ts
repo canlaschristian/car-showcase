@@ -1,16 +1,6 @@
 import { expect, Page } from '@playwright/test';
-import {
-  atRest,
-  cars,
-  dial,
-  errorsOf,
-  modelsAt,
-  onLow,
-  showroom,
-  standsAt,
-  standsInDetail,
-  test,
-} from './showroom';
+import { cars, modelsAt, onLow } from './catalogue';
+import { atRest, dial, errorsOf, showroom, standsAt, standsInDetail, test } from './showroom';
 
 // CI machines draw without a graphics card. A small picture on the Low level keeps that quick.
 test.use({ viewport: { width: 640, height: 360 } });
@@ -29,7 +19,7 @@ test('a tour of all five cars shows each in detail, and leaves no more on the gr
   test.slow();
   const errors = errorsOf(page);
   await page.goto('/hall?quality=low');
-  await standsInDetail(page, { at: 'hall', position: 0 });
+  await standsInDetail(page, { at: 'hall', position: 0 }, onLow);
   const before = await memory(page);
 
   for (const [k, { slug, name }] of cars.entries()) {
@@ -46,7 +36,7 @@ test('a tour of all five cars shows each in detail, and leaves no more on the gr
   await expect(beyond).toHaveAttribute('aria-disabled', 'true');
   await page.getByRole('link', { name: 'Back to the hall' }).click();
 
-  await standsInDetail(page, { at: 'hall', position: 0 });
+  await standsInDetail(page, { at: 'hall', position: 0 }, onLow);
   expect(await memory(page)).toEqual(before);
   // Each car has its light wall, and nothing that the data names is missing on a model.
   const { problems, walls } = (await showroom(page))!;

@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { BrowserContext, expect, Locator, Page, test as base } from '@playwright/test';
+import type { Catalogue } from './catalogue';
 
 /**
  * Blurs the pictures of light with 16 samples for each point, where Three.js takes 256. The hall makes seven of these
@@ -23,21 +24,6 @@ export const test = base.extend({
     await use(context);
   },
 });
-
-/** The five cars from the doors to the end of the hall, and the folders of their files, as the seed files name them. */
-export const cars = [
-  { slug: 'porsche-911-turbo-1975', name: 'Porsche 911 Turbo', files: 'porsche-911-turbo-1975/v2' },
-  { slug: 'bmw-m3-1986', name: 'BMW M3', files: 'bmw-m3-1986/v1' },
-  { slug: 'mazda-rx7-1992', name: 'Mazda RX-7', files: 'mazda-rx7-1992/v1' },
-  { slug: 'audi-r8-2015', name: 'Audi R8', files: 'audi-r8-2015/v1' },
-  { slug: 'lancia-delta-integrale-1993', name: 'Lancia Delta HF Integrale', files: 'lancia-delta-integrale-1993/v1' },
-];
-
-/** The parts of the catalogue file that name the cars. */
-interface Catalogue {
-  showroom: { bays: { car: { slug: string } }[] };
-  cars: { card: { slug: string } }[];
-}
 
 /** Opens a showroom with only these cars, as if the seed files of the others said that they are not published. */
 export async function withOnly(page: Page, shown: { slug: string }[]): Promise<void> {
@@ -228,25 +214,11 @@ export async function standsAt(page: Page, place: object): Promise<void> {
 }
 
 /**
- * The model files in the picture once everything has come: the detailed models of the car where the visitor stands and
- * of its neighbours, and the light ones of the others.
- *
- * @param position 1 is the first car. In the doorway the visitor stands before that one too.
+ * Waits until the camera stands at a place like this one, and until these models have come (modelsAt in catalogue.ts).
+ * Readying the detailed ones without a graphics card keeps the page busy for seconds, and what the API answers
+ * meanwhile shows only after that.
  */
-export const modelsAt = (position: number, detailed: 'hero' | 'lite' = 'lite', shown = cars) =>
-  [
-    'hall/v3/hall.glb',
-    ...shown.map(({ files }, k) => `${files}/${Math.abs(k + 1 - position) <= 1 ? detailed : 'far'}.glb`),
-  ].sort();
-/** Those in the doorway and at the first car on Low. */
-export const onLow = modelsAt(1);
-
-/**
- * Waits until the camera stands at a place like this one, and until all detailed models have come on Low. Readying
- * them without a graphics card keeps the page busy for seconds, and what the API answers meanwhile shows only after
- * that.
- */
-export async function standsInDetail(page: Page, place: object, models = onLow): Promise<void> {
+export async function standsInDetail(page: Page, place: object, models: string[]): Promise<void> {
   await standsAt(page, place);
   await expect.poll(async () => (await showroom(page))?.models).toEqual(models);
 }

@@ -1,16 +1,6 @@
 import { expect, Page } from '@playwright/test';
-import {
-  arrival,
-  cars,
-  errorsOf,
-  hallAtRest,
-  modelsAt,
-  showroom,
-  standard,
-  standsAt,
-  test,
-  withOnly,
-} from './showroom';
+import { cars, modelsAt } from './catalogue';
+import { arrival, errorsOf, hallAtRest, showroom, standard, standsAt, test, withOnly } from './showroom';
 
 // CI machines draw without a graphics card. A small picture keeps that quick.
 test.use({ viewport: { width: 640, height: 360 } });

@@ -1,5 +1,6 @@
 import { expect, Page } from '@playwright/test';
-import { cars, spoken, standsAt, test, withOnly } from './showroom';
+import { cars } from './catalogue';
+import { spoken, standsAt, test, withOnly } from './showroom';
 
 /**
  * The ways through the site with the keyboard alone: where the focus is after a change of page, and what a screen reader

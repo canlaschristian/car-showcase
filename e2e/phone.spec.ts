@@ -1,17 +1,6 @@
 import { devices, expect, Locator, Page } from '@playwright/test';
-import {
-  arrival,
-  asleep,
-  cars,
-  option,
-  save,
-  saved,
-  showroom,
-  standsAt,
-  test,
-  total,
-  withOnly,
-} from './showroom';
+import { cars } from './catalogue';
+import { arrival, asleep, option, save, saved, showroom, standsAt, test, total, withOnly } from './showroom';
 
 /** An iPhone 14 as Brave shows a page on it: upright, and on its side, where it keeps the page clear of the notch. */
 const upright = { width: 390, height: 664 };

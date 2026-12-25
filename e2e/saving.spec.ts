@@ -1,5 +1,6 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { expect, Page } from '@playwright/test';
+import { onLow } from './catalogue';
 import {
   asleep,
   blurCheaply,
@@ -48,7 +49,7 @@ test('a short link opens the saved car, options and view in a private window, at
 }) => {
   const errors = errorsOf(page);
   await page.goto(`${porsche}?quality=low&v=side`);
-  await standsInDetail(page, { at: 'configure', slug, view: { code: 'side' } });
+  await standsInDetail(page, { at: 'configure', slug, view: { code: 'side' } }, onLow);
   await option(page, 'Lagoon blue').click();
   await option(page, 'Matte').click();
   await page.getByRole('button', { name: 'Rear' }).click();
@@ -68,7 +69,7 @@ test('a short link opens the saved car, options and view in a private window, at
   const errorsThere = errorsOf(copy);
   await copy.goto(`${link}?quality=low`);
 
-  await standsInDetail(copy, { at: 'configure', slug, view: { code: 'rear' } });
+  await standsInDetail(copy, { at: 'configure', slug, view: { code: 'rear' } }, onLow);
   const chosen = withOptions('paint-lagoon-blue', 'finish-matte');
   await expect(copy).toHaveURL(`${porsche}?quality=low&v=rear&o=${chosen}`);
   await expect(radio(copy, 'Lagoon blue')).toBeChecked();
