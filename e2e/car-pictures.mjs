@@ -1,7 +1,8 @@
 /**
  * Takes the pictures of the cars that a page or a chat shows without the hall, into web/public/preview/cars-<version>/:
  * every car in each of its paints, <slug>-<code of the paint>.jpg, in the three-quarter view before its light wall, and
- * the hall from its doorway, hall.webp, for the top of a page. None of the page's own words is in them.
+ * the hall from its doorway, hall.webp, for the top of a page. None of the page's own words is in them. Each picture of
+ * a car also gets a small one, small/<slug>-<code of the paint>.webp, for a list of cars.
  *
  *   node e2e/car-pictures.mjs <version> [site]
  *
@@ -10,8 +11,9 @@
  * a file: it takes what is missing in the folder, such as the pictures of a new paint. When the hall, a car or a paint
  * looks different, all of them get a new version, which web/src/app/data/car-pictures.ts names.
  */
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 
 // The pipeline of the models has the library for pictures.
@@ -22,13 +24,16 @@ if (!/^v\d+$/.test(version ?? '')) {
   throw new Error('Which version? node e2e/car-pictures.mjs v1 [site]');
 }
 const folder = new URL(`../web/public/preview/cars-${version}/`, import.meta.url);
-mkdirSync(folder, { recursive: true });
+mkdirSync(new URL('small/', folder), { recursive: true });
 const isMissing = (name) => !existsSync(new URL(name, folder));
 
 const VIEW = 'three-quarter';
 /** The size that chats ask for, and a wide and low one for the whole width of a page. */
 const CAR = { width: 1200, height: 630 };
 const HALL = { width: 1920, height: 704 };
+/** The part of a picture that a list shows, the car and a little of its wall, and twice the size at which it does. */
+const NEAR = { left: 240, top: 150, width: 760, height: 443 };
+const SMALL = { width: 192, height: 112 };
 
 const browser = await chromium.launch({
   channel: 'msedge',
@@ -106,4 +111,14 @@ for (const { card, optionGroups } of cars) {
   }
 }
 await browser.close();
+
+for (const name of readdirSync(folder).filter((file) => file.endsWith('.jpg'))) {
+  const small = `small/${name.replace('.jpg', '.webp')}`;
+  if (isMissing(small)) {
+    const picture = sharp(fileURLToPath(new URL(name, folder))).extract(NEAR).resize(SMALL);
+    await picture.webp({ quality: 72, effort: 6 }).toFile(fileURLToPath(new URL(small, folder)));
+    taken += 1;
+    console.log(`cars-${version}/${small}`);
+  }
+}
 if (taken === 0) console.log(`cars-${version} has every picture. A new look gets a new version.`);

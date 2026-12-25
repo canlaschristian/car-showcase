@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { carPicture, HALL_PICTURE } from '../src/app/data/car-pictures';
+import { carPicture, HALL_PICTURE, smallCarPicture } from '../src/app/data/car-pictures';
 
 interface Named {
   code: string;
@@ -9,8 +9,8 @@ interface Named {
 const seed = new URL('../../api/src/Showroom.Api/Data/Seed/', import.meta.url);
 const read = (file: string) => JSON.parse(readFileSync(new URL(file, seed), 'utf8'));
 
-/** The address of the picture of every car in the hall, in every paint that it comes in. */
-function pictures(): string[] {
+/** Every car in the hall, in every paint that it comes in. */
+function painted(): { slug: string; paint: string }[] {
   const groups: { code: string; options: Named[] }[] = read('option-groups.json');
   const paints = groups.find(({ code }) => code === 'paint')?.options.map(({ code }) => code);
   return readdirSync(new URL('cars/', seed))
@@ -19,7 +19,7 @@ function pictures(): string[] {
     .flatMap(({ slug, options }) =>
       options
         .filter(({ code }) => paints?.includes(code))
-        .map(({ code }) => carPicture(slug, code)),
+        .map(({ code }) => ({ slug, paint: code })),
     );
 }
 
@@ -27,10 +27,12 @@ function pictures(): string[] {
 const file = (address: string) => new URL(`../public${address}`, import.meta.url);
 
 describe('the pictures of the cars', () => {
-  const all = [...pictures(), HALL_PICTURE];
+  const large = painted().map(({ slug, paint }) => carPicture(slug, paint));
+  const small = painted().map(({ slug, paint }) => smallCarPicture(slug, paint));
+  const all = [...large, HALL_PICTURE];
 
-  it('show every car of the hall in each of its paints, and the hall itself', () => {
-    const missing = all.filter((address) => !existsSync(file(address)));
+  it('show every car of the hall in each of its paints, large and small, and the hall itself', () => {
+    const missing = [...all, ...small].filter((address) => !existsSync(file(address)));
     const [version] = /v\d+/.exec(HALL_PICTURE)!;
 
     expect(all.length).toBeGreaterThan(1);
@@ -46,5 +48,16 @@ describe('the pictures of the cars', () => {
 
     expect(all.filter(heavierThan(100_000))).toEqual([]);
     expect([HALL_PICTURE].filter(heavierThan(60_000))).toEqual([]);
+    expect(small.filter(heavierThan(5_000))).toEqual([]);
+  });
+
+  it('have the size that a list of cars keeps free for them', () => {
+    // Where a WebP file with one lossy picture holds its width and its height.
+    const sizeOf = (address: string) => {
+      const bytes = readFileSync(file(address));
+      return [bytes.readUInt16LE(26), bytes.readUInt16LE(28)];
+    };
+
+    expect(small.map(sizeOf)).toEqual(small.map(() => [192, 112]));
   });
 });
