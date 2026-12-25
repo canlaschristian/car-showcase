@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { catalogue } from '../data/catalogue.testing';
@@ -18,11 +18,15 @@ import { GivesWay, SidePanel, SidePanels } from './side-panel';
     <div class="left" appGivesWay>Views</div>
     <div class="right" appGivesWay><button>Options</button></div>
     <app-side-panel id="settings" heading="Settings"><p>Glide</p></app-side-panel>
-    <app-side-panel id="share" heading="Share this M3" />
+    @if (hasShare()) {
+      <app-side-panel id="share" heading="Share this M3" />
+    }
   `,
 })
 class Page {
   protected readonly panels = inject(SidePanels);
+  /** Whether the page has something to share. */
+  readonly hasShare = signal(true);
 }
 
 describe('SidePanel', () => {
@@ -170,6 +174,16 @@ describe('SidePanel', () => {
       [false, true],
       [false, false],
     ]);
+  });
+
+  it('gives that back also when it goes away while it is open, together with its page', async () => {
+    await click('[popovertarget=share]');
+    const covered = find('.right').inert;
+
+    page.componentInstance.hasShare.set(false);
+    await page.whenStable();
+
+    expect([covered, find('.right').inert, open()]).toEqual([true, false, null]);
   });
 
   it('is as high as the panel of the car where it lies over that one', async () => {

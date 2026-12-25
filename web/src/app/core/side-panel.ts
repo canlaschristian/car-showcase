@@ -112,6 +112,11 @@ export class SidePanel {
   /** Then it lies over the panel of the car, and is as high and as wide as that one. */
   protected readonly atACar = computed(() => 'slug' in (this.scene.destination() ?? {}));
 
+  constructor() {
+    // The browser tells of a panel that closes a moment later. One that goes away with its page no longer hears that.
+    inject(DestroyRef).onDestroy(() => this.panels.tell(this.element, false));
+  }
+
   protected close(): void {
     this.element.hidePopover();
   }
