@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { Destination } from '../../showroom/contract';
 import { BuildStore } from '../data/build-store';
-import { catalogue, VIEWS } from '../data/catalogue.testing';
+import { catalogue, VIEWS, withoutTheBmw } from '../data/catalogue.testing';
 import { CatalogueRepository } from '../data/catalogue-repository';
 import { SceneStore } from '../data/scene-store';
 import { PictureWords } from './picture-words';
@@ -12,15 +12,18 @@ describe('PictureWords', () => {
   let build: BuildStore;
   let words: PictureWords;
 
-  beforeEach(() => {
+  const open = (file = catalogue) => {
+    TestBed.resetTestingModule();
     TestBed.configureTestingModule({
-      providers: [{ provide: CatalogueRepository, useValue: { load: () => of(catalogue) } }],
+      providers: [{ provide: CatalogueRepository, useValue: { load: () => of(file) } }],
     });
     scene = TestBed.inject(SceneStore);
     build = TestBed.inject(BuildStore);
     words = TestBed.inject(PictureWords);
     TestBed.tick();
-  });
+  };
+
+  beforeEach(() => open());
 
   const at = (place: Destination | null) => {
     scene.destination.set(place);
@@ -48,6 +51,17 @@ describe('PictureWords', () => {
 
     scene.hallPosition.set(1.6);
     expect(words.now()).toBe('The hall, before the BMW M3, car 2 of 3.');
+  });
+
+  it('say of a bay that it is empty when its car has left, and count only the cars that are here', () => {
+    open(withoutTheBmw);
+    expect(at({ at: 'hall', position: 0 })).toMatch(/^The hall from its doorway: .* 2 cars/);
+
+    scene.hallPosition.set(2);
+    expect(words.now()).toBe('The hall, before an empty bay.');
+
+    scene.hallPosition.set(3);
+    expect(words.now()).toBe('The hall, before the Mazda RX-7, car 2 of 2.');
   });
 
   it('name a car, the view, and every option that it shows', () => {
