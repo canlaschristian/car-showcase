@@ -93,7 +93,7 @@ const levels: readonly Quality[] = ['high', 'medium', 'low'];
       }
       @case ('gone') {
         <p role="alert" [class.notice]="onPhoto()">
-          The 3D picture did not start.
+          There is no 3D picture right now.
           @if (still()) {
             This is a photo of the standard car. Options, prices and sharing work as always.
           } @else {

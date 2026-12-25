@@ -110,7 +110,7 @@ test('an engine that cannot start leaves a photo of the car, and the rest works 
   const paint = extraOf(car, 'paint');
   const words = page.getByRole('alert');
   await page.goto(`/cars/${car.slug}/configure`);
-  await expect(words).toContainText('The 3D picture did not start. This is a photo of the standard car.');
+  await expect(words).toContainText('There is no 3D picture right now. This is a photo of the standard car.');
   await expect(words).toContainText('Options, prices and sharing work as always.');
 
   await option(page, paint).click();
@@ -140,13 +140,13 @@ test('an engine that cannot start leaves the street its picture, and starts anew
   await refuseTheCanvas(page);
   const words = page.getByRole('alert');
   await page.goto('/');
-  await expect(words).toContainText('The 3D picture did not start. Each car shows a photo instead.');
+  await expect(words).toContainText('There is no 3D picture right now. Each car shows a photo instead.');
   await expect(street(page)).toBeVisible();
   expect(await brokenRules(page)).toEqual([]);
 
   await page.getByRole('link', { name: 'Open the hall' }).click();
   await expect(page).toHaveURL('/hall');
-  await expect(words).toContainText('The 3D picture did not start.');
+  await expect(words).toContainText('There is no 3D picture right now.');
   expect(await brokenRules(page)).toEqual([]);
 
   const last = cars.at(-1)!;
@@ -158,7 +158,7 @@ test('an engine that cannot start leaves the street its picture, and starts anew
   await words.getByRole('button', { name: 'Try the 3D picture again' }).click();
   await loaded;
   await expect(page).toHaveURL(`/cars/${last.slug}`);
-  await expect(words).toContainText('The 3D picture did not start.');
+  await expect(words).toContainText('There is no 3D picture right now.');
 
   // Nobody has seen the hall yet, so the next visit begins on the street again.
   await page.goto('/');

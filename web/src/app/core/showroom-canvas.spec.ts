@@ -619,10 +619,10 @@ describe('ShowroomCanvas', () => {
       const didNotStart: StartEngine = () =>
         Promise.reject(new EngineDidNotStart(new Error('Error creating WebGL context.')));
       const atACar =
-        'The 3D picture did not start. This is a photo of the standard car. Options, prices and sharing work as ' +
-        'always. Try the 3D picture again';
+        'There is no 3D picture right now. This is a photo of the standard car. Options, prices and sharing work ' +
+        'as always. Try the 3D picture again';
       const elsewhere =
-        'The 3D picture did not start. Each car shows a photo instead. Try the 3D picture again';
+        'There is no 3D picture right now. Each car shows a photo instead. Try the 3D picture again';
 
       it('shows a photo of the car when the engine does not start, and says that the rest works', async () => {
         await open(atTheBmw, didNotStart);
