@@ -13,7 +13,7 @@ import { Bay, Bays } from './bay';
 import { ContactShadows } from './contact-shadow';
 import { planDetails } from './detail-plan';
 import { LampShadows } from './lamp-shadows';
-import { LightWall } from './light-wall';
+import { LightDirector } from './light-director';
 import { farOf, folderOf, ModelFiles } from './model-files';
 
 /** What the garage asks the rest of the engine for. */
@@ -27,18 +27,6 @@ export interface GarageHelp {
   compile(model: Object3D, what: string): Promise<void>;
   getReady(model: Object3D, what: string, signal?: AbortSignal): Promise<void>;
   paintPicture: Painter['paintPicture'];
-  /** Colours on their way to what the visitor chose. */
-  glides: Motion;
-  /** Lights a model for the place where the camera is. */
-  light(model: CarModel): void;
-  /** Lets a model mirror the picture of its bay, or that of the hall until the bay has one. */
-  lend(model: CarModel, anchor: string): void;
-  /** Makes the picture of light of a bay, which its models mirror from then on. */
-  addPicture(bay: Bay, point: Object3D): void;
-  raiseWall(car: BayCar): Promise<void>;
-  dressWall(wall: LightWall, effects: readonly OptionEffect[], motion: Motion): void;
-  /** Colours may glide now. */
-  keepChanging(): void;
   /** The download of the hall that is under way. */
   hall(): Promise<unknown> | null;
   /** A car has another box: whoever stands at it sees it with another lens. */
@@ -80,6 +68,7 @@ export class Garage {
   constructor(
     private readonly bays: Bays,
     private readonly files: ModelFiles,
+    private readonly lights: LightDirector,
     private readonly chores: Chores,
     private readonly loop: FrameLoop,
     private readonly problems: Problems,
@@ -118,7 +107,7 @@ export class Garage {
     if (this.disposed) {
       return;
     }
-    const { help } = this;
+    const { help, lights } = this;
     const file = farOf(car.assetFolder);
     const far = bay.far?.file === file ? null : await this.fetchCar(file);
     came();
@@ -133,12 +122,12 @@ export class Garage {
     await help.hall();
     if (far && help.isSending()) {
       // It comes later than the first picture, which nothing may hold.
-      help.lend(far, car.anchor);
+      lights.lend(far, car.anchor);
       await help.getReady(far.root, far.file);
     }
     const point = this.bays.point(car.anchor);
     // The wall waits for its typeface, and the car does not wait for the wall.
-    const wall = point && help.raiseWall(car);
+    const wall = point && lights.raiseWall(car);
     if (far) {
       this.put(far, bay, point);
     }
@@ -204,7 +193,7 @@ export class Garage {
     if (model && !way.signal.aborted) {
       // Dressed first, so that the graphics card compiles the shaders of the options that the visitor chose.
       this.dress(model, this.bays.effectsOf(car), atOnce);
-      this.help.lend(model, car.anchor);
+      this.lights.lend(model, car.anchor);
       await this.help.getReady(model.root, model.file, way.signal);
       // The rims of another car come with it, so that it does not change once it is shown.
       await model.wheels?.settled();
@@ -310,7 +299,7 @@ export class Garage {
       this.bays.parked.push(bay);
     }
     // A model that comes to a bay that has its picture mirrors it at once. The first waits for the picture.
-    help.lend(model, bay.anchor);
+    this.lights.lend(model, bay.anchor);
     if (bay.shadowsOf !== folderOf(model.file) && !help.isAway()) {
       bay.shadowsOf = folderOf(model.file);
       bay.settling = true;
@@ -323,7 +312,7 @@ export class Garage {
       });
     }
     // The accent light may glide to the colour of a new car in the bay.
-    help.keepChanging();
+    this.lights.keepChanging();
   }
 
   /**
@@ -359,7 +348,7 @@ export class Garage {
     root.visible = visible;
     this.loop.invalidate();
     yield;
-    this.help.addPicture(bay, point);
+    this.lights.addPicture(bay, point);
     this.loop.invalidate();
   }
 
@@ -386,7 +375,7 @@ export class Garage {
 
   /** The colours glide there, on the car and on its light wall. A car that is not in the hall yet shows them when it comes. */
   applyEffects(slug: string, effects: readonly OptionEffect[]): void {
-    const { glides } = this.help;
+    const { glides } = this.lights;
     this.bays.choose(slug, effects);
     for (const car of this.bays.cars.filter((asked) => asked.slug === slug)) {
       const { models, wall, accent } = this.bays.named(car.anchor);
@@ -394,19 +383,19 @@ export class Garage {
         this.dress(model, effects, glides);
       }
       if (wall) {
-        this.help.dressWall(wall.wall, effects, glides);
+        this.lights.dressWall(wall.wall, effects, glides);
       }
       if (accent) {
         this.dressAccent(accent, effects, glides);
       }
     }
-    this.help.keepChanging();
+    this.lights.keepChanging();
   }
 
   /** Changes a model as the options of its car say. The light wall and the accent light stand in the bay. */
   private dress(model: CarModel, effects: readonly OptionEffect[], motion: Motion): void {
     model.dress(effects, motion, (target, place) => this.problems.lacks(target, place));
-    this.help.light(model);
+    this.lights.light(model);
   }
 
   /**
@@ -417,7 +406,7 @@ export class Garage {
   private accentIn(bay: Bay, point: Object3D, effects: readonly OptionEffect[]): AccentLight {
     if (bay.accent) {
       // For the detailed model of the same car, its colour is already there or on its way.
-      this.dressAccent(bay.accent, effects, this.help.glides);
+      this.dressAccent(bay.accent, effects, this.lights.glides);
       return bay.accent;
     }
     const accent = new AccentLight();
