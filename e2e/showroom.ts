@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { BrowserContext, expect, Locator, Page, test as base } from '@playwright/test';
-import type { Catalogue } from './catalogue';
+import type { Catalogue, Option } from './catalogue';
 
 /**
  * Blurs the pictures of light with 16 samples for each point, where Three.js takes 256. The hall makes seven of these
@@ -46,23 +46,23 @@ export const spoken = (page: Page) => page.locator('main > .for-screen-readers[a
 /** The standard options of the Porsche, as the configurator writes them into the address. */
 export const standard =
   'paint-signal-red.finish-gloss.rims-original.caliper-black.headlights-on.taillights-on.accent-white.wall-match';
-
-/** "paint-lagoon-blue" belongs to the group "paint". */
-const groupOf = (code: string) => code.slice(0, code.indexOf('-'));
-/** The standard options with these in place of their group's, in the order of the address. */
-export const withOptions = (...codes: string[]) =>
-  standard
-    .split('.')
-    .map((code) => codes.find((other) => groupOf(other) === groupOf(code)) ?? code)
-    .join('.');
 /** The standard options of the BMW. The cars differ only in the paint that they come in. */
-export const standardOfTheBmw = withOptions('paint-paper-white');
+export const standardOfTheBmw = standard.replace('paint-signal-red', 'paint-paper-white');
 
-/** The radio button of an option, by its name without its price: "Lagoon blue" is "Lagoon blue + $650". */
-export const radio = (page: Page, name: string) =>
-  page.getByRole('radio', { name: new RegExp(`^${name}( \\+ \\$[\\d,]+)?$`) });
+/** The options of a group, such as the paints. */
+export const choices = (page: Page, { label }: { label: string }) =>
+  page.getByRole('group', { name: label, exact: true });
+/** The radio button of an option, in its own group: the accent light can be white, and the light wall too. */
+export const radio = (page: Page, { group, name }: Option) =>
+  choices(page, group).getByRole('radio', { name, exact: true });
 /** What a mouse clicks to choose an option: the label around its radio button, which only a screen reader sees. */
-export const option = (page: Page, name: string) => page.locator('label', { has: radio(page, name) });
+export const option = (page: Page, { group, name }: Option) =>
+  choices(page, group).locator('label', { has: page.getByRole('radio', { name, exact: true }) });
+/** The switch of a group that is only on or off, such as the headlights. */
+export const toggle = (page: Page, { label }: { label: string }) => page.getByRole('switch', { name: label });
+/** The button that shows a car from one of its views. */
+export const viewButton = (page: Page, { label }: { label: string }) =>
+  page.getByRole('group', { name: 'Views' }).getByRole('button', { name: label, exact: true });
 /** The total, which a screen reader reads out each time it changes. */
 export const total = (page: Page) => page.locator('[aria-live="polite"]', { hasText: 'Total' });
 

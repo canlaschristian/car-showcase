@@ -62,10 +62,16 @@ export function viewOf(car: Car, code: string) {
   return view;
 }
 
-/** The options of a group, in the order of the page. */
-export function optionsOf(car: Car, code: string): Option[] {
+/** A group of options, such as the paints. */
+export function groupOf(car: Car, code: string): OptionGroupDto {
   const group = car.optionGroups.find((each) => each.code === code);
   if (!group) throw new Error(`The ${car.name} has no group "${code}".`);
+  return group;
+}
+
+/** The options of a group, in the order of the page. */
+export function optionsOf(car: Car, code: string): Option[] {
+  const group = groupOf(car, code);
   return group.options.map((option) => {
     const { label, price } = option;
     return { ...option, group, name: price > 0 ? `${label} + ${money(price)}` : label };
