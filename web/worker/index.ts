@@ -7,6 +7,9 @@ export interface Env {
   WORKER_SECRET: string;
 }
 
+/** The addresses that the app has a page for, as in src/app/app.routes.ts. A test compares the two. */
+const PAGES = /^\/(hall|about|credits|cars\/[^/]+(\/configure)?|b\/[^/]+)?\/?$/;
+
 /** Cloudflare answers for every file that exists and asks this Worker only about the rest. */
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
@@ -21,8 +24,12 @@ export default {
       return new Response('Not found', { status: 404 });
     }
 
-    // An address inside the app, such as /cars/bmw-m3-1986. The app itself knows what to show there.
-    return env.ASSETS.fetch(new URL('/', url));
+    // An address inside the app, such as /cars/bmw-m3-1986. The app itself knows what to show there, and shows the way
+    // on where no page is. Only a program that checks links needs to hear that from here.
+    const app = await env.ASSETS.fetch(new URL('/', url));
+    return PAGES.test(url.pathname)
+      ? app
+      : new Response(app.body, { status: 404, headers: app.headers });
   },
 };
 

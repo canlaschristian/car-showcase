@@ -181,6 +181,15 @@ test.describe('the Worker', () => {
     expect(errors).toEqual([]);
   });
 
+  test('opens the app where it has no page too, and says 404 to a program that checks links', async ({ page }) => {
+    const response = await page.goto('/garage');
+
+    expect(response?.status()).toBe(404);
+    expect(response?.headers()['content-security-policy']).toContain("default-src 'none'");
+    await expect(page).toHaveTitle('Not found · Longhall');
+    await expect(page.getByRole('main').getByRole('link', { name: 'BMW M3' })).toBeVisible();
+  });
+
   test('lets browsers ask for the catalogue file again, because each deploy can change it', async ({
     request,
   }) => {
