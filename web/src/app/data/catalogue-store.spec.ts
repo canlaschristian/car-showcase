@@ -2,8 +2,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { CarDto, CreditDto } from './api/models';
-import { catalogue, VIEWS } from './catalogue.testing';
+import { CreditDto } from './api/models';
+import { catalogue } from './catalogue.testing';
 import { CatalogueStore } from './catalogue-store';
 
 const file = '/catalogue/catalogue.json';

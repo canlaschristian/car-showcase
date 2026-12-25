@@ -9,5 +9,6 @@ export interface CarViewDto {
   elevationDeg: number;
   fovDeg: number;
   label: string;
+  shortLabel: (string | null);
   targetHeightM: number;
 }

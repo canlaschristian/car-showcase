@@ -30,6 +30,7 @@ const paint: OptionGroupDto = {
   part: 'paint',
   shownIn: ['three-quarter', 'front', 'side', 'rear', 'top', 'detail'],
   hiddenHint: null,
+  shortLabel: null,
   options: [
     {
       code: 'paint-signal-red',
@@ -61,6 +62,7 @@ export const VIEWS: CarViewDto[] = [
 ].map(([code, label, azimuthDeg, elevationDeg, distanceM, targetHeightM, fovDeg, alongM]) => ({
   code: code as string,
   label: label as string,
+  shortLabel: code === 'three-quarter' ? '¾' : null,
   azimuthDeg: azimuthDeg as number,
   elevationDeg: elevationDeg as number,
   distanceM: distanceM as number,

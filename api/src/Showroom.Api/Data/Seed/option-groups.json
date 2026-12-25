@@ -88,7 +88,7 @@
     ]
   },
   {
-    "code": "caliper", "label": "Brake calipers", "control": "swatch",
+    "code": "caliper", "label": "Brake calipers", "shortLabel": "Calipers", "control": "swatch",
     "part": "wheels", "shownIn": ["detail"], "hiddenHint": "behind the rims",
     "options": [
       {
@@ -142,7 +142,7 @@
     ]
   },
   {
-    "code": "accent", "label": "Light around the car", "control": "swatch",
+    "code": "accent", "label": "Light around the car", "shortLabel": "Outline", "control": "swatch",
     "part": "light", "shownIn": ["three-quarter", "front", "side", "rear", "top", "detail"],
     "options": [
       {
@@ -166,7 +166,7 @@
     ]
   },
   {
-    "code": "wall", "label": "Light wall", "control": "segmented",
+    "code": "wall", "label": "Light wall", "shortLabel": "Wall", "control": "segmented",
     "part": "light", "shownIn": ["three-quarter", "front", "side", "rear", "detail"], "hiddenHint": "behind the car",
     "options": [
       {

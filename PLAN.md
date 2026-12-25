@@ -546,9 +546,9 @@ public sealed record CarCardDto(string Slug, string Make, string Model, string? 
 public sealed record CarDto(CarCardDto Card, IReadOnlyList<SpecDto> Specs, IReadOnlyList<CarViewDto> Views,
     IReadOnlyList<OptionGroupDto> OptionGroups);
 public sealed record SpecDto(string Key, string Label, decimal? Number, string? Text, string? Unit, string SourceUrl);
-public sealed record CarViewDto(string Code, string Label, decimal AzimuthDeg, decimal ElevationDeg, decimal DistanceM,
-    decimal TargetHeightM, decimal FovDeg, decimal AlongM);
-public sealed record OptionGroupDto(string Code, string Label, OptionControl Control, OptionPart Part,
+public sealed record CarViewDto(string Code, string Label, string? ShortLabel, decimal AzimuthDeg, decimal ElevationDeg,
+    decimal DistanceM, decimal TargetHeightM, decimal FovDeg, decimal AlongM);
+public sealed record OptionGroupDto(string Code, string Label, string? ShortLabel, OptionControl Control, OptionPart Part,
     IReadOnlyList<string> ShownIn, string? HiddenHint, IReadOnlyList<OptionDto> Options);
 public sealed record OptionDto(string Code, string Label, string? SwatchHex, decimal Price, bool IsDefault,
     IReadOnlyList<OptionEffectDto> Effects);
@@ -668,7 +668,7 @@ m.Entity<OptionEffect>().HasIndex(x => new { x.OptionId, x.TargetKind, x.TargetN
 | `accent` (swatch) | `accent-white`, default; `accent-amber`; `accent-blue` | 0 | `Accent_Glow` colour `#FFFFFF`; `#FFB066`; `#6FB7FF` |
 | `wall` (segmented) | `wall-match`, default; `wall-white`; `wall-stripes` | 0 | `Light_Wall` number `mode` 0; 1; 2 |
 
-Where each group stands in the panel, and which views show it. The first of its views is the one that the page offers when another one hides it.
+Where each group stands in the panel, and which views show it. The first of its views is the one that the page offers when another one hides it. Three groups and one view have a short name for small screens and for the words about a choice: `caliper` is *Calipers*, `accent` is *Outline*, `wall` is *Wall*, and `three-quarter` is *¾*.
 
 | Group | Part | Views that show it | Where it is in the others |
 |---|---|---|---|
@@ -1552,7 +1552,7 @@ Written in [docs/case-study.md](docs/case-study.md). This was its outline, with 
 
 Run on SQL Server 2022 on 16 December 2026. EF Core migrations are the source of truth once milestone 2 is done. Use this script to compare.
 
-The rules for `OptionEffects` were corrected on 17 December 2026. A check refuses only what is false, and `NumberValue >= 0` without a number is neither true nor false. So an `intensity` without a number got in. On 25 December 2026 `OptionGroups` got `Part`, `ShownIn` and `HiddenHint`, and `CameraPresets` got `AlongM`.
+The rules for `OptionEffects` were corrected on 17 December 2026. A check refuses only what is false, and `NumberValue >= 0` without a number is neither true nor false. So an `intensity` without a number got in. On 25 December 2026 `OptionGroups` got `Part`, `ShownIn` and `HiddenHint`, `CameraPresets` got `AlongM`, and both got `ShortLabel`.
 
 <details>
 <summary>Show the script</summary>
@@ -1601,6 +1601,7 @@ CREATE TABLE dbo.CameraPresets (
   CarId         int               NOT NULL CONSTRAINT FK_CameraPresets_Cars REFERENCES dbo.Cars(Id) ON DELETE CASCADE,
   Code          varchar(20)       NOT NULL,                                          -- three-quarter | front | side | rear | top | detail
   Label         nvarchar(30)      NOT NULL,
+  ShortLabel    nvarchar(10)      NULL,                                              -- where a screen is small, e.g. ¾
   AzimuthDeg    decimal(6,2)      NOT NULL,
   ElevationDeg  decimal(5,2)      NOT NULL,
   DistanceM     decimal(5,2)      NOT NULL,
@@ -1616,6 +1617,7 @@ CREATE TABLE dbo.OptionGroups (
   Id            int IDENTITY      NOT NULL CONSTRAINT PK_OptionGroups PRIMARY KEY,
   Code          varchar(30)       NOT NULL CONSTRAINT UQ_OptionGroups_Code UNIQUE,
   Label         nvarchar(40)      NOT NULL,
+  ShortLabel    nvarchar(20)      NULL,                                              -- e.g. Calipers, also for "Red calipers"
   Control       varchar(12)       NOT NULL CONSTRAINT CK_OptionGroups_Control CHECK (Control IN ('swatch','segmented','toggle')),
   Part          varchar(10)       NOT NULL CONSTRAINT CK_OptionGroups_Part CHECK (Part IN ('paint','wheels','light')),
   ShownIn       varchar(200)      NOT NULL CONSTRAINT CK_OptionGroups_ShownIn CHECK (ISJSON(ShownIn) = 1 AND ShownIn LIKE '[[]"%"]'), -- ["three-quarter","front"]

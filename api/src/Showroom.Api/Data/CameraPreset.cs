@@ -10,6 +10,9 @@ public sealed class CameraPreset
 
     public required string Label { get; set; }
 
+    /// <summary>The name where a screen is small, for example <c>¾</c>. Empty when the label is short enough.</summary>
+    public string? ShortLabel { get; set; }
+
     /// <summary>The angle around the car. 0 looks straight at the light wall, positive turns towards the car's nose.</summary>
     public required decimal AzimuthDeg { get; set; }
 

@@ -473,6 +473,7 @@
         "required": [
           "code",
           "label",
+          "shortLabel",
           "azimuthDeg",
           "elevationDeg",
           "distanceM",
@@ -487,6 +488,12 @@
           },
           "label": {
             "type": "string"
+          },
+          "shortLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "azimuthDeg": {
             "type": "number",
@@ -711,6 +718,7 @@
         "required": [
           "code",
           "label",
+          "shortLabel",
           "control",
           "part",
           "shownIn",
@@ -724,6 +732,12 @@
           },
           "label": {
             "type": "string"
+          },
+          "shortLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "control": {
             "$ref": "#/components/schemas/OptionControl"

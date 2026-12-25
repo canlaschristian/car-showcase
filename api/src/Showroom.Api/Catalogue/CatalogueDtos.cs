@@ -31,6 +31,7 @@ public sealed record SpecDto(string Key, string Label, decimal? Number, string? 
 public sealed record CarViewDto(
     string Code,
     string Label,
+    string? ShortLabel,
     decimal AzimuthDeg,
     decimal ElevationDeg,
     decimal DistanceM,
@@ -41,6 +42,7 @@ public sealed record CarViewDto(
 public sealed record OptionGroupDto(
     string Code,
     string Label,
+    string? ShortLabel,
     OptionControl Control,
     OptionPart Part,
     IReadOnlyList<string> ShownIn,

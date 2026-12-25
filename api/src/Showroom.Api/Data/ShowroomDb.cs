@@ -90,6 +90,7 @@ public sealed class ShowroomDb(DbContextOptions<ShowroomDb> options) : DbContext
             view.HasKey(x => new { x.CarId, x.Code });
             view.Property(x => x.Code).HasMaxLength(20).IsUnicode(false);
             view.Property(x => x.Label).HasMaxLength(30);
+            view.Property(x => x.ShortLabel).HasMaxLength(10);
             view.Property(x => x.AzimuthDeg).HasPrecision(6, 2);
             view.Property(x => x.ElevationDeg).HasPrecision(5, 2);
             view.Property(x => x.DistanceM).HasPrecision(5, 2);
@@ -106,6 +107,7 @@ public sealed class ShowroomDb(DbContextOptions<ShowroomDb> options) : DbContext
         {
             group.Property(x => x.Code).HasMaxLength(30).IsUnicode(false);
             group.Property(x => x.Label).HasMaxLength(40);
+            group.Property(x => x.ShortLabel).HasMaxLength(20);
             group.Property(x => x.Control).HasMaxLength(12).IsUnicode(false);
             group.Property(x => x.Part).HasMaxLength(10).IsUnicode(false);
             group.Property(x => x.ShownIn).HasMaxLength(200).IsUnicode(false); // the whole list, because nothing points at one of its entries
