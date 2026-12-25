@@ -258,7 +258,8 @@ export class ShowroomCanvas {
     if (quality) {
       this.scene.chosenQuality.set(quality);
     }
-    const start = { quality, measure: perf || bench };
+    const startOn = this.preferences.foundLevel() ?? undefined;
+    const start = { quality, startOn, measure: perf || bench };
     void this.tasks.run(async () => {
       try {
         const engine = await this.startEngine(this.canvas().nativeElement, start);

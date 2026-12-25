@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import { NEVER, of } from 'rxjs';
-import { EngineEvents } from '../../showroom/contract';
+import { EngineEvents, MARKS } from '../../showroom/contract';
 import { ScriptedShowroom } from '../../showroom/scripted-showroom.testing';
 import { App } from '../app';
 import { routes } from '../app.routes';
@@ -154,26 +154,29 @@ describe('Bench', () => {
     expect(lines).toContain('Most triangles: 375,546 (Street).');
   });
 
-  it('says when the first words of the page showed, and how much had come over the line by then', async () => {
+  it('says when the first words and the hall showed, and how much had come over the line by then', async () => {
     const file = (responseEnd: number, transferSize: number) => ({ responseEnd, transferSize });
     const entries: Record<string, object[]> = {
       'first-contentful-paint': [{ startTime: 1234 }],
+      [MARKS.files]: [{ startTime: 1810 }],
+      [MARKS.shown]: [{ startTime: 2060 }],
       navigation: [file(300, 2_000)],
       resource: [file(700, 120_000), file(1100, 8_000), file(2400, 900_000)],
     };
     vi.stubGlobal('performance', {
       now: () => 0,
-      getEntriesByName: (name: string) => entries[name],
+      getEntriesByName: (name: string) => entries[name] ?? [],
       getEntriesByType: (type: string) => entries[type],
     });
     await open('/?bench');
 
     await play();
 
-    expect(report()!.split('\n').slice(2, 6)).toEqual([
+    expect(report()!.split('\n').slice(2, 7)).toEqual([
       'A graphics card',
       'A browser',
       'First words after 1.2 s, with 0.13 MB loaded until then',
+      'Hall shown after 2.06 s, 0.25 s after the last file it needs',
       '',
     ]);
   });

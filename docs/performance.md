@@ -27,6 +27,7 @@ No view may take more than 260 draw calls and 500,000 triangles on High. The one
 - **While a car loads**: only the frames in which a detailed model was on its way or was drawn for the first time.
 - **Slowest frames**: the five longest one by one, each with its stop and how long after setting off for it the frame began. What a page costs that opens shows at 0.0 s, and what the camera meets on its way later.
 - **First words**: how long after the start of the visit the first text of the page showed, which on the street is the headline, and how much had come over the line by then. For the time of a first visit, open the address in a private tab: a browser that has the page already loads almost nothing.
+- **Hall shown**: when the first 3D picture was on the canvas, and how much of that came after the last file it needs, while the browser got everything ready for the graphics card. A test tool that asks for the largest picture of a page does not see it, because a canvas does not count there. The engine writes both moments into the browser's own clock (`performance.mark`), under the names in `MARKS` of `contract.ts`.
 
 The frames behind the loading screen do not count, and neither does the time in a hidden tab.
 

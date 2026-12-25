@@ -175,7 +175,16 @@ describe('ShowroomCanvas', () => {
       await open('/hall?design=red-brick&floor=cars');
 
       expect(starts).toHaveLength(1);
-      expect(Object.keys(starts[0]).sort()).toEqual(['canvas', 'measure', 'quality']);
+      expect(Object.keys(starts[0]).sort()).toEqual(['canvas', 'measure', 'quality', 'startOn']);
+    });
+
+    it('is started on the level that it had found for this device before', async () => {
+      localStorage.setItem('longhall.found-level', `low ${new Date().toISOString().slice(0, 10)}`);
+
+      await open('/hall');
+
+      expect(starts).toEqual([{ canvas: canvas(), startOn: 'low', measure: false }]);
+      localStorage.removeItem('longhall.found-level');
     });
 
     it('is taken down with the page', async () => {

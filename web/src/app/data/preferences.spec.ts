@@ -34,6 +34,63 @@ describe('Preferences', () => {
     expect(new Preferences().quality()).toBe('auto');
   });
 
+  describe('the level that the engine found by itself', () => {
+    const on = (day: string) => vi.setSystemTime(new Date(`${day}T10:00:00Z`));
+
+    beforeEach(() => vi.useFakeTimers({ toFake: ['Date'] }));
+
+    afterEach(() => vi.useRealTimers());
+
+    it('is where the next visit starts, and no choice of the visitor', () => {
+      on('2026-12-25');
+      expect(new Preferences().foundLevel()).toBeNull();
+      new Preferences().keepFoundLevel('low');
+
+      on('2027-01-23');
+      expect(new Preferences().foundLevel()).toBe('low');
+      expect(new Preferences().quality()).toBe('auto');
+    });
+
+    it('lets the engine try one level higher after thirty days, and the next one after sixty', () => {
+      on('2026-12-25');
+      new Preferences().keepFoundLevel('low');
+
+      on('2027-01-24');
+      expect(new Preferences().foundLevel()).toBe('medium');
+      on('2027-02-23');
+      expect(new Preferences().foundLevel()).toBeNull();
+    });
+
+    it('counts from the day on which it was found last', () => {
+      on('2026-12-25');
+      new Preferences().keepFoundLevel('low');
+      on('2027-01-24');
+      new Preferences().keepFoundLevel('low');
+
+      on('2027-02-20');
+      expect(new Preferences().foundLevel()).toBe('low');
+    });
+
+    it('is forgotten when no lower level had helped, and when the visitor lets the engine choose anew', () => {
+      const preferences = new Preferences();
+      preferences.keepFoundLevel('low');
+      preferences.keepFoundLevel('high');
+      expect(new Preferences().foundLevel()).toBeNull();
+
+      preferences.keepFoundLevel('medium');
+      preferences.chooseQuality('auto');
+      expect(new Preferences().foundLevel()).toBeNull();
+      expect(localStorage.length).toBe(0);
+    });
+
+    it('counts for nothing when somebody has changed it by hand', () => {
+      for (const kept of ['ultra 2026-12-25', 'low', 'low soon', '']) {
+        localStorage.setItem('longhall.found-level', kept);
+        expect(new Preferences().foundLevel()).toBeNull();
+      }
+    });
+  });
+
   it('holds for this visit in a browser that keeps nothing', () => {
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new Error('full');

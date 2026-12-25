@@ -64,8 +64,21 @@ export type Destination =
   | { at: 'car'; slug: string; view: CarView; turned?: Turned }
   | { at: 'configure'; slug: string; view: CarView; turned?: Turned };
 
+/** How many bytes of a file come over the line, by its name below /models/, such as "hall/v3/hall.glb". */
+export type FileSizes = Readonly<Record<string, number>>;
+
 export interface EngineEvents {
+  /**
+   * How much has come of the files that the picture needs for which the visitor waits, in bytes. The total is 0 while
+   * nobody knows it.
+   */
   progress: { loaded: number; total: number };
+  /**
+   * Whether the visitor waits for the picture of the place that the page asked for, because files are missing or the
+   * graphics card gets them ready: from the start until the first picture, and again when they go on to cars that have
+   * not come yet.
+   */
+  waiting: boolean;
   departed: Destination;
   arrived: Destination;
   /** The same unit as in Destination. It moves the needle on the dial. */
@@ -124,9 +137,21 @@ export interface EngineEvents {
   };
 }
 
+/**
+ * Two moments of the loading that the engine marks on the browser's clock (`performance.mark`), once in a visit:
+ * "files" when everything has come that the first picture needs, and "shown" when that picture is on the canvas.
+ * Whoever measures finds them there under these names.
+ */
+export const MARKS = { files: 'longhall files', shown: 'longhall shown' } as const;
+
 export interface ShowroomEngine {
-  /** Called again with the same cars, it fetches only what is missing. */
-  load(cars: readonly BayCar[]): Promise<void>;
+  /**
+   * Called again with the same cars, it fetches only what is missing. First comes what the place needs where the visitor
+   * is: on the street the hall alone, at a car this car too, and in the hall every car.
+   *
+   * @param sizes Of all files, so that the loading bar knows from the start how much there is to come.
+   */
+  load(cars: readonly BayCar[], sizes?: FileSizes): Promise<void>;
   /** From the entrance to the hall it plays the opening. */
   goTo(destination: Destination, how?: 'fly' | 'cut'): void;
   /** Ends the opening at its last picture, at any moment. Without an opening it does nothing. */
