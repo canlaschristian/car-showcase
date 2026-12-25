@@ -75,25 +75,28 @@ interface HallFiles {
   wallsLight: Texture | null;
 }
 
-/** The engine that draws the hall with Three.js. Angular sees only the methods of ShowroomEngine. */
+/**
+ * The engine that draws the hall with Three.js. Angular sees only the methods of ShowroomEngine.
+ *
+ * It builds its parts and holds the order of things: while the hall and the cars come, in each frame, and when the
+ * graphics card has dropped everything. The parts do the work.
+ */
 export class ThreeShowroom implements ShowroomEngine {
   private readonly events = new Emitter<EngineEvents>();
+  private readonly problems = new Problems((problem) => this.events.emit('problem', problem));
   private readonly scene = new Scene();
   /** The camera as Three.js draws with it. The eye is 1.9 m above the floor (section 3.3 of PLAN.md). */
   private readonly eye = new PerspectiveCamera(HALL_LENS, 1, 0.1, 200);
   private readonly canvas: HTMLCanvasElement;
-  private readonly picker: Picker;
+  private readonly loop: FrameLoop;
+  /**
+   * What the graphics card or the processor needs longer for than a fast screen shows a picture: it comes in pieces,
+   * a few in each frame.
+   */
+  private readonly chores: Chores;
+  private readonly pace = new Pace();
   /** Draws, on the level that suits the device, and waits for the graphics card when that has gone. */
   private readonly card: CardKeeper;
-  private readonly loop: FrameLoop;
-  private readonly files: ModelFiles;
-  private readonly drawSign: DrawSign;
-  private readonly stopWatching: () => void;
-  private readonly stopListening: () => void;
-  private readonly hideState: () => void;
-  /** Sums up the frames of each second. Only when the engine measures, for the ?perf panel. */
-  private readonly meter: FrameMeter | null;
-  private levelAnnounced = false;
   /** What stands in the hall: its bays, with their cars, their light walls and their accent lights. */
   private readonly bays = new Bays();
   /** Lights them. */
@@ -102,46 +105,48 @@ export class ThreeShowroom implements ShowroomEngine {
   private readonly camera: CameraDirector;
   /** Parks the cars in them. */
   private readonly garage: Garage;
-  /** The download of the hall that is under way. */
-  private fetching: Promise<void> | null = null;
-  /** The sign over the gate. Empty until its typeface has come. */
-  private sign: FrontSign | null = null;
-  /**
-   * What the graphics card or the processor needs longer for than a fast screen shows a picture: it comes in pieces,
-   * a few in each frame.
-   */
-  private readonly chores: Chores;
+  private readonly picker: Picker;
+  private readonly files: ModelFiles;
+  /** How much has come of the files that the visitor waits for. */
+  private readonly downloads = new Downloads((progress) => this.events.emit('progress', progress));
+  private readonly drawSign: DrawSign;
+  /** Sums up the frames of each second. Only when the engine measures, for the ?perf panel. */
+  private readonly meter: FrameMeter | null;
   /**
    * So many frames still belong to a detailed model that is on its way: those until it has come, and the one that draws
    * it for the first time.
    */
   private loadingFor = 0;
-  /** Whether the first picture can be drawn: the hall is on the graphics card, with the cars that stand in it. */
-  private ready = false;
-  /** The way there, once the hall has come with the cars that its first picture shows, and whether it is done. */
-  private readying: Promise<void> | null = null;
-  private sent = false;
-  /** Whether the visitor waits for a picture, as the page knows it. */
-  private waited = true;
-  /** Whether all that was there, or on its way, when the card dropped everything. */
-  private hadAll = false;
-  /** Whether the page has to learn that there is a picture again, once everything is back on the card. */
-  private returns = false;
-  /** How much has come of the files that the visitor waits for. */
-  private readonly downloads = new Downloads((progress) => this.events.emit('progress', progress));
+  /** The download of the hall that is under way. */
+  private fetching: Promise<void> | null = null;
   /** The files of the hall, as far as somebody has named them: the page, or else the hall's own file. */
   private hallFiles: readonly string[] = [HALL_FILE, LIGHT_TO_COME];
   /** Comes with the last of them. The cars that the first picture does not show wait for it. */
   private hallCame: Promise<unknown> = Promise.resolve();
-  /** Ends the frames that follow one another. Empty while no part of the engine is busy. */
-  private endRunning: (() => void) | null = null;
+  /** The sign over the gate. Empty until its typeface has come. */
+  private sign: FrontSign | null = null;
+  /** The way there, once the hall has come with the cars that its first picture shows, and whether it is done. */
+  private readying: Promise<void> | null = null;
+  private sent = false;
+  /** Whether the first picture can be drawn: the hall is on the graphics card, with the cars that stand in it. */
+  private ready = false;
+  /** Whether all that was there, or on its way, when the card dropped everything. */
+  private hadAll = false;
+  /** Whether the page has to learn that there is a picture again, once everything is back on the card. */
+  private returns = false;
+  /** Whether the visitor waits for a picture, as the page knows it. */
+  private waited = true;
+  private levelAnnounced = false;
+  /** The moments of the loading that have come. */
+  private readonly marked = new Set<keyof typeof MARKS>();
   /** The pictures drawn so far, and those of them that showed the hall. Before it comes, the scene is empty. */
   private frames = 0;
   private hallFrames = 0;
-  private readonly pace = new Pace();
-  /** The moments of the loading that have come. */
-  private readonly marked = new Set<keyof typeof MARKS>();
-  private readonly problems = new Problems((problem) => this.events.emit('problem', problem));
+  /** Ends the frames that follow one another. Empty while no part of the engine is busy. */
+  private endRunning: (() => void) | null = null;
+  private readonly stopWatching: () => void;
+  private readonly stopListening: () => void;
+  private readonly hideState: () => void;
   private disposed = false;
 
   constructor(canvas: HTMLCanvasElement, parts: Partial<ShowroomParts> = {}) {
@@ -272,218 +277,6 @@ export class ThreeShowroom implements ShowroomEngine {
   }
 
   /**
-   * Goes on with the first picture whenever something has come, or the visitor asks for another place. Once the cars
-   * are there that it shows, everything goes to the graphics card, and then it can be drawn.
-   */
-  private goOnLoading(): void {
-    if (!this.bays.hall || this.ready || this.card.isAway || this.disposed) {
-      return;
-    }
-    const cars = this.camera.carsHere;
-    if (!this.readying && cars.every(({ anchor }) => this.bays.named(anchor).here)) {
-      this.mark('files');
-      this.readying = this.sendAll();
-    } else if (this.sent && this.bays.stand(cars)) {
-      this.ready = true;
-      this.loop.invalidate();
-      if (this.returns) {
-        this.returns = false;
-        this.tellLevel('lost');
-      }
-    }
-  }
-
-  /**
-   * Sends everything to the graphics card, in pieces and behind the loading screen, so that the first picture and the
-   * first move find it there.
-   */
-  private async sendAll(): Promise<void> {
-    const done = await this.chores.add(this.everything(), 'always').catch((cause: unknown) => {
-      this.problems.flaw('the first picture', cause);
-      return true;
-    });
-    if (done) {
-      this.sent = true;
-      this.goOnLoading();
-    }
-    // Otherwise the card has dropped everything on the way, and gets it anew once it is back.
-  }
-
-  /** The loading bar counts what the visitor waits for. For the opening that is every car. */
-  private countFiles(): void {
-    const cars = this.camera.isOpening ? this.bays.cars : this.camera.carsHere;
-    this.downloads.waitFor([
-      ...this.hallFiles,
-      ...cars.map(({ assetFolder }) => farOf(assetFolder)),
-    ]);
-  }
-
-  /** Tells the page when the visitor begins to wait for the picture that they asked for, and when it is there. */
-  private tellWaiting(): void {
-    const waits = !this.ready || this.camera.waits;
-    if (waits !== this.waited) {
-      this.waited = waits;
-      this.events.emit('waiting', waits);
-    }
-  }
-
-  /** The hall and the cars, and the pictures that only the graphics card had, when it has dropped them. */
-  private *everything(): Work {
-    // The light models too that wait behind the detailed ones: they are shown when the visitor walks on.
-    this.garage.showLightModels(true);
-    try {
-      yield* this.card.painter.getReady(this.scene, this.scene, this.eye);
-    } catch (cause) {
-      // It is shown all the same, and its first picture waits.
-      this.problems.flaw('the first picture', cause);
-    } finally {
-      this.garage.showLightModels(false);
-    }
-    yield* this.garage.settleAll();
-    yield* this.lights.renewLost();
-  }
-
-  /** The graphics card has dropped everything that it held for the page. Whatever waits for it is given up. */
-  private loseEverything(): void {
-    this.hadAll = this.readying !== null;
-    this.ready = false;
-    this.readying = null;
-    this.sent = false;
-    // The next picture is a first one again, and may hold the browser for a while.
-    this.hallFrames = 0;
-    this.chores.stop();
-    this.camera.lose();
-    this.garage.lose();
-    this.lights.lose();
-  }
-
-  /** The graphics card is back, empty: everything is done anew. */
-  private sendAgain(): void {
-    this.rest();
-    if (this.hadAll && this.bays.hall) {
-      this.returns = true;
-    } else {
-      // The hall is still on its way, behind the loading screen.
-      this.tellLevel('lost');
-    }
-    this.goOnLoading();
-  }
-
-  /** The cars in the order of their way to the visitor. Each stands where it stands in the list. */
-  private nearestFirst(cars: readonly BayCar[]): readonly BayCar[] {
-    const { place } = this.camera;
-    const at =
-      place?.at === 'car' || place?.at === 'configure'
-        ? cars.findIndex(({ slug }) => slug === place.slug)
-        : place?.at === 'hall'
-          ? place.position - 1
-          : 0;
-    const way = (car: BayCar) => Math.abs(cars.indexOf(car) - at);
-    return [...cars].sort((one, other) => way(one) - way(other));
-  }
-
-  goTo(destination: Destination, how?: 'fly' | 'cut'): void {
-    this.pace.setOff();
-    this.camera.goTo(destination, how);
-    this.followPlace();
-  }
-
-  skipOpening(): void {
-    if (this.camera.skipOpening()) {
-      this.followPlace();
-    }
-  }
-
-  /** The visitor may wait for other files now. */
-  private followPlace(): void {
-    this.countFiles();
-    this.goOnLoading();
-    this.tellWaiting();
-    this.loop.invalidate();
-  }
-
-  walkBy(step: 1 | -1): void {
-    this.camera.step(step);
-  }
-
-  turnBy(right: number, up: number): void {
-    this.camera.turn(right, up);
-  }
-
-  zoomBy(notches: number): void {
-    this.camera.zoom(notches);
-  }
-
-  setMoveStyle(how: 'fly' | 'cut'): void {
-    this.camera.setMoveStyle(how);
-  }
-
-  setCoveredArea(pixels: CoveredArea): void {
-    this.camera.setCoveredArea(pixels);
-  }
-
-  applyEffects(slug: string, effects: readonly OptionEffect[]): void {
-    this.garage.applyEffects(slug, effects);
-  }
-
-  setLightWalls(lit: boolean): void {
-    this.lights.lightByHand(lit);
-  }
-
-  setQuality(level: Quality | 'auto'): void {
-    this.card.setQuality(level);
-    this.tellLevel(level === 'auto' ? 'start' : 'visitor');
-  }
-
-  private tellLevel(reason: EngineEvents['quality']['reason']): void {
-    this.events.emit('quality', { level: this.card.level, reason });
-  }
-
-  /** The hall and the garage follow the level of the picture. */
-  private followLevel(before: StageKit): void {
-    const { kit } = this.card;
-    if (this.bays.hall) {
-      this.bays.hall.glow.visible = kit.paintedGlow;
-    }
-    if (kit.car !== before.car) {
-      // The level wants other detailed cars. The old ones stay until the new ones have come.
-      this.garage.giveUp();
-    }
-    this.garage.tryAgain();
-  }
-
-  on<K extends keyof EngineEvents>(
-    type: K,
-    listener: (event: EngineEvents[K]) => void,
-  ): () => void {
-    return this.events.on(type, listener);
-  }
-
-  dispose(): void {
-    if (this.disposed) {
-      return;
-    }
-    this.disposed = true;
-    this.chores.stop();
-    this.loop.stop();
-    this.stopWatching();
-    this.stopListening();
-    this.hideState();
-    this.events.clear();
-    // The hall comes last: it would free what still stands in it, and only the shapes of that.
-    this.garage.dispose();
-    this.lights.dispose();
-    this.bays.clear();
-    this.sign?.mesh.removeFromParent();
-    this.sign?.dispose();
-    this.sign = null;
-    this.bays.hall?.dispose();
-    this.bays.hall = null;
-    this.camera.dispose();
-    this.card.dispose();
-  }
-
-  /**
    * Fetches the file of the hall, and the light that Blender baked for it, which comes in pictures next to the file: that
    * of its lamps, and that of its light walls. The file names them. Where the page has named them before, all three come
    * together.
@@ -577,50 +370,200 @@ export class ThreeShowroom implements ShowroomEngine {
     this.loop.invalidate();
   }
 
-  /** The detailed models follow the visitor, once there is a picture. */
-  private followVisitor(): void {
-    const { bays, camera, chores, lights } = this;
-    const stop = this.ready ? camera.nearStop : null;
-    // Through the gate nobody sees them, and the opening waits for every light model.
-    const outside = camera.place?.at === 'entrance' || camera.isOpening;
-    if (stop !== null && !(outside && !bays.stand(bays.cars))) {
-      const rests = camera.stands && camera.arrived && !lights.busy;
-      this.garage.follow(stop, rests && chores.waiting === 0);
-    }
-  }
-
-  /** What the picker can meet under the pointer. */
-  private sights(): Sights {
-    const { bays, camera, eye } = this;
-    return {
-      camera: eye,
-      canvasSize: camera.framing.canvasSize,
-      rig: camera.rig,
-      atCar: camera.carHere,
-      held: camera.holding,
-      gate: bays.hall?.gate.box ?? null,
-      cars: bays.cars.map(({ slug, anchor }) => {
-        const { box, wall } = bays.named(anchor);
-        return { slug, box, wall: wall?.wall.mesh ?? null };
-      }),
-    };
-  }
-
-  /** A part of the engine is busy now: frames follow one another until none is any more. */
-  private run(): void {
-    this.endRunning ??= this.loop.keepRunning();
+  /** The cars in the order of their way to the visitor. Each stands where it stands in the list. */
+  private nearestFirst(cars: readonly BayCar[]): readonly BayCar[] {
+    const { place } = this.camera;
+    const at =
+      place?.at === 'car' || place?.at === 'configure'
+        ? cars.findIndex(({ slug }) => slug === place.slug)
+        : place?.at === 'hall'
+          ? place.position - 1
+          : 0;
+    const way = (car: BayCar) => Math.abs(cars.indexOf(car) - at);
+    return [...cars].sort((one, other) => way(one) - way(other));
   }
 
   /**
-   * Lets the frames end once no part is busy. Asked at the end of a frame, and not of each part as it moves on: what a
-   * later one does can make an earlier one busy again, as a landing lights the walls.
+   * Goes on with the first picture whenever something has come, or the visitor asks for another place. Once the cars
+   * are there that it shows, everything goes to the graphics card, and then it can be drawn.
    */
-  private rest(): void {
-    const { camera, card, lights, meter } = this;
-    if (!camera.busy && !card.busy && !lights.busy && !meter) {
-      this.endRunning?.();
-      this.endRunning = null;
+  private goOnLoading(): void {
+    if (!this.bays.hall || this.ready || this.card.isAway || this.disposed) {
+      return;
     }
+    const cars = this.camera.carsHere;
+    if (!this.readying && cars.every(({ anchor }) => this.bays.named(anchor).here)) {
+      this.mark('files');
+      this.readying = this.sendAll();
+    } else if (this.sent && this.bays.stand(cars)) {
+      this.ready = true;
+      this.loop.invalidate();
+      if (this.returns) {
+        this.returns = false;
+        this.tellLevel('lost');
+      }
+    }
+  }
+
+  /**
+   * Sends everything to the graphics card, in pieces and behind the loading screen, so that the first picture and the
+   * first move find it there.
+   */
+  private async sendAll(): Promise<void> {
+    const done = await this.chores.add(this.everything(), 'always').catch((cause: unknown) => {
+      this.problems.flaw('the first picture', cause);
+      return true;
+    });
+    if (done) {
+      this.sent = true;
+      this.goOnLoading();
+    }
+    // Otherwise the card has dropped everything on the way, and gets it anew once it is back.
+  }
+
+  /** The hall and the cars, and the pictures that only the graphics card had, when it has dropped them. */
+  private *everything(): Work {
+    // The light models too that wait behind the detailed ones: they are shown when the visitor walks on.
+    this.garage.showLightModels(true);
+    try {
+      yield* this.card.painter.getReady(this.scene, this.scene, this.eye);
+    } catch (cause) {
+      // It is shown all the same, and its first picture waits.
+      this.problems.flaw('the first picture', cause);
+    } finally {
+      this.garage.showLightModels(false);
+    }
+    yield* this.garage.settleAll();
+    yield* this.lights.renewLost();
+  }
+
+  /** The loading bar counts what the visitor waits for. For the opening that is every car. */
+  private countFiles(): void {
+    const cars = this.camera.isOpening ? this.bays.cars : this.camera.carsHere;
+    this.downloads.waitFor([
+      ...this.hallFiles,
+      ...cars.map(({ assetFolder }) => farOf(assetFolder)),
+    ]);
+  }
+
+  /** Tells the page when the visitor begins to wait for the picture that they asked for, and when it is there. */
+  private tellWaiting(): void {
+    const waits = !this.ready || this.camera.waits;
+    if (waits !== this.waited) {
+      this.waited = waits;
+      this.events.emit('waiting', waits);
+    }
+  }
+
+  /** Marks a moment of the loading for whoever measures it, only the first time that it comes. */
+  private mark(moment: keyof typeof MARKS): void {
+    if (!this.marked.has(moment)) {
+      this.marked.add(moment);
+      performance.mark(MARKS[moment]);
+    }
+  }
+
+  goTo(destination: Destination, how?: 'fly' | 'cut'): void {
+    this.pace.setOff();
+    this.camera.goTo(destination, how);
+    this.followPlace();
+  }
+
+  skipOpening(): void {
+    if (this.camera.skipOpening()) {
+      this.followPlace();
+    }
+  }
+
+  /** The visitor may wait for other files now. */
+  private followPlace(): void {
+    this.countFiles();
+    this.goOnLoading();
+    this.tellWaiting();
+    this.loop.invalidate();
+  }
+
+  walkBy(step: 1 | -1): void {
+    this.camera.step(step);
+  }
+
+  turnBy(right: number, up: number): void {
+    this.camera.turn(right, up);
+  }
+
+  zoomBy(notches: number): void {
+    this.camera.zoom(notches);
+  }
+
+  setMoveStyle(how: 'fly' | 'cut'): void {
+    this.camera.setMoveStyle(how);
+  }
+
+  setCoveredArea(pixels: CoveredArea): void {
+    this.camera.setCoveredArea(pixels);
+  }
+
+  applyEffects(slug: string, effects: readonly OptionEffect[]): void {
+    this.garage.applyEffects(slug, effects);
+  }
+
+  setLightWalls(lit: boolean): void {
+    this.lights.lightByHand(lit);
+  }
+
+  setQuality(level: Quality | 'auto'): void {
+    this.card.setQuality(level);
+    this.tellLevel(level === 'auto' ? 'start' : 'visitor');
+  }
+
+  private tellLevel(reason: EngineEvents['quality']['reason']): void {
+    this.events.emit('quality', { level: this.card.level, reason });
+  }
+
+  /** The hall and the garage follow the level of the picture. */
+  private followLevel(before: StageKit): void {
+    const { kit } = this.card;
+    if (this.bays.hall) {
+      this.bays.hall.glow.visible = kit.paintedGlow;
+    }
+    if (kit.car !== before.car) {
+      // The level wants other detailed cars. The old ones stay until the new ones have come.
+      this.garage.giveUp();
+    }
+    this.garage.tryAgain();
+  }
+
+  on<K extends keyof EngineEvents>(
+    type: K,
+    listener: (event: EngineEvents[K]) => void,
+  ): () => void {
+    return this.events.on(type, listener);
+  }
+
+  /** The graphics card has dropped everything that it held for the page. Whatever waits for it is given up. */
+  private loseEverything(): void {
+    this.hadAll = this.readying !== null;
+    this.ready = false;
+    this.readying = null;
+    this.sent = false;
+    // The next picture is a first one again, and may hold the browser for a while.
+    this.hallFrames = 0;
+    this.chores.stop();
+    this.camera.lose();
+    this.garage.lose();
+    this.lights.lose();
+  }
+
+  /** The graphics card is back, empty: everything is done anew. */
+  private sendAgain(): void {
+    this.rest();
+    if (this.hadAll && this.bays.hall) {
+      this.returns = true;
+    } else {
+      // The hall is still on its way, behind the loading screen.
+      this.tellLevel('lost');
+    }
+    this.goOnLoading();
   }
 
   /**
@@ -676,10 +619,16 @@ export class ThreeShowroom implements ShowroomEngine {
     this.loadingFor = this.garage.coming > 0 ? 2 : Math.max(0, this.loadingFor - 1);
   }
 
-  /** Whether nothing is on its way, and nothing waits: then a frame takes only what its picture costs. */
-  private isQuiet(): boolean {
-    const { bays, chores, garage } = this;
-    return chores.waiting === 0 && garage.coming === 0 && bays.stand(bays.cars);
+  /** The detailed models follow the visitor, once there is a picture. */
+  private followVisitor(): void {
+    const { bays, camera, chores, lights } = this;
+    const stop = this.ready ? camera.nearStop : null;
+    // Through the gate nobody sees them, and the opening waits for every light model.
+    const outside = camera.place?.at === 'entrance' || camera.isOpening;
+    if (stop !== null && !(outside && !bays.stand(bays.cars))) {
+      const rests = camera.stands && camera.arrived && !lights.busy;
+      this.garage.follow(stop, rests && chores.waiting === 0);
+    }
   }
 
   private draw(): void {
@@ -706,11 +655,67 @@ export class ThreeShowroom implements ShowroomEngine {
     return ofTheHall * this.lights.exposure;
   }
 
-  /** Marks a moment of the loading for whoever measures it, only the first time that it comes. */
-  private mark(moment: keyof typeof MARKS): void {
-    if (!this.marked.has(moment)) {
-      this.marked.add(moment);
-      performance.mark(MARKS[moment]);
+  /** Whether nothing is on its way, and nothing waits: then a frame takes only what its picture costs. */
+  private isQuiet(): boolean {
+    const { bays, chores, garage } = this;
+    return chores.waiting === 0 && garage.coming === 0 && bays.stand(bays.cars);
+  }
+
+  /** A part of the engine is busy now: frames follow one another until none is any more. */
+  private run(): void {
+    this.endRunning ??= this.loop.keepRunning();
+  }
+
+  /**
+   * Lets the frames end once no part is busy. Asked at the end of a frame, and not of each part as it moves on: what a
+   * later one does can make an earlier one busy again, as a landing lights the walls.
+   */
+  private rest(): void {
+    const { camera, card, lights, meter } = this;
+    if (!camera.busy && !card.busy && !lights.busy && !meter) {
+      this.endRunning?.();
+      this.endRunning = null;
     }
+  }
+
+  /** What the picker can meet under the pointer. */
+  private sights(): Sights {
+    const { bays, camera, eye } = this;
+    return {
+      camera: eye,
+      canvasSize: camera.framing.canvasSize,
+      rig: camera.rig,
+      atCar: camera.carHere,
+      held: camera.holding,
+      gate: bays.hall?.gate.box ?? null,
+      cars: bays.cars.map(({ slug, anchor }) => {
+        const { box, wall } = bays.named(anchor);
+        return { slug, box, wall: wall?.wall.mesh ?? null };
+      }),
+    };
+  }
+
+  dispose(): void {
+    if (this.disposed) {
+      return;
+    }
+    this.disposed = true;
+    this.chores.stop();
+    this.loop.stop();
+    this.stopWatching();
+    this.stopListening();
+    this.hideState();
+    this.events.clear();
+    // The hall comes last: it would free what still stands in it, and only the shapes of that.
+    this.garage.dispose();
+    this.lights.dispose();
+    this.bays.clear();
+    this.sign?.mesh.removeFromParent();
+    this.sign?.dispose();
+    this.sign = null;
+    this.bays.hall?.dispose();
+    this.bays.hall = null;
+    this.camera.dispose();
+    this.card.dispose();
   }
 }

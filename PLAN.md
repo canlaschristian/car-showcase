@@ -214,6 +214,7 @@ web/                        Angular workspace
     ui/                     option tiles, switch, dial, icons, how prices and figures are written
   src/showroom/             the 3D engine: plain TypeScript, no Angular
     contract.ts             types, commands and events shared with Angular
+    three-showroom.ts       builds the parts below and holds the order of things: loading, each frame, a lost graphics card
     render/                 renderer, loop, bloom, quality levels, work in small pieces, a lost picture
     stage/                  hall, its baked light and lamps, floor, light walls and the light that changes, bay light, the garage that parks the cars
     cars/                   loader, part index, detail levels
