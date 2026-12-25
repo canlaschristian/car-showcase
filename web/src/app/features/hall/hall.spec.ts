@@ -92,6 +92,16 @@ describe('Hall', () => {
     expect([loading, visits.beenInTheHall()]).toEqual([false, true]);
   });
 
+  it('remembers no visit without a picture of the hall, so that the next one begins on the street again', async () => {
+    await go('/hall');
+
+    scene.canDraw.set(false);
+    scene.arrived.set({ at: 'hall', position: 0 });
+    TestBed.tick();
+
+    expect(TestBed.inject(Visits).beenInTheHall()).toBe(false);
+  });
+
   it('says how to walk once the visitor stands in the hall, and no more after the first step', async () => {
     const hint = () =>
       [...page().querySelectorAll('.hint > span')].map(({ textContent }) => textContent);

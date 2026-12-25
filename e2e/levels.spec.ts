@@ -1,6 +1,16 @@
 import { expect, Page } from '@playwright/test';
 import { cars, modelsAt } from './catalogue';
-import { arrival, atRest, hallAtRest, showroom, ShowroomState, standsAt, test, withOnly } from './showroom';
+import {
+  arrival,
+  atRest,
+  hallAtRest,
+  showroom,
+  ShowroomState,
+  standsAt,
+  test,
+  viewButton,
+  withOnly,
+} from './showroom';
 
 /** One car is enough for a level, and much quicker without a graphics card. */
 const one = cars.slice(0, 1);
@@ -73,18 +83,16 @@ test.describe('on a touch screen', () => {
     await expect.poll(walk, { intervals: [250] }).toEqual(['medium', 'low']);
 
     await settings(page).tap();
-    await expect(level(page, 'Automatic')).toBeChecked();
-    await expect(menu(page)).toContainText('Now on Low.');
-    await menu(page).getByText('Medium', { exact: true }).tap();
-    await expect(menu(page)).toContainText('Now on Medium.');
-    await expect.poll(levels).toEqual(['medium', 'low', 'medium']);
+    await expect(level(page, 'Automatic, now low')).toBeChecked();
+    await menu(page).getByText('Best', { exact: true }).tap();
+    await expect.poll(levels).toEqual(['medium', 'low', 'high']);
 
     // The browser keeps the choice for the next visit.
     await page.reload();
     await arrival(page);
     await settings(page).tap();
-    await expect(level(page, 'Medium')).toBeChecked();
-    expect((await levels())[0]).toBe('medium');
+    await expect(level(page, 'Best')).toBeChecked();
+    expect((await levels())[0]).toBe('high');
     expect((await showroom(page))?.problems).toEqual([]);
   });
 });
@@ -133,7 +141,7 @@ test.describe('on a computer', () => {
     expect((await page.screenshot()).equals(before)).toBe(true);
 
     await dropThePicture(page);
-    await expect(words).toContainText('The 3D picture did not start. This is a photo of the standard car.');
+    await expect(words).toContainText('There is no 3D picture right now. This is a photo of the standard car.');
     await expect(photo(page)).toBeVisible();
     await expect(page.locator('canvas')).toBeHidden();
   });
@@ -143,6 +151,7 @@ test.describe('on a computer', () => {
     await page.addInitScript(() => localStorage.setItem('longhall.quality', 'medium'));
     const levels = await recordLevels(page);
     const words = page.getByRole('alert');
+    const again = words.getByRole('button', { name: 'Try the 3D picture again' });
     const [{ slug }] = one;
     const atTheCar = { at: 'car', slug };
     await page.clock.install();
@@ -151,14 +160,13 @@ test.describe('on a computer', () => {
     expect(await levels()).toEqual(['medium']);
 
     await dropItForGood(page);
-    await expect(words).toContainText('The 3D picture did not start.');
-    await page.reload();
+    await again.click();
     await standsAt(page, atTheCar);
     await expect(words).toHaveCount(0);
     expect(await levels()).toEqual(['low']);
 
     await dropItForGood(page);
-    await expect(words).toContainText('The 3D picture did not start.');
+    await expect(again).toBeVisible();
     const models: string[] = [];
     page.on('request', (request) => request.url().includes('/models/') && models.push(request.url()));
     await page.reload();
@@ -167,10 +175,35 @@ test.describe('on a computer', () => {
     expect(models).toEqual([]);
     expect(await showroom(page)).toBeUndefined();
 
-    await words.getByRole('button', { name: 'Try the 3D picture again' }).click();
+    // Whoever asks for it gets one more start on Low.
+    await again.click();
     await standsAt(page, atTheCar);
     await expect(words).toHaveCount(0);
-    expect(await levels()).toEqual(['medium']);
+    expect(await levels()).toEqual(['low']);
+  });
+
+  test('a control for the 3D picture that goes with it leaves the focus to the heading', async ({ page }) => {
+    const [{ slug, views }] = one;
+    const heading = page.getByRole('heading', { level: 1 });
+    await page.clock.install();
+    await page.goto(`/cars/${slug}/configure?quality=low`);
+    await standsAt(page, { at: 'configure', slug });
+    const side = viewButton(page, views[2]);
+    await side.press('Enter');
+    await expect(side).toBeFocused();
+
+    await dropItForGood(page);
+    await expect(side).toHaveCount(0);
+    await expect(heading).toBeFocused();
+
+    await page.goto('/hall?quality=low');
+    await standsAt(page, { at: 'hall' });
+    await settings(page).click();
+    await expect(menu(page).getByRole('heading', { name: 'Settings' })).toBeFocused();
+
+    await dropItForGood(page);
+    await expect(menu(page)).toHaveCount(0);
+    await expect(heading).toBeFocused();
   });
 
   // The start on Low is the first test of the hall.

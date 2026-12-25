@@ -40,6 +40,8 @@ const levels: readonly Quality[] = ['high', 'medium', 'low'];
   host: {
     '[attr.role]': "scene.overHall() ? 'region' : null",
     '[attr.aria-label]': "scene.overHall() ? 'Showroom' : null",
+    '[class.above-the-dial]': "scene.destination()?.at === 'hall' && !scene.opens()",
+    '[class.on-the-street]': "scene.destination()?.at === 'entrance'",
     '[style.padding-right.px]': 'scene.covered().right',
     '[style.padding-bottom.px]': 'scene.covered().bottom',
   },
@@ -94,7 +96,7 @@ const levels: readonly Quality[] = ['high', 'medium', 'low'];
       }
       @case ('gone') {
         <p role="alert" [class.notice]="onPhoto()">
-          The 3D picture did not start.
+          There is no 3D picture right now.
           @if (still()) {
             This is a photo of the standard car. Options, prices and sharing work as always.
           } @else {
@@ -168,6 +170,24 @@ const levels: readonly Quality[] = ['high', 'medium', 'low'];
       position: relative;
     }
 
+    /*
+     * In the hall the card about the car ahead and the dial stand on the floor. They take up to 14rem, which in a window
+     * with little height is the middle too. At least 7.75rem above them are always free (hall.scss).
+     */
+    @media (max-height: 36rem) {
+      :host(.above-the-dial) {
+        grid-template-rows: max(7.75rem, 100% - 14rem);
+      }
+
+      /* Below a notice there is room for the bar, but not for its words. */
+      :host(.above-the-dial) .notice ~ app-loading-screen {
+        --loading-words: none;
+
+        align-self: end;
+        margin-bottom: 0.25rem;
+      }
+    }
+
     /* The front of the hall stands in the middle of the picture, and the forecourt before it is black. */
     app-loading-screen.below {
       align-self: end;
@@ -227,16 +247,32 @@ const levels: readonly Quality[] = ['high', 'medium', 'low'];
       text-align: start;
     }
 
-    /* As high as a finger needs it. */
+    /* As high as a finger needs it, and in a narrow place its words take two lines. */
     button {
       display: block;
       min-height: 2.75rem;
       margin: 1rem auto 0;
+      line-height: 1.25;
+      white-space: normal;
     }
 
     .notice button {
       flex: none;
+      max-width: 100%;
       margin: 0;
+    }
+
+    /*
+     * On the street the name of the hall hangs in the middle, close to the top, and reaches 17% of the height to each
+     * side. So the notice stands beside it, except in an upright window, which has no room there, and in a very low one,
+     * where it would reach down to the words of the page.
+     */
+    @media (orientation: landscape) and (min-width: 34rem) and (min-height: 19rem) {
+      :host(.on-the-street) .notice {
+        flex-wrap: wrap;
+        justify-self: start;
+        max-width: min(50% - 17dvh - 3.5rem, 22rem);
+      }
     }
 
     /* On a phone it keeps closer to the edges and its button takes two lines, so that it hides less of the car. */
@@ -250,6 +286,31 @@ const levels: readonly Quality[] = ['high', 'medium', 'low'];
 
       .notice button {
         max-width: 7.5rem;
+        padding-inline: 0.75rem;
+        font-size: inherit;
+      }
+    }
+
+    /* A phone whose page somebody has made twice as large: there the button has a line of its own. */
+    @container (max-width: 17rem) {
+      p {
+        padding-inline: 0.75rem;
+        font-size: 0.875rem;
+        line-height: 1.25;
+      }
+
+      button {
+        margin-top: 0.5rem;
+      }
+
+      .notice,
+      .notice:has(button) {
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 0.25rem;
+        margin: 0.25rem;
+        padding: 0.25rem 0.5rem;
+        text-align: center;
       }
     }
   `,
@@ -346,7 +407,7 @@ export class ShowroomCanvas {
 
   /** Only a new page gets a canvas that the graphics card has not dropped yet. */
   protected beginAnew(): void {
-    this.lostCard.forget();
+    this.lostCard.onceMore();
     this.reload.now();
   }
 
@@ -359,6 +420,12 @@ export class ShowroomCanvas {
     dead?.dispose();
   }
 
+  /** Still pictures take the place of the 3D picture, with the button that tries it again. */
+  private didNotStart(why: string): void {
+    this.scene.report({ kind: 'engine-failed', detail: `It did not start: ${why}` });
+    this.scene.picture.set('gone');
+  }
+
   private start(): void {
     if (this.engine || this.starting) {
       return;
@@ -366,7 +433,7 @@ export class ShowroomCanvas {
     const cardGaveUp = this.lostCard.times();
     if (cardGaveUp > 1) {
       // Low was too much for it as well. The visitor decides when to try again.
-      this.scene.picture.set('gone');
+      this.didNotStart('the graphics card gave up twice');
       return;
     }
     this.starting = true;
@@ -390,6 +457,12 @@ export class ShowroomCanvas {
           engine?.dispose();
           return;
         }
+        if (!engine && cardGaveUp) {
+          // This browser can draw in 3D. After crashes of its graphics process Chromium refuses it to a site for two
+          // minutes, and then the button works again.
+          this.didNotStart('no WebGL 2 since the graphics card gave up');
+          return;
+        }
         this.scene.canDraw.set(engine !== null);
         // Without WebGL 2 an engine that draws nothing takes its place, and nobody else needs to know.
         this.engine = engine ?? new NullShowroom();
@@ -398,9 +471,7 @@ export class ShowroomCanvas {
         this.bridge.attach(this.engine);
       } catch (cause) {
         if (cause instanceof EngineDidNotStart) {
-          const detail = `It did not start: ${cause.message}`;
-          this.scene.report({ kind: 'engine-failed', detail });
-          this.scene.picture.set('gone');
+          this.didNotStart(cause.message);
           // By itself the page loads again only once: one that stays old would do so again and again.
         } else if (!this.reload.happened && (await this.reload.bringsNewer())) {
           this.reload.now();

@@ -19,20 +19,24 @@ export class LostCard {
   }
 
   gaveUp(): void {
-    const times = this.times() + 1;
+    this.keep(this.times() + 1);
+  }
+
+  /**
+   * The visitor asks for the 3D picture again. It starts on Low, however often the card has given up: what was too much
+   * for it before would be so again. After one more loss the still pictures come at once.
+   */
+  onceMore(): void {
+    if (this.times() > 1) {
+      this.keep(1);
+    }
+  }
+
+  private keep(times: number): void {
     try {
       sessionStorage.setItem(KEY, `${times}`);
     } catch {
       // Then the next load starts as this one did.
-    }
-  }
-
-  /** The visitor wants to begin anew. */
-  forget(): void {
-    try {
-      sessionStorage.removeItem(KEY);
-    } catch {
-      // Nothing was kept.
     }
   }
 }

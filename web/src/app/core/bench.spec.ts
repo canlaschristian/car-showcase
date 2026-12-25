@@ -64,7 +64,10 @@ describe('Bench', () => {
     });
   });
 
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    localStorage.clear();
+  });
 
   const open = async (address: string) => {
     app = TestBed.createComponent(App);

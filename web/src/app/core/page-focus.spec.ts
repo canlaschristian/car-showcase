@@ -1,13 +1,15 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import { NEVER, of } from 'rxjs';
+import { ScriptedShowroom } from '../../showroom/scripted-showroom.testing';
 import { App } from '../app';
 import { routes } from '../app.routes';
 import { BuildRepository } from '../data/build-repository';
 import { catalogue, withoutTheBmw } from '../data/catalogue.testing';
 import { CatalogueRepository } from '../data/catalogue-repository';
 import { SceneStore } from '../data/scene-store';
-import { START_ENGINE } from './showroom-engine';
+import { letPopoversWork } from '../ui/popover.testing';
+import { START_ENGINE, StartEngine } from './showroom-engine';
 
 describe('PageFocus', () => {
   let page: HTMLElement;
@@ -17,8 +19,12 @@ describe('PageFocus', () => {
   beforeEach(() => localStorage.clear());
   afterAll(() => localStorage.clear());
 
-  /** A page whose 3D engine never comes, so that only the test moves the visitor in the hall. */
-  const open = async (address: string, file = catalogue) => {
+  /** A page whose 3D engine never comes, so that only the test moves the visitor in the hall, or one with another engine. */
+  const open = async (
+    address: string,
+    file = catalogue,
+    startEngine: StartEngine = () => new Promise(() => undefined),
+  ) => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter(routes, withComponentInputBinding()),
@@ -27,7 +33,7 @@ describe('PageFocus', () => {
           useValue: { load: () => of(file), latest: () => NEVER },
         },
         { provide: BuildRepository, useValue: { open: () => NEVER } },
-        { provide: START_ENGINE, useValue: () => new Promise(() => undefined) },
+        { provide: START_ENGINE, useValue: startEngine },
       ],
     });
     const app = TestBed.createComponent(App);
@@ -208,6 +214,86 @@ describe('PageFocus', () => {
       'An empty bay.',
       'Mazda RX-7, 1992. Car 2 of 2.',
     ]);
+  });
+
+  it('names no doorway where there is no picture of one, only the cars that the visitor goes to', async () => {
+    await open('/hall', catalogue, () => Promise.resolve(null));
+    // The message in the place of the picture speaks now.
+    const heard = [says()];
+
+    for (const way of ['Walk on', 'Walk back']) {
+      await enter(page.querySelector<HTMLElement>(`app-dial [aria-label="${way}"]`));
+      heard.push(says());
+    }
+
+    expect(heard).toEqual(['', 'Porsche 911 Turbo, 1975. Car 1 of 3.', '']);
+  });
+
+  describe('when the 3D picture is gone, and the controls for it go too', () => {
+    let engine: ScriptedShowroom;
+    /** The browser of these tests has no popovers. */
+    let takeThemAway: () => void;
+
+    beforeEach(() => {
+      sessionStorage.clear();
+      engine = new ScriptedShowroom();
+      takeThemAway = letPopoversWork();
+    });
+    afterEach(() => {
+      takeThemAway();
+      sessionStorage.clear();
+    });
+
+    const openWithPicture = (address: string) =>
+      open(address, catalogue, () => Promise.resolve(engine));
+    /** The graphics card gives up. The page hears of it between two pictures, as from the real engine. */
+    const lose = async () => {
+      engine.say('problem', { kind: 'context-gone', detail: 'low' });
+      await settled();
+    };
+
+    it.each([
+      ['in the hall', '/hall'],
+      ['at a car', '/cars/bmw-m3-1986'],
+      ['on the street', '/'],
+    ])('gives the focus from "Settings" to the heading %s', async (_, address) => {
+      await openWithPicture(address);
+      page.querySelector<HTMLElement>('[popovertarget=settings]')?.focus();
+      const before = focused();
+
+      await lose();
+
+      expect(before).toBe('button Settings');
+      expect(document.activeElement).toBe(page.querySelector('h1'));
+    });
+
+    it('does so from the open panel too', async () => {
+      await openWithPicture('/hall');
+      page.querySelector<HTMLElement>('[popovertarget=settings]')?.click();
+      await settled();
+      const before = focused();
+
+      await lose();
+
+      expect([before, focused()]).toEqual(['h2 Settings', 'h1 The hall']);
+    });
+
+    it('leaves the focus on what stays', async () => {
+      await openWithPicture('/hall');
+      page.querySelector<HTMLElement>('app-top-bar a[href="/about"]')?.focus();
+
+      await lose();
+
+      expect(focused()).toBe('a How it works');
+    });
+
+    it('gives the heading no focus when nothing else had it', async () => {
+      await openWithPicture('/hall');
+
+      await lose();
+
+      expect(focused()).toBe('nothing');
+    });
   });
 
   it('says nothing about the hall at a car, on the street and on the page of a short link', async () => {

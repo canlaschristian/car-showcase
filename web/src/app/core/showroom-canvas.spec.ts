@@ -476,7 +476,7 @@ describe('ShowroomCanvas', () => {
       await show({ at: 'hall', position: 0 });
 
       await say('problem', { kind: 'model-failed', detail: 'cars/bmw-m3-1986/v1/far.glb: 404' });
-      expect(alerts()).toEqual(['The BMW M3 did not load. Try again']);
+      expect(alerts()).toEqual(['The BMW M3 did not load completely. Try again']);
       expect(page().querySelector('[role=alert]')?.classList).toContain('notice');
       expect(canvas().hidden).toBe(false);
       expect(bar()).toBeNull();
@@ -493,8 +493,8 @@ describe('ShowroomCanvas', () => {
       const loading = [bar() !== null, alerts()];
       await show({ at: 'hall', position: 0 });
 
-      expect(loading).toEqual([true, ['The BMW M3 did not load. Try again']]);
-      expect([bar(), alerts()]).toEqual([null, ['The BMW M3 did not load. Try again']]);
+      expect(loading).toEqual([true, ['The BMW M3 did not load completely. Try again']]);
+      expect([bar(), alerts()]).toEqual([null, ['The BMW M3 did not load completely. Try again']]);
     });
 
     it('speaks only of the hall when that did not come either', async () => {
@@ -619,10 +619,10 @@ describe('ShowroomCanvas', () => {
       const didNotStart: StartEngine = () =>
         Promise.reject(new EngineDidNotStart(new Error('Error creating WebGL context.')));
       const atACar =
-        'The 3D picture did not start. This is a photo of the standard car. Options, prices and sharing work as ' +
-        'always. Try the 3D picture again';
+        'There is no 3D picture right now. This is a photo of the standard car. Options, prices and sharing work ' +
+        'as always. Try the 3D picture again';
       const elsewhere =
-        'The 3D picture did not start. Each car shows a photo instead. Try the 3D picture again';
+        'There is no 3D picture right now. Each car shows a photo instead. Try the 3D picture again';
 
       it('shows a photo of the car when the engine does not start, and says that the rest works', async () => {
         await open(atTheBmw, didNotStart);
@@ -693,12 +693,51 @@ describe('ShowroomCanvas', () => {
         expect(starts).toEqual([]);
         expect(alerts()).toEqual([atACar]);
         expect(photo()?.getAttribute('src')).toBe('stills/bmw-m3-1986.webp');
+        expect(problems()).toEqual([
+          { kind: 'engine-failed', detail: 'It did not start: the graphics card gave up twice' },
+        ]);
       });
 
-      it('begins anew when the visitor asks for it, as if the graphics card had never given up', async () => {
+      it('keeps the photo and the button while the browser refuses 3D after the graphics card has given up', async () => {
+        new LostCard().gaveUp();
+
+        await open('/cars/bmw-m3-1986', () => Promise.resolve(null));
+
+        // It has drawn in 3D before, so nobody may read that it cannot.
+        expect(alerts()).toEqual([atACar]);
+        expect(photo()?.getAttribute('src')).toBe('stills/bmw-m3-1986.webp');
+        expect(problems()).toEqual([
+          {
+            kind: 'engine-failed',
+            detail: 'It did not start: no WebGL 2 since the graphics card gave up',
+          },
+        ]);
+      });
+
+      it('loads the page again when the visitor asks for it, which then starts on Low', async () => {
+        await open('/cars/bmw-m3-1986');
+        await say('problem', { kind: 'context-gone', detail: 'high' });
+
+        await click('Try the 3D picture again');
+
+        expect(reloads).toBe(1);
+        expect(new LostCard().times()).toBe(1);
+      });
+
+      it('starts on Low once more when the visitor asks for it after the second time', async () => {
         new LostCard().gaveUp();
         new LostCard().gaveUp();
         await open('/cars/bmw-m3-1986');
+
+        await click('Try the 3D picture again');
+
+        expect(reloads).toBe(1);
+        // After another loss the photos come at once again.
+        expect(new LostCard().times()).toBe(1);
+      });
+
+      it('starts as always when the visitor asks for it and the graphics card has never given up', async () => {
+        await open('/cars/bmw-m3-1986', didNotStart);
 
         await click('Try the 3D picture again');
 

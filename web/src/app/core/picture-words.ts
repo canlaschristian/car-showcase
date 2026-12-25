@@ -38,8 +38,9 @@ export class PictureWords {
   });
 
   /**
-   * What did not load, for everybody to read: the cars that are not there, or else those that stand there without their
-   * detailed model. Empty when everything has come.
+   * What did not load, for everybody to read. It says the same of every car that lacks a file, because it has to stay
+   * true wherever the visitor goes: without its light model a bay is empty, until they come near and the detailed one
+   * stands there. Empty when everything has come.
    */
   readonly missing = computed(() => {
     // Each begins with the name of its file.
@@ -47,19 +48,12 @@ export class PictureWords {
     if (lost.length === 0) {
       return '';
     }
-    const carsWithout = (file: string) =>
-      this.catalogue
-        .bays()
-        .filter(({ car }) => lost.some((detail) => detail.startsWith(`${car.assetFolder}/${file}`)))
-        .map(({ car }) => `${car.make} ${car.model}`);
-    // The light model, which stands in the hall until the visitor comes near.
-    const absent = carsWithout('far.glb');
-    if (absent.length > 0) {
-      return `The ${list.format(absent)} did not load.`;
-    }
-    const incomplete = carsWithout('');
-    return incomplete.length > 0
-      ? `The ${list.format(incomplete)} did not load completely.`
+    const cars = this.catalogue
+      .bays()
+      .filter(({ car }) => lost.some((detail) => detail.startsWith(`${car.assetFolder}/`)))
+      .map(({ car }) => `${car.make} ${car.model}`);
+    return cars.length > 0
+      ? `The ${list.format(cars)} did not load completely.`
       : 'Part of the showroom did not load.';
   });
 

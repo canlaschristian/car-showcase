@@ -132,7 +132,8 @@ kbd {
 /* The picture has little height there, so one row stands on its floor: the car ahead, and the way to the others. */
 @include layouts.low {
   .walk {
-    /* So much of the picture is always free. In a smaller window the page scrolls to the rest. */
+    /* So much of the picture is always free, also for the words that take its place (core/showroom-canvas.ts). In a
+       smaller window the page scrolls to the rest. */
     margin-top: 7rem;
     padding: var(--s3);
   }

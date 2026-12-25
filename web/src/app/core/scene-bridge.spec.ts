@@ -51,6 +51,7 @@ describe('SceneBridge', () => {
   };
   const told = (start: string) => engine.told.filter((command) => command.startsWith(start));
 
+  // The tests of all files share one browser, which keeps what another file has stored.
   beforeEach(() => localStorage.clear());
 
   afterEach(() => localStorage.clear());
