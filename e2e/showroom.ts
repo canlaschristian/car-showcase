@@ -136,11 +136,11 @@ export async function brokenRules(page: Page): Promise<string[]> {
 }
 
 /**
- * Keeps the models away, for a test that needs no hall. At a car they stay on their way for ever: where the hall did not
- * load, nothing turns the car.
+ * Keeps the models away, for a test that needs no hall. On every page with a car they stay on their way for ever: where
+ * the hall did not load, nothing turns the car.
  */
 export async function withoutModels(page: Page): Promise<void> {
-  await page.route('**/models/**', (route) => (page.url().includes('/cars/') ? undefined : route.abort()));
+  await page.route('**/models/**', (route) => (/\/(cars|rows)\b/.test(page.url()) ? undefined : route.abort()));
 }
 
 /**
@@ -195,11 +195,11 @@ export async function wordsTouchInTheHall(page: Page): Promise<string[]> {
   return found;
 }
 
-/** What the 3D engine tells about itself as window.__showroom (section 2.10 of PLAN.md). */
+/** What the 3D engine tells about itself as window.__showroom (docs/testing.md). */
 export interface ShowroomState {
   place: { at: string; position?: number; slug?: string; view?: { code: string } } | null;
   arrived: boolean;
-  /** The state of the camera rig, as section 2.4 of PLAN.md names them. */
+  /** The state of the camera rig, as docs/engine.md names them. */
   rig: string;
   /** Where the camera is, in metres, to the millimetre. */
   eye: number[] | null;
@@ -368,11 +368,15 @@ export async function atRest(page: Page): Promise<void> {
     .toBe(true);
 }
 
-/** Whether something on the page still moves or fades. The sign for waiting turns for ever, so it does not count. */
+/**
+ * Whether something on the page still moves or fades. Two things never end, so they do not count: the sign for waiting,
+ * which turns for ever, and what goes with the scrolling and not with the time.
+ */
 const fades = (page: Page) =>
   page.evaluate(() =>
     document
       .getAnimations()
+      .filter(({ timeline }) => timeline === document.timeline)
       .some(({ playState, effect }) => playState === 'running' && effect?.getComputedTiming().endTime !== Infinity),
   );
 

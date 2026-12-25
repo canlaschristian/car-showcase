@@ -15,6 +15,10 @@ const windows = [
   ...[[768, 1024], [1024, 700], [1366, 400], [1366, 650], [1920, 1080], [2560, 1300]],
 ];
 
+// The engine draws in every size of the window, also without a hall. On the level High the largest one keeps a processor
+// busy for so long that the next page of the same browser waits for its first picture.
+test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem('longhall.quality', 'low')));
+
 async function paleInAnyWindow(page: Page): Promise<string[]> {
   const found: string[] = [];
   for (const [width, height] of windows) {
@@ -37,7 +41,9 @@ for (const [place, address] of Object.entries({
     await page.route(/\/models\/|\/api\//, () => undefined);
     await page.goto(address);
     await expect(page.locator('app-still')).toBeVisible();
-    if (!address.startsWith('/b/')) await expect(page.locator('app-loading-screen')).toHaveCSS('opacity', '1');
+    // What the page of that car says changes after two seconds. These words stay for three minutes.
+    if (address.startsWith('/b/')) await expect(page.getByText('a database that sleeps')).toBeVisible();
+    else await expect(page.locator('app-loading-screen')).toHaveCSS('opacity', '1');
 
     expect(await paleInAnyWindow(page)).toEqual([]);
   });
@@ -54,6 +60,7 @@ test('every word on "How it works" stands out from the picture there, in every w
 // The forecourt ends at a straight line, which runs behind the words in most windows, and at a zoom of 200% they lie
 // over the front of the hall and its lit windows. White is brighter than all of it, and 18 is the contrast on black.
 test('the words on the street have a ground as dark as the forecourt, and as high as they are', async ({ page }) => {
+  await page.route('**/models/**', () => undefined); // The hall is hidden anyway.
   await page.goto('/');
   await page.addStyleTag({
     content: `

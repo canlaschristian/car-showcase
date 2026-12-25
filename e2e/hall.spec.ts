@@ -339,7 +339,7 @@ test.describe('the hall', () => {
     page,
   }) => {
     const programs = /\.js(\?|$)/;
-    await page.goto('/credits');
+    await page.goto('/credits?quality=low');
     await page.route(programs, (route) => route.abort());
 
     await page.getByRole('link', { name: 'Longhall, to the hall' }).click();

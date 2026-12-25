@@ -10,9 +10,9 @@ test.describe('the start page', () => {
   // That it asks the API nothing, as the hall and the cars do, so that the database can sleep, cars.spec.ts shows on
   // the way through them.
   test('is the street before the hall, with one headline and one button', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/?quality=low');
 
-    await expect(page).toHaveURL('/');
+    await expect(page).toHaveURL('/?quality=low');
     await expect(page).toHaveTitle('Longhall');
     await expect(page.getByRole('heading')).toHaveText('Walk in, pick a car, make it yours.');
     await expect(page.getByRole('main').getByRole('link')).toHaveText(['Open the hall', 'How it works']);
@@ -22,7 +22,7 @@ test.describe('the start page', () => {
     // The words have the number typed into them (features/entrance/entrance.ts), so they change with it.
     const number = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'][cars.length];
 
-    await page.goto('/');
+    await page.goto('/?quality=low');
 
     await expect(page.getByText(`${number} cars stand in a 3D hall.`)).toBeVisible();
     await expect(page.getByText('Made by Christian Canlas')).toBeVisible();

@@ -321,7 +321,7 @@ test('the Credits page names author, source, licence and changes of every model,
       calls.push(request.url());
     }
   });
-  await page.goto('/');
+  await page.goto('/?quality=low');
   // The footer, which is on every page, credits what every page shows, and not the model of a car.
   const models = credits.filter(({ carSlug }) => carSlug);
   for (const { author } of models) await expect(page.getByRole('contentinfo')).not.toContainText(author);
@@ -345,7 +345,7 @@ test('the Credits page names author, source, licence and changes of every model,
     await expect(credit.getByRole('link', { name: terms })).toHaveAttribute('href', licenceUrl);
     await expect(credit).toContainText(`What was changed ${changesMade}`);
   }
-  // The stand-in left the site with its files in milestone 6, one release after the Porsche's own model came.
+  // The stand-in left the site with its files, one release after the Porsche's own model came.
   await expect(page.getByRole('heading', { name: 'Car Concept' })).toHaveCount(0);
   expect(calls).toEqual([]);
 });
