@@ -1,5 +1,5 @@
 import { BrowserContext, expect, Page } from '@playwright/test';
-import { anotherOf, Car, cars, modelsAt, standardOf } from './catalogue';
+import { anotherOf, cars, onLow } from './catalogue';
 import { option, save, saved, standsAt, standsInDetail, test } from './showroom';
 
 // CI machines draw without a graphics card. A small picture on the Low level keeps that quick.
@@ -7,7 +7,9 @@ test.use({ viewport: { width: 640, height: 360 } });
 
 test.skip(({ browserName }) => browserName !== 'chromium', 'Only Chromium finds names below localhost by itself.');
 
-const [car, next] = cars;
+const [car] = cars;
+/** The calls of the page that save a build. */
+const saving = '**/api/v1/builds/*';
 
 /**
  * The page tells the Worker nothing at localhost, and nothing from a browser that a program steers
@@ -31,12 +33,22 @@ function listen(page: Page) {
   return { notes, answers: () => Promise.all(answers) };
 }
 
-/** Waits until the browser has done what it put off until it has nothing else to do. A note is part of that. */
-const idle = (page: Page) => page.evaluate(() => new Promise<void>((done) => requestIdleCallback(() => done())));
+/**
+ * Waits until every note has gone out that the page has put off until an idle moment, and until this test has heard
+ * of it: what the page asks for after them is heard of after them too.
+ */
+async function allTold(page: Page): Promise<void> {
+  const last = page.waitForRequest('**/robots.txt');
+  await page.evaluate(async () => {
+    await new Promise((done) => requestIdleCallback(done));
+    await fetch('/robots.txt');
+  });
+  await last;
+}
 
 /** Answers every save itself, so that nothing gets into the database. */
 const storesNothing = (page: Page) =>
-  page.route('**/api/v1/builds/*', (route) => {
+  page.route(saving, (route) => {
     const { carSlug, viewCode } = route.request().postDataJSON();
     const build = { shareCode: '7kq2m9xt', carSlug, viewCode, lines: [], basePrice: 60_000, totalPrice: 60_000 };
     const json = { ...build, savedAtUtc: '2026-11-03T11:30:00Z' };
@@ -55,19 +67,19 @@ test('the Worker hears of each step of a visit once, and only what may be counte
   await page.goto(`${visited(baseURL)}/cars/${car.slug}?quality=low`);
   await standsAt(page, { at: 'car', slug: car.slug });
   await expect.poll(() => notes).toHaveLength(1);
-  await page.getByRole('link', { name: 'Configure' }).click();
-  const chooseAndSave = async (shown: Car, position: number) => {
-    await standsInDetail(page, { at: 'configure', slug: shown.slug }, modelsAt(position));
-    await option(page, anotherOf(shown, 'paint')).click();
-    await option(page, standardOf(shown, 'paint')).click();
+  // The whole way twice. The second time is no news.
+  for (const group of ['paint', 'finish']) {
+    await page.getByRole('link', { name: 'Configure' }).click();
+    await standsInDetail(page, { at: 'configure', slug: car.slug }, onLow);
+    await option(page, anotherOf(car, group)).click();
+    const answer = page.waitForResponse(saving);
     await save(page).click();
+    await answer;
     await expect(saved(page)).toContainText('Saved on 3 November 2026');
-  };
-  await chooseAndSave(car, 1);
-  // Everything a second time, at another car.
-  await page.getByRole('link', { name: 'Next car' }).click();
-  await chooseAndSave(next, 2);
-  await idle(page);
+    await page.goBack();
+    await standsAt(page, { at: 'car', slug: car.slug });
+  }
+  await allTold(page);
 
   const seconds = expect.any(Number);
   expect(notes).toEqual([
@@ -92,7 +104,7 @@ test('without its first picture a visit does not count, and the Worker hears onl
   await expect(page.getByRole('alert')).toContainText('The hall did not load.');
   await page.getByRole('link', { name: 'Configure' }).click();
   await option(page, anotherOf(car, 'paint')).click();
-  await idle(page);
+  await allTold(page);
 
   expect(notes).toEqual([
     { kind: 'failed', failure: 'model', detail: expect.stringMatching(/^hall\/v\d+\/\S+: TypeError: /) },
@@ -113,7 +125,7 @@ test('a page at localhost tells nothing, and neither does a browser that a progr
     await page.route('**/catalogue/catalogue.json', (route) => route.abort());
     await page.goto(`${site}/credits`);
     await expect(page.getByRole('alert')).toBeVisible();
-    await idle(page);
+    await allTold(page);
     await context.close();
     return notes;
   };
