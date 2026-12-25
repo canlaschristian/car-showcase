@@ -40,6 +40,8 @@ export interface LightHelp {
   /** Whether the graphics card has dropped everything, and is not back yet. */
   isAway(): boolean;
   makeLight: Painter['makeLight'];
+  /** Frames follow one another from now on, until no part of the engine is busy any more. */
+  run(): void;
 }
 
 /**
@@ -62,8 +64,8 @@ export class LightDirector {
    * follow the visitor (section 2.4 of PLAN.md).
    */
   private byHand: boolean | null = null;
-  /** Ends the frames that follow one another while a colour glides or a wall fades. Empty while nothing does. */
-  private endChanging: (() => void) | null = null;
+  /** Whether a colour glides or a wall fades. */
+  private changing = false;
   /** The time since the pictures of light were last made again while a light wall changed. */
   private sinceRelitMs = 0;
   /** Whether the pictures of light are being made again, one after another. */
@@ -85,9 +87,9 @@ export class LightDirector {
     return this.carLight.exposure;
   }
 
-  /** Whether a colour glides or a wall fades. */
-  get changes(): boolean {
-    return this.endChanging !== null;
+  /** Whether a colour glides or a wall fades, so that it needs the next frame. */
+  get busy(): boolean {
+    return this.changing;
   }
 
   /** The hall is there, in the light of its lamps. From now on there are pictures of it. */
@@ -234,7 +236,8 @@ export class LightDirector {
   /** Lets frames follow one another while colours glide or walls fade, and draws the next one. */
   keepChanging(): void {
     if (!this.isStill()) {
-      this.endChanging ??= this.loop.keepRunning();
+      this.changing = true;
+      this.help.run();
     }
     this.loop.invalidate();
   }
@@ -257,7 +260,7 @@ export class LightDirector {
    * @param everyMs How often the level allows it. Empty: only at the end.
    */
   advance(elapsedMs: number, flies: boolean, everyMs: number | null): void {
-    if (!this.endChanging) {
+    if (!this.changing) {
       return;
     }
     this.glides.advance(elapsedMs);
@@ -274,10 +277,7 @@ export class LightDirector {
     if (!flies && (still || (everyMs !== null && this.sinceRelitMs >= everyMs))) {
       this.relight();
     }
-    if (still) {
-      this.endChanging();
-      this.endChanging = null;
-    }
+    this.changing = !still;
   }
 
   /** The camera has landed. The light walls may have changed on the way, while no picture of light was made. */

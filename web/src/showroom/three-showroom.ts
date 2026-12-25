@@ -195,8 +195,6 @@ interface Away {
   /** Whether everything was there, or on its way there. Otherwise the hall and the cars are still being fetched. */
   sent: boolean;
   waitedMs: number;
-  /** Ends the frames that count the time. */
-  endWaiting: () => void;
   /** Comes when the card is back, or when the visitor has left. */
   over: Promise<void>;
   tell: () => void;
@@ -275,8 +273,8 @@ export class ThreeShowroom implements ShowroomEngine {
   } | null = null;
   /** How the camera moves: it flies, or it cuts with a short fade for a visitor who asked for less motion. */
   private moveStyle: 'fly' | 'cut' = 'fly';
-  /** Ends the frames that follow one another while the camera flies, fades, or follows the panel. */
-  private endFlying: (() => void) | null = null;
+  /** Whether the picture still moves by itself: the camera flies, fades, turns or looks around, or follows the panel. */
+  private moving = false;
   /** Empty until the hall is loaded. */
   private stage: Stage | null = null;
   /** What stands in the hall: its bays, with their cars, their light walls and their accent lights. */
@@ -324,10 +322,12 @@ export class ThreeShowroom implements ShowroomEngine {
   private hallFiles: readonly string[] = [HALL_FILE, LIGHT_TO_COME];
   /** Comes with the last of them. The cars that the first picture does not show wait for it. */
   private hallCame: Promise<unknown> = Promise.resolve();
-  /** Ends the frames that follow one another while the visitor moves. Empty while everything stands still. */
-  private endMoving: (() => void) | null = null;
-  /** Ends the frames that only show how fast the level is. Empty while there is no need for them. */
-  private endTrying: (() => void) | null = null;
+  /** Whether the visitor walks through the hall. */
+  private walking = false;
+  /** Whether frames come only to show how fast the level is. */
+  private trying = false;
+  /** Ends the frames that follow one another. Empty while no part of the engine is busy. */
+  private endRunning: (() => void) | null = null;
   /** The pictures drawn so far, and those of them that showed the hall. Before it comes, the scene is empty. */
   private frames = 0;
   private hallFrames = 0;
@@ -370,10 +370,10 @@ export class ThreeShowroom implements ShowroomEngine {
       return painter;
     };
     this.painter = this.makePainter();
-    this.loop = new FrameLoop(
-      (elapsedMs, draws) => this.frame(elapsedMs, draws),
-      parts.clock ?? browserClock,
-    );
+    this.loop = new FrameLoop((elapsedMs, draws) => {
+      this.frame(elapsedMs, draws);
+      this.rest();
+    }, parts.clock ?? browserClock);
     this.chores = new Chores(() => this.loop.wake());
     const { bays, scene, chores, loop, problems } = this;
     const drawWall = parts.drawWall ?? drawWallPattern;
@@ -386,6 +386,7 @@ export class ThreeShowroom implements ShowroomEngine {
       freeAspect: () => freeAspect(this.screen(this.covered.shown)),
       isAway: () => this.away !== null,
       makeLight: (shown, from) => this.painter.makeLight(shown, from),
+      run: () => this.run(),
     });
     this.garage = new Garage(bays, this.files, this.lights, chores, loop, problems, {
       isAway: () => this.away !== null,
@@ -402,7 +403,7 @@ export class ThreeShowroom implements ShowroomEngine {
     this.early = this.beginEarly();
     if (this.meter) {
       // A hall at rest shows nothing to measure. So it is drawn frame after frame, as long as the engine lives.
-      this.loop.keepRunning();
+      this.run();
     }
 
     this.scene.background = new Color(NIGHT);
@@ -606,7 +607,9 @@ export class ThreeShowroom implements ShowroomEngine {
     let tell!: () => void;
     const over = new Promise<void>((resolve) => (tell = resolve));
     const sent = this.readying !== null;
-    this.away = { level, sent, waitedMs: 0, endWaiting: this.loop.keepRunning(), over, tell };
+    this.away = { level, sent, waitedMs: 0, over, tell };
+    // The frames count the time.
+    this.run();
     this.ready = false;
     this.readying = null;
     this.sent = false;
@@ -644,7 +647,7 @@ export class ThreeShowroom implements ShowroomEngine {
       return;
     }
     this.away = null;
-    away.endWaiting();
+    this.rest();
     this.painter = painter;
     this.early = this.beginEarly();
     this.sizeIsNew = true;
@@ -788,7 +791,7 @@ export class ThreeShowroom implements ShowroomEngine {
   setCoveredArea(pixels: CoveredArea): void {
     this.covered.wanted = { ...pixels };
     // The picture glides there, and at a car the lens with it.
-    this.endFlying ??= this.loop.keepRunning();
+    this.startMoving();
   }
 
   setLightWalls(lit: boolean): void {
@@ -974,7 +977,7 @@ export class ThreeShowroom implements ShowroomEngine {
     // Through the gate nobody sees them, and the opening waits for every light model.
     const outside = this.place?.at === 'entrance' || this.opening !== null;
     if (stop !== null && !(outside && !this.bays.stand(this.bays.cars))) {
-      const rests = this.stands() && this.arrived && !this.lights.changes;
+      const rests = this.stands() && this.arrived && !this.lights.busy;
       this.garage.follow(stop, rests && this.chores.waiting === 0);
     }
   }
@@ -989,7 +992,7 @@ export class ThreeShowroom implements ShowroomEngine {
       return null;
     }
     const { path, walk } = stage;
-    if (this.endMoving) {
+    if (this.walking) {
       const heading = Math.round(walk.heading);
       return Math.abs(heading - walk.position) > 1 ? null : Math.max(1, heading);
     }
@@ -1092,7 +1095,8 @@ export class ThreeShowroom implements ShowroomEngine {
     move(walk);
     this.walkedTo(walk.position);
     if (walk.moving) {
-      this.endMoving ??= this.loop.keepRunning();
+      this.walking = true;
+      this.run();
     }
     this.loop.invalidate();
     return true;
@@ -1102,8 +1106,7 @@ export class ThreeShowroom implements ShowroomEngine {
   private stopWalking(): void {
     const walk = this.stage?.walk;
     walk?.cutTo(walk.position);
-    this.endMoving?.();
-    this.endMoving = null;
+    this.walking = false;
   }
 
   /** The visitor is at a hall position now: move the camera, and tell the dial if the place is new. */
@@ -1189,7 +1192,7 @@ export class ThreeShowroom implements ShowroomEngine {
     this.opening = null;
     if (opens) {
       // The picture did not follow the panel while the opening waited, and the loop may rest. Now it follows again.
-      this.endFlying ??= this.loop.keepRunning();
+      this.startMoving();
       this.events.emit('opening', 'over');
     }
     return opens;
@@ -1231,7 +1234,7 @@ export class ThreeShowroom implements ShowroomEngine {
     this.veil = this.veil?.cut
       ? { elapsedMs: FADE_MS * (1 - this.brightness()), cut: false }
       : (this.veil ?? { elapsedMs: 0, cut: false });
-    this.endFlying ??= this.loop.keepRunning();
+    this.startMoving();
   }
 
   /** How bright the picture is: during a cut it goes down to 0 and up again. */
@@ -1269,7 +1272,7 @@ export class ThreeShowroom implements ShowroomEngine {
     this.atCar = null;
     this.needle = { from: this.hallPosition, to: this.positionOf(place, stage) };
     this.lights.headFor(this.bays.anchorAt(place));
-    this.endFlying ??= this.loop.keepRunning();
+    this.startMoving();
     this.lights.placeNames('glide');
   }
 
@@ -1400,7 +1403,7 @@ export class ThreeShowroom implements ShowroomEngine {
     }
     // While the visitor walks, the stop nearest the camera.
     const stop =
-      place && !this.endMoving ? stage.path.clamp(place.position) : Math.round(stage.walk.position);
+      place && !this.walking ? stage.path.clamp(place.position) : Math.round(stage.walk.position);
     const shot = this.hallShot(stop, stage);
     return () => shot;
   }
@@ -1452,7 +1455,7 @@ export class ThreeShowroom implements ShowroomEngine {
   /** Shows the car as the visitor has turned it, now or in the next frames, and tells the page. */
   private showTurned(how: 'at once' | 'glide'): void {
     if (how === 'glide') {
-      this.endFlying ??= this.loop.keepRunning();
+      this.startMoving();
     } else {
       this.reshowCar();
     }
@@ -1488,7 +1491,7 @@ export class ThreeShowroom implements ShowroomEngine {
       (mouse.x / canvasSize.width) * 2 - 1,
       1 - (mouse.y / canvasSize.height) * 2,
     );
-    this.endFlying ??= this.loop.keepRunning();
+    this.startMoving();
   }
 
   /**
@@ -1498,7 +1501,7 @@ export class ThreeShowroom implements ShowroomEngine {
   private dragAround(right: number, down: number): void {
     if (this.stage && !this.picker.hasMouse && this.moveStyle === 'fly') {
       this.stage.street.lookBy(-2 * right, 2 * down);
-      this.endFlying ??= this.loop.keepRunning();
+      this.startMoving();
     }
   }
 
@@ -1565,8 +1568,7 @@ export class ThreeShowroom implements ShowroomEngine {
     }
     const following = this.followPanel(elapsedMs);
     if (!this.course && !this.veil && !this.opens() && !turns && !looks && !following) {
-      this.endFlying?.();
-      this.endFlying = null;
+      this.moving = false;
     }
   }
 
@@ -1616,6 +1618,29 @@ export class ThreeShowroom implements ShowroomEngine {
     return !isSameArea(this.covered.shown, wanted);
   }
 
+  /** Something begins to move the picture. */
+  private startMoving(): void {
+    this.moving = true;
+    this.run();
+  }
+
+  /** A part of the engine is busy now: frames follow one another until none is any more. */
+  private run(): void {
+    this.endRunning ??= this.loop.keepRunning();
+  }
+
+  /**
+   * Lets the frames end once no part is busy. Asked at the end of a frame, and not of each part as it moves on: what a
+   * later one does can make an earlier one busy again, as a landing lights the walls.
+   */
+  private rest(): void {
+    const { away, lights, meter, moving, trying, walking } = this;
+    if (!away && !lights.busy && !meter && !moving && !trying && !walking) {
+      this.endRunning?.();
+      this.endRunning = null;
+    }
+  }
+
   /**
    * One frame: what waits is done a piece at a time, then everything moves on, and then the picture is drawn, unless
    * nothing in it has changed.
@@ -1648,7 +1673,7 @@ export class ThreeShowroom implements ShowroomEngine {
       this.lights.advance(movesMs, flies, this.kit.relightEveryMs);
     }
     const walk = this.stage?.walk;
-    if (walk && this.endMoving) {
+    if (walk && this.walking) {
       if (walk.advance(movesMs, this.holding)) {
         this.walkedTo(walk.position);
       }
@@ -1663,15 +1688,14 @@ export class ThreeShowroom implements ShowroomEngine {
       }
       if (!walk.moving) {
         // The visitor stands still: the hall rests, and this is the place where they are now.
-        this.endMoving();
-        this.endMoving = null;
+        this.walking = false;
         this.place = { at: 'hall', position: walk.position };
       }
     }
     if (this.opens()) {
-      this.endFlying ??= this.loop.keepRunning();
+      this.startMoving();
     }
-    if (this.endFlying) {
+    if (this.moving) {
       this.flyOn(movesMs);
     }
     this.followVisitor();
@@ -1714,11 +1738,9 @@ export class ThreeShowroom implements ShowroomEngine {
       this.rig === 'entrance' &&
       this.arrived &&
       this.isQuiet();
+    this.trying = tries;
     if (tries) {
-      this.endTrying ??= this.loop.keepRunning();
-    } else {
-      this.endTrying?.();
-      this.endTrying = null;
+      this.run();
     }
   }
 
@@ -1734,7 +1756,7 @@ export class ThreeShowroom implements ShowroomEngine {
    */
   private stands(): boolean {
     const dark = this.cutWaitsForCars && this.veil!.elapsedMs >= FADE_MS;
-    return (!this.endFlying || dark) && !this.endMoving && !this.holding;
+    return (!this.moving || dark) && !this.walking && !this.holding;
   }
 
   /** Whether a cut leads to a place whose cars are not there yet. It fades the picture down, and waits in the dark. */
