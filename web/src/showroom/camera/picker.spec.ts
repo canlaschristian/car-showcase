@@ -24,7 +24,7 @@ describe('Picker', () => {
       atCar: null,
       held: false,
       gate: null,
-      cars: [{ slug: 'porsche-911-turbo-1975', box: carAt(12) }],
+      cars: [{ slug: 'porsche-911-turbo-1975', box: carAt(12), wall: null }],
     };
     clicked = [];
     picker = new Picker(
@@ -35,7 +35,7 @@ describe('Picker', () => {
   });
 
   it('takes the nearer one of two cars that stand one behind the other, in whatever order they came', () => {
-    const behind = { slug: 'bmw-m3-1986', box: carAt(22) };
+    const behind = { slug: 'bmw-m3-1986', box: carAt(22), wall: null };
 
     sights = { ...sights, cars: [behind, ...sights.cars] };
     picker.pick(640, 360);
@@ -50,7 +50,7 @@ describe('Picker', () => {
     const cursors = [canvas.style.cursor];
 
     for (const now of [
-      { ...sights, cars: [{ slug: 'bmw-m3-1986' }] },
+      { ...sights, cars: [{ slug: 'bmw-m3-1986', box: null, wall: null }] },
       { ...sights, canvasSize: null },
     ]) {
       sights = now;

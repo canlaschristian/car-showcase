@@ -16,7 +16,7 @@ export interface Sights {
   /** The box around the closed gate. Empty before the hall is there. */
   gate: Box3 | null;
   /** The cars that the page asked for, each with the box of what its bay shows and its light wall, once they are there. */
-  cars: readonly { slug: string; box?: Box3; wall?: Object3D }[];
+  cars: readonly { slug: string; box: Box3 | null; wall: Object3D | null }[];
 }
 
 /** The cursor over the canvas, in the words of CSS: an open hand, a closed one, a pointing finger, or the arrow. */

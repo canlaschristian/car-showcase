@@ -3,6 +3,7 @@ import { freeInPicture, Screen } from './camera/lens';
 import { RigState } from './camera/rig';
 import { CarModel } from './cars/car-model';
 import { CoveredArea, Destination, OptionEffect, Quality } from './contract';
+import { StandingWall } from './stage/bay';
 import { LightWall } from './stage/light-wall';
 import { NAME_MIDDLE } from './stage/wall-pattern';
 
@@ -116,17 +117,16 @@ export function colorsOf(
 }
 
 /**
- * What the light wall of a bay shows.
+ * What a light wall shows.
  *
  * @param picture The last picture: its camera, and the canvas with what covers it. Empty before the first.
  */
 export function wallOf(
-  bay: string,
-  { wall, text }: { wall: LightWall; text: string },
+  { anchor, wall, text }: StandingWall,
   picture: { camera: PerspectiveCamera; screen: Screen } | null,
 ): ShowroomState['walls'][number] {
   return {
-    bay,
+    bay: anchor,
     text,
     ...wall.drawn,
     open: rounded(wall.open, 2),
