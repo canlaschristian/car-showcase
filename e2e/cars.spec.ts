@@ -265,12 +265,12 @@ test('with less motion asked for, the camera cuts to the car behind a short fade
 
 test('an unknown address leads back to the hall', async ({ page }) => {
   await page.goto('/garage');
-  await expect(page.getByRole('heading')).toHaveText('There is nothing at this address.');
+  await expect(page.getByRole('heading')).toHaveText('There is nothing at this address');
 
   await page.goto('/cars/unknown/configure');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('This car is not in the showroom.');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('This car is not in the showroom');
 
-  await page.getByRole('link', { name: 'Back to the hall' }).click();
+  await page.getByRole('link', { name: 'Go to the hall' }).click();
   await expect(page).toHaveURL('/hall');
 });
 
@@ -278,10 +278,10 @@ test('a car that has left the showroom says so, also behind an old share link', 
   await withOnly(page, cars.slice(0, 4));
 
   await page.goto('/cars/lancia-delta-integrale-1993/configure?v=side&o=paint-signal-red');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('This car is not in the showroom.');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('This car is not in the showroom');
 
   await page.goto('/cars/lancia-delta-integrale-1993');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('This car is not in the showroom.');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('This car is not in the showroom');
 });
 
 test('the Credits page names author, source, licence and changes of every model, without the API', async ({

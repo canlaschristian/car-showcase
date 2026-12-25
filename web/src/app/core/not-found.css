@@ -1,0 +1,144 @@
+:host {
+  display: block;
+  /* In the place of a page with columns it takes all of them. */
+  grid-column: 1 / -1;
+}
+
+/* Until the cars have come, the footer waits below the screen, or they would push it away. */
+:host(.coming) {
+  min-height: 100dvh;
+}
+
+/* A sentence, with the pictures of the cars below it. So it is smaller than the title of a page without pictures. */
+h1 {
+  margin: 2rem 0 0;
+  font-size: clamp(1.625rem, 1rem + 2vw, 2.5rem);
+  line-height: 1.15;
+  /* In this size the wide letters need some air. */
+  letter-spacing: 0.01em;
+  text-wrap: balance;
+}
+
+p {
+  margin: 0.75rem 0 1.5rem;
+  font-size: 1.125rem;
+}
+
+nav {
+  box-sizing: border-box;
+  container-type: inline-size;
+  max-width: 32rem;
+  padding: 0.5rem;
+  border: 1px solid rgb(from var(--lines) r g b / 60%);
+  background: var(--panel);
+}
+
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+nav a {
+  display: grid;
+  grid-template:
+    'picture name price'
+    'picture figures price' / 6rem 1fr auto;
+  column-gap: 0.75rem;
+  padding: 0.5rem;
+  text-decoration: none;
+}
+
+img {
+  grid-area: picture;
+  width: 100%;
+  height: 3.5rem;
+  object-fit: cover;
+  /* The car, and the name on the wall behind it. */
+  object-position: 50% 25%;
+}
+
+strong {
+  grid-area: name;
+  align-self: end;
+  font-weight: 650;
+}
+
+.figures {
+  grid-area: figures;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.price {
+  grid-area: price;
+  align-self: center;
+}
+
+.button {
+  display: inline-block;
+  margin-top: 1.5rem;
+  padding: 0.75rem 1rem;
+  font-size: 1rem;
+}
+
+/* On an upright phone the figures get the room below the price as well, so that they stay in one line. */
+@container (width < 26rem) {
+  nav a {
+    grid-template:
+      'picture name price'
+      'picture figures figures' / 4.5rem 1fr auto;
+    column-gap: 0.5rem;
+  }
+
+  img {
+    height: 3rem;
+  }
+
+  strong,
+  .price {
+    align-self: end;
+    font-size: 0.9375rem;
+  }
+
+  .figures {
+    font-size: 0.8125rem;
+  }
+}
+
+/* A phone at a zoom of 150% or more has room for the words only. */
+@container (width < 14rem) {
+  nav a {
+    grid-template: 'name' 'figures' 'price' / 1fr;
+  }
+
+  img {
+    display: none;
+  }
+}
+
+/* In a low window the cars stand beside the words, so that the way to the hall shows as well. */
+@media (max-height: 44rem) and (min-width: 35rem) {
+  :host(:not(.coming)) {
+    display: grid;
+    grid-template: auto auto 1fr / 5fr 6fr;
+    column-gap: 2rem;
+    align-items: start;
+  }
+
+  nav {
+    grid-area: 1 / 2 / span 3;
+    margin-top: 2rem;
+  }
+
+  .button {
+    justify-self: start;
+    margin-top: 0;
+  }
+}
+
+@media (hover: hover) {
+  nav a:hover {
+    background: var(--raised);
+  }
+}

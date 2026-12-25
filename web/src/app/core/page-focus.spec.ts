@@ -70,7 +70,7 @@ describe('PageFocus', () => {
     ['/cars/bmw-m3-1986/configure', '/cars/bmw-m3-1986', 'BMW M3'],
     ['/cars/bmw-m3-1986', '/hall', 'The hall'],
     ['/hall', '/credits', 'Credits'],
-    ['/credits', '/garage', 'There is nothing at this address.'],
+    ['/credits', '/garage', 'There is nothing at this address'],
   ])('puts the focus from %s to %s on the new heading', async (from, to, heading) => {
     await open(from);
 

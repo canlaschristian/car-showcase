@@ -48,5 +48,5 @@ export const routes: Routes = [
   { path: 'b/:code', component: SavedBuild, title: 'A saved build · Longhall' },
   { path: 'about', component: About, title: 'About · Longhall' },
   { path: 'credits', component: Credits, title: 'Credits · Longhall' },
-  { path: '**', component: NotFound, title: 'Longhall' },
+  { path: '**', component: NotFound, title: 'Not found · Longhall' },
 ];

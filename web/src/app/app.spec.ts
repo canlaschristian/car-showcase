@@ -97,6 +97,12 @@ describe('App', () => {
       expect([overHall(), scene.destination()?.at]).toEqual([true, expect.any(String)]);
     });
 
+    it('does not call the car missing in the tab while the cars are on their way', () => {
+      expect(TestBed.inject(Title).getTitle()).toBe('Longhall');
+
+      catalogueComes.complete();
+    });
+
     it('leaves the hall when the visitor does not wait for it', async () => {
       await TestBed.inject(Router).navigateByUrl('/credits');
 
@@ -255,7 +261,7 @@ describe('App', () => {
   it('leads back from an address that does not exist', async () => {
     const page = await open('/garage');
 
-    expect(page.textContent).toContain('There is nothing at this address.');
-    expect(page.querySelector('main a')?.getAttribute('href')).toBe('/hall');
+    expect(page.querySelector('h1')?.textContent).toBe('There is nothing at this address');
+    expect(page.querySelector('main .button')?.getAttribute('href')).toBe('/hall');
   });
 });

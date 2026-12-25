@@ -261,7 +261,7 @@ Standalone components, signals, no zone.js, Vitest: all defaults of `ng new` in 
 | `/cars/:slug/configure?v=side&o=paint-lagoon-blue.finish-gloss…` | Configurator with this view, or three-quarter without `v`. The link lists every choice, so a later change of defaults does not alter old links. *Previous* and *Next* open the neighbour's configurator in the same view |
 | `/b/:code` | Loads a saved build, opens the configurator and replaces the address with the long one. The panel shows the saved price until the visitor changes something |
 | `/credits`, `/about` | Plain pages |
-| Anything else, or a car that is not published | A short message and a button to the hall |
+| Anything else, or a car that is not published | What is missing, the cars that are there with their pictures, and a button to the hall |
 
 The canvas sits in the app shell, outside the router outlet, so it survives every page change.
 
@@ -294,6 +294,7 @@ Feature components read stores and navigate. Components in `ui/` only have input
 - **For whoever does not see the picture**, it has words that follow the visitor (`core/picture-words.ts`): the place, and at a car its view and every option that it shows.
 - **With the keyboard or a screen reader** each kind of page begins at its heading, which gets the focus when the page opens (`core/page-focus.ts`): a screen reader reads it out, and Tab goes on from there. The first page keeps what the browser does with it. From car to car the focus stays on the link, and a line that only a screen reader reads names the car: "BMW M3, car 2 of 5." The same line tells that the gate opens, and then that the visitor stands in the doorway. The ring around the heading shows only for whoever has used the keyboard last. The page sees to that itself, because Safari would draw it after every tap.
 - **Without WebGL 2** each car shows a still picture beside the same panel, with its prices, options and specifications, and the page says that the picture does not follow the choices. `e2e/take-stills.mjs` takes the pictures in the app itself.
+- **When a page has a mistake** that keeps it from being drawn, it says "Something went wrong", with a button that loads it again and a link to the hall (`core/unexpected-errors.ts`). A catalogue file that lacks something counts as one that did not come. So nothing loads for ever.
 - **After a deploy** the files of the program have new names, so a page of the version before finds its own gone (404). Then it loads itself again: a few lines in `index.html` see to the program and the styles, every 3 s for half a minute, and `core/reload.ts` to what comes later, by itself only once.
 
 ### 2.4 The 3D engine

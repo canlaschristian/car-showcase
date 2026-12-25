@@ -218,9 +218,10 @@ export class Configurator {
         car && view ? { at: 'configure', slug: car.card.slug, view } : null,
       );
       this.scene.placeComes.set(this.catalogue.state() === 'loading');
-      title.setTitle(
-        car ? `Configure the ${car.card.make} ${car.card.model} · Longhall` : 'Longhall',
-      );
+      const name = car
+        ? `Configure the ${car.card.make} ${car.card.model}`
+        : this.ready() && 'No such car';
+      title.setTitle(name ? `${name} · Longhall` : 'Longhall');
     });
     // The address decides what the car shows. What this page writes into it comes back here as well.
     effect(() => {

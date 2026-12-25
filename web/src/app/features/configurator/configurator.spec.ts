@@ -461,15 +461,22 @@ describe('Configurator', () => {
 
       await answer('bmw-m3-1986', { state: 'gone' });
 
-      expect(words(page().querySelector('h1'))).toBe('This car is not in the showroom.');
+      expect(words(page().querySelector('h1'))).toBe('This car is not in the showroom');
+      expect(TestBed.inject(Title).getTitle()).toBe('No such car · Longhall');
       expect(scene.destination()).toBeNull();
+      // The file of this page still has it, but it is no way on.
+      expect([...page().querySelectorAll('nav a')].map((car) => car.getAttribute('href'))).toEqual([
+        '/cars/porsche-911-turbo-1975',
+        '/cars/mazda-rx7-1992',
+      ]);
     });
   });
 
   it('says so for a car that is not in the showroom, also behind an old share link', async () => {
     await go('/cars/lada-niva-1977/configure?v=side&o=paint-signal-red');
 
-    expect(words(page().querySelector('h1'))).toBe('This car is not in the showroom.');
+    expect(words(page().querySelector('h1'))).toBe('This car is not in the showroom');
+    expect(TestBed.inject(Title).getTitle()).toBe('No such car · Longhall');
     expect(scene.destination()).toBeNull();
   });
 });
