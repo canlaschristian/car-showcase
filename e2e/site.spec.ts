@@ -62,7 +62,7 @@ test.describe('without JavaScript', () => {
   test.use({ javaScriptEnabled: false });
 
   test('every address says why the page is empty, and where to read how it was made', async ({ page }) => {
-    for (const address of ['/', '/cars/bmw-m3-1986']) {
+    for (const address of ['/', `/cars/${cars[0].slug}`]) {
       await page.goto(address);
 
       // Playwright finds nothing in there by its words or its role, because scripts are mostly on.
@@ -226,7 +226,7 @@ test.describe('the Worker', () => {
     expect(response?.status()).toBe(404);
     expect(response?.headers()['content-security-policy']).toContain("default-src 'none'");
     await expect(page).toHaveTitle('Not found · Longhall');
-    await expect(page.getByRole('main').getByRole('link', { name: 'BMW M3' })).toBeVisible();
+    await expect(page.getByRole('main').getByRole('link', { name: cars[0].name })).toBeVisible();
   });
 
   test('lets browsers ask for the catalogue file again, because each deploy can change it', async ({
