@@ -177,7 +177,14 @@ export class LightPictures {
    */
   private wallsNow(): string {
     return JSON.stringify(
-      this.walls().map(({ wall, text }) => [text, wall.color.toArray(), wall.shares, wall.open]),
+      this.walls().map(({ wall, text }) => [
+        text,
+        wall.color.toArray(),
+        wall.shares,
+        wall.open,
+        // A dark wall looks the same in both places.
+        wall.open && wall.behind,
+      ]),
     );
   }
 

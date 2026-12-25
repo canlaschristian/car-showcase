@@ -19,10 +19,10 @@
     { "key": "weight", "label": "Weight", "number": 1595, "unit": "kg", "isHeadline": true, "sourceUrl": "https://www.auto-data.net/en/audi-r8-ii-coupe-4s-5.2-fsi-v10-540hp-quattro-s-tronic-21870" }
   ],
   "views": [
-    { "code": "three-quarter", "label": "Three-quarter", "azimuthDeg": 38, "elevationDeg": 4.5, "distanceM": 7.4, "targetHeightM": 0.9, "fovDeg": 42 },
-    { "code": "front", "label": "Front", "azimuthDeg": 74, "elevationDeg": 3.5, "distanceM": 6.5, "targetHeightM": 0.8, "fovDeg": 42 },
-    { "code": "side", "label": "Side", "azimuthDeg": 0, "elevationDeg": 3.5, "distanceM": 7, "targetHeightM": 1, "fovDeg": 42 },
-    { "code": "rear", "label": "Rear", "azimuthDeg": -56, "elevationDeg": 11, "distanceM": 6.8, "targetHeightM": 0.85, "fovDeg": 42 },
+    { "code": "three-quarter", "label": "Three-quarter", "azimuthDeg": 44, "elevationDeg": 3.5, "distanceM": 6.2, "targetHeightM": 0.92, "fovDeg": 36 },
+    { "code": "front", "label": "Front", "azimuthDeg": 62, "elevationDeg": 3, "distanceM": 6, "targetHeightM": 0.82, "fovDeg": 36 },
+    { "code": "side", "label": "Side", "azimuthDeg": 0, "elevationDeg": 3, "distanceM": 6.6, "targetHeightM": 0.95, "fovDeg": 36 },
+    { "code": "rear", "label": "Rear", "azimuthDeg": -50, "elevationDeg": 5, "distanceM": 6.2, "targetHeightM": 0.85, "fovDeg": 36 },
     { "code": "top", "label": "Top", "azimuthDeg": 0, "elevationDeg": 80, "distanceM": 4.6, "targetHeightM": 0.4, "fovDeg": 55 }
   ],
   "options": [

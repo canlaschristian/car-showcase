@@ -107,7 +107,7 @@
       {
         "code": "headlights-on", "label": "On",
         "effects": [
-          { "targetKind": "light", "targetName": "Headlight_Glow", "action": "intensity", "number": 6 }
+          { "targetKind": "light", "targetName": "Headlight_Glow", "action": "intensity", "number": 300 }
         ]
       },
       {
@@ -124,7 +124,7 @@
       {
         "code": "taillights-on", "label": "On",
         "effects": [
-          { "targetKind": "light", "targetName": "Taillight_Glow", "action": "intensity", "number": 1 }
+          { "targetKind": "light", "targetName": "Taillight_Glow", "action": "intensity", "number": 0.5 }
         ]
       },
       {
