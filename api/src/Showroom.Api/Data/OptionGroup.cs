@@ -9,6 +9,12 @@ public sealed class OptionGroup
 
     public required string Label { get; set; }
 
+    /// <summary>
+    /// The name where there is little room, and in the words for a choice: <c>Calipers</c> gives "Red calipers". Empty
+    /// when the label serves for both.
+    /// </summary>
+    public string? ShortLabel { get; set; }
+
     public required OptionControl Control { get; set; }
 
     public required OptionPart Part { get; set; }

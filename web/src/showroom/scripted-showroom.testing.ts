@@ -5,6 +5,7 @@ import {
   OptionEffect,
   Quality,
   ShowroomEngine,
+  Turned,
 } from './contract';
 import { Emitter } from './events';
 
@@ -33,12 +34,20 @@ export class ScriptedShowroom implements ShowroomEngine {
         ? `hall ${destination.position}`
         : destination.at === 'entrance'
           ? 'entrance'
-          : `${destination.at} ${destination.slug} ${destination.view.code}`;
+          : `${destination.at} ${destination.slug} ${destination.view.code}${asTurned(destination.turned)}`;
     this.told.push(`go to ${place}${how === 'cut' ? ', cut' : ''}`);
   }
 
   skipOpening(): void {
     this.told.push('skip the opening');
+  }
+
+  turnBy(right: number, up: number): void {
+    this.told.push(`turn ${right} right, ${up} up`);
+  }
+
+  zoomBy(notches: number): void {
+    this.told.push(`zoom ${notches}`);
   }
 
   applyEffects(slug: string, effects: readonly OptionEffect[]): void {
@@ -79,3 +88,6 @@ export class ScriptedShowroom implements ShowroomEngine {
     this.events.emit(type, event);
   }
 }
+
+const asTurned = (turned?: Turned) =>
+  turned ? `, turned to ${turned.azimuthDeg}° ${turned.elevationDeg}° ${turned.zoom}` : '';

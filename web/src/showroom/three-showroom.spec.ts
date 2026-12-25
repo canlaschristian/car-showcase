@@ -27,6 +27,7 @@ import { Work } from './render/chores';
 import { DrawingSize } from './render/drawing-size';
 import { HandClock } from './render/hand-clock.testing';
 import { Light, Painter, PictureCost } from './render/painter';
+import { WHEELS } from './camera/camera.testing';
 import { OPENING } from './camera/opening';
 import { DrawSign, SignPattern } from './stage/front-sign';
 import {
@@ -3980,6 +3981,68 @@ describe('ThreeShowroom', () => {
         expect(lenses).toEqual([42, 31, 20]);
       });
 
+      describe('close to the wheels', () => {
+        /** Where the camera looks: in metres towards the nose, so far beside the middle of the car. */
+        const looksAt = (besideM: number) => {
+          const { from, looks } = painter.view!;
+          // The Porsche stands at x = 3.5 and z = -18, and its nose points towards +z.
+          return from[2] + (looks[2] * (3.5 - besideM - from[0])) / looks[0] + 18;
+        };
+
+        it('shows both wheels beside the panel of a computer', () => {
+          canvasIs(1366, 768);
+          engine.setCoveredArea({ right: 400, bottom: 0 });
+          engine.goTo(configuring(WHEELS));
+          untilItRests();
+
+          expect(looksAt(0)).toBeCloseTo(0, 1);
+          expect(painter.view!.lens).toBeGreaterThan(24);
+          expect(painter.view!.lens).toBeLessThan(29);
+          expect(window.__showroom!.problems).toEqual([]);
+        });
+
+        it('looks at the front one above the panel of a phone', () => {
+          canvasIs(390, 844);
+          engine.setCoveredArea({ right: 0, bottom: 468 });
+          engine.goTo(configuring(WHEELS));
+          untilItRests();
+
+          expect(looksAt(0.85)).toBeCloseTo(WHEELS.alongM, 1);
+        });
+
+        it('comes closer than any other view when the visitor zooms in', () => {
+          canvasIs(390, 844);
+          engine.goTo(configuring(WHEELS));
+          untilItRests();
+          const { lens } = painter.view!;
+
+          engine.zoomBy(10);
+          untilItRests();
+
+          expect(painter.view!.lens).toBeCloseTo(0.6 * lens, 0);
+          expect(painter.view!.lens).toBeLessThan(20);
+        });
+
+        it('flies there and back around the car without a jump', () => {
+          canvasIs(390, 844);
+          engine.setCoveredArea({ right: 0, bottom: 468 });
+          engine.goTo(configuring(side));
+          untilItRests();
+          const start = painter.view!.from;
+
+          engine.goTo(configuring(WHEELS));
+          const there = frames().map(({ at }) => at);
+          engine.goTo(configuring(side));
+          const back = frames().map(({ at }) => at);
+
+          const step = (way: Vector3[]) =>
+            Math.max(...way.slice(1).map((point, k) => point.distanceTo(way[k])));
+          expect(step(there)).toBeLessThan(0.25);
+          expect(step(back)).toBeLessThan(0.25);
+          expect(round(back.at(-1)!.toArray())).toEqual(start);
+        });
+      });
+
       it('goes back to the view as it was when the page asks for it again', () => {
         drag([640, 360], [900, 500]);
         wheel(-300);
@@ -4030,6 +4093,110 @@ describe('ThreeShowroom', () => {
         // No jump back: the first picture of the move lies near the last one before it.
         expect(shown[0].at.distanceTo(new Vector3(...turnedByHand.from))).toBeLessThan(0.6);
         expect(painter.view!.from).toEqual(before.from);
+      });
+
+      it('turns as a drag does when a button asks for it, and glides there', () => {
+        drag([640, 360], [640 + 1280 / 12, 360]);
+        clock.tick();
+        const dragged = painter.view?.from;
+        engine.goTo(configuring(side), 'cut');
+        untilItRests();
+
+        engine.turnBy(15, 0);
+        const shown = frames();
+
+        expect(painter.view?.from).toEqual(dragged);
+        // Fifteen degrees at 7 m are 1.8 m, and no picture is more than a fifth of that away from the one before.
+        const along = shown.map(({ at }) => at.z);
+        expect(Math.max(...steps(along))).toBeLessThan(0.4);
+        expect(clock.waiting).toBe(0);
+      });
+
+      it('zooms by buttons too, in the notches of the wheel', () => {
+        engine.zoomBy(5);
+        untilItRests();
+        const closer = painter.view?.lens;
+        engine.zoomBy(-20);
+        untilItRests();
+
+        expect([closer, painter.view?.lens]).toEqual([31, 42]);
+      });
+
+      it('turns at once for a visitor who asked for less motion', () => {
+        engine.setMoveStyle('cut');
+        engine.turnBy(15, 10);
+        const shown = frames();
+
+        expect(new Set(shown.map(({ from }) => from.join(' '))).size).toBe(1);
+        expect(painter.view?.from).toEqual(
+          round([3.5 - 7 * cos(14) * cos(15), 1.1 + 7 * sin(14), -18 - 7 * cos(14) * sin(15)]),
+        );
+      });
+
+      it('turns nothing where the camera stands at no car, or is on its way', () => {
+        engine.goTo(configuring(threeQuarter));
+        clock.tick();
+        clock.tick();
+        engine.turnBy(15, 0);
+        engine.zoomBy(3);
+        untilItRests();
+        const onTheWay = { ...painter.view! };
+        engine.goTo(configuring(threeQuarter), 'cut');
+        untilItRests();
+        const asStored = { ...painter.view! };
+        engine.goTo({ at: 'hall', position: 1 });
+        untilItRests();
+        const inTheHall = { ...painter.view! };
+        engine.turnBy(15, 0);
+        engine.zoomBy(3);
+        untilItRests();
+
+        expect(onTheWay).toEqual(asStored);
+        expect(painter.view).toEqual(inTheHall);
+      });
+
+      it('tells from where the car is seen: on arrival, and with every turn', () => {
+        listen(
+          'turned',
+          ({ azimuthDeg, elevationDeg, zoom, byHand, ends }) =>
+            `${azimuthDeg} ${elevationDeg} ${zoom} ${byHand ? 'by hand' : 'as stored'}: ${ends.join(' ')}`,
+        );
+        engine.goTo(configuring(side), 'cut');
+        untilItRests();
+        engine.turnBy(15, 0);
+        engine.zoomBy(10);
+        untilItRests();
+        drag([640, 360], [640, 720]);
+        wheel(500);
+        untilItRests();
+
+        expect(heard).toEqual([
+          'turned 0 4 0 as stored: farther',
+          'turned -15 4 0 by hand: farther',
+          'turned -15 4 1 by hand: closer',
+          'turned -15 49 1 by hand: closer',
+          'turned -15 49 0.5 by hand: ',
+        ]);
+      });
+
+      it('leads back to exactly the place where the visitor had turned the car', () => {
+        drag([640, 360], [760, 300]);
+        wheel(-200);
+        untilItRests();
+        const left = { ...painter.view! };
+        const turned = { azimuthDeg: -16.875, elevationDeg: 3, zoom: 0.2 };
+        engine.goTo(configuring(threeQuarter));
+        untilItRests();
+
+        engine.goTo({ at: 'configure', slug: porsche.slug, view: side, turned });
+        const shown = frames();
+
+        expect(painter.view).toEqual(left);
+        expect(shown.length).toBeGreaterThan(10);
+        // From there a drag goes on, and the next car stands as its view says.
+        engine.turnBy(15, 0);
+        untilItRests();
+        expect(painter.view?.from).not.toEqual(left.from);
       });
     });
 

@@ -42,7 +42,7 @@ These stay as they are, so the camera code of milestones 3 and 6 stays too.
 |---|---|
 | The room inside | 16 m wide, 68 m from the doors to the end wall |
 | Five places for cars, `Bay_01` to `Bay_05` | Right and left in turn, 10 m apart, the first 18 m from the doors, each 3.5 m from the middle. The database knows these names |
-| A point behind each car, `Wall_Bay_01` to `Wall_Bay_05` | Where milestone 5 puts the light walls: 8.8 × 4.7 m, 35 cm in front of the side wall. A car's five views are measured from it |
+| A point behind each car, `Wall_Bay_01` to `Wall_Bay_05` | Where milestone 5 puts the light walls: 8.8 × 4.7 m, 35 cm in front of the side wall. A car's views are measured from it |
 | Camera points `Cam_Doors`, `Cam_Hall_Start`, `Cam_Hall_End` | As in [section 3.3](../PLAN.md#33-names). `Cam_Outside` moves so that the whole front is in the picture |
 | A ceiling at least 6.5 m high | The camera rises to 5 m for the view from above |
 | Steel columns along both walls | One every 10 m, 3, 13, 23 … 63 m from the doors. So no column stands in front of a light wall: each light wall keeps 0.6 m from the columns on both sides |

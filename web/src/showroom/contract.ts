@@ -30,11 +30,23 @@ export interface CarView {
   targetHeightM: number;
   fovDeg: number;
   /**
-   * For a view of the wheels: how far the front axle lies from the middle of the car, towards its nose. Where the free
-   * picture is too narrow for both wheels, the camera is to look at the front one. 0 in every other view.
+   * For a view of the wheels: how far the front axle lies from the middle of the car, towards its nose. Its lens follows
+   * the wheels: both of them, or the front one where the free picture is too narrow for two. 0 in every other view.
    */
   alongM: number;
 }
+
+/** How a visitor has turned and zoomed the car at which the camera stands. */
+export interface Turned {
+  /** As in CarView. */
+  azimuthDeg: number;
+  elevationDeg: number;
+  /** 0 is the lens of the view, 1 the narrowest. */
+  zoom: number;
+}
+
+/** Where a button turns the car. To the left and right as a finger does: "right" moves its near side to the right. */
+export type Turn = 'left' | 'right' | 'higher' | 'lower' | 'closer' | 'farther';
 
 export interface BayCar {
   anchor: string;
@@ -48,8 +60,9 @@ export type Destination =
   | { at: 'entrance' }
   /** 0 = doors, 1 = first bay, 2 = second bay. 1.5 lies halfway between them. */
   | { at: 'hall'; position: number }
-  | { at: 'car'; slug: string; view: CarView }
-  | { at: 'configure'; slug: string; view: CarView };
+  /** With "turned" the car stands as the visitor had turned it: the way back from a view of a part of it. */
+  | { at: 'car'; slug: string; view: CarView; turned?: Turned }
+  | { at: 'configure'; slug: string; view: CarView; turned?: Turned };
 
 export interface EngineEvents {
   progress: { loaded: number; total: number };
@@ -62,6 +75,16 @@ export interface EngineEvents {
    * in the hall, or when the visitor skips it or goes somewhere else.
    */
   opening: 'waiting' | 'playing' | 'over';
+  /**
+   * From where a car is seen: when the camera has arrived at it, and whenever the visitor turns or zooms it. A button
+   * gives the camera a way to go, and this tells its end.
+   */
+  turned: Turned & {
+    /** Whether the visitor changed the view, or whether it is as the database stores it. */
+    byHand: boolean;
+    /** The directions in which it goes no further. */
+    ends: readonly Turn[];
+  };
   /** The engine reports, Angular decides. */
   clicked: { thing: 'doors' } | { thing: 'car'; slug: string };
   /**
@@ -108,6 +131,14 @@ export interface ShowroomEngine {
   goTo(destination: Destination, how?: 'fly' | 'cut'): void;
   /** Ends the opening at its last picture, at any moment. Without an opening it does nothing. */
   skipOpening(): void;
+  /**
+   * Turns the car at which the camera stands, for buttons beside the drag, in degrees: positive to the right, as a
+   * finger that goes to the right turns it, and up, so that the camera looks from higher. It glides there, or is there
+   * at once for a visitor who asked for less motion. Anywhere else it does nothing.
+   */
+  turnBy(right: number, up: number): void;
+  /** Zooms there, for buttons beside the wheel, in its notches: ten go all the way, and positive ones come closer. */
+  zoomBy(notches: number): void;
   applyEffects(slug: string, effects: readonly OptionEffect[]): void;
   /** The space that the panel takes. */
   setCoveredArea(pixels: { right: number; bottom: number }): void;

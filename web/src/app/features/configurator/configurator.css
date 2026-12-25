@@ -471,8 +471,12 @@ app-save-status::before {
   }
 }
 
+.brief {
+  display: none;
+}
+
 /* The way back, the views and the neighbouring cars share one row, where a thumb reaches them all. Its words are short
-   there, and its letters narrow: "Back", the views, and an arrow for each neighbour. A phone that is narrower still, or
+   there, and its letters narrow: "Back", the short names of the views, and an arrow for each neighbour. A phone that is narrower still, or
    that shows the page enlarged, keeps the two rows. */
 @media (min-width: 21.25rem) and (max-width: 47.99rem) and (orientation: portrait),
   (min-width: 21.25rem) and (max-width: 29.99rem) {
@@ -485,6 +489,11 @@ app-save-status::before {
   .controls [role='group'] {
     flex: 1;
     gap: 0.25rem;
+  }
+
+  /* As wide as a finger needs, also around the shortest name. */
+  .controls [role='group'] .button {
+    min-width: 1.75rem;
   }
 
   .controls .button,
@@ -510,6 +519,10 @@ app-save-status::before {
 
   .neighbours .button {
     width: 2rem;
+  }
+
+  .brief {
+    display: inline;
   }
 
   .rest {

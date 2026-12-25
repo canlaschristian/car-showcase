@@ -50,10 +50,16 @@ export function lensToFit(
   return Math.min(lens, WIDEST_LENS_DEG);
 }
 
+/** The free picture, in CSS pixels. */
+export function freePicture(screen: Screen): { width: number; height: number } {
+  const { right, bottom } = coveredPart(screen);
+  return { width: screen.width - right, height: screen.height - bottom };
+}
+
 /** The width of the free picture divided by its height. */
 export function freeAspect(screen: Screen): number {
-  const { right, bottom } = coveredPart(screen);
-  return (screen.width - right) / (screen.height - bottom);
+  const { width, height } = freePicture(screen);
+  return width / height;
 }
 
 /**

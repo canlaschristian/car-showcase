@@ -15,7 +15,7 @@ No view may take more than 260 draw calls and 500,000 triangles on High. The one
 **The whole tour**, since milestone 10:
 
 1. Open <https://longhall.dev/?bench>, or add `&quality=low` for Low. On a computer, make the window fill the screen (F11) and leave the mouse still. On a phone, do not touch the screen.
-2. It leads through the showroom by itself for about a minute: the street, the opening, the page and the five views of every car, and the hall again. It stays a second at each stop once the camera stands and every detailed model there has come.
+2. It leads through the showroom by itself for about a minute: the street, the opening, the page and every view of every car, and the hall again. It stays a second at each stop once the camera stands and every detailed model there has come.
 3. At the end it shows a report. **Copy** puts it on the clipboard, and **Again on High**, **Medium** or **Low** plays it once more in a page that opens anew.
 
 `node e2e/measure-bench.mjs [site] [level]` does the same in Edge and prints the report. What it says, for each part of the tour and for all of it:
@@ -102,7 +102,7 @@ Unpacking has a price: with the processor four times slower, 20 ms for the detai
 
 ## Tours
 
-Since milestone 10 one address plays the same tour on every device ([how](#how-to-measure)): the street, the opening, five views of each of the five cars, and the hall again. The lines of `25f8c10` show the site as it was before milestone 10, with only the tour added.
+Since milestone 10 one address plays the same tour on every device ([how](#how-to-measure)): the street, the opening, every view of each of the five cars, and the hall again. Each car had five views in the lines up to `a75db61`, and has a sixth since then, the close one of its wheels, so later tours take about ten seconds longer. The lines of `25f8c10` show the site as it was before milestone 10, with only the tour added.
 
 | Date | Commit | Device | Level, picture | Median | Slowest 5% from | Worst | Late | Frames a second | While a car loads: worst, late |
 |---|---|---|---|---|---|---|---|---|---|

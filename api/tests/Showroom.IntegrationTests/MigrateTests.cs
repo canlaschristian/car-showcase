@@ -63,6 +63,8 @@ public sealed class MigrateTests(SqlServer server) : IAsyncDisposable
         (groups["caliper"].Part, groups["caliper"].HiddenHint).ShouldBe((OptionPart.Wheels, "behind the rims"));
         groups["caliper"].ShownIn.ShouldBe(["detail"]);
         (await db.CameraPresets.Where(x => x.AlongM != 0).Select(x => x.Code).Distinct().ToListAsync(cancel)).ShouldBe(["detail"]);
+        groups["caliper"].ShortLabel.ShouldBe("Calipers");
+        (await db.CameraPresets.Where(x => x.ShortLabel != null).Select(x => x.ShortLabel).Distinct().ToListAsync(cancel)).ShouldBe(["¾"]);
     }
 
     [Fact]

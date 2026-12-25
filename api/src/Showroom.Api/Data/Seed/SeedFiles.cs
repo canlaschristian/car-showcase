@@ -80,7 +80,8 @@ public sealed record OptionGroupSeed(
     OptionPart Part,
     IReadOnlyList<string> ShownIn,
     IReadOnlyList<OptionSeed> Options,
-    string? HiddenHint = null);
+    string? HiddenHint = null,
+    string? ShortLabel = null);
 
 public sealed record OptionSeed(string Code, string Label, IReadOnlyList<EffectSeed> Effects, string? SwatchHex = null);
 
@@ -126,7 +127,8 @@ public sealed record ViewSeed(
     decimal DistanceM,
     decimal TargetHeightM,
     decimal FovDeg,
-    decimal AlongM = 0);
+    decimal AlongM = 0,
+    string? ShortLabel = null);
 
 public sealed record CarOptionSeed(string Code, decimal Price, bool IsDefault = false);
 

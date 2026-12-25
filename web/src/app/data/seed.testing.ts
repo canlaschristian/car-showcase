@@ -43,11 +43,16 @@ function fromSeed(car: SeedCar): CarDto {
         .map(specOf),
     },
     specs,
-    views: car.views.map((view) => ({ ...view, alongM: view.alongM ?? 0 })),
+    views: car.views.map((view) => ({
+      ...view,
+      shortLabel: ('shortLabel' in view ? view.shortLabel : null) ?? null,
+      alongM: view.alongM ?? 0,
+    })),
     optionGroups: groups
       .map((group) => ({
         code: group.code,
         label: group.label,
+        shortLabel: group.shortLabel ?? null,
         control: group.control as OptionControl,
         part: group.part as OptionPart,
         shownIn: group.shownIn,

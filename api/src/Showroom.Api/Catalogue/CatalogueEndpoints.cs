@@ -47,7 +47,7 @@ public static class CatalogueEndpoints
             CardOf(car),
             SpecsOf(car.Specs),
             [.. car.Views.OrderBy(view => view.SortOrder).Select(view => new CarViewDto(
-                view.Code, view.Label, view.AzimuthDeg, view.ElevationDeg, view.DistanceM, view.TargetHeightM, view.FovDeg, view.AlongM))],
+                view.Code, view.Label, view.ShortLabel, view.AzimuthDeg, view.ElevationDeg, view.DistanceM, view.TargetHeightM, view.FovDeg, view.AlongM))],
             GroupsOf(car.Options));
     }
 
@@ -72,7 +72,7 @@ public static class CatalogueEndpoints
             .GroupBy(offer => offer.OptionGroupId, (_, offers) => (Group: offers.First().Option!.Group!, Offers: offers.OrderBy(offer => offer.SortOrder)))
             .OrderBy(x => x.Group.SortOrder)
             .Select(x => new OptionGroupDto(
-                x.Group.Code, x.Group.Label, x.Group.Control, x.Group.Part, x.Group.ShownIn, x.Group.HiddenHint, [.. x.Offers.Select(OptionOf)])),
+                x.Group.Code, x.Group.Label, x.Group.ShortLabel, x.Group.Control, x.Group.Part, x.Group.ShownIn, x.Group.HiddenHint, [.. x.Offers.Select(OptionOf)])),
     ];
 
     private static OptionDto OptionOf(CarOption offer) => new(

@@ -57,6 +57,26 @@ public class SeedDataTests
         (group.HiddenHint is not null).ShouldBe(hiding.Any());
     }
 
+    [Fact]
+    public void A_short_name_is_shorter_than_the_whole_one()
+    {
+        // It stands in its place where a screen is small.
+        var names = Files.OptionGroups.Select(group => (group.Label, group.ShortLabel))
+            .Concat(Files.Cars.SelectMany(car => car.Views).Select(view => (view.Label, view.ShortLabel)));
+
+        names.Where(name => name.ShortLabel?.Length >= name.Label.Length).ShouldBeEmpty();
+    }
+
+    [Theory]
+    [MemberData(nameof(Cars))]
+    public void Every_car_calls_its_views_by_the_same_names(string slug)
+    {
+        // Each file writes them down again, and the buttons should not change their words from car to car.
+        Names(Car(slug)).ShouldBe(Names(Files.Cars[0]));
+
+        static IEnumerable<(string, string, string?)> Names(CarSeed car) => car.Views.Select(view => (view.Code, view.Label, view.ShortLabel));
+    }
+
     [Theory]
     [MemberData(nameof(Cars))]
     public void A_car_has_exactly_one_default_in_every_group(string slug)

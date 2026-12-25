@@ -1,25 +1,8 @@
 import { Box3, PerspectiveCamera, Vector3 } from 'three';
-import { HALL, VIEWS } from './camera.testing';
+import { HALL, onCanvas, VIEWS } from './camera.testing';
 import { applyLens, cornersOf, freeInPicture, lensToFit, WIDEST_LENS_DEG } from './lens';
 import { orbitOf, orbitShot } from './orbit';
-import { quaternionOf, Shot } from './shot';
-
-/** Where the corners of a box land on the canvas, in pixels from its top left corner. */
-function onCanvas(
-  corners: Vector3[],
-  shot: Shot,
-  camera: PerspectiveCamera,
-  width: number,
-  height: number,
-) {
-  camera.position.copy(shot.at);
-  camera.quaternion.copy(quaternionOf(shot));
-  camera.updateMatrixWorld();
-  return corners.map((corner) => {
-    const ndc = corner.clone().project(camera);
-    return { x: ((ndc.x + 1) / 2) * width, y: ((1 - ndc.y) / 2) * height };
-  });
-}
+import { Shot } from './shot';
 
 /** A box as large as the largest of the five cars, mirrors included, standing in a bay with its nose towards the doors. */
 const carBox = (at: Vector3) =>

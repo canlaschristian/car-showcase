@@ -225,6 +225,10 @@ namespace Showroom.Api.Data.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
 
+                    b.Property<string>("ShortLabel")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
                     b.Property<byte>("SortOrder")
                         .HasColumnType("tinyint");
 
@@ -560,6 +564,10 @@ namespace Showroom.Api.Data.Migrations
                         .HasMaxLength(10)
                         .IsUnicode(false)
                         .HasColumnType("varchar(10)");
+
+                    b.Property<string>("ShortLabel")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
 
                     b.PrimitiveCollection<string>("ShownIn")
                         .IsRequired()

@@ -52,6 +52,7 @@ describe('the move between two views of a car', () => {
       elevationDeg: 4.5,
       distanceM: 6.7,
       targetHeightM: 0.975,
+      alongM: 0,
       lensDeg: 42,
     });
 

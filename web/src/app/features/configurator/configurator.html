@@ -131,7 +131,11 @@
               [attr.aria-pressed]="each.code === view()?.code"
               (click)="choose(each.code)"
             >
-              {{ each.label }}
+              <!-- A short name takes its place where the bar is narrow. A screen reader gets the whole one there too. -->
+              <span [class.rest]="each.shortLabel">{{ each.label }}</span>
+              @if (each.shortLabel; as brief) {
+                <span class="brief" aria-hidden="true">{{ brief }}</span>
+              }
             </button>
           }
         </div>

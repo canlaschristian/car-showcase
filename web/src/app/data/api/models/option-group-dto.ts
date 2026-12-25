@@ -11,5 +11,6 @@ export interface OptionGroupDto {
   label: string;
   options: Array<OptionDto>;
   part: OptionPart;
+  shortLabel: (string | null);
   shownIn: Array<string>;
 }

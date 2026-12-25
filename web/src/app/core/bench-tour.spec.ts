@@ -17,12 +17,14 @@ describe('tourOf', () => {
       '/cars/porsche-911-turbo-1975/configure?v=side',
       '/cars/porsche-911-turbo-1975/configure?v=rear',
       '/cars/porsche-911-turbo-1975/configure?v=top',
+      '/cars/porsche-911-turbo-1975/configure?v=detail',
       '/cars/bmw-m3-1986',
       '/cars/bmw-m3-1986/configure?v=three-quarter',
       '/cars/bmw-m3-1986/configure?v=front',
       '/cars/bmw-m3-1986/configure?v=side',
       '/cars/bmw-m3-1986/configure?v=rear',
       '/cars/bmw-m3-1986/configure?v=top',
+      '/cars/bmw-m3-1986/configure?v=detail',
       '/hall',
     ]);
   });

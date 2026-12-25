@@ -26,7 +26,7 @@ describe('PictureWords', () => {
     scene.destination.set(place);
     return words.now();
   };
-  const [threeQuarter, , side] = VIEWS;
+  const [threeQuarter, , side, , , detail] = VIEWS;
 
   it('are empty on a page without the picture', () => {
     expect(at(null)).toBe('');
@@ -54,6 +54,12 @@ describe('PictureWords', () => {
     const place: Destination = { at: 'car', slug: 'bmw-m3-1986', view: threeQuarter };
 
     expect(at(place)).toBe('BMW M3, three-quarter view, before its light wall. Paint: Signal red.');
+  });
+
+  it('say what a close view shows, and not only that it is close', () => {
+    const place: Destination = { at: 'configure', slug: 'bmw-m3-1986', view: detail };
+
+    expect(at(place)).toMatch(/^BMW M3, close view of its wheels, before its light wall\./);
   });
 
   it('follow the choices of the visitor, also when they have left the configurator', () => {

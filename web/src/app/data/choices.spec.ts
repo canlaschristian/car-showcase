@@ -21,6 +21,7 @@ const caliper: OptionGroupDto = {
   part: 'wheels',
   shownIn: ['detail'],
   hiddenHint: 'behind the rims',
+  shortLabel: 'Calipers',
   options: [
     {
       code: 'caliper-black',
@@ -106,6 +107,7 @@ function exampleCar(name: string): CarDto {
       part: 'paint',
       shownIn: ['side'],
       hiddenHint: null,
+      shortLabel: null,
       options: options
         .filter(({ groupCode }) => groupCode === code)
         .map((option) => ({ ...option, label: option.code, swatchHex: null, effects: [] })),
