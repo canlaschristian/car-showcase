@@ -8,7 +8,7 @@ Angular can draw its pages on a server first, so that text shows before the Java
 
 ## Decision
 
-The app is built as plain files and runs in the browser only. Every address of the app gets the same `index.html`. The title, text and picture for link previews are written into that file, because preview services do not run JavaScript.
+The app is built as plain files and runs in the browser only. Every address of the app gets the same `index.html`. The title, text and picture for link previews are written into that file, because preview services do not run JavaScript. Since 25 December 2026 the Worker puts those of the address in their place ([ADR 23](0023-the-worker-writes-the-link-preview-of-each-address.md)).
 
 ## Alternatives
 
@@ -19,5 +19,4 @@ The app is built as plain files and runs in the browser only. Every address of t
 
 - A deploy is a folder of files, and going back is switching to the previous folder.
 - No words show before the JavaScript has loaded, so its size has a budget: 0.5 MB compressed. A picture needs no JavaScript and no server: since 25 December 2026 the street shows a still picture of itself, which stands in `index.html`, until the 3D hall takes its place.
-- Every address shares one link preview. A shared car shows the picture of the hall, not of that car.
-- Think again if single cars should be found by search engines or get their own preview.
+- Think again if single cars should be found by search engines. For a preview of its own a car needs no page drawn on a server: until 25 December 2026 every address shared one, and since then the Worker writes it ([ADR 23](0023-the-worker-writes-the-link-preview-of-each-address.md)).

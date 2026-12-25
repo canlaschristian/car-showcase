@@ -221,7 +221,7 @@ web/                        Angular workspace
     camera/                 rig, states, views, paths
   public/models/            finished GLB files in versioned folders, kept in git
   public/_headers           what the page may load, and a one-year cache for models, pictures, typeface and program
-  public/preview/           the picture for link previews, and one of every car in each of its paints
+  public/preview/           the pictures for link previews: the hall, and every car in each of its paints
   public/catalogue/         catalogue file, made by the script in tools/, not in git
   public/stills/            one picture per car for devices without 3D, and two of the street, which show until the 3D hall is there
   tools/make-catalogue.mjs  saves the API's answers as the catalogue file
@@ -717,7 +717,7 @@ Where each group stands in the panel, and which views show it. The first of its 
 - Files under `/models/` sit in versioned folders and are cached for a year. The rule is in `web/public/_headers`: `/models/*` gets `Cache-Control: public, max-age=31536000, immutable`. So does `/media/*`, where the build puts the typeface under a name that changes with its content, and since milestone 10 the program and its styles, whose names change the same way. The pictures in `/preview/` are kept for a year too, because a new one gets a new name.
 - The small `far` cars load first, together with the hall. `hero` loads when you head for a car or come near it in the hall, its neighbours one after another when the hall is quiet. A download that nobody needs any more is given up ([ADR 19](docs/adr/0019-detailed-models-for-the-nearest-cars-prepared-in-pieces.md)).
 - Meshopt shrinks the files themselves, because Cloudflare does not compress GLB on the way. `npm run build` then puts a copy packed with gzip beside each of them, `hero.glb.gz` beside `hero.glb`, which is a fifth smaller again. The page fetches these copies, and its loader unpacks them while they come, in pieces, so that no frame waits. They are never in git, and `npm start` has none: there the page takes the files as they are.
-- A missing file must answer 404, or the loader fails with a confusing message. Cloudflare sends existing files without running the Worker and hands it every other path. The Worker forwards `/api/`, takes the page's notes about a visit at `/note` ([ADR 22](docs/adr/0022-the-page-tells-its-own-worker-how-a-visit-goes.md)), answers 404 for a path with a file extension, and returns the app for the rest: `env.ASSETS.fetch(new URL('/', request.url))`. Where the app has no page, it returns the app with the status 404, so that a program that checks links notices.
+- A missing file must answer 404, or the loader fails with a confusing message. Cloudflare sends existing files without running the Worker and hands it every other path. The Worker forwards `/api/`, takes the page's notes about a visit at `/note` ([ADR 22](docs/adr/0022-the-page-tells-its-own-worker-how-a-visit-goes.md)), answers 404 for a path with a file extension, and returns the app for the rest: `env.ASSETS.fetch(new URL('/', request.url))`. On the way it writes into the page what a chat shows for this address, such as the car in its paint ([ADR 23](docs/adr/0023-the-worker-writes-the-link-preview-of-each-address.md)). Where the app has no page, it returns the app with the status 404, so that a program that checks links notices.
 
 ```jsonc
 // web/wrangler.jsonc, the part that matters
@@ -1384,7 +1384,7 @@ Milestone 3 built a hall after the video, and its tag `m3` keeps it. This milest
 - [x] Handle the sleeping database: the API answers 503, but only after about 16 seconds ([section 2.7](#27-api)). So the panel says "Waking the database, this can take two minutes" as soon as an answer takes longer than 2 seconds. It tries again every 10 seconds with the same id and the same build. Offer the long link meanwhile. A short link opened at such a moment shows the hall first, and the build when it arrives. If the free allowance is used up (SQL error 42119), retrying is pointless before the first of the month, so say that instead.
 - [x] Show a saved build with the price of that day. If its car has been taken down, say so.
 - [x] Limit saves to ten a minute per visitor, using the address the Worker passes on. Keep that address in memory only, never in the logs or the database.
-- [x] Add the link preview to `index.html`: title, text and a 1200 × 630 picture. Preview services do not run JavaScript, so it must be in the page itself.
+- [x] Add the link preview to `index.html`: title, text and a 1200 × 630 picture. Preview services do not run JavaScript, so it must be in the page itself. *Since 25 December 2026 the Worker writes a preview of its own for the link of a car, and for a few other pages ([ADR 23](docs/adr/0023-the-worker-writes-the-link-preview-of-each-address.md)).*
 
 **Accepted when**
 

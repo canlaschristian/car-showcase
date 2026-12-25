@@ -1,4 +1,5 @@
 import { takeNote } from './note';
+import { NOT_FOUND, previewOf, withPreview } from './preview';
 
 export interface Env {
   /** The files of the web app. */
@@ -30,11 +31,21 @@ export default {
     }
 
     // An address inside the app, such as /cars/bmw-m3-1986. The app itself knows what to show there, and shows the way
-    // on where no page is. Only a program that checks links needs to hear that from here.
-    const app = await env.ASSETS.fetch(new URL('/', url));
-    return PAGES.test(url.pathname)
-      ? app
-      : new Response(app.body, { status: 404, headers: app.headers });
+    // on where no page is. A program that runs no JavaScript has to hear it from here: one that checks links whether
+    // there is a page, and a chat what it shows for the link.
+    const isPage = PAGES.test(url.pathname);
+    const [app, preview] = await Promise.all([
+      env.ASSETS.fetch(new URL('/', url)),
+      isPage ? previewOf(url, env.ASSETS) : NOT_FOUND,
+    ]);
+    const headers = new Headers(app.headers);
+    // They belong to the file as the build made it.
+    headers.delete('ETag');
+    headers.delete('Content-Length');
+    return new Response(withPreview(await app.text(), preview), {
+      status: isPage ? app.status : 404,
+      headers,
+    });
   },
 };
 
