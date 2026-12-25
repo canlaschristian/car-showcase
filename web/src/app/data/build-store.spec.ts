@@ -167,6 +167,56 @@ describe('BuildStore', () => {
     expect(build.price()).toBe(148_000);
   });
 
+  describe('back to the standard car', () => {
+    it('can be taken back, also after the page has written its new address and read it back', () => {
+      build.open(PORSCHE, 'paint-lagoon-blue.rims-mesh');
+      const before = build.link();
+
+      build.reset();
+      build.open(PORSCHE, build.link());
+      const standard = [build.link(), build.canUndoReset()];
+      build.undoReset();
+
+      expect(standard).toEqual([DEFAULTS, true]);
+      expect([build.link(), build.canUndoReset()]).toEqual([before, false]);
+    });
+
+    it('brings back a code that only the API knows, too', () => {
+      build.open(PORSCHE, 'paint-lagoon-blue.rims-turbo');
+
+      build.reset();
+      build.undoReset();
+
+      expect(unknown()).toEqual(['rims-turbo in rims']);
+    });
+
+    it('cannot be taken back any more once the visitor has chosen something', () => {
+      build.open(PORSCHE, 'paint-lagoon-blue');
+      build.reset();
+
+      build.choose('rims', 'rims-mesh');
+      const can = build.canUndoReset();
+      build.undoReset();
+
+      expect(can).toBe(false);
+      expect([shown('paint'), shown('rims')]).toEqual(['paint-signal-red', 'rims-mesh']);
+    });
+
+    it('waits at its own car while the visitor is at another one', () => {
+      build.open(PORSCHE, 'paint-lagoon-blue');
+      build.reset();
+
+      build.open(BMW, undefined);
+      const atTheBmw = build.canUndoReset();
+      build.undoReset();
+      build.open(PORSCHE, undefined);
+      build.undoReset();
+
+      expect(atTheBmw).toBe(false);
+      expect(shown('paint')).toBe('paint-lagoon-blue');
+    });
+  });
+
   it('knows whether the visitor has chosen something by hand, which a link has not', () => {
     build.open(PORSCHE, 'paint-lagoon-blue');
     build.reset();
@@ -515,6 +565,18 @@ describe('BuildStore', () => {
 
       expect([build.price(), build.basePrice(), paint()]).toEqual([150_450, 148_000, 650]);
       expect(build.saved()).toBeNull();
+    });
+
+    it('comes back with them when the visitor takes a way back to the standard car back', () => {
+      build.openSaved(saved);
+      build.open(PORSCHE, codes);
+
+      build.reset();
+      const standard = [build.price(), build.saved()];
+      build.undoReset();
+
+      expect(standard).toEqual([148_000, null]);
+      expect([build.price(), build.saved()]).toEqual([140_600, saved]);
     });
 
     it('shows them also when the car has other options now, and to the page that writes its address again', () => {

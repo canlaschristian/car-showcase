@@ -17,6 +17,14 @@ export interface Save {
   now: Saving;
 }
 
+/** What a car showed before the visitor went back to its standard options. */
+interface Before {
+  /** The codes of an address. */
+  codes: string;
+  /** The saved build that it showed, with the prices of its day. */
+  saved: BuildDto | null;
+}
+
 /** One line of the summary: what a group of options adds to the base price. */
 export interface Line {
   /** The code of the group. */
@@ -44,6 +52,8 @@ export class BuildStore {
    */
   private readonly asked = signal<ReadonlyMap<string, string>>(new Map());
   private readonly current = signal<string | null>(null);
+  /** What the cars showed that went back to their standard options, until the next choice for each of them. */
+  private readonly before = signal<ReadonlyMap<string, Before>>(new Map());
 
   /** The build of the short link that this visit opened last, until the visitor changes something about it. */
   private readonly opened = signal<BuildDto | null>(null);
@@ -136,6 +146,9 @@ export class BuildStore {
   /** The choices for the address, "paint-lagoon-blue.finish-gloss…". Empty without a car. */
   readonly link = computed(() => linkOf(this.choices()));
 
+  /** Whether the car shows its standard options because the visitor went back to them, and nothing came after that. */
+  readonly canUndoReset = computed(() => this.before().has(this.current() ?? ''));
+
   /** What the page says about the last save of this car. Empty before that, and once the visitor has closed it. */
   readonly saving = computed(() => {
     const slug = this.current() ?? '';
@@ -184,11 +197,24 @@ export class BuildStore {
     }
   }
 
-  /** Goes back to the standard options of the car in the configurator. */
+  /** Goes back to the standard options of the car in the configurator, until `undoReset` or another choice. */
   reset(): void {
     const slug = this.current();
     if (slug) {
+      const before = { codes: this.asked().get(slug) ?? '', saved: this.saved() };
       this.ask(slug, '');
+      this.before.update((all) => new Map(all).set(slug, before));
+    }
+  }
+
+  /** Shows again what the car showed before the visitor went back to its standard options. */
+  undoReset(): void {
+    const slug = this.current() ?? '';
+    const before = this.before().get(slug);
+    if (before?.saved) {
+      this.openSaved(before.saved);
+    } else if (before) {
+      this.ask(slug, before.codes);
     }
   }
 
@@ -263,7 +289,7 @@ export class BuildStore {
     if (isWaiting(save.now)) {
       this.silent.update((all) => new Set(all).add(slug));
     } else {
-      this.saves.update((all) => new Map([...all].filter(([car]) => car !== slug)));
+      this.saves.update((all) => without(all, slug));
     }
   }
 
@@ -296,6 +322,7 @@ export class BuildStore {
 
   private ask(slug: string, codes: string): void {
     this.asked.update((all) => new Map(all).set(slug, codes));
+    this.before.update((all) => without(all, slug));
     this.endSavedPrices(slug);
   }
 
@@ -311,6 +338,10 @@ export class BuildStore {
     }
   }
 }
+
+/** The same map for all cars but one. */
+const without = <T>(all: ReadonlyMap<string, T>, slug: string): ReadonlyMap<string, T> =>
+  new Map([...all].filter(([other]) => other !== slug));
 
 /** One key for each build: another view is another build. */
 const keyOf = (slug: string, codes: string, view: string) => `${slug} ${view} ${codes}`;
