@@ -2,6 +2,7 @@ import {
   afterNextRender,
   afterRenderEffect,
   booleanAttribute,
+  Component,
   computed,
   DestroyRef,
   Directive,
@@ -13,6 +14,8 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { SceneStore } from '../data/scene-store';
+import { Icon } from '../ui/icon';
 import { CurrentPage } from './current-page';
 
 /** Two boxes that share less than this, in CSS pixels, only touch. */
@@ -63,13 +66,34 @@ export class SidePanels {
   }
 }
 
-/** A panel of SidePanels. Buttons open it by its id ("popovertarget"), and its heading takes the focus. */
-@Directive({
-  selector: '[appSidePanel]',
-  exportAs: 'appSidePanel',
+/**
+ * A panel of SidePanels: a heading, a button that closes it, and what stands inside. Buttons open it by its id
+ * ("popovertarget"), and its heading takes the focus.
+ */
+@Component({
+  selector: 'app-side-panel',
+  imports: [Icon],
+  template: `
+    <div class="head">
+      <h2 [id]="titleId" tabindex="-1">{{ heading() }}</h2>
+      <button
+        type="button"
+        class="button quiet icon"
+        aria-label="Close"
+        title="Close"
+        (click)="close()"
+      >
+        <app-icon name="close" />
+      </button>
+    </div>
+    <div class="inside"><ng-content /></div>
+  `,
+  styleUrl: './side-panel.scss',
   host: {
     popover: 'manual',
     role: 'dialog',
+    '[attr.aria-labelledby]': 'titleId',
+    '[class.at-a-car]': 'atACar()',
     '(beforetoggle)': 'changes($event)',
     '(toggle)': 'changed($event)',
     '(window:keydown.escape)': 'escape($event)',
@@ -79,10 +103,16 @@ export class SidePanel {
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly injector = inject(Injector);
   private readonly panels = inject(SidePanels);
+  private readonly scene = inject(SceneStore);
   /** What gets the focus back. */
   private opener: Element | null = null;
 
-  close(): void {
+  readonly heading = input.required<string>();
+  protected readonly titleId = `${this.element.id}-title`;
+  /** Then it lies over the panel of the car, and is as high and as wide as that one. */
+  protected readonly atACar = computed(() => 'slug' in (this.scene.destination() ?? {}));
+
+  protected close(): void {
     this.element.hidePopover();
   }
 

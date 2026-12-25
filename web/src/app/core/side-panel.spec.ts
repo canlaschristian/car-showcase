@@ -1,7 +1,9 @@
 import { Component, inject } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
+import { catalogue } from '../data/catalogue.testing';
 import { letPopoversWork } from '../ui/popover.testing';
+import { SceneStore } from '../data/scene-store';
 import { CurrentPage } from './current-page';
 import { GivesWay, SidePanel, SidePanels } from './side-panel';
 
@@ -15,11 +17,8 @@ import { GivesWay, SidePanel, SidePanels } from './side-panel';
     <button class="elsewhere">Elsewhere</button>
     <div class="left" appGivesWay>Views</div>
     <div class="right" appGivesWay><button>Options</button></div>
-    <section id="settings" appSidePanel #settings="appSidePanel">
-      <h2 tabindex="-1">Settings</h2>
-      <button class="close" (click)="settings.close()">Close</button>
-    </section>
-    <section id="share" appSidePanel><h2 tabindex="-1">Share</h2></section>
+    <app-side-panel id="settings" heading="Settings"><p>Glide</p></app-side-panel>
+    <app-side-panel id="share" heading="Share this M3" />
   `,
 })
 class Page {
@@ -49,6 +48,7 @@ describe('SidePanel', () => {
   };
   const open = () => TestBed.inject(SidePanels).open();
   const SETTINGS = '[popovertarget=settings]';
+  const CLOSE = '#settings [aria-label=Close]';
 
   beforeEach(async () => {
     end = letPopoversWork();
@@ -83,10 +83,13 @@ describe('SidePanel', () => {
 
   it('is a dialog that stays open until somebody closes it, and gives its heading the focus', async () => {
     const settings = find('#settings');
+    const name = find(`#${settings.getAttribute('aria-labelledby')}`);
     expect([settings.getAttribute('popover'), settings.getAttribute('role')]).toEqual([
       'manual',
       'dialog',
     ]);
+    expect([name, name.textContent]).toEqual([find('#settings h2'), 'Settings']);
+    expect(settings.textContent).toContain('Glide');
 
     await click(SETTINGS);
 
@@ -96,12 +99,12 @@ describe('SidePanel', () => {
   });
 
   it.each([
-    ['its button', () => find('.close').click()],
+    ['its button', () => find(CLOSE).click()],
     ['Escape', () => press('Escape')],
     ['the button that opened it', () => find(SETTINGS).click()],
   ])('closes with %s, and gives the focus back to the button that opened it', async (_, close) => {
     await click(SETTINGS);
-    find('.close').focus();
+    find(CLOSE).focus();
 
     close();
     await settled();
@@ -167,6 +170,19 @@ describe('SidePanel', () => {
       [false, true],
       [false, false],
     ]);
+  });
+
+  it('is as high as the panel of the car where it lies over that one', async () => {
+    const scene = TestBed.inject(SceneStore);
+    const isAsHigh = () => find('#settings').classList.contains('at-a-car');
+    scene.destination.set({ at: 'hall', position: 1 });
+    await page.whenStable();
+    const inTheHall = isAsHigh();
+
+    scene.destination.set({ at: 'car', slug: 'bmw-m3-1986', view: catalogue.cars[1].views[0] });
+    await page.whenStable();
+
+    expect([inTheHall, isAsHigh()]).toEqual([false, true]);
   });
 
   it('stays from car to car, and closes when another kind of page opens', async () => {

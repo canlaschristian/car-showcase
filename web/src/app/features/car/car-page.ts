@@ -11,6 +11,7 @@ import { RouterLink } from '@angular/router';
 import { Covers } from '../../core/covers';
 import { keyForThePage } from '../../core/keys';
 import { NotFound } from '../../core/not-found';
+import { GivesWay } from '../../core/side-panel';
 import { WayUp } from '../../core/way-up';
 import { BuildStore } from '../../data/build-store';
 import { AtTheCar } from './at-the-car';
@@ -19,6 +20,7 @@ import { CarOptions } from './car-options';
 import { CarStory } from './car-story';
 import { CarViews } from './car-views';
 import { linkNotice } from './link-notice';
+import { Share } from './share';
 
 /**
  * A car in the hall (section 1.1 of PLAN.md), with its two pages in one frame: "/cars/<slug>" tells about it, and
@@ -28,7 +30,7 @@ import { linkNotice } from './link-notice';
  */
 @Component({
   selector: 'app-car-page',
-  imports: [RouterLink, NotFound, Covers, CarViews, CarStory, CarOptions, CarFoot],
+  imports: [RouterLink, NotFound, Covers, GivesWay, CarViews, CarStory, CarOptions, CarFoot, Share],
   providers: [AtTheCar],
   templateUrl: './car-page.html',
   styleUrl: './car-page.scss',

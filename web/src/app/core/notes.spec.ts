@@ -238,7 +238,7 @@ describe('the notes about a visit', () => {
       const build = TestBed.inject(BuildStore);
       await go(CONFIGURATOR);
       build.choose('paint', 'paint-lagoon-blue');
-      build.save('side');
+      build.makeShortLink('side');
       TestBed.inject(Notes).linkShared();
       await app.whenStable();
     };

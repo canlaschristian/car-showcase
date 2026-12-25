@@ -1,5 +1,4 @@
 import { BuildDto, CarDto, OptionDto } from '../../data/api/models';
-import { Saving } from '../../data/build-repository';
 import { Catalogue } from '../../data/catalogue-repository';
 import { SEED_CARS, SEED_CATALOGUE } from '../../data/seed.testing';
 import { openTheSite, Site, words } from './car-page.testing';
@@ -12,6 +11,12 @@ const BLUE = DEFAULTS.replace('signal-red', 'lagoon-blue');
 
 describe('The panel of a car', () => {
   let site: Site;
+
+  // The browser keeps what a visitor makes, and each test is a visitor of its own.
+  beforeEach(() => localStorage.clear());
+
+  afterEach(() => localStorage.clear());
+
   const open = async (address: string, file: Catalogue = SEED_CATALOGUE) => {
     site = await openTheSite(file);
     await site.go(address);
@@ -294,7 +299,7 @@ describe('The panel of a car', () => {
     });
   });
 
-  describe('saving', () => {
+  describe('a car that somebody has saved', () => {
     /** The blue Porsche from its side, as the database holds it. */
     const saved: BuildDto = {
       shareCode: '7kq2m9xt',
@@ -311,7 +316,7 @@ describe('The panel of a car', () => {
       savedAtUtc: '2026-11-03T11:30:00Z',
     };
 
-    it('leaves the price of that day on a car that somebody has saved, until the visitor changes something', async () => {
+    it('keeps the price of that day until the visitor changes something', async () => {
       await open('/hall');
       site.build.openSaved(saved);
       await site.go(`${OPTIONS}?v=side&o=${BLUE}`);
@@ -343,55 +348,6 @@ describe('The panel of a car', () => {
       await site.go(`${OPTIONS}?v=side&o=${BLUE}`);
 
       expect(sum()).toBe('$148,000 + $650 options');
-    });
-
-    const save = () => site.button('Save')!;
-    /** The last word about the build that was sent last. */
-    const answer = async (saving: Saving) => {
-      site.sent.at(-1)!.answer.next(saving);
-      await site.settled();
-    };
-    const says = () => site.text('app-save-status [aria-live]');
-    const link = () => site.page().querySelector<HTMLAnchorElement>('app-save-status a')!;
-    const here = `${location.origin}${OPTIONS}?v=side&o=`;
-
-    it('sends the car with its options and its view, and shows the short link', async () => {
-      await open(`${OPTIONS}?v=side&o=paint-lagoon-blue`);
-      expect(says()).toBe('');
-      expect(link()).toBeNull();
-
-      await site.click(save());
-
-      expect(site.sent.map((each) => each.build)).toEqual([
-        { carSlug: 'porsche-911-turbo-1975', optionCodes: BLUE.split('.'), viewCode: 'side' },
-      ]);
-      await answer({ state: 'asking' });
-      expect(says()).toBe('Saving your build.');
-
-      await answer({ state: 'saved', build: saved });
-
-      expect(says()).toBe('Saved on 3 November 2026 at $140,600.');
-      expect(words(link())).toBe(`${location.host}/b/7kq2m9xt`);
-      expect(link().href).toBe(`${location.origin}/b/7kq2m9xt`);
-    });
-
-    it('says what it waits for, and offers the long link meanwhile', async () => {
-      await open(`${OPTIONS}?v=side&o=paint-lagoon-blue`);
-      await site.click(save());
-
-      for (const state of ['waking', 'database-waking'] as const) {
-        await answer({ state });
-        expect(says()).toBe('Waking the database, this can take two minutes.');
-      }
-      expect(words(link())).toBe('The long link works now');
-      expect(link().href).toBe(`${here}${BLUE}`);
-
-      await answer({ state: 'unreachable' });
-      expect(says()).toBe('The API does not answer yet. Trying again.');
-      await answer({ state: 'limit' });
-      expect(says()).toBe('Ten saves a minute is the limit. This one follows in a minute.');
-      // There is nothing to press.
-      expect(save().getAttribute('aria-disabled')).toBe('true');
     });
   });
 });

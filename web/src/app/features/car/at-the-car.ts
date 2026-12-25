@@ -13,7 +13,7 @@ import { ActivatedRoute, Params, Router } from '@angular/router';
 import { EMPTY, filter, map, switchMap } from 'rxjs';
 import { Destination, Turned } from '../../../showroom/contract';
 import { CAR_OPTIONS, CurrentPage, Page } from '../../core/current-page';
-import { OptionGroupDto, OptionPart } from '../../data/api/models';
+import { CarViewDto, OptionGroupDto, OptionPart } from '../../data/api/models';
 import { BuildStore } from '../../data/build-store';
 import { CatalogueStore } from '../../data/catalogue-store';
 import { SceneStore } from '../../data/scene-store';
@@ -133,6 +133,19 @@ export class AtTheCar {
   readonly view = computed(
     () => this.car()?.views.find(({ code }) => code === this.detour()) ?? this.own(),
   );
+
+  /**
+   * The view that a link to this car opens, by its code: the last one of the whole car that the visitor has chosen, and
+   * neither a close one nor one that the camera has gone to by itself.
+   */
+  readonly viewToShare = linkedSignal<CarViewDto | undefined, string>({
+    source: this.own,
+    computation: (own, before) => {
+      const whole = (this.car()?.views ?? []).filter(({ alongM }) => alongM === 0);
+      const last = whole.find(({ code }) => code === before?.value);
+      return (whole.find((view) => view === own) ?? last ?? whole[0])?.code ?? '';
+    },
+  });
 
   /** The page whose choices the store has read last. An answer of the API changes the car, and not the address. */
   private read: Page | null = null;

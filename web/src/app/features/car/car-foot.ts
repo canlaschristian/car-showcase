@@ -1,23 +1,21 @@
-import { Component, computed, ElementRef, inject, linkedSignal, viewChild } from '@angular/core';
+import { Component, computed, inject, linkedSignal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { SidePanels } from '../../core/side-panel';
 import { BuildStore } from '../../data/build-store';
+import { ShortLinks } from '../../data/short-links';
 import { dayOf } from '../../ui/day';
 import { Icon } from '../../ui/icon';
 import { PricePipe, priceText } from '../../ui/price-pipe';
 import { AtTheCar } from './at-the-car';
-import { SaveStatus } from './save-status';
 
 /**
  * The foot of the panel, which never scrolls away: what the car costs and what makes up the sum, the way back to the
- * standard car, and the way on.
+ * standard car, and the way on: to all options, or from there to a link for somebody else.
  */
 @Component({
   selector: 'app-car-foot',
-  imports: [RouterLink, Icon, PricePipe, SaveStatus],
+  imports: [RouterLink, Icon, PricePipe],
   template: `
-    @if (at.configures()) {
-      <app-save-status [view]="at.view()?.code" (closed)="toSave()" />
-    }
     <div class="row">
       <p class="total">
         <!-- Only the sum is read out when it changes. -->
@@ -39,14 +37,18 @@ import { SaveStatus } from './save-status';
       }
       <p class="for-screen-readers" role="status">{{ said() }}</p>
       @if (at.configures()) {
+        <p class="for-screen-readers" role="status">{{ news() && 'Share: ' + news() + '.' }}</p>
         <button
-          #save
           type="button"
           class="button main"
-          [attr.aria-disabled]="nothingToSave() || null"
-          (click)="saveIt()"
+          popovertarget="share"
+          [attr.aria-expanded]="panels.open() === 'share'"
         >
-          Save
+          <app-icon name="share" />Share<span class="mark" [class.on]="news()">
+            @if (news()) {
+              <span class="for-screen-readers">, {{ news() }}</span>
+            }
+          </span>
         </button>
       } @else {
         <a
@@ -64,7 +66,8 @@ import { SaveStatus } from './save-status';
 export class CarFoot {
   protected readonly at = inject(AtTheCar);
   protected readonly build = inject(BuildStore);
-  private readonly save = viewChild<ElementRef<HTMLElement>>('save');
+  protected readonly panels = inject(SidePanels);
+  private readonly links = inject(ShortLinks);
 
   protected readonly changed = computed(() =>
     this.build.choices().some(({ option }) => !option.isDefault),
@@ -91,10 +94,12 @@ export class CarFoot {
   /** For a screen reader, after a press of the one button. The next choice takes the words away. */
   protected readonly said = linkedSignal({ source: this.build.link, computation: () => '' });
 
-  /** Whether the panel says already that this very build is saved, or on its way. */
-  protected readonly nothingToSave = computed(() => {
-    const view = this.at.view()?.code;
-    return view === undefined || this.build.hasSaved(view);
+  /** How the wait for a short link has ended, until the visitor opens "Share" and sees it. */
+  protected readonly news = computed(() => {
+    const news = this.links.news();
+    return (
+      news && (news.now.state === 'saved' ? 'the short link is here' : 'no short link has come')
+    );
   });
 
   protected resetOrUndo(): void {
@@ -104,17 +109,6 @@ export class CarFoot {
     } else {
       this.build.reset();
       this.said.set('The standard car.');
-    }
-  }
-
-  protected toSave(): void {
-    this.save()?.nativeElement.focus();
-  }
-
-  protected saveIt(): void {
-    const view = this.at.view()?.code;
-    if (view !== undefined) {
-      this.build.save(view);
     }
   }
 }

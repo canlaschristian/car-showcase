@@ -26,6 +26,10 @@ export function linkOf(choices: readonly Choice[]): string {
   return choices.map(({ option }) => option.code).join(BETWEEN);
 }
 
+/** The codes of an address, each for itself. */
+export const codesIn = (codes: string | undefined): string[] =>
+  (codes ?? '').split(BETWEEN).filter(Boolean);
+
 /** The choices of a saved build for the address, also those that the car does not offer any more. */
 export function codesOf(build: BuildDto): string {
   return build.lines.map(({ optionCode }) => optionCode).join(BETWEEN);
@@ -43,7 +47,7 @@ export function readLink(
 ): { chosen: Record<string, string>; unknown: UnknownCode[] } {
   const chosen: Record<string, string> = {};
   const unknown: UnknownCode[] = [];
-  for (const code of (codes ?? '').split(BETWEEN).filter(Boolean)) {
+  for (const code of codesIn(codes)) {
     const group = car.optionGroups.find(({ options }) =>
       options.some((option) => option.code === code),
     );
@@ -70,8 +74,6 @@ export function withChoice(
   option: string,
 ): string {
   const options = car.optionGroups.find(({ code }) => code === group)?.options ?? [];
-  const others = (codes ?? '')
-    .split(BETWEEN)
-    .filter((code) => code && !options.some((each) => each.code === code));
+  const others = codesIn(codes).filter((code) => !options.some((each) => each.code === code));
   return [option, ...others].join(BETWEEN);
 }

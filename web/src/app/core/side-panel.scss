@@ -1,0 +1,121 @@
+@use 'goes-on';
+@use 'layouts';
+
+/* Where the options of a car lie, so that the car beside it stays in view. */
+:host {
+  --below: var(--s5);
+
+  position: fixed;
+  inset: var(--bar) 0 auto auto;
+  box-sizing: border-box;
+  width: 25rem;
+  max-height: calc(100dvh - var(--bar));
+  margin: 0;
+  padding: 0 var(--below) var(--below);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* Square, and with a border on every side, as every panel of the page (docs/performance.md). */
+  border: 1px solid var(--hair);
+  background: var(--panel);
+  color: var(--text);
+  font-size: var(--type-body);
+  line-height: 1.45;
+  /* The page over the hall lets clicks through to the picture. */
+  pointer-events: auto;
+  scrollbar-width: thin;
+}
+
+:host(.at-a-car) {
+  height: calc(100dvh - var(--bar));
+}
+
+@include goes-on.shade(':host');
+
+/* It stays, so that the way out is always in sight. */
+.head {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-right: calc(-1 * var(--s2));
+  padding: calc(var(--below) - var(--s2)) 0 var(--s2);
+  background: var(--panel);
+}
+
+/* What the keyboard reaches stops clear of the heading and of the shade below. */
+:host(:has(:focus-visible)) {
+  scroll-padding-block: 4.75rem 2.25rem;
+}
+
+h2 {
+  margin: 0;
+  font-size: var(--type-part);
+  font-weight: 700;
+}
+
+/* It tells what stands inside how much room it has (features/car/share.scss). */
+.inside {
+  container-type: inline-size;
+}
+
+/* The options lie along the bottom there. */
+@include layouts.sheet {
+  :host(.at-a-car) {
+    height: auto;
+  }
+}
+
+/* The picture stays in view above it, because it shows at once what a choice changes. */
+@include layouts.phone {
+  :host {
+    --below: var(--s4);
+
+    inset: auto 0 0;
+    width: auto;
+    max-height: 58dvh;
+  }
+}
+
+/* The car stays whole above it, and what stands inside stands in two columns. */
+@include layouts.tablet {
+  :host(.at-a-car) {
+    inset: auto 0 0;
+    width: auto;
+    height: calc(var(--sheet) + var(--last));
+  }
+
+  :host(.at-a-car) .inside {
+    columns: 2;
+    column-gap: calc(2 * var(--s5));
+  }
+}
+
+/* Nothing is pinned over the text there. */
+@include layouts.low {
+  :host {
+    --below: var(--s4);
+
+    inset: 0 0 0 auto;
+    width: min(100%, 25rem);
+    height: 100dvh;
+    max-height: none;
+    scroll-padding-top: 0;
+  }
+
+  :host(.at-a-car) {
+    height: 100dvh;
+  }
+
+  .head {
+    position: static;
+  }
+}
+
+/* As wide as the panel of the car, which leaves the views beside it free. */
+@include layouts.low-beside {
+  :host(.at-a-car) {
+    width: var(--panel-width);
+  }
+}

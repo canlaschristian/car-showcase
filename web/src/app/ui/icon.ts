@@ -15,6 +15,13 @@ const LINES = {
     'M5.25 17a2.75 2.75 0 1 0 5.5 0a2.75 2.75 0 1 0-5.5 0',
   ],
   about: ['M3.5 12a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0-17 0', 'M12 11v5.5M12 7.6v.1'],
+  share: ['M12 14.5V3.5M7.5 7.5 12 3.5l4.5 4M5 12v7.5h14V12'],
+  copy: [
+    'M10 8.5h8a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5h-8a1.5 1.5 0 0 1-1.5-1.5v-8a1.5 1.5 0 0 1 1.5-1.5',
+    'M15.5 8.5v-4h-11v11h4',
+  ],
+  // Three quarters of a circle, which turns where something is on its way.
+  wait: ['M12 3.5a8.5 8.5 0 1 1-8.5 8.5'],
 } as const;
 
 export type IconName = keyof typeof LINES;
