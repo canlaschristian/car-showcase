@@ -35,7 +35,14 @@ const dropThePicture = (page: Page) =>
   });
 const bringItBack = (page: Page) =>
   page.evaluate(() => (window as { __card?: WEBGL_lose_context }).__card!.restoreContext());
+/** Drops it, and lets the time pass in which the browser could bring it back. The page needs a clock of the test. */
+const dropItForGood = async (page: Page) => {
+  await dropThePicture(page);
+  await page.clock.fastForward(11_000);
+};
 
+const photo = (page: Page) =>
+  page.getByRole('img', { name: `${one[0].name}, ${one[0].views[0].label.toLowerCase()} view` });
 const settings = (page: Page) => page.getByRole('button', { name: 'Settings', exact: true });
 const menu = (page: Page) => page.getByRole('dialog', { name: 'Settings' });
 const level = (page: Page, name: string) => menu(page).getByRole('radio', { name });
@@ -126,10 +133,44 @@ test.describe('on a computer', () => {
     expect((await page.screenshot()).equals(before)).toBe(true);
 
     await dropThePicture(page);
-    await expect(words).toContainText('this browser cannot bring it back');
-    await words.getByRole('button', { name: 'Reload the page' }).click();
+    await expect(words).toContainText('The 3D picture did not start. This is a photo of the standard car.');
+    await expect(photo(page)).toBeVisible();
+    await expect(page.locator('canvas')).toBeHidden();
+  });
+
+  test('after a graphics card that has given up the page starts on Low, and after two with a photo', async ({ page }) => {
+    // Whatever the visitor has chosen.
+    await page.addInitScript(() => localStorage.setItem('longhall.quality', 'medium'));
+    const levels = await recordLevels(page);
+    const words = page.getByRole('alert');
+    const [{ slug }] = one;
+    const atTheCar = { at: 'car', slug };
+    await page.clock.install();
+    await page.goto(`/cars/${slug}`);
     await standsAt(page, atTheCar);
-    expect((await showroom(page))?.problems).toEqual([]);
+    expect(await levels()).toEqual(['medium']);
+
+    await dropItForGood(page);
+    await expect(words).toContainText('The 3D picture did not start.');
+    await page.reload();
+    await standsAt(page, atTheCar);
+    await expect(words).toHaveCount(0);
+    expect(await levels()).toEqual(['low']);
+
+    await dropItForGood(page);
+    await expect(words).toContainText('The 3D picture did not start.');
+    const models: string[] = [];
+    page.on('request', (request) => request.url().includes('/models/') && models.push(request.url()));
+    await page.reload();
+    await expect(photo(page)).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    expect(models).toEqual([]);
+    expect(await showroom(page)).toBeUndefined();
+
+    await words.getByRole('button', { name: 'Try the 3D picture again' }).click();
+    await standsAt(page, atTheCar);
+    await expect(words).toHaveCount(0);
+    expect(await levels()).toEqual(['medium']);
   });
 
   // The start on Low is the first test of the hall.

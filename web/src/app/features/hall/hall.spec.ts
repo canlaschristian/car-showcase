@@ -110,6 +110,16 @@ describe('Hall', () => {
     expect(hint()).toEqual([]);
   });
 
+  it('says nothing about walking when there is no picture to walk through', async () => {
+    await go('/hall');
+
+    scene.canDraw.set(false);
+    scene.arrived.set({ at: 'hall', position: 0 });
+    await harness.fixture.whenStable();
+
+    expect(page().querySelector('.hint')).toBeNull();
+  });
+
   describe('while the opening plays', () => {
     beforeEach(async () => {
       await go('/hall');

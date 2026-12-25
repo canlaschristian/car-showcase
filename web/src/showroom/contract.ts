@@ -115,7 +115,7 @@ export interface EngineEvents {
    */
   problem: {
     kind: 'missing-target' | 'model-failed' | 'context-lost' | 'context-gone' | 'flaw';
-    /** What it is about, such as a file, and why. */
+    /** What it is about, and why. After "model-failed" the file comes first: "bmw-m3-1986/v1/far.glb: Error: 404". */
     detail: string;
   };
   /** Only for the ?perf panel, from an engine started to measure: what the frames of the last second cost. */

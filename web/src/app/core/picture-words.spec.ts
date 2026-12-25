@@ -86,4 +86,33 @@ describe('PictureWords', () => {
     build.close();
     expect(at({ at: 'car', slug: 'bmw-m3-1986', view: threeQuarter })).toContain('Lagoon blue');
   });
+
+  describe('about what did not load', () => {
+    const fails = (file: string) => {
+      scene.report({ kind: 'model-failed', detail: `${file}: TypeError: Failed to fetch` });
+      return words.missing();
+    };
+
+    it('name the cars that are not there, in the order of the hall', () => {
+      expect(words.missing()).toBe('');
+      expect(fails('cars/mazda-rx7-1992/v1/far.glb')).toBe('The Mazda RX-7 did not load.');
+      expect(fails('cars/bmw-m3-1986/v1/far.glb')).toBe('The BMW M3 and Mazda RX-7 did not load.');
+      expect(fails('cars/porsche-911-turbo-1975/v1/far.glb')).toBe(
+        'The Porsche 911 Turbo, BMW M3 and Mazda RX-7 did not load.',
+      );
+    });
+
+    it('say of a car that stands there in its light model that it is not complete', () => {
+      expect(fails('cars/bmw-m3-1986/v1/hero.glb')).toBe('The BMW M3 did not load completely.');
+      // One that is not there at all is the greater loss.
+      expect(fails('cars/mazda-rx7-1992/v1/far.glb')).toBe('The Mazda RX-7 did not load.');
+    });
+
+    it.each(['hall/v3/light.webp', 'rims/mesh/v1/rim.glb'])(
+      'name no car for %s, which belongs to none',
+      (file) => {
+        expect(fails(file)).toBe('Part of the showroom did not load.');
+      },
+    );
+  });
 });

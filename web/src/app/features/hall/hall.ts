@@ -61,7 +61,7 @@ export class Hall {
 
   /** Once the visitor stands in the hall, and until they have taken a step: a clock would take it from slow readers. */
   protected readonly saysHowToWalk = computed(
-    () => this.scene.arrived()?.at === 'hall' && !this.scene.walked(),
+    () => this.scene.canDraw() && this.scene.arrived()?.at === 'hall' && !this.scene.walked(),
   );
 
   constructor() {

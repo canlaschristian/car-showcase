@@ -11,6 +11,7 @@ import { SceneBridge } from './scene-bridge';
 import { Destination, EngineEvents, OptionEffect } from '../../showroom/contract';
 import { BuildStore } from '../data/build-store';
 import { effectsOf } from '../data/choices';
+import { LostCard } from '../data/lost-card';
 import { Preferences } from '../data/preferences';
 
 /** The colours that effects give, in a few words. */
@@ -374,22 +375,40 @@ describe('SceneBridge', () => {
       expect(told('load')).toEqual([threeCars, threeCars]);
     });
 
-    it('says that the hall did not load when the engine breaks off, or its loading screen would stay for ever', async () => {
-      const heard = vi.spyOn(console, 'error').mockReturnValue(undefined);
-      start();
+    describe('when the engine breaks off', () => {
       const mistake = new TypeError("Cannot read properties of null (reading 'wall')");
-      vi.spyOn(engine, 'load').mockRejectedValue(mistake);
+      const breakOff = async () => {
+        const heard = vi.spyOn(console, 'error').mockReturnValue(undefined);
+        vi.spyOn(engine, 'load').mockRejectedValue(mistake);
 
-      bridge.attach(engine);
-      TestBed.tick();
+        bridge.attach(engine);
+        TestBed.tick();
 
-      await vi.waitFor(() => expect(scene.failed()).toBe(true));
-      expect(scene.problems()).toEqual([
-        { kind: 'engine-failed', detail: `It broke off: ${mistake}` },
-      ]);
-      // Its cause stays in the console too.
-      expect(heard).toHaveBeenCalledWith('ERROR', mistake);
-      heard.mockRestore();
+        await vi.waitFor(() => expect(scene.notLoaded()).not.toEqual([]));
+        expect(scene.notLoaded()).toEqual([
+          { kind: 'engine-failed', detail: `It broke off: ${mistake}` },
+        ]);
+        // Its cause stays in the console too.
+        expect(heard).toHaveBeenCalledWith('ERROR', mistake);
+        heard.mockRestore();
+      };
+
+      it('says that no picture will come, or its loading screen would stay for ever', async () => {
+        start();
+
+        await breakOff();
+
+        expect(scene.picture()).toBe('gone');
+      });
+
+      it('leaves the picture that stands already', async () => {
+        start();
+        scene.ready.set(true);
+
+        await breakOff();
+
+        expect(scene.picture()).toBe('there');
+      });
     });
 
     it('leaves the level to the engine until one is chosen', () => {
@@ -421,6 +440,23 @@ describe('SceneBridge', () => {
       TestBed.tick();
 
       expect(told('quality')).toEqual(['quality auto']);
+    });
+
+    it('leads the engine that takes the place of another one to where the visitor is', () => {
+      start();
+      scene.destination.set({ at: 'hall', position: 2 });
+      bridge.attach(engine);
+      TestBed.tick();
+      const [first, second] = [engine, new ScriptedShowroom()];
+      first.told.length = 0;
+
+      bridge.attach(second);
+      scene.destination.set({ at: 'hall', position: 1 });
+      TestBed.tick();
+
+      expect(first.told).toEqual([]);
+      expect(second.told).toContain('go to hall 1');
+      expect(second.told).toContain(threeCars);
     });
 
     it('tells an engine nothing more after it was taken away', () => {
@@ -609,6 +645,19 @@ describe('SceneBridge', () => {
       expect(lost).toEqual(['lost', null]);
       expect(back).toBe('there');
       expect(scene.picture()).toBe('gone');
+    });
+
+    it('remembers a graphics card that has given up, and none that brought the picture back', () => {
+      sessionStorage.clear();
+      engine.say('problem', { kind: 'context-lost', detail: 'high' });
+      engine.say('quality', { level: 'medium', reason: 'lost' });
+      const back = new LostCard().times();
+
+      engine.say('problem', { kind: 'context-lost', detail: 'medium' });
+      engine.say('problem', { kind: 'context-gone', detail: 'medium' });
+
+      expect([back, new LostCard().times()]).toEqual([0, 1]);
+      sessionStorage.clear();
     });
 
     it('does not take another change of the level for the return of the picture', () => {

@@ -15,6 +15,7 @@ import {
 import { Router } from '@angular/router';
 import { Quality, ShowroomEngine } from '../../showroom/contract';
 import { NullShowroom } from '../../showroom/null-showroom';
+import { LostCard } from '../data/lost-card';
 import { Preferences } from '../data/preferences';
 import { SceneStore } from '../data/scene-store';
 import { LoadingScreen } from '../ui/loading-screen';
@@ -22,8 +23,8 @@ import { PictureScreen } from './picture-screen';
 import { PictureWords } from './picture-words';
 import { Reload } from './reload';
 import { SceneBridge } from './scene-bridge';
-import { START_ENGINE } from './showroom-engine';
-import { StreetStill, takeStreetPicture } from './street-still';
+import { EngineDidNotStart, START_ENGINE } from './showroom-engine';
+import { makeStreetPicture, StreetStill, takeStreetPicture } from './street-still';
 
 const levels: readonly Quality[] = ['high', 'medium', 'low'];
 
@@ -51,29 +52,39 @@ const levels: readonly Quality[] = ['high', 'medium', 'low'];
       [hidden]="!scene.destination() || !scene.canDraw()"
       [style.visibility]="scene.picture() === 'there' ? null : 'hidden'"
     ></canvas>
+    <!-- e2e/take-stills.mjs takes the still pictures. -->
     @if (streetPicture(); as picture) {
-      <app-street-still animate.leave="gone" [picture]="picture" />
+      <app-street-still
+        animate.leave="gone"
+        [picture]="picture"
+        [words]="standsIn() ? words.now() : ''"
+      />
     }
-    @switch (screen()) {
+    @if (still(); as slug) {
+      <div
+        class="still"
+        [style.right.px]="scene.covered().right"
+        [style.bottom.px]="scene.covered().bottom"
+      >
+        <img [src]="'stills/' + slug + '.webp'" [alt]="words.ofStill(slug)" />
+      </div>
+    }
+    @if (screen.lacks()) {
+      <p role="alert" class="notice">
+        {{ words.missing() }}
+        <button type="button" class="button" (click)="tryAgain()">Try again</button>
+      </p>
+    }
+    @switch (screen.shows()) {
       @case ('cannot-draw') {
-        @if (still(); as slug) {
-          <!-- e2e/take-stills.mjs takes the pictures. -->
-          <div
-            class="still"
-            [style.right.px]="scene.covered().right"
-            [style.bottom.px]="scene.covered().bottom"
-          >
-            <img [src]="'stills/' + slug + '.webp'" [alt]="words.ofStill(slug)" />
-            <p class="notice">
-              This browser cannot draw in 3D (no WebGL 2). The picture does not follow your choices.
-            </p>
-          </div>
-        } @else {
-          <p>
+        <p [class.notice]="onPhoto()">
+          @if (still()) {
+            This browser cannot draw in 3D (no WebGL 2). The picture does not follow your choices.
+          } @else {
             This browser cannot draw the hall in 3D, which needs WebGL 2. Each car shows a picture
             instead.
-          </p>
-        }
+          }
+        </p>
       }
       @case ('lost') {
         <p role="alert">
@@ -81,20 +92,21 @@ const levels: readonly Quality[] = ['high', 'medium', 'low'];
         </p>
       }
       @case ('gone') {
-        <p role="alert">
-          The graphics card has dropped the picture, and this browser cannot bring it back.
-          <button type="button" class="button" (click)="reload.now()">Reload the page</button>
+        <p role="alert" [class.notice]="onPhoto()">
+          The 3D picture did not start.
+          @if (still()) {
+            This is a photo of the standard car. Options, prices and sharing work as always.
+          } @else {
+            Each car shows a photo instead.
+          }
+          <button type="button" class="button" (click)="beginAnew()">
+            Try the 3D picture again
+          </button>
         </p>
       }
       @case ('failed') {
         <p role="alert">
           The hall did not load.
-          <button type="button" class="button" (click)="tryAgain()">Try again</button>
-        </p>
-      }
-      @case ('part-failed') {
-        <p role="alert" class="notice">
-          Part of the showroom did not load.
           <button type="button" class="button" (click)="tryAgain()">Try again</button>
         </p>
       }
@@ -117,6 +129,8 @@ const levels: readonly Quality[] = ['high', 'medium', 'low'];
       box-sizing: border-box;
       display: grid;
       place-items: center;
+      /* Its inside is what no panel covers. */
+      container-type: inline-size;
     }
 
     canvas {
@@ -132,8 +146,10 @@ const levels: readonly Quality[] = ['high', 'medium', 'low'];
       transition: opacity 0.2s;
     }
 
+    /* A notice and the loading bar can be there together. */
     p,
     app-loading-screen {
+      grid-area: 1 / 1;
       position: relative;
     }
 
@@ -148,8 +164,6 @@ const levels: readonly Quality[] = ['high', 'medium', 'low'];
       position: absolute;
       top: 0;
       left: 0;
-      display: grid;
-      justify-items: center;
       container-type: size;
     }
 
@@ -167,11 +181,6 @@ const levels: readonly Quality[] = ['high', 'medium', 'low'];
       }
     }
 
-    .still .notice {
-      margin: 0 1rem;
-      padding: 0.5rem 1rem;
-    }
-
     p {
       max-width: 30ch;
       margin: 0;
@@ -182,35 +191,60 @@ const levels: readonly Quality[] = ['high', 'medium', 'low'];
 
     /* Above the picture, where neither the panel of a page nor the last line lies. */
     .notice {
-      position: absolute;
-      top: calc(var(--bar) + 1rem);
-      max-width: none;
-      padding: 0.5rem 0.5rem 0.5rem 1rem;
+      display: flex;
+      align-items: center;
+      align-self: start;
+      gap: 0.75rem;
+      max-width: 38rem;
+      margin: calc(var(--bar) + 1rem) 1rem 1rem;
+      padding: 0.5rem 1rem;
       border: 1px solid var(--lines);
       border-radius: 0.25rem;
       background: rgb(from var(--panel) r g b / 85%);
       font-size: 0.875rem;
     }
 
-    .notice button {
-      display: inline-block;
-      margin: 0 0 0 0.75rem;
+    .notice:has(button) {
+      padding-right: 0.5rem;
+      text-align: start;
     }
 
+    /* As high as a finger needs it. */
     button {
       display: block;
+      min-height: 2.75rem;
       margin: 1rem auto 0;
+    }
+
+    .notice button {
+      flex: none;
+      margin: 0;
+    }
+
+    /* On a phone it keeps closer to the edges and its button takes two lines, so that it hides less of the car. */
+    @container (max-width: 34rem) {
+      .notice {
+        gap: 0.5rem;
+        margin: calc(var(--bar) + 0.5rem) 0.5rem 0.5rem;
+        padding-block: 0.375rem;
+        padding-left: 0.75rem;
+      }
+
+      .notice button {
+        max-width: 7.5rem;
+      }
     }
   `,
 })
 export class ShowroomCanvas {
   protected readonly scene = inject(SceneStore);
-  protected readonly reload = inject(Reload);
   protected readonly words = inject(PictureWords);
-  protected readonly screen = inject(PictureScreen).shows;
+  protected readonly screen = inject(PictureScreen);
+  private readonly reload = inject(Reload);
   private readonly bridge = inject(SceneBridge);
   private readonly startEngine = inject(START_ENGINE);
   private readonly preferences = inject(Preferences);
+  private readonly lostCard = inject(LostCard);
   private readonly router = inject(Router);
   private readonly tasks = inject(PendingTasks);
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
@@ -219,10 +253,16 @@ export class ShowroomCanvas {
   private starting = false;
   private gone = false;
 
-  /** The car whose still picture stands in for the hall, where the browser cannot draw it. */
+  /** Whether still pictures stand in for the 3D picture, because there is none to wait for. */
+  protected readonly standsIn = computed(() =>
+    ['gone', 'cannot-draw'].includes(this.screen.shows()),
+  );
+
+  /** The car that such a picture shows. */
   protected readonly still = computed(() => {
     const place = this.scene.destination();
-    return place?.at === 'car' || place?.at === 'configure' ? place.slug : null;
+    const atCar = place?.at === 'car' || place?.at === 'configure';
+    return atCar && this.standsIn() ? place.slug : null;
   });
 
   /** Whether the picture shows the hall from the street, or will: also while the opening waits there. */
@@ -230,20 +270,35 @@ export class ShowroomCanvas {
     () => this.scene.destination()?.at === 'entrance' || this.scene.opening(),
   );
 
+  private readonly page = inject(DOCUMENT);
   /** Only whoever has come in from the street has got its still picture. */
   private readonly street = signal<Element | null>(null);
-  /** The same, as long as it takes the place of a 3D picture that is not there yet. */
+  private readonly anotherStreet = computed(() => makeStreetPicture(this.page));
+  /** As long as the 3D picture is not there yet, for whoever has it already, and for everybody when none will come. */
   protected readonly streetPicture = computed(() => {
-    const waits = this.screen() === 'loading' || this.screen() === 'nothing';
+    if (this.standsIn()) {
+      const onTheStreet = this.scene.destination()?.at === 'entrance';
+      return onTheStreet ? (this.street() ?? this.anotherStreet()) : null;
+    }
+    const waits = ['loading', 'nothing'].includes(this.screen.shows());
     return waits && this.beforeTheHall() && !this.scene.ready() ? this.street() : null;
   });
 
+  /** Whether the words about them lie on one. In the hall there is none. */
+  protected readonly onPhoto = computed(
+    () => this.still() !== null || this.streetPicture() !== null,
+  );
+
   constructor() {
-    const page = inject(DOCUMENT);
     effect(() => {
       // Until the page knows where the visitor is, the picture stays where index.html has put it.
       if (this.scene.destination() && !untracked(this.street)) {
-        this.street.set(takeStreetPicture(page));
+        this.street.set(takeStreetPicture(this.page));
+      }
+    });
+    effect(() => {
+      if (this.scene.picture() === 'gone') {
+        untracked(() => this.standIn());
       }
     });
     afterRenderEffect(() => {
@@ -268,8 +323,29 @@ export class ShowroomCanvas {
     }
   }
 
+  /** Only a new page gets a canvas that the graphics card has not dropped yet. */
+  protected beginAnew(): void {
+    this.lostCard.forget();
+    this.reload.now();
+  }
+
+  /** There will be no 3D picture any more. As without WebGL 2, an engine that draws nothing takes the place of its own. */
+  private standIn(): void {
+    const dead = this.engine;
+    this.engine = new NullShowroom();
+    this.scene.canDraw.set(false);
+    this.bridge.attach(this.engine);
+    dead?.dispose();
+  }
+
   private start(): void {
     if (this.engine || this.starting) {
+      return;
+    }
+    const cardGaveUp = this.lostCard.times();
+    if (cardGaveUp > 1) {
+      // Low was too much for it as well. The visitor decides when to try again.
+      this.scene.picture.set('gone');
       return;
     }
     this.starting = true;
@@ -277,13 +353,14 @@ export class ShowroomCanvas {
     // them are for tests and for measuring, so the level goes before the one that the visitor has set.
     const asked = this.router.parseUrl(this.router.url).queryParamMap;
     const [perf, bench] = [asked.has('perf'), asked.has('bench')];
-    const set = this.preferences.quality();
+    // A graphics card that has given up gets the least to do, whatever was good for this device before.
+    const set = cardGaveUp ? 'auto' : this.preferences.quality();
     const quality =
       levels.find((level) => level === asked.get('quality')) ?? (set === 'auto' ? undefined : set);
     if (quality) {
       this.scene.chosenQuality.set(quality);
     }
-    const startOn = this.preferences.foundLevel() ?? undefined;
+    const startOn = cardGaveUp ? 'low' : (this.preferences.foundLevel() ?? undefined);
     const start = { quality, startOn, measure: perf || bench };
     void this.tasks.run(async () => {
       try {
@@ -299,8 +376,12 @@ export class ShowroomCanvas {
         this.scene.benching.set(bench);
         this.bridge.attach(this.engine);
       } catch (cause) {
-        // By itself the page does so only once: one that stays old would load again and again.
-        if (!this.reload.happened && (await this.reload.bringsNewer())) {
+        if (cause instanceof EngineDidNotStart) {
+          const detail = `It did not start: ${cause.message}`;
+          this.scene.report({ kind: 'engine-failed', detail });
+          this.scene.picture.set('gone');
+          // By itself the page loads again only once: one that stays old would do so again and again.
+        } else if (!this.reload.happened && (await this.reload.bringsNewer())) {
           this.reload.now();
         } else {
           this.scene.report({ kind: 'engine-failed', detail: `It did not come: ${cause}` });

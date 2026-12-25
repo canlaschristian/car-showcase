@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 
-/** Beside the settings, the only thing that the page keeps in the browser: that somebody has been in the hall. */
+/** Beside the settings, the only thing that the browser keeps for the next visit: that somebody has been in the hall. */
 const KEY = 'longhall.been-in-the-hall';
 
 /** Remembers, in this browser, whether the visitor has been in the hall before. */

@@ -5,8 +5,8 @@ import { Emitter } from './events';
 const bayOf = ({ anchor }: BayCar): number => Number(anchor.replace('Bay_', ''));
 
 /**
- * An engine that draws nothing. Component tests use it, and so do devices without WebGL 2. Nobody then needs
- * a special case for "there is no 3D".
+ * An engine that draws nothing. Component tests use it, and so do devices without WebGL 2 and those where the other
+ * engine cannot start or has lost the graphics card. Nobody then needs a special case for "there is no 3D".
  */
 export class NullShowroom implements ShowroomEngine {
   private readonly events = new Emitter<EngineEvents>();

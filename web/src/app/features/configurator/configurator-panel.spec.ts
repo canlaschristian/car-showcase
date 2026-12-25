@@ -133,7 +133,7 @@ describe('The panel of the configurator', () => {
       'Headlights On included',
       'Tail lights On included',
       'Light around the car White included',
-      'Light wall Match the paint included',
+      'Light wall Matching included',
     ]);
     // The first price example of shared/price-cases.json, which the API gives as well.
     expect(words(total())).toBe('Total $151,700');

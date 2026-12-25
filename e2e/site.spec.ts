@@ -1,5 +1,5 @@
 import { expect, Page, test } from '@playwright/test';
-import { anotherOf, cars, Option, standardOf } from './catalogue';
+import { anotherOf, cars, codesOf, Option, standardOf } from './catalogue';
 import { apiAddress, commit } from './playwright.config';
 import { contrastOver, paintByName } from './showroom';
 
@@ -304,49 +304,6 @@ test.describe('the Worker', () => {
     expect(await (await request.get('/robots.txt')).text()).toContain('Disallow: /api/');
   });
 
-  test('gives every address a title, a text and a picture for chats, whose programs run no JavaScript', async ({
-    page,
-    request,
-  }) => {
-    await page.goto('/credits');
-    for (const address of ['/', '/b/7kq2m9xt', `/cars/${cars[0].slug}/configure?v=side`]) {
-      const html = await (await request.get(address)).text();
-      const tags: Record<string, string> = await page.evaluate((html) => {
-        const { head } = new DOMParser().parseFromString(html, 'text/html');
-        const metas = [...head.querySelectorAll('meta[property^="og:"], meta[name^="twitter:"]')];
-        return Object.fromEntries(
-          metas.map((meta) => [meta.getAttribute('property') ?? meta.getAttribute('name'), meta.getAttribute('content')]),
-        );
-      }, html);
-
-      expect(tags, address).toEqual({
-        'og:type': 'website',
-        'og:site_name': 'Longhall',
-        'og:title': 'A car showroom in 3D',
-        'og:description':
-          'Walk through the hall, choose the paint, the rims and the lights of a car, and share what you built.',
-        'og:image': expect.stringMatching(/^https:\/\/longhall\.dev\/preview\/hall-v\d+\.jpg$/),
-        'og:image:type': 'image/jpeg',
-        'og:image:width': '1200',
-        'og:image:height': '630',
-        'og:image:alt': expect.stringContaining('hall'),
-        'twitter:card': 'summary_large_image',
-      });
-      const { pathname } = new URL(tags['og:image']);
-      const picture = await request.get(pathname);
-      expect(picture.headers()['content-type']).toBe('image/jpeg');
-      // Some chats show no picture above 300 kB.
-      expect((await picture.body()).length).toBeLessThan(300_000);
-      const size = await page.evaluate(async (source) => {
-        const image = new Image();
-        image.src = source;
-        await image.decode();
-        return [image.naturalWidth, image.naturalHeight];
-      }, pathname);
-      expect(size).toEqual([1200, 630]);
-    }
-  });
-
   test('passes on a call to the API, which reaches the database', async ({ request }) => {
     const response = await request.get('/api/v1/status');
 
@@ -398,6 +355,117 @@ test.describe('the Worker', () => {
     await page.waitForLoadState('networkidle');
 
     expect(others).toEqual([]);
+  });
+});
+
+test.describe('a link in a chat, whose program runs no JavaScript,', () => {
+  const OF_THE_SITE = {
+    'og:type': 'website',
+    'og:site_name': 'Longhall',
+    'og:title': 'A car showroom in 3D',
+    'og:description':
+      'Walk through the hall, choose the paint, the rims and the lights of a car, and share what you built.',
+    'og:image': expect.stringMatching(/^https:\/\/longhall\.dev\/preview\/hall-v\d+\.jpg$/),
+    'og:image:type': 'image/jpeg',
+    'og:image:width': '1200',
+    'og:image:height': '630',
+    'og:image:alt': expect.stringContaining('hall'),
+    'twitter:card': 'summary_large_image',
+  };
+
+  /** What such a program reads: the name for the tab, and the tags for chats by their name. */
+  async function read(page: Page, address: string): Promise<{ tab: string; tags: Record<string, string> }> {
+    const html = await (await page.request.get(address)).text();
+    return page.evaluate((html) => {
+      const { head, title } = new DOMParser().parseFromString(html, 'text/html');
+      const metas = [...head.querySelectorAll('meta[property^="og:"], meta[name^="twitter:"]')];
+      const tags = metas.map((meta) => [
+        meta.getAttribute('property') ?? meta.getAttribute('name'),
+        meta.getAttribute('content'),
+      ]);
+      return { tab: title, tags: Object.fromEntries(tags) };
+    }, html);
+  }
+
+  /** Whether the picture is there, light enough, and as large as its tags say. */
+  async function expectPicture(page: Page, tags: Record<string, string>) {
+    const { pathname } = new URL(tags['og:image']);
+    const picture = await page.request.get(pathname);
+    expect(picture.headers()['content-type']).toBe('image/jpeg');
+    // Some chats show no picture above 300 kB.
+    expect((await picture.body()).length).toBeLessThan(300_000);
+    const size = await page.evaluate(async (source) => {
+      const image = new Image();
+      image.src = source;
+      await image.decode();
+      return [image.naturalWidth, image.naturalHeight].map(String);
+    }, pathname);
+    expect(size).toEqual([tags['og:image:width'], tags['og:image:height']]);
+  }
+
+  test('shows the car that it leads to, in the paint that somebody chose', async ({ page }) => {
+    await page.goto('/credits');
+    for (const car of cars) {
+      const paint = anotherOf(car, 'paint');
+      const { tags } = await read(page, `/cars/${car.slug}/configure?v=side&o=${codesOf(car, paint)}`);
+
+      const painted = `${car.name} in ${paint.label}`;
+      expect(tags).toEqual({
+        ...OF_THE_SITE,
+        'og:title': painted,
+        'og:description': expect.stringMatching(/^[A-Z].{20,200}[.!?]$/),
+        'og:image': expect.stringMatching(
+          new RegExp(`^https://longhall\\.dev/preview/cars-v\\d+/${car.slug}-${paint.code}\\.jpg$`),
+        ),
+        'og:image:alt': painted,
+      });
+      expect(car.card.blurb.startsWith(tags['og:description'])).toBe(true);
+      await expectPicture(page, tags);
+
+      const standard = await read(page, `/cars/${car.slug}`);
+      expect(standard.tags).toMatchObject({
+        'og:title': car.name,
+        'og:description': tags['og:description'],
+        'og:image': expect.stringContaining(`/${car.slug}-${standardOf(car, 'paint').code}.jpg`),
+      });
+      await expectPicture(page, standard.tags);
+    }
+  });
+
+  test('shows the hall where it leads to no car, or where only the database knows which', async ({ page }) => {
+    await page.goto('/credits');
+    for (const [address, own] of [
+      ['/', {}],
+      ['/hall', {}],
+      ['/cars/bmw-m1-1978', {}],
+      ['/about', { 'og:title': 'How it works', 'og:description': expect.stringContaining('a row in a database') }],
+      ['/credits', { 'og:title': 'Credits', 'og:description': expect.stringContaining('Who made the 3D models') }],
+      [
+        '/b/7kq2m9xt',
+        { 'og:title': 'Somebody made a car for you', 'og:description': expect.stringContaining('Open it') },
+      ],
+    ] as const) {
+      const { tags } = await read(page, address);
+
+      expect(tags, address).toEqual({ ...OF_THE_SITE, ...own });
+      await expectPicture(page, tags);
+    }
+  });
+
+  test('opens a tab that keeps its name when the program has started', async ({ page }) => {
+    // Neither a model nor a saved build has to come for that.
+    await page.route(/\/(models|api)\//, (route) => route.abort());
+    const car = `/cars/${cars[0].slug}`;
+    for (const address of [
+      ...['/', '/hall', '/about', '/credits', '/b/7kq2m9xt', '/garage'],
+      ...[car, `${car}/configure`, '/cars/bmw-m1-1978', '/cars/bmw-m1-1978/configure'],
+    ]) {
+      const { tab } = await read(page, address);
+
+      await page.goto(address);
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      expect(await page.title(), address).toBe(tab);
+    }
   });
 });
 

@@ -58,7 +58,7 @@ Copy these into `CLAUDE.md` in milestone 1.
 
 | | In the MVP | After launch |
 |---|---|---|
-| From the video | An opening, a hall with a dial, light walls that follow the paint (or White, or Stripes), view buttons, previous and next car. Since milestone 4 the hall and its front are your own design ([the brief](docs/hall-brief.md)): there are no blades, and the lamps are on from the start | Cars driving in during the opening |
+| From the video | An opening, a hall with a dial, light walls that follow the paint (or are white, or striped), view buttons, previous and next car. Since milestone 4 the hall and its front are your own design ([the brief](docs/hall-brief.md)): there are no blades, and the lamps are on from the start | Cars driving in during the opening |
 | From the brief | Finish, rims, caliper colour, tail lights, accent light, live price, save and share, catalogue from the API, Credits page, phone layout, lower quality level | Accounts, admin page, compare two builds, PNG export, doors and interior, day/night, AR |
 
 ### 1.3 Assumptions
@@ -221,7 +221,7 @@ web/                        Angular workspace
     camera/                 rig, states, views, paths
   public/models/            finished GLB files in versioned folders, kept in git
   public/_headers           what the page may load, and a one-year cache for models, pictures, typeface and program
-  public/preview/           the picture for link previews, and one of every car in each of its paints
+  public/preview/           the pictures for link previews: the hall, and every car in each of its paints
   public/catalogue/         catalogue file, made by the script in tools/, not in git
   public/stills/            one picture per car for devices without 3D, and two of the street, which show until the 3D hall is there
   tools/make-catalogue.mjs  saves the API's answers as the catalogue file
@@ -295,7 +295,7 @@ Feature components read stores and navigate. Components in `ui/` only have input
 - **On an upright phone** the configurator's panel is a sheet along the bottom (`ui/sheet.ts`). A tap on its handle, a pull or the keyboard folds the options away and brings them back, and the car takes the room that the sheet leaves. A finger on the picture turns the car, and the page does not scroll along. The options get the room: the way back, the views and the neighbouring cars share one row, and the line about the prices shows only while they are not those of today. The lower edge of the list cuts a group of options in two, so that one sees that it goes on.
 - **For whoever does not see the picture**, it has words that follow the visitor (`core/picture-words.ts`): the place, and at a car its view and every option that it shows.
 - **With the keyboard or a screen reader** each kind of page begins at its heading, which gets the focus when the page opens (`core/page-focus.ts`): a screen reader reads it out, and Tab goes on from there. The first page keeps what the browser does with it. From car to car the focus stays on the link, and a line that only a screen reader reads names the car: "BMW M3, car 2 of 5." The same line tells that the gate opens, and then that the visitor stands in the doorway. The ring around the heading shows only for whoever has used the keyboard last. The page sees to that itself, because Safari would draw it after every tap.
-- **Without WebGL 2** each car shows a still picture beside the same panel, with its prices, options and specifications, and the page says that the picture does not follow the choices. `e2e/take-stills.mjs` takes the pictures in the app itself.
+- **Without WebGL 2** each car shows a still picture beside the same panel, with its prices, options and specifications, and the page says that the picture does not follow the choices. The street shows its own still picture. The same pictures stand in when the engine cannot start or the graphics card has given up, with a button that tries the 3D picture again. `e2e/take-stills.mjs` takes them in the app itself.
 - **When a page has a mistake** that keeps it from being drawn, it says "Something went wrong", with a button that loads it again and a link to the hall (`core/unexpected-errors.ts`). A catalogue file that lacks something counts as one that did not come. So nothing loads for ever.
 - **After a deploy** the files of the program have new names, so a page of the version before finds its own gone (404). Then it loads itself again: a few lines in `index.html` see to the program and the styles, every 3 s for half a minute, and `core/reload.ts` to what comes later, by itself only once.
 
@@ -374,7 +374,7 @@ Draw a frame only when something changed: a running animation, a moving camera, 
 
 **The first seconds.** Whoever comes in from the street sees it at once: `index.html` shows a still picture of it before the program has come (`core/street-still.ts`). The camera there always stands at the same point, and only its lens follows the window, so a few lines of CSS lay the picture exactly on what the engine draws later. It gets brighter with the files that come, and a line under the button says how much has come. The build writes the sizes of all files into the catalogue file, so this line is right from the start. The first 3D picture waits only for what it shows ([ADR 19](docs/adr/0019-detailed-models-for-the-nearest-cars-prepared-in-pieces.md)), and the shaders that need no file are made while the files come.
 
-**A lost picture.** A graphics card that runs out of memory drops everything that it holds for the page, as phones do (a lost context). The page says so in the empty picture. When the browser has brought the card back, the engine goes one level lower and sends everything again in small pieces, one in a frame, and the visitor stands where they stood. When the card does not come back within 10 s, or drops everything a second time on Low, the page offers to load itself again. `/hall?perf` has a button for it, *Drop the picture*.
+**A lost picture.** A graphics card that runs out of memory drops everything that it holds for the page, as phones do (a lost context). The page says so in the empty picture. When the browser has brought the card back, the engine goes one level lower and sends everything again in small pieces, one in a frame, and the visitor stands where they stood. When the card does not come back within 10 s, or drops everything a second time on Low, the still pictures take its place ([section 2.3](#23-angular-application)), and a button loads the page again. The tab remembers that until it closes (`sessionStorage`): the next load starts on Low, and after the second time the still pictures come at once, until the visitor presses the button. `/hall?perf` has a button for it, *Drop the picture*.
 
 ### 2.5 How Angular and the engine talk
 
@@ -444,7 +444,7 @@ export interface ShowroomEngine {
 }
 ```
 
-Two classes implement it: `ThreeShowroom`, and `NullShowroom`, which draws nothing and reports "arrived" at once. Component tests use the second one, and so do devices without WebGL. `load` and `goTo` can be called again with the same values and then fetch only what is missing. The *Try again* button after a failed download does just that.
+Two classes implement it: `ThreeShowroom`, and `NullShowroom`, which draws nothing and reports "arrived" at once. Component tests use the second one, and so do devices without WebGL and those where the first one cannot start or has lost the graphics card for good. `load` and `goTo` can be called again with the same values and then fetch only what is missing. The *Try again* button after a failed download does just that.
 
 ```ts
 @Injectable({ providedIn: 'root' })
@@ -717,7 +717,7 @@ Where each group stands in the panel, and which views show it. The first of its 
 - Files under `/models/` sit in versioned folders and are cached for a year. The rule is in `web/public/_headers`: `/models/*` gets `Cache-Control: public, max-age=31536000, immutable`. So does `/media/*`, where the build puts the typeface under a name that changes with its content, and since milestone 10 the program and its styles, whose names change the same way. The pictures in `/preview/` are kept for a year too, because a new one gets a new name.
 - The small `far` cars load first, together with the hall. `hero` loads when you head for a car or come near it in the hall, its neighbours one after another when the hall is quiet. A download that nobody needs any more is given up ([ADR 19](docs/adr/0019-detailed-models-for-the-nearest-cars-prepared-in-pieces.md)).
 - Meshopt shrinks the files themselves, because Cloudflare does not compress GLB on the way. `npm run build` then puts a copy packed with gzip beside each of them, `hero.glb.gz` beside `hero.glb`, which is a fifth smaller again. The page fetches these copies, and its loader unpacks them while they come, in pieces, so that no frame waits. They are never in git, and `npm start` has none: there the page takes the files as they are.
-- A missing file must answer 404, or the loader fails with a confusing message. Cloudflare sends existing files without running the Worker and hands it every other path. The Worker forwards `/api/`, takes the page's notes about a visit at `/note` ([ADR 22](docs/adr/0022-the-page-tells-its-own-worker-how-a-visit-goes.md)), answers 404 for a path with a file extension, and returns the app for the rest: `env.ASSETS.fetch(new URL('/', request.url))`. Where the app has no page, it returns the app with the status 404, so that a program that checks links notices.
+- A missing file must answer 404, or the loader fails with a confusing message. Cloudflare sends existing files without running the Worker and hands it every other path. The Worker forwards `/api/`, takes the page's notes about a visit at `/note` ([ADR 22](docs/adr/0022-the-page-tells-its-own-worker-how-a-visit-goes.md)), answers 404 for a path with a file extension, and returns the app for the rest: `env.ASSETS.fetch(new URL('/', request.url))`. On the way it writes into the page what a chat shows for this address, such as the car in its paint ([ADR 23](docs/adr/0023-the-worker-writes-the-link-preview-of-each-address.md)). Where the app has no page, it returns the app with the status 404, so that a program that checks links notices.
 
 ```jsonc
 // web/wrangler.jsonc, the part that matters
@@ -1384,7 +1384,7 @@ Milestone 3 built a hall after the video, and its tag `m3` keeps it. This milest
 - [x] Handle the sleeping database: the API answers 503, but only after about 16 seconds ([section 2.7](#27-api)). So the panel says "Waking the database, this can take two minutes" as soon as an answer takes longer than 2 seconds. It tries again every 10 seconds with the same id and the same build. Offer the long link meanwhile. A short link opened at such a moment shows the hall first, and the build when it arrives. If the free allowance is used up (SQL error 42119), retrying is pointless before the first of the month, so say that instead.
 - [x] Show a saved build with the price of that day. If its car has been taken down, say so.
 - [x] Limit saves to ten a minute per visitor, using the address the Worker passes on. Keep that address in memory only, never in the logs or the database.
-- [x] Add the link preview to `index.html`: title, text and a 1200 × 630 picture. Preview services do not run JavaScript, so it must be in the page itself.
+- [x] Add the link preview to `index.html`: title, text and a 1200 × 630 picture. Preview services do not run JavaScript, so it must be in the page itself. *Since 25 December 2026 the Worker writes a preview of its own for the link of a car, and for a few other pages ([ADR 23](docs/adr/0023-the-worker-writes-the-link-preview-of-each-address.md)).*
 
 **Accepted when**
 
