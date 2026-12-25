@@ -163,7 +163,19 @@ class CountingPainter implements Painter {
     };
   }
 
+  /** What was made ready early, and the pictures of light, in the order in which they came: names of shapes. */
+  readonly early: string[] = [];
+
+  *compile(shapes: readonly Mesh[]): Work {
+    this.early.push(`shaders of ${[...new Set(shapes.map(({ name }) => name))].sort().join(', ')}`);
+    yield;
+  }
+
   makeLight(lamps: Scene, from: Vector3): Light {
+    this.early.push(`picture of ${lamps.children.length > 0 ? 'the hall' : 'nothing'}`);
+    if (lamps.children.length === 0) {
+      return { texture: new Texture(), dispose: () => undefined };
+    }
     const bank = lamps.getObjectByName('Lamps') as Mesh | undefined;
     const walls = lamps.children.filter(
       (shown): shown is Mesh<PlaneGeometry, ShaderMaterial> => shown.name === 'Light_Wall',
@@ -1129,6 +1141,23 @@ describe('ThreeShowroom', () => {
       deliver(madeUpHall());
       await work();
       expect(heard).toEqual(['arrived hall 0']);
+    });
+
+    it('has the shaders made that need no file while its files are on their way', async () => {
+      fetchHall = () => new Promise(() => undefined);
+
+      void engine.load([]);
+      await work();
+
+      expect(painter.early).toEqual(['shaders of Lamp_Shadows, Light_Wall', 'picture of nothing']);
+    });
+
+    it('has the shaders of all its parts made beside the page, before its first picture of light needs them', async () => {
+      await load([]);
+
+      const [, , parts, picture] = painter.early;
+      expect(parts).toMatch(/^shaders of .*Floor.*Hall_Steel.*Lamps/);
+      expect(picture).toBe('picture of the hall');
     });
 
     it('marks once on the clock of the browser when its files are here and when it is shown', async () => {
@@ -2420,7 +2449,8 @@ describe('ThreeShowroom', () => {
 
       it('fades up before the eyes of the visitor, also when its first picture holds the browser', async () => {
         void engine.load([porsche]);
-        while (painter.painted === 0) {
+        // The first picture that shows the hall.
+        while (!painter.view?.shapes.includes('Floor')) {
           await settle();
           clock.tick();
         }

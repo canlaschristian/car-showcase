@@ -53,7 +53,7 @@ import { Chores, Work } from './render/chores';
 import { pixelRatioFor } from './render/drawing-size';
 import { browserClock, FrameClock, FrameLoop } from './render/frame-loop';
 import { FrameMeter } from './render/frame-meter';
-import { Painter, webglPainter } from './render/painter';
+import { Light, Painter, webglPainter } from './render/painter';
 import { createStageKit, StageKit } from './render/stage-kit';
 import { levelBelow, StepDown } from './render/step-down';
 import { watchCard } from './render/watch-card';
@@ -67,7 +67,7 @@ import { drawFrontSign, DrawSign, FrontSign, SIGN_TEXT, signSpec } from './stage
 import { Hall } from './stage/hall';
 import { LampShadows } from './stage/lamp-shadows';
 import { LightPictures } from './stage/light-pictures';
-import { LightWall, wallSpec } from './stage/light-wall';
+import { LightWall, sampleWall, wallSpec } from './stage/light-wall';
 import { loadGlb, LoadModel, LoadPicture, readPicture } from './stage/load-model';
 import { AS_DRAWN, placeName } from './stage/name-place';
 import { DrawWall, drawWallPattern, NAME_MIDDLE } from './stage/wall-pattern';
@@ -379,6 +379,8 @@ export class ThreeShowroom implements ShowroomEngine {
   private readonly shadows = new ContactShadows();
   /** The shadows of each car under its bay's spotlights and pendant. */
   private readonly lampShadows = new LampShadows();
+  /** Holds the shader of the light walls from the start, so that none of them waits for it. */
+  private readonly sampleWall = sampleWall();
   /** The folder of the car that casts the shadows in each bay, by the name of the bay. */
   private readonly shadowed = new Map<string, string>();
   /** The last work for each bay. The next waits for it, so that no file is fetched twice. */
@@ -399,6 +401,10 @@ export class ThreeShowroom implements ShowroomEngine {
   private readonly failed = new Set<string>();
   /** Whether the hall and the light models are on the graphics card, so that the first picture can be drawn. */
   private ready = false;
+  /** A picture without light, which whatever mirrors takes until there is a real one. */
+  private noLight: Light | null = null;
+  /** The work that needed no file (doEarly). */
+  private early: Promise<unknown>;
   /** The way there, once the hall and the light models have come. */
   private readying: Promise<void> | null = null;
   /** Empty while the graphics card is there. */
@@ -465,6 +471,7 @@ export class ThreeShowroom implements ShowroomEngine {
       parts.clock ?? browserClock,
     );
     this.chores = new Chores(() => this.loop.wake());
+    this.early = this.chores.add(this.doEarly(), 'always').catch(() => false);
     if (this.meter) {
       // A hall at rest shows nothing to measure. So it is drawn frame after frame, as long as the engine lives.
       this.loop.keepRunning();
@@ -558,6 +565,20 @@ export class ThreeShowroom implements ShowroomEngine {
     return this.readying;
   }
 
+  /**
+   * What needs no file, done while the files are on their way: the shaders that draw into pictures before the hall is
+   * shown, for a car's shadows, for a light wall and for the pictures of light. Each would else be made when it is drawn
+   * for the first time, one after another, while the page stands still.
+   */
+  private *doEarly(): Work {
+    const { scene, camera, painter } = this;
+    yield* painter.compile([this.lampShadows.sample, this.sampleWall.mesh], scene, camera);
+    this.noLight?.dispose();
+    this.noLight = painter.makeLight(new Scene(), new Vector3());
+    // Whatever mirrors gets the shader now that it will have with a real picture of light.
+    scene.environment ??= this.noLight.texture;
+  }
+
   /** The hall and the cars, and the pictures that only the graphics card had, when it has dropped them. */
   private *everything(stage: Stage): Work {
     // The light models too that wait behind the detailed ones: they are shown when the visitor walks on.
@@ -645,6 +666,7 @@ export class ThreeShowroom implements ShowroomEngine {
     this.away = null;
     away.endWaiting();
     this.painter = painter;
+    this.early = this.chores.add(this.doEarly(), 'always').catch(() => false);
     this.sizeIsNew = true;
     // Unless the visitor has chosen another level meanwhile.
     const below = this.level === away.level ? levelBelow(away.level) : null;
@@ -874,6 +896,8 @@ export class ThreeShowroom implements ShowroomEngine {
     // The shadows too: they all share one shape, which the hall would free once for each of them.
     this.shadows.dispose();
     this.lampShadows.dispose();
+    this.sampleWall.dispose();
+    this.noLight?.dispose();
     this.stage?.light.dispose();
     this.stage?.hall.dispose();
     this.stage = null;
@@ -905,17 +929,6 @@ export class ThreeShowroom implements ShowroomEngine {
     const [lamps, wallsLight] = await Promise.all(
       pictures.map((picture) => (picture && !this.disposed ? this.fetchPicture(picture) : null)),
     );
-    while (this.away) {
-      // The pictures of light are made on the graphics card.
-      await this.away.over;
-    }
-    if (this.disposed) {
-      // The visitor left the page while a file was on its way.
-      lamps?.dispose();
-      wallsLight?.dispose();
-      hall.dispose();
-      return;
-    }
     if (lamps) {
       hall.useBakedLight(lamps);
     }
@@ -924,6 +937,17 @@ export class ThreeShowroom implements ShowroomEngine {
       hall.useWallsLight(wallsLight);
     }
     hall.useLampShadows(this.lampShadows);
+    // The pictures of light draw the hall for the first time, one part after another, and would wait for each shader.
+    await this.compile(hall.root, ({ texture }) => hall.reflect(texture, null));
+    while (this.away) {
+      // The pictures of light are made on the graphics card.
+      await this.away.over;
+    }
+    if (this.disposed) {
+      // The visitor left the page while a file was on its way.
+      hall.dispose();
+      return;
+    }
     const path = new HallPath(
       hall.camera,
       hall.bays.map((bay) => bay.side),
@@ -1006,6 +1030,10 @@ export class ThreeShowroom implements ShowroomEngine {
       this.parked.get(car.anchor)?.far?.file === farOf(car.assetFolder)
         ? null
         : await this.fetchCar(farOf(car.assetFolder));
+    if (far && !this.ready) {
+      this.dress(far, this.chosen.get(car.slug) ?? car.effects, atOnce);
+      void this.compile(far.root);
+    }
     // Only the hall knows where the bay is, and it may still be on its way.
     await this.fetching;
     if (far && this.ready) {
@@ -1132,6 +1160,30 @@ export class ThreeShowroom implements ShowroomEngine {
   /** The point of a bay. Empty before the hall is there, and once the page has closed. */
   private bayAt(anchor: string): Object3D | null {
     return this.stage && !this.disposed ? this.stage.hall.anchor(anchor) : null;
+  }
+
+  /**
+   * Has the shaders of a model made beside the page, while other files are still on their way. If that fails, its first
+   * picture waits for them.
+   *
+   * @param lend Lets it mirror the picture without light, where it mirrors another one than the scene's own.
+   */
+  private async compile(model: Object3D, lend?: (noLight: Light) => void): Promise<void> {
+    await this.early;
+    if (this.disposed || this.away) {
+      return;
+    }
+    if (this.noLight) {
+      lend?.(this.noLight);
+    }
+    const shapes: Mesh[] = [];
+    model.traverseVisible((part) => {
+      if (part instanceof Mesh) {
+        shapes.push(part);
+      }
+    });
+    const work = this.painter.compile(shapes, this.scene, this.camera);
+    await this.chores.add(work, 'always').catch(() => false);
   }
 
   /**

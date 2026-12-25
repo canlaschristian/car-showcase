@@ -177,6 +177,8 @@ const FRAGMENT_MAIN = /* glsl */ `
 #endif
 `;
 
+const NO_CORNERS = { positions: new Float32Array(0), indices: new Uint32Array(0) };
+
 /** The corners of a car's triangles in the coordinates of its bay, all parts as one shape, and their box. */
 interface Corners {
   readonly positions: Float32Array;
@@ -201,6 +203,10 @@ export class LampShadows {
   };
   /** The shadows of each bay that has had a car, by the bay's point, in the place that the bay has in the lists. */
   private readonly bays = new Map<Object3D, BayShadows>();
+  /** Draws each car into its picture. One for all of them, so that its shader is made only once. */
+  private readonly caster = castMaterial();
+  /** The cast of nothing, with which its shader can be made before the first car comes. */
+  readonly sample = named(new Mesh(castShape(NO_CORNERS, []), this.caster));
 
   /** The patch of floor that the picture of a bay covers, in the coordinates of the bay. Empty without shadows. */
   areaIn(bay: Object3D): FloorArea | null {
@@ -250,7 +256,10 @@ export class LampShadows {
       1 / (area.maxZ - area.minZ),
     );
 
-    const shape = castShape(corners, points, onFloor);
+    this.caster.uniforms['area'].value = onFloor;
+    const shape = new Mesh(castShape(corners, points), this.caster);
+    // Its corners lie elsewhere than where the shader casts them.
+    shape.frustumCulled = false;
     const scene = new Scene().add(shape);
     let picture: ShadowPicture;
     try {
@@ -258,7 +267,6 @@ export class LampShadows {
     } finally {
       scene.remove(shape);
       shape.geometry.dispose();
-      shape.material.dispose();
     }
     own.picture = picture;
     own.area = area;
@@ -318,6 +326,8 @@ export class LampShadows {
     for (const own of this.bays.values()) {
       this.clear(own);
     }
+    this.sample.geometry.dispose();
+    this.caster.dispose();
   }
 
   /** The shadows of a bay, with the next free place in the lists for a bay that has had none. Null once all are taken. */
@@ -406,10 +416,9 @@ function areaOf({ min, max }: Corners, points: readonly Vector3[]): FloorArea {
 
 /** The car as one shape, drawn once for each point of light into the picture: each lamp in its own colour. */
 function castShape(
-  { positions, indices }: Corners,
+  { positions, indices }: Pick<Corners, 'positions' | 'indices'>,
   points: readonly (readonly Vector3[])[],
-  area: Vector4,
-): Mesh<InstancedBufferGeometry, ShaderMaterial> {
+): InstancedBufferGeometry {
   const count = points.reduce((sum, own) => sum + own.length, 0);
   const at = new Float32Array(count * 3);
   const shares = new Float32Array(count * 4);
@@ -431,11 +440,20 @@ function castShape(
   geometry.setAttribute('lampShare', new InstancedBufferAttribute(shares, 4));
   geometry.setAttribute('sampleDepth', new InstancedBufferAttribute(depths, 1));
   geometry.instanceCount = count;
-  const material = new ShaderMaterial({
+  return geometry;
+}
+
+const named = <T extends Mesh>(shape: T): T => {
+  shape.name = 'Lamp_Shadows';
+  return shape;
+};
+
+const castMaterial = () =>
+  new ShaderMaterial({
     name: 'Lamp_Shadows',
     vertexShader: CAST_VERTEX,
     fragmentShader: CAST_FRAGMENT,
-    uniforms: { area: { value: area } },
+    uniforms: { area: { value: new Vector4() } },
     // Added up, and each point of light only once on a texel: a second triangle of the car on that texel lies
     // at the same depth as the first, and the depth test turns it away.
     blending: CustomBlending,
@@ -447,10 +465,6 @@ function castShape(
     depthFunc: LessDepth,
     side: DoubleSide,
   });
-  const shape = new Mesh(geometry, material);
-  shape.frustumCulled = false;
-  return shape;
-}
 
 /**
  * Whether a material hides no light: whatever is see-through, and glass by its name (section 3.3 of PLAN.md), because

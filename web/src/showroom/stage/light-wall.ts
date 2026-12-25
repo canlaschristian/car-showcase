@@ -1,4 +1,4 @@
-import { Color, Mesh, Object3D, PlaneGeometry, ShaderMaterial, Vector3 } from 'three';
+import { Color, Mesh, Object3D, PlaneGeometry, ShaderMaterial, Texture, Vector3 } from 'three';
 import type { Motion } from '../effects/glides';
 import { AS_DRAWN, NamedWall, NamePlace } from './name-place';
 import { NAME_MIDDLE, STRIPE_SHARE, WallPattern } from './wall-pattern';
@@ -172,6 +172,15 @@ const FRAGMENT = /* glsl */ `
     gl_FragColor = vec4(off + mix(glow, pooled, behind) * (open * brightness), 1.0);
   }
 `;
+
+/** A wall without a picture, with which the shader of all of them can be made before the first one comes. */
+export const sampleWall = (): LightWall =>
+  new LightWall(PLANNED, {
+    texture: new Texture(),
+    nameShare: 1,
+    nameHeightShare: 1,
+    typeface: 'none',
+  });
 
 /**
  * A light wall (section 2.4 of PLAN.md): a plane just in front of the brick behind a car, with the car's name.

@@ -266,7 +266,7 @@ describe('LampShadows', () => {
     expect(shape.frustumCulled).toBe(false);
   });
 
-  it('frees the shape that it drew once the picture is made, and keeps the picture', () => {
+  it('frees the shape that it drew once the picture is made, and keeps the picture and the shader', () => {
     const { bay, car } = bayWithCar();
     const { drawings, pictures, paint } = painting();
     const freed: string[] = [];
@@ -280,7 +280,7 @@ describe('LampShadows', () => {
       return paint(drawing);
     });
 
-    expect(freed.sort()).toEqual(['material', 'shape']);
+    expect(freed).toEqual(['shape']);
     expect(drawings[0].scene.children).toEqual([]);
     expect(pictures[0].freed).toBe(false);
     // The car keeps its own shapes.
@@ -483,6 +483,26 @@ describe('LampShadows', () => {
     const shares = itemsOf(shapes[0], 'lampShare');
     expect(shares.length).toBe(48);
     expect(shares[47]).toEqual([0, 0, 1 / 16, 0]);
+  });
+
+  it('draws every car with one material, which it shows before the first: so its shader is made once, and early', () => {
+    const first = bayWithCar();
+    const second = bayWithCar({ at: BAY_2 });
+    const { shapes, paint } = painting();
+    const shadows = new LampShadows();
+    const { material: early, geometry } = shadows.sample;
+    let freed = 0;
+    early.addEventListener('dispose', () => freed++);
+
+    shadows.cast(first.car, first.bay, [KEY], paint);
+    shadows.cast(second.car, second.bay, [KEY_2], paint);
+
+    expect(shapes.map(({ material }) => material === early)).toEqual([true, true]);
+    // Three.js makes another shader for a shape that says other things at its corners.
+    expect(Object.keys(geometry.attributes)).toEqual(Object.keys(shapes[0].geometry.attributes));
+    expect(freed).toBe(0);
+    shadows.dispose();
+    expect(freed).toBe(1);
   });
 
   it('frees the picture of every bay when it is disposed', () => {
