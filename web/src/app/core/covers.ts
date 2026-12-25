@@ -1,7 +1,10 @@
 import { afterRenderEffect, DestroyRef, Directive, ElementRef, inject, input } from '@angular/core';
 import { SceneStore } from '../data/scene-store';
 
-/** A panel that begins behind this share of the window's width lies beside the picture. */
+/**
+ * A panel that begins behind this share of the window's width lies beside the picture, when it ends nearer to the right
+ * edge than this share. The words on the street begin there too in a very wide window, but they lie in its middle.
+ */
 const BESIDE = 1 / 3;
 
 /**
@@ -29,7 +32,7 @@ export class Covers {
       const { clientWidth: width, clientHeight: height } = document.documentElement;
       // Where it lies before anybody scrolls: a page scrolls over the picture, which stays where it is.
       const scrolled = isPinned(element) ? 0 : scrollY;
-      const beside = box.left > width * BESIDE;
+      const beside = box.left > width * BESIDE && box.right > width * (1 - BESIDE);
       const onTop = !beside && box.top + scrolled < 1;
       const px = (free: number) => Math.round(Math.max(0, free));
       scene.cover(panel, {
