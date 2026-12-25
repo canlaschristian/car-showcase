@@ -33,6 +33,23 @@
   }
 }
 
+/* Little height for a panel: the same options, packed closer, so that all of them still fit without scrolling. */
+@mixin compact {
+  @media (max-height: 52rem),
+    (max-width: 47.99rem),
+    (max-width: 64rem) and (orientation: portrait) {
+    @content;
+  }
+}
+
+/* A large screen, on which a panel beside the picture has room to spare. */
+@mixin roomy {
+  @media (min-height: 62rem) and (min-width: 48rem) and (orientation: landscape),
+    (min-height: 62rem) and (min-width: 64.01rem) {
+    @content;
+  }
+}
+
 /* An upright tablet. It is a sheet too, with room for two columns. */
 @mixin tablet {
   @media (min-width: 40rem) and (max-width: 64rem) and (min-height: 50rem) and (orientation: portrait) {

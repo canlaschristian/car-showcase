@@ -12,5 +12,12 @@ export const carPicture = (slug: string, paint: string): string => `${FOLDER}/${
 export const smallCarPicture = (slug: string, paint: string): string =>
   `${FOLDER}/small/${slug}-${paint}.webp`;
 
+/**
+ * The front wheel of a car with the rims of an option, for the option's tile: 192 × 128 pixels, twice as many as it
+ * shows. `node e2e/rim-pictures.mjs v1` takes them. A new look of a car or a rim gets a folder of its own here, too.
+ */
+export const rimPicture = (slug: string, rims: string): string =>
+  `/preview/rims-v1/${slug}-${rims}.webp`;
+
 /** The hall with all its cars, wide and low, for the top of a page: 1920 × 704 pixels. */
 export const HALL_PICTURE = `${FOLDER}/hall.webp`;

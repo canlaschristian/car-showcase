@@ -6,6 +6,8 @@ const LINES = {
   right: ['m9 5 7 7-7 7'],
   down: ['m5 9 7 7 7-7'],
   close: ['M5 5l14 14M19 5 5 19'],
+  tick: ['m4 12.5 5.5 5.5L20 6.5'],
+  undo: ['M4.5 9.5h10a5 5 0 0 1 0 10h-5M4.5 9.5l4-4M4.5 9.5l4 4'],
   // Two sliders: it leads to what one can set.
   settings: [
     'M4 7h9M19 7h1M4 17h1M11 17h9',
@@ -35,11 +37,12 @@ export type IconName = keyof typeof LINES;
     svg {
       display: block;
       flex: none;
-      width: 1.25rem;
-      height: 1.25rem;
+      /* A smaller one says so where it stands, and draws with a thicker pen. */
+      width: var(--icon, 1.25rem);
+      height: var(--icon, 1.25rem);
       fill: none;
       stroke: currentColor;
-      stroke-width: 1.75;
+      stroke-width: var(--pen, 1.75);
       stroke-linecap: round;
       stroke-linejoin: round;
     }

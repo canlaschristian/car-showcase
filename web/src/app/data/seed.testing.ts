@@ -4,7 +4,15 @@ import lancia from '../../../../api/src/Showroom.Api/Data/Seed/cars/lancia-delta
 import mazda from '../../../../api/src/Showroom.Api/Data/Seed/cars/mazda-rx7-1992.json';
 import porsche from '../../../../api/src/Showroom.Api/Data/Seed/cars/porsche-911-turbo-1975.json';
 import groups from '../../../../api/src/Showroom.Api/Data/Seed/option-groups.json';
-import { CarDto, OptionControl, OptionPart, SpecDto } from './api/models';
+import {
+  CarDto,
+  EffectAction,
+  OptionControl,
+  OptionEffectDto,
+  OptionPart,
+  SpecDto,
+  TargetKind,
+} from './api/models';
 import { Catalogue } from './catalogue-repository';
 
 type SeedCar = typeof porsche;
@@ -20,9 +28,29 @@ const specOf = ({ key, label, number, text, unit, sourceUrl }: SeedSpec): SpecDt
   sourceUrl,
 });
 
+type SeedEffect = Pick<OptionEffectDto, 'targetName'> & {
+  targetKind: string;
+  action: string;
+  property?: string;
+  color?: string;
+  number?: number;
+  assetPath?: string;
+};
+
+/** What an option of the seed files does to a car, in the same way. */
+const effectOf = (effect: SeedEffect): OptionEffectDto => ({
+  targetKind: effect.targetKind as TargetKind,
+  targetName: effect.targetName,
+  action: effect.action as EffectAction,
+  property: effect.property ?? null,
+  color: effect.color ?? null,
+  number: effect.number ?? null,
+  assetPath: effect.assetPath ?? null,
+});
+
 /**
  * A car of the seed files as the API sends it: each group with the options that the car offers, at the car's
- * prices, in the order of the groups. Its effects are left out: what counts here are the codes and the prices.
+ * prices, in the order of the groups.
  */
 function fromSeed(car: SeedCar): CarDto {
   const offered = new Map(car.options.map((option) => [option.code, option]));
@@ -67,7 +95,7 @@ function fromSeed(car: SeedCar): CarDto {
                   swatchHex: ('swatchHex' in option ? option.swatchHex : null) ?? null,
                   price: offer.price,
                   isDefault: ('isDefault' in offer && offer.isDefault) || false,
-                  effects: [],
+                  effects: option.effects.map(effectOf),
                 },
               ]
             : [];
