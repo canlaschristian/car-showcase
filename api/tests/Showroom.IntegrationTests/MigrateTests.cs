@@ -11,6 +11,21 @@ namespace Showroom.IntegrationTests;
 /// <summary>Starts the program the way a deploy does: with the switch, and looking only at the exit code.</summary>
 public sealed class MigrateTests(SqlServer server) : IAsyncDisposable
 {
+    /// <summary>Rows as the first version left them online, with a build of a day when the light around the car cost $120.</summary>
+    private const string RowsOfTheFirstVersion = """
+        INSERT OptionGroups (Code, Label, Control, SortOrder) VALUES ('accent', 'Accent light', 'swatch', 1), ('caliper', 'Brake calipers', 'swatch', 2);
+        INSERT Options (OptionGroupId, Code, Label, SwatchHex) SELECT Id, 'accent-amber', 'Amber', '#FFB066' FROM OptionGroups WHERE Code = 'accent';
+        INSERT Cars (Slug, Make, Model, ModelYear, WallText, Blurb, BasePrice, AssetFolder)
+        VALUES ('porsche-911-turbo-1975', 'Porsche', '911', 1975, '911 TURBO', 'Turbocharged.', 148000, 'porsche-911-turbo-1975/v2');
+        INSERT CameraPresets (CarId, Code, Label, AzimuthDeg, ElevationDeg, DistanceM, TargetHeightM, FovDeg, SortOrder)
+        SELECT Id, 'side', 'Side', 0, 4, 7, 1.1, 42, 1 FROM Cars;
+        INSERT CarOptions (CarId, OptionId, OptionGroupId, Price, SortOrder) SELECT Cars.Id, Options.Id, OptionGroupId, 120, 1 FROM Cars, Options;
+
+        DECLARE @build uniqueidentifier = NEWID();
+        INSERT Builds (Id, ShareCode, CarId, CameraCode, TotalPrice) SELECT @build, '7kq2m9xt', Id, 'side', 148120 FROM Cars;
+        INSERT BuildOptions (BuildId, CarId, OptionGroupId, OptionId, PriceAtSave) SELECT @build, CarId, OptionGroupId, OptionId, Price FROM CarOptions;
+        """;
+
     private readonly string connectionString = server.ConnectionStringFor(TestDatabase.NewName());
 
     [Fact]
@@ -39,13 +54,7 @@ public sealed class MigrateTests(SqlServer server) : IAsyncDisposable
         var cancel = TestContext.Current.CancellationToken;
         await using var db = TestDatabase.Open(connectionString);
         await db.GetService<IMigrator>().MigrateAsync("AddBuilds", cancel);
-        await db.Database.ExecuteSqlRawAsync("""
-            INSERT OptionGroups (Code, Label, Control, SortOrder) VALUES ('accent', 'Accent light', 'swatch', 1), ('caliper', 'Brake calipers', 'swatch', 2);
-            INSERT Cars (Slug, Make, Model, ModelYear, WallText, Blurb, BasePrice, AssetFolder)
-            VALUES ('porsche-911-turbo-1975', 'Porsche', '911', 1975, '911 TURBO', 'Turbocharged.', 148000, 'porsche-911-turbo-1975/v2');
-            INSERT CameraPresets (CarId, Code, Label, AzimuthDeg, ElevationDeg, DistanceM, TargetHeightM, FovDeg, SortOrder)
-            SELECT Id, 'side', 'Side', 0, 4, 7, 1.1, 42, 1 FROM Cars;
-            """, cancel);
+        await db.Database.ExecuteSqlRawAsync(RowsOfTheFirstVersion, cancel);
 
         Migrate("Development", connectionString).ShouldBe(0);
 
@@ -54,6 +63,22 @@ public sealed class MigrateTests(SqlServer server) : IAsyncDisposable
         (groups["caliper"].Part, groups["caliper"].HiddenHint).ShouldBe((OptionPart.Wheels, "behind the rims"));
         groups["caliper"].ShownIn.ShouldBe(["detail"]);
         (await db.CameraPresets.Where(x => x.AlongM != 0).Select(x => x.Code).Distinct().ToListAsync(cancel)).ShouldBe(["detail"]);
+    }
+
+    [Fact]
+    public async Task A_saved_build_keeps_the_price_of_an_option_that_the_seed_files_give_away_today()
+    {
+        var cancel = TestContext.Current.CancellationToken;
+        await using var db = TestDatabase.Open(connectionString);
+        await db.GetService<IMigrator>().MigrateAsync("AddBuilds", cancel);
+        await db.Database.ExecuteSqlRawAsync(RowsOfTheFirstVersion, cancel);
+
+        Migrate("Development", connectionString).ShouldBe(0);
+
+        (await db.CarOptions.Where(x => x.Option!.Code == "accent-amber").Select(x => x.Price).Distinct().ToListAsync(cancel)).ShouldBe([0]);
+        var build = await db.Builds.AsNoTracking().Include(x => x.Options).SingleAsync(cancel);
+        build.TotalPrice.ShouldBe(148_120);
+        build.Options.Select(x => x.PriceAtSave).ShouldBe([120]);
     }
 
     [Fact]

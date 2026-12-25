@@ -142,7 +142,7 @@
     ]
   },
   {
-    "code": "accent", "label": "Accent light", "control": "swatch",
+    "code": "accent", "label": "Light around the car", "control": "swatch",
     "part": "light", "shownIn": ["three-quarter", "front", "side", "rear", "top", "detail"],
     "options": [
       {

@@ -43,8 +43,8 @@
     { "code": "taillights-on", "price": 0, "isDefault": true },
     { "code": "taillights-off", "price": 0 },
     { "code": "accent-white", "price": 0, "isDefault": true },
-    { "code": "accent-amber", "price": 120 },
-    { "code": "accent-blue", "price": 120 },
+    { "code": "accent-amber", "price": 0 },
+    { "code": "accent-blue", "price": 0 },
     { "code": "wall-match", "price": 0, "isDefault": true },
     { "code": "wall-white", "price": 0 },
     { "code": "wall-stripes", "price": 0 }

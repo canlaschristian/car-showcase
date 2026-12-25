@@ -51,7 +51,7 @@ Copy these into `CLAUDE.md` in milestone 1.
 2. **Opens it.** The four leaves of the glass gate swing open, and the camera glides in. Then the light walls behind the cars light up, one bay after the other, each in the colour of its car's paint, with the model names in huge type.
 3. **Travels the hall.** Steel frames every 10 m, white-limed brick, a concrete floor in pools of light, cars on alternating sides in front of their light walls. Scrolling, dragging or the arrow keys move the camera, and in the doorway a line says so until the first step. A dial along the bottom shows which car is ahead. A click on a car, on its light wall or on its name goes there.
 4. **Stops at a car.** The walls of the other cars fade down. A card shows the maker, the power counting up, three figures and *Configure*. Going on to the next car, its wall lights up as the camera arrives.
-5. **Configures it.** The picture shifts to make room for a panel: paint, finish, rims, calipers, headlights, tail lights, accent light and light wall, each option with its name and what it costs, then the specifications and a summary: base price, every chosen option with its price, and the total. View buttons (three-quarter, front, side, rear, top) and *Previous / Next car* are always at hand.
+5. **Configures it.** The picture shifts to make room for a panel: paint, finish, rims, calipers, headlights, tail lights, the light around the car and the light wall, each option with its name and what it costs, then the specifications and a summary: base price, every chosen option with its price, and the total. View buttons (three-quarter, front, side, rear, top) and *Previous / Next car* are always at hand.
 6. **Shares it.** *Save* returns a short link that reopens the same car, options and view.
 
 ### 1.2 Scope
@@ -665,7 +665,7 @@ m.Entity<OptionEffect>().HasIndex(x => new { x.OptionId, x.TargetKind, x.TargetN
 | `caliper` (swatch) | `caliper-black`, default; `caliper-red` | 0; 350 | `Caliper_Paint` colour `#1A1B1E`; `#C8102E` |
 | `headlights` (toggle) | `headlights-on`, default; `headlights-off` | 0 | `Headlight_Glow` intensity 6; 0 |
 | `taillights` (toggle) | `taillights-on`, default; `taillights-off` | 0 | `Taillight_Glow` intensity 1; 0 |
-| `accent` (swatch) | `accent-white`, default; `accent-amber`; `accent-blue` | 0; 120; 120 | `Accent_Glow` colour `#FFFFFF`; `#FFB066`; `#6FB7FF` |
+| `accent` (swatch) | `accent-white`, default; `accent-amber`; `accent-blue` | 0 | `Accent_Glow` colour `#FFFFFF`; `#FFB066`; `#6FB7FF` |
 | `wall` (segmented) | `wall-match`, default; `wall-white`; `wall-stripes` | 0 | `Light_Wall` number `mode` 0; 1; 2 |
 
 Where each group stands in the panel, and which views show it. The first of its views is the one that the page offers when another one hides it.

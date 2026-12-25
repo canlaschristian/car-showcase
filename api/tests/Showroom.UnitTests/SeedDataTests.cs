@@ -76,6 +76,14 @@ public class SeedDataTests
 
     [Theory]
     [MemberData(nameof(Cars))]
+    public void What_lights_the_hall_and_not_the_car_costs_nothing(string slug)
+    {
+        // The light around the car and the wall behind it stay here when somebody drives the car away.
+        Car(slug).Options.Where(option => GroupOf[option.Code] is "accent" or "wall" && option.Price != 0).Select(option => option.Code).ShouldBeEmpty();
+    }
+
+    [Theory]
+    [MemberData(nameof(Cars))]
     public void A_switch_offers_on_first_and_then_off_for_free(string slug)
     {
         // The page takes the first option for "on", and shows no price for the second one (toggle.ts).
