@@ -4,7 +4,7 @@ A 3D car showroom in the browser: walk into an old brick workshop at blue hour, 
 
 **Open it: [longhall.dev](https://longhall.dev)** · [Case study, one page](docs/case-study.md)
 
-![A visitor tries the four paints of a Porsche 911 Turbo. The car glides from red to blue, white and black, the light wall behind it changes with each paint, and the price follows.](docs/pictures/paint.gif)
+![A visitor tries four paints of a Porsche 911 Turbo. The car glides from red to blue, white and black, the light wall behind it changes with each paint, and the price follows.](docs/pictures/paint.gif)
 
 ## Try it in 60 seconds
 
