@@ -12,7 +12,7 @@ At a car, on its page and in the configurator, four things differ from the hall.
 
 - **The camera closes down by one stop:** an exposure of 1 in place of 2. The baked hall, its floor and its steel get darker by half.
 - **The light on the cars gets this stop back.** A car mirrors its picture of light at strength 1 there, and at 0.5 in the hall. Exposure times light is the same in both places, so a car's paint looks the same from the doorway and from close by, and it never jumps on the way.
-- **The light wall steps back.** Its light gathers in a pool low behind the car, 3.6 times as bright in the middle as the mean and a tenth of it far away, and it throws 60% of its light on the hall. The outline of the car stands before the brightest place. The name of the car stays as bright on the screen as in the hall, a third of its way from the wall's colour to white.
+- **The light wall steps back.** Its light gathers in a pool low behind the car: twice as bright in the middle as in the hall, which the closed lens halves again, and almost dark at the ends of the wall. On the hall it throws 60% of its light. So the outline of the car stands before the brightest place. The name stays as bright on the screen as in the hall, in the wall's colour mixed with a third of white.
 - **The lamps glare.** The headlights have the strength 300 in the seed, so that the bloom of the level High spreads around them. In the hall, where ten lamps are in one picture, they get an eighth.
 
 The views come closer and lower, with a longer lens of 36° in place of 42°: the car fills more of the picture, and its proportions are truer.
