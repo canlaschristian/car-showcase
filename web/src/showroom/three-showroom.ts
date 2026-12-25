@@ -142,6 +142,8 @@ const CARD_BACK_WITHIN_MS = 10_000;
 export interface ShowroomParts {
   /** The level to stay on. Without one, the engine chooses it (section 2.4 of PLAN.md). */
   quality: Quality;
+  /** The level that this device needed at an earlier visit. The engine starts there and goes on choosing. */
+  startOn: Quality;
   /** Whether the visitor uses a finger and no mouse, as on a phone or a tablet. */
   touch: boolean;
   /** Draws frame after frame and reports what the frames cost, for the ?perf panel. */
@@ -410,6 +412,8 @@ export class ThreeShowroom implements ShowroomEngine {
   private readonly downloads = new Map<string, { loaded: number; total: number }>();
   /** Ends the frames that follow one another while the visitor moves. Empty while everything stands still. */
   private endMoving: (() => void) | null = null;
+  /** Ends the frames that only show how fast the level is. Empty while there is no need for them. */
+  private endTrying: (() => void) | null = null;
   /** The pictures drawn so far, and those of them that showed the hall. Before it comes, the scene is empty. */
   private frames = 0;
   private hallFrames = 0;
@@ -431,10 +435,13 @@ export class ThreeShowroom implements ShowroomEngine {
   constructor(canvas: HTMLCanvasElement, parts: Partial<ShowroomParts> = {}) {
     this.canvas = canvas;
     this.touch = parts.touch ?? usesFinger();
-    this.level = parts.quality ?? levelOf(this.touch);
+    this.level = parts.quality ?? lower(parts.startOn ?? 'high', levelOf(this.touch));
     this.kit = createStageKit(this.level, this.touch);
     this.choosesLevel = !parts.quality && !parts.measure;
-    this.stepDown = new StepDown(this.level);
+    this.stepDown = new StepDown(this.level, (level) => {
+      const { width, height } = this.screen({ right: 0, bottom: 0 });
+      return pixelRatioFor(width, height, this.deviceRatio(), level) ** 2;
+    });
     this.deviceRatio = parts.deviceRatio ?? (() => window.devicePixelRatio);
     this.loadModel = parts.loadModel ?? loadGlb;
     this.loadPicture = parts.loadPicture ?? readPicture;
@@ -2341,6 +2348,7 @@ export class ThreeShowroom implements ShowroomEngine {
     }
     this.draw();
     this.steady = !works && this.chores.waiting === 0 && this.coming.size === 0;
+    this.tryLevel();
     // The first picture may take long: the visitor arrives when it is there.
     this.arriveWhenLoaded();
     // The camera may have come to a place where the mouse can do something else, or have moved a car under it.
@@ -2359,6 +2367,27 @@ export class ThreeShowroom implements ShowroomEngine {
       this.events.emit('frame', { ms: elapsedMs, loading: this.loadingFor > 0 });
     }
     this.loadingFor = this.coming.size > 0 ? 2 : Math.max(0, this.loadingFor - 1);
+  }
+
+  /**
+   * On the street nothing moves while the visitor reads, so no frame says whether the level suits this device. Without
+   * this the rule would learn it in the middle of the opening. So the street is drawn again and again, once nothing else
+   * is left to do, until the rule knows: for two seconds on a device that is quick enough.
+   */
+  private tryLevel(): void {
+    const tries =
+      this.choosesLevel &&
+      !this.stepDown.settled &&
+      this.rig === 'entrance' &&
+      this.arrived &&
+      this.chores.waiting === 0 &&
+      this.coming.size === 0;
+    if (tries) {
+      this.endTrying ??= this.loop.keepRunning();
+    } else {
+      this.endTrying?.();
+      this.endTrying = null;
+    }
   }
 
   /** How far a frame that took so long moves things on, in ms: a late one less far, so that nothing jumps. */
@@ -2530,6 +2559,10 @@ export class ThreeShowroom implements ShowroomEngine {
 
 /** The level that a device starts on: a computer has a mouse and more power than a phone or a tablet. */
 const levelOf = (touch: boolean): Quality => (touch ? 'medium' : 'high');
+
+/** The lower one of two levels. */
+const lower = (one: Quality, other: Quality): Quality =>
+  one === 'low' || other === 'low' ? 'low' : one === 'medium' ? one : other;
 
 /** Whether the first thing that this device points with is a finger. A test browser may not know the question. */
 const usesFinger = () =>

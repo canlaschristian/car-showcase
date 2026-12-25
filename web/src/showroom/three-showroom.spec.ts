@@ -269,7 +269,7 @@ describe('ThreeShowroom', () => {
 
   /** Starts the engine with what the page asks for: a level, and whether it measures. And on a computer or a phone. */
   const start = (
-    fromThePage: Partial<Pick<ShowroomParts, 'quality' | 'measure' | 'touch'>> = {},
+    fromThePage: Partial<Pick<ShowroomParts, 'quality' | 'startOn' | 'measure' | 'touch'>> = {},
   ) => {
     canvas = document.createElement('canvas');
     engine = new ThreeShowroom(canvas, {
@@ -528,12 +528,22 @@ describe('ThreeShowroom', () => {
 
       beforeEach(() => listen('quality', ({ level, reason }) => `${level} by ${reason}`));
 
-      it('drops one level after another by itself, and says so', async () => {
+      it('goes past a level that would not help: in a small window Medium has as many pixels as High', async () => {
         await inTheHall();
 
         await walkAbout(3, 50);
+
+        expect(heard).toEqual(['quality high by start', 'quality low by slow']);
+        expect(painter.bloom).toBe(false);
+      });
+
+      it('drops one level after another by itself, and says so', async () => {
+        await inTheHall();
+        canvasIs(2560, 1440);
+
+        await walkAbout(3, 50);
         expect(heard).toEqual(['quality high by start', 'quality medium by slow']);
-        expect(painter.sizes.at(-1)?.pixelRatio).toBe(1);
+        expect(painter.sizes.at(-1)?.pixelRatio).toBeCloseTo(0.638, 3);
 
         // Five seconds have to pass before the next step, which then helps again.
         for (let second = 0; second < 10 && heard.length < 3; second++) {
@@ -551,10 +561,91 @@ describe('ThreeShowroom', () => {
 
         expect(heard).toEqual([
           'quality high by start',
-          'quality medium by slow',
           'quality low by slow',
           'quality high by slow',
         ]);
+      });
+
+      describe('on the street, where nothing moves while the visitor reads', () => {
+        /** The street as a visitor finds it, once everything has come. */
+        const onTheStreet = async (fromThePage: Parameters<typeof start>[0] = {}) => {
+          engine.dispose();
+          heard = [];
+          start(fromThePage);
+          listen('quality', ({ level, reason }) => `${level} by ${reason}`);
+          canvasIs(1280, 720);
+          engine.goTo({ at: 'entrance' });
+          await load([]);
+        };
+        /** Lets time go by, in frames of this length, for as long as the engine asks for them. */
+        const wait = (seconds: number, frameMs: number) => {
+          let ms = 0;
+          for (; ms < seconds * 1000 && clock.waiting > 0; ms += frameMs) {
+            clock.tick(frameMs);
+          }
+          return ms / 1000;
+        };
+
+        it('finds the level before the opening begins, and then rests', async () => {
+          await onTheStreet();
+
+          const seconds = wait(60, 40);
+
+          expect(heard).toEqual([
+            'quality high by start',
+            'quality low by slow',
+            // It is no quicker there: something else sets the pace.
+            'quality high by slow',
+          ]);
+          expect(seconds).toBeLessThan(6);
+          expect(clock.waiting).toBe(0);
+        });
+
+        it('draws for two seconds only where the frames are in time', async () => {
+          await onTheStreet();
+
+          const seconds = wait(60, 16);
+
+          expect(heard).toEqual(['quality high by start']);
+          expect(seconds).toBeGreaterThan(1.9);
+          expect(seconds).toBeLessThan(2.5);
+          // And never again, however often the visitor comes back to the street.
+          engine.goTo({ at: 'hall', position: 0 }, 'cut');
+          wait(60, 16);
+          engine.goTo({ at: 'entrance' }, 'cut');
+          expect(wait(60, 16)).toBeLessThan(1);
+        });
+
+        it('draws nothing more for a visitor who has chosen the level, or whose address names one', async () => {
+          await onTheStreet({ quality: 'high' });
+          expect(wait(60, 40)).toBeLessThan(1);
+
+          await onTheStreet();
+          engine.setQuality('medium');
+          expect(wait(60, 40)).toBeLessThan(1);
+        });
+      });
+
+      it('starts on the level that this device needed before, and goes on choosing', async () => {
+        engine.dispose();
+        heard = [];
+        start({ startOn: 'medium' });
+        listen('quality', ({ level, reason }) => `${level} by ${reason}`);
+        await inTheHall();
+
+        await walkAbout(4, 40);
+
+        expect(heard).toEqual(['quality medium by start', 'quality low by slow']);
+      });
+
+      it('starts no higher than its kind of device does, whatever it was told', async () => {
+        engine.dispose();
+        heard = [];
+        start({ startOn: 'high', touch: true });
+        listen('quality', ({ level, reason }) => `${level} by ${reason}`);
+        await inTheHall();
+
+        expect(heard).toEqual(['quality medium by start']);
       });
 
       it('keeps the level that the visitor chose', async () => {
@@ -577,7 +668,7 @@ describe('ThreeShowroom', () => {
           'quality high by start',
           'quality low by visitor',
           'quality high by start',
-          'quality medium by slow',
+          'quality low by slow',
         ]);
       });
 

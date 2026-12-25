@@ -11,6 +11,7 @@ import { SceneBridge } from './scene-bridge';
 import { Destination, EngineEvents, OptionEffect } from '../../showroom/contract';
 import { BuildStore } from '../data/build-store';
 import { effectsOf } from '../data/choices';
+import { Preferences } from '../data/preferences';
 
 /** The colours that effects give, in a few words. */
 const colours = (effects: readonly OptionEffect[]) =>
@@ -499,6 +500,18 @@ describe('SceneBridge', () => {
       engine.say('quality', { level: 'low', reason: 'start' });
 
       expect(scene.quality()).toBe('low');
+    });
+
+    it('keeps the level that the engine found by itself for the next visit, and no other', () => {
+      const preferences = TestBed.inject(Preferences);
+      engine.say('quality', { level: 'low', reason: 'visitor' });
+      engine.say('quality', { level: 'medium', reason: 'lost' });
+      const before = preferences.foundLevel();
+
+      engine.say('quality', { level: 'low', reason: 'slow' });
+
+      expect([before, preferences.foundLevel()]).toEqual([null, 'low']);
+      preferences.chooseQuality('auto');
     });
 
     it('knows that nobody stands before a picture that the graphics card has dropped', () => {

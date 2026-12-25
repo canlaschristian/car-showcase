@@ -4,6 +4,7 @@ import { BayCar, Destination, ShowroomEngine } from '../../showroom/contract';
 import { BuildStore } from '../data/build-store';
 import { CatalogueStore } from '../data/catalogue-store';
 import { effectsOf } from '../data/choices';
+import { Preferences } from '../data/preferences';
 import { SceneStore } from '../data/scene-store';
 
 /**
@@ -21,6 +22,7 @@ const STEP = 0.1;
 export class SceneBridge {
   private readonly build = inject(BuildStore);
   private readonly catalogue = inject(CatalogueStore);
+  private readonly preferences = inject(Preferences);
   private readonly scene = inject(SceneStore);
   private readonly router = inject(Router);
   private readonly engine = signal<ShowroomEngine | null>(null);
@@ -152,6 +154,9 @@ export class SceneBridge {
     });
     engine.on('quality', ({ level, reason }) => {
       this.scene.quality.set(level);
+      if (reason === 'slow') {
+        this.preferences.keepFoundLevel(level);
+      }
       if (reason === 'lost') {
         this.scene.picture.set('there');
       }
