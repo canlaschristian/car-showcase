@@ -41,6 +41,7 @@ const levels: readonly Quality[] = ['high', 'medium', 'low'];
     '[attr.role]': "scene.overHall() ? 'region' : null",
     '[attr.aria-label]': "scene.overHall() ? 'Showroom' : null",
     '[class.above-the-dial]': "scene.destination()?.at === 'hall' && !scene.opens()",
+    '[class.on-the-street]': "scene.destination()?.at === 'entrance'",
     '[style.padding-right.px]': 'scene.covered().right',
     '[style.padding-bottom.px]': 'scene.covered().bottom',
   },
@@ -243,7 +244,21 @@ const levels: readonly Quality[] = ['high', 'medium', 'low'];
 
     .notice button {
       flex: none;
+      max-width: 100%;
       margin: 0;
+    }
+
+    /*
+     * On the street the name of the hall hangs in the middle, close to the top, and reaches 17% of the height to each
+     * side. So the notice stands beside it, except in an upright window, which has no room there, and in a very low one,
+     * where it would reach down to the words of the page.
+     */
+    @media (orientation: landscape) and (min-width: 34rem) and (min-height: 19rem) {
+      :host(.on-the-street) .notice {
+        flex-wrap: wrap;
+        justify-self: start;
+        max-width: min(50% - 17dvh - 3.5rem, 22rem);
+      }
     }
 
     /* On a phone it keeps closer to the edges and its button takes two lines, so that it hides less of the car. */

@@ -1,6 +1,6 @@
 import { expect, Page, test } from '@playwright/test';
 import { Car, cars, extraOf, standardOf, totalOf } from './catalogue';
-import { brokenRules, option, radio, total, wordsTouchInTheHall } from './showroom';
+import { brokenRules, misplaced, option, radio, total, wordsTouchInTheHall } from './showroom';
 
 /** A browser that may not draw in 3D, as one with a blocked graphics card. The page shows still pictures then. */
 test.use({
@@ -164,6 +164,28 @@ test('an engine that cannot start leaves the street its picture, and starts anew
   await page.goto('/');
   await expect(street(page)).toBeVisible();
   await expect(page).toHaveURL('/');
+});
+
+test('on the street the words about the lost picture leave the name of the hall free, beside it', async ({ page }) => {
+  await refuseTheCanvas(page);
+  await page.goto('/');
+  await expect(page.getByRole('alert')).toBeVisible();
+  const parts = { 'The notice': 'app-showroom-canvas .notice', 'the words of the page': 'app-entrance .invitation' };
+
+  for (const [width, height] of [[1920, 1080], [1366, 650], [1280, 513], [844, 390], [750, 331], [568, 320]]) {
+    await page.setViewportSize({ width, height });
+    const size = `${width} × ${height}`;
+    expect(await misplaced(page, parts, height <= 512), size).toEqual([]);
+    const picture = (await street(page).locator('img').boundingBox())!;
+    const notice = (await page.locator('app-showroom-canvas .notice').boundingBox())!;
+    // LONGHALL begins at 43% of the picture's width.
+    expect(notice.x + notice.width, size).toBeLessThan(picture.x + 0.43 * picture.width);
+    const over = await page.getByRole('button', { name: 'Try the 3D picture again' }).evaluate((button) => {
+      const [own, around] = [button.getBoundingClientRect(), button.parentElement!.getBoundingClientRect()];
+      return own.right - around.right;
+    });
+    expect(over, size).toBeLessThan(0);
+  }
 });
 
 test('in the hall the words about the lost picture and their button stand free, also in the smallest windows', async ({
