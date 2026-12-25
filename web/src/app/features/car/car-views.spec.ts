@@ -121,6 +121,25 @@ describe('The views of a car', () => {
       ]);
     });
 
+    it('which make room for "Try again" when the hall did not load, and are back when it comes', async () => {
+      await site.go(BMW);
+      await site.click(turnButton());
+      site.scene.report({ kind: 'model-failed', detail: 'hall/v3/hall.glb' });
+      await site.settled();
+      const without = [turnButton().getAttribute('aria-disabled'), ...isOpen()];
+      await site.click(turnButton());
+
+      site.scene.tryAgain();
+      await site.settled();
+
+      expect(without).toEqual(['true', 'false', false]);
+      expect([turnButton().getAttribute('aria-disabled'), ...isOpen()]).toEqual([
+        null,
+        'true',
+        true,
+      ]);
+    });
+
     it('are none in a browser that cannot draw in 3D, whose picture nobody can turn', async () => {
       site.scene.canDraw.set(false);
       await site.go(BMW);

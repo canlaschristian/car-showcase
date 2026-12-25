@@ -127,6 +127,18 @@ describe('What a visitor chooses and does not see from where they look', () => {
     expect(line()).toBeUndefined();
   });
 
+  it('gets none as long as the hall did not load, and gets it when the hall comes after all', async () => {
+    await open('three-quarter');
+    site.scene.report({ kind: 'model-failed', detail: 'hall/v3/hall.glb' });
+    await site.click(red());
+    const without = line();
+
+    site.scene.tryAgain();
+    await site.settled();
+
+    expect([without, line()]).toEqual([undefined, 'Red calipers: behind the rims. Look closer']);
+  });
+
   describe('has a button on that line', () => {
     it('without which the camera stays, and which leaves the view of the visitor in the address', async () => {
       await open('three-quarter');

@@ -1,5 +1,6 @@
 import { computed, inject, Injectable, linkedSignal } from '@angular/core';
 import { Subject } from 'rxjs';
+import { PictureScreen } from '../../core/picture-screen';
 import { BuildStore } from '../../data/build-store';
 import { wordsOf } from '../../data/choices';
 import { SceneStore } from '../../data/scene-store';
@@ -22,6 +23,7 @@ export class OutOfSight {
   private readonly at = inject(AtTheCar);
   private readonly build = inject(BuildStore);
   private readonly scene = inject(SceneStore);
+  private readonly screen = inject(PictureScreen);
 
   /** Changes when the visitor goes on to another car, page or part, or turns the car themselves. Then the line goes. */
   private readonly stay = computed(() =>
@@ -38,8 +40,11 @@ export class OutOfSight {
     computation: () => null,
   });
 
-  /** The last choice when it is out of sight, and the view that shows it. */
+  /** The last choice when it is out of sight, and the view that shows it. Without the hall no view shows anything. */
   private readonly hidden = computed(() => {
+    if (this.screen.shows() === 'failed') {
+      return null;
+    }
     const choice = this.build.choices().find(({ option }) => option.code === this.last());
     const seen = this.at.seen();
     if (!choice?.group.hiddenHint || !seen || choice.group.shownIn.includes(seen.code)) {

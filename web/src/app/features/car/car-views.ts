@@ -12,6 +12,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { debounceTime, map, merge, tap } from 'rxjs';
 import { EngineEvents, Turn } from '../../../showroom/contract';
 import { Covers } from '../../core/covers';
+import { PictureScreen } from '../../core/picture-screen';
 import { seenFrom } from '../../core/seen-from';
 import { SceneStore } from '../../data/scene-store';
 import { Icon } from '../../ui/icon';
@@ -58,7 +59,8 @@ const PAUSE_MS = 1000;
         aria-label="Turn and zoom"
         title="Turn and zoom"
         aria-controls="turn-pad"
-        [attr.aria-expanded]="scene.padIsOpen()"
+        [attr.aria-disabled]="!canTurn() || null"
+        [attr.aria-expanded]="padShows()"
         (click)="openOrClosePad()"
         (keydown.escape)="escape($event)"
       >
@@ -68,7 +70,7 @@ const PAUSE_MS = 1000;
       <div class="above">
         <app-turn-pad
           id="turn-pad"
-          [hidden]="!scene.padIsOpen()"
+          [hidden]="!padShows()"
           [ends]="ends()"
           (turn)="scene.turns.next($event)"
           (leave)="closePad()"
@@ -104,12 +106,16 @@ export class CarViews {
   protected readonly at = inject(AtTheCar);
   protected readonly outOfSight = inject(OutOfSight);
   protected readonly scene = inject(SceneStore);
+  private readonly screen = inject(PictureScreen);
   private readonly injector = inject(Injector);
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly turnButton = viewChild<ElementRef<HTMLElement>>('turnButton');
 
   /** None on the way back to a car that they have turned either. */
   protected readonly shown = computed(() => (this.at.here()?.turned ? null : this.at.view()?.code));
+  /** Where the hall did not load there is nothing to turn, and in a small window "Try again" needs the place. */
+  protected readonly canTurn = computed(() => this.screen.shows() !== 'failed');
+  protected readonly padShows = computed(() => this.canTurn() && this.scene.padIsOpen());
   /** Where the car goes no further. While the camera is on its way nobody can turn it, and the buttons stay as they were. */
   protected readonly ends = linkedSignal<EngineEvents['turned'] | null, readonly Turn[]>({
     source: this.scene.turned,
@@ -160,8 +166,10 @@ export class CarViews {
   }
 
   protected openOrClosePad(): void {
-    this.scene.lookedAround.set(true);
-    this.scene.padIsOpen.update((isOpen) => !isOpen);
+    if (this.canTurn()) {
+      this.scene.lookedAround.set(true);
+      this.scene.padIsOpen.update((isOpen) => !isOpen);
+    }
   }
 
   /** The button that opened them keeps the visitor's place. */
@@ -172,7 +180,7 @@ export class CarViews {
 
   /** Once they are closed, the key leads up from the car again. */
   protected escape(event: Event): void {
-    if (this.scene.padIsOpen()) {
+    if (this.padShows()) {
       event.preventDefault();
       this.closePad();
     }
