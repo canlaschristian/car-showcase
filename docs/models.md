@@ -197,7 +197,7 @@ Each program takes only the pictures that are missing. When the hall, a car, a p
 | Each car in each of its paints, for *How it works*, the lists and the links in a chat | `node e2e/car-pictures.mjs <version> [site]` | `web/public/preview/cars-<version>/`, named by `data/car-pictures.ts` |
 | The rims on their tiles | `node e2e/rim-pictures.mjs <version>` | `web/public/preview/rims-<version>/` |
 | The whole site in a chat | `node e2e/link-preview.mjs <version> [site]` | `web/public/preview/hall-<version>.jpg` |
-| The moving picture of the README. Take it again when the hall, the Porsche or its page look different | `node e2e/paint-picture.mjs`, with the API running too | `docs/pictures/paint.gif` |
+| The moving picture of the README. Take it again when the hall, the Porsche or its page look different | `node e2e/paint-picture.mjs` | `docs/pictures/paint.gif` |
 
 ## What lies outside git
 
