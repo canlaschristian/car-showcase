@@ -662,6 +662,7 @@ m.Entity<OptionEffect>().HasIndex(x => new { x.OptionId, x.TargetKind, x.TargetN
 | | `paint-paper-white` | 0 | `Body_Paint` `#E9EBEE`; `Light_Wall` `#F0B400` |
 | | `paint-night-black` | 0 | `Body_Paint` `#0B0B0D`; `Light_Wall` `#F2F2F2` |
 | | `paint-lagoon-blue` | 650 | `Body_Paint` `#0B4F8A`; `Light_Wall` `#1E78D2` |
+| | `paint-viper-green`, only at the Porsche | 1,650 | `Body_Paint` `#4C945C`; `Light_Wall` `#0F8A45` |
 | `finish` (segmented) | `finish-gloss`, default | 0 | `Body_Paint` roughness 0.35, metalness 0, clearcoat 1 |
 | | `finish-metallic` | 900 | roughness 0.4, metalness 0.7, clearcoat 1 |
 | | `finish-matte` | 2,100 | roughness 0.62, metalness 0, clearcoat 0 |
@@ -672,6 +673,25 @@ m.Entity<OptionEffect>().HasIndex(x => new { x.OptionId, x.TargetKind, x.TargetN
 | `taillights` (toggle) | `taillights-on`, default; `taillights-off` | 0 | `Taillight_Glow` intensity 0.5; 0 |
 | `accent` (swatch) | `accent-white`, default; `accent-amber`; `accent-blue` | 0 | `Accent_Glow` colour `#FFFFFF`; `#FFB066`; `#6FB7FF` |
 | `wall` (segmented) | `wall-match`, default; `wall-white`; `wall-stripes` | 0 | `Light_Wall` number `mode` 0; 1; 2 |
+
+Four paints are on every car. The fifth belongs to one car alone, because people know the car by it. It comes last in the list and is never the default. It is a real paint of this car, in the colour that it has on photos in soft daylight. Its wall has a colour that no other paint's has: the car stands out from it, and it is dark enough for white letters.
+
+| Car | Its own paint | Price | `Body_Paint` | `Light_Wall` | The real paint |
+|---|---|---|---|---|---|
+| Porsche | `paint-viper-green` | 1,650 | `#4C945C` | `#0F8A45` | Vipergrün-Diamant (Viper Green Diamond), code 249 in 1974 and 1975 ([Porsche's list](https://files.porsche.com/f/332100/bfe709c226/911-g-overview-paint-colours.pdf)). Porsche showed the first 911 Turbo in it, in Paris on 3 October 1974 ([Porsche](https://newsroom.porsche.com/en/press-kits/50-years-porsche-turbo/The-beginning-of-the-series.html)) |
+| BMW | `paint-salmon-silver` | 950 | `#94979A` | `#7A3CC0` | Lachssilber-metallic (Salmon Silver), code 203, from March 1986 to August 1989 ([1](https://www.e30zone.net/e30wiki/index.php?title=M3), [2](https://bimmertips.com/bmw-e30-m3-paint-color-options/)) |
+| Mazda | `paint-montego-blue` | 700 | `#1D2F3E` | `#078A8C` | Montego Blue Mica, code M8, in Japan from December 1991 to August 1993 ([1](https://221616.com/catalog/mazda/efinirx7/199112_199710/2501591/), [a car of 1992](https://www.japaneseclassics.com/vehicle/efini-rx-7-type-x/)) |
+| Audi | `paint-camouflage-green` | 1,900 | `#4B5A5A` | `#D6550A` | Camouflagegrün Metallic (Camouflage Green), code LX6T ([1](https://www.automotivetouchup.com/touch-up-paint/audi/2017/r8/), [a V10 of 2018](https://autohunter.com/Listing/Details/37084648/6KMile-2018-Audi-R8-V10-Coupe)) |
+| Lancia | `paint-ginestra-yellow` | 1,200 | `#F0B31C` | `#1F3FB0` | Giallo Ginestra, only on a series of 220 cars from November 1993 ([1](https://www.artcurial.com/en/sales/6446/lots/44-a), [2](https://rmsothebys.com/auctions/mo23/lots/r0144-1994-lancia-delta-hf-integrale-evoluzione-ii-giallo-ginestra)) |
+
+The finishes, the other rims and the red calipers cost about the same share of the car's price on every car:
+
+| Option | Porsche | BMW | Mazda | Audi | Lancia |
+|---|---|---|---|---|---|
+| `finish-metallic` | 900 | 550 | 400 | 1,050 | 550 |
+| `finish-matte` | 2,100 | 1,300 | 900 | 2,450 | 1,250 |
+| `rims-mesh`, at the BMW `rims-turbo` | 1,800 | 1,100 | 800 | 2,100 | 1,050 |
+| `caliper-red` | 350 | 220 | 150 | 400 | 210 |
 
 Where each group stands in the panel, and which views show it. The first of its views is the one that the page offers when another one hides it. Three groups and one view have a short name for small screens and for the words about a choice: `caliper` is *Calipers*, `accent` is *Outline*, `wall` is *Wall*, and `three-quarter` is *¾*.
 

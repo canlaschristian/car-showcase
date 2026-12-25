@@ -1,6 +1,6 @@
 /**
- * Takes the moving picture at the top of README.md, docs/pictures/paint.gif: a visitor tries the four paints of the
- * Porsche, and the light wall behind it follows each. It ends as it begins, so it can run on and on.
+ * Takes the moving picture at the top of README.md, docs/pictures/paint.gif: a visitor tries four paints of the Porsche,
+ * and the light wall behind it follows each. It ends as it begins, so it can run on and on.
  *
  *   node e2e/paint-picture.mjs [site]
  *
