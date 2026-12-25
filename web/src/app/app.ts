@@ -70,10 +70,13 @@ import { SceneStore } from './data/scene-store';
         }
       </div>
     </footer>
+    <!-- This panel and the tour after it are only for measuring. Each is a file of its own, which no visitor loads. -->
     @if (scene.measuring() && scene.destination()) {
-      <app-perf-panel />
+      @defer (on immediate) {
+        <app-perf-panel />
+      }
     }
-    <!-- It outlives the pages, because its tour leads from one to the next. A file of its own: no visitor needs it. -->
+    <!-- It outlives the pages, because its tour leads from one to the next. -->
     @if (scene.benching()) {
       @defer (on immediate) {
         <app-bench />
