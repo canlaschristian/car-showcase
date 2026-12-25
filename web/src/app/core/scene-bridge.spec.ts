@@ -36,6 +36,9 @@ describe('SceneBridge', () => {
     alongM: 0,
   };
 
+  // The tests of all files share one browser, which keeps what another file has stored.
+  beforeEach(() => localStorage.clear());
+
   const start = (file = of(catalogue)) => {
     reduced.set(false);
     TestBed.configureTestingModule({
