@@ -12,10 +12,11 @@ async function memory(page: Page): Promise<object | undefined> {
   return (await showroom(page))?.memory;
 }
 
-test('a tour of all five cars shows each in detail, and leaves no more on the graphics card than before', async ({
+test('a tour of all cars shows each in detail, and leaves no more on the graphics card than before', async ({
   page,
 }) => {
-  // Six landings, and after each one the light on all five cars is made again: slow without a graphics card.
+  // A landing at every car and one in the hall, and after each one the light on all cars is made again: slow without a
+  // graphics card.
   test.slow();
   const errors = errorsOf(page);
   await page.goto('/hall?quality=low');
@@ -41,33 +42,34 @@ test('a tour of all five cars shows each in detail, and leaves no more on the gr
   // Each car has its light wall, and nothing that the data names is missing on a model.
   const { problems, walls } = (await showroom(page))!;
   expect(problems).toEqual([]);
-  expect(walls.map(({ text }) => text)).toEqual(['911 TURBO', 'M3', 'RX-7', 'R8', 'INTEGRALE']);
+  expect(walls.map(({ text }) => text)).toEqual(cars.map(({ card }) => card.wallText));
   expect(errors).toEqual([]);
 });
 
 test('a detailed model that nobody needs any more is given up, and comes when the visitor returns', async ({
   page,
 }) => {
-  // The line is so slow that the detailed Mazda never comes.
-  const mazda = '**/models/mazda-rx7-1992/**/lite.glb*';
-  await page.route(mazda, () => undefined);
+  const [first, second, third] = cars;
+  // The line is so slow that the detailed model of the third car never comes.
+  const detailed = `/models/${third.files}/lite.glb`;
+  await page.route(`**${detailed}*`, () => undefined);
   const givenUp: string[] = [];
   page.on('requestfailed', (request) => givenUp.push(new URL(request.url()).pathname));
-  await page.goto('/cars/mazda-rx7-1992?quality=low');
-  await standsAt(page, { at: 'car', slug: 'mazda-rx7-1992' });
+  await page.goto(`/cars/${third.slug}?quality=low`);
+  await standsAt(page, { at: 'car', slug: third.slug });
   await expect.poll(async () => (await showroom(page))?.waiting).toBe(1);
 
   // Two cars further on, where only the first two cars are to be seen up close.
-  await dial(page).getByRole('link', { name: 'Porsche 911 Turbo' }).click();
-  await standsInDetail(page, { at: 'car', slug: 'porsche-911-turbo-1975' }, onLow);
+  await dial(page).getByRole('link', { name: first.name }).click();
+  await standsInDetail(page, { at: 'car', slug: first.slug }, onLow);
 
   // A built page fetches the packed copy of it, the one of "npm start" the model itself.
-  expect(givenUp).toEqual([expect.stringMatching(/^\/models\/mazda-rx7-1992\/v1\/lite\.glb(\.gz)?$/)]);
+  expect(givenUp.map((path) => path.replace(/\.gz$/, ''))).toEqual([detailed]);
   // Nobody missed it: nothing went wrong.
   expect((await showroom(page))?.problems).toEqual([]);
   await expect(page.getByRole('alert')).toHaveCount(0);
 
-  await page.unroute(mazda);
-  await page.getByRole('link', { name: 'Next car BMW M3' }).click();
-  await standsInDetail(page, { at: 'car', slug: 'bmw-m3-1986' }, modelsAt(2));
+  await page.unroute(`**${detailed}*`);
+  await page.getByRole('link', { name: `Next car ${second.name}` }).click();
+  await standsInDetail(page, { at: 'car', slug: second.slug }, modelsAt(2));
 });

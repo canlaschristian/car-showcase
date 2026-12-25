@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { cars, modelsAt, onLow } from './catalogue';
+import { cars, coloursOf, modelsAt, onLow, standardOf } from './catalogue';
 import {
   arrival,
   atRest,
@@ -16,8 +16,10 @@ import {
 // CI machines draw without a graphics card. A small picture on the Low level keeps that quick.
 test.use({ viewport: { width: 640, height: 360 } });
 
+const [first] = cars;
+
 test.describe('the hall', () => {
-  test('is drawn with all five cars, and the engine reports that it arrived there', async ({
+  test('is drawn with all its cars, and the engine reports that it arrived there', async ({
     page,
   }) => {
     const errors = errorsOf(page);
@@ -59,12 +61,12 @@ test.describe('the hall', () => {
 
     const [wall] = (await hallAtRest(page, onLow)).walls;
 
-    // Signal red, the paint that the car comes in, gives its wall this colour. The name is in the wide Mona Sans.
+    // The paint that the car comes in gives its wall this colour. The name is in the wide Mona Sans.
     expect(wall).toMatchObject({
-      bay: 'Bay_01',
-      text: '911 TURBO',
+      bay: first.bay,
+      text: first.card.wallText,
       open: 1,
-      color: '#d8232d',
+      color: coloursOf(standardOf(first, 'paint')).wall,
       typeface: 'Mona Sans Wide',
     });
     expect(wall.nameShare).toBeGreaterThan(0.3);
@@ -222,14 +224,15 @@ test.describe('the hall', () => {
 
     // 12 m before the first car and turned towards it, the camera sees the car in the middle of the picture. Its name
     // on the dial, a link of its own, lies lower.
-    const canvas = page.getByRole('img', { name: 'The hall, before the Porsche 911 Turbo, car 1 of 5.' });
+    const words = `The hall, before the ${first.name}, car 1 of ${cars.length}.`;
+    const canvas = page.getByRole('img', { name: words });
     await page.mouse.move(320, 20);
     await expect(canvas).toHaveCSS('cursor', 'grab');
     await page.mouse.move(320, 190);
     await expect(canvas).toHaveCSS('cursor', 'pointer');
     await page.mouse.click(320, 190);
 
-    await expect(page).toHaveURL('/cars/porsche-911-turbo-1975');
+    await expect(page).toHaveURL(`/cars/${first.slug}`);
   });
 
   test('opens the page of a car also with a click on its light wall', async ({ page }) => {
@@ -237,14 +240,14 @@ test.describe('the hall', () => {
     await arrival(page);
     const canvas = page.getByRole('img', { name: 'The hall from its doorway' });
 
-    // The red wall of the first car, on the right, is the largest thing in the picture from the doorway.
+    // The wall of the first car, on the right, is the largest thing in the picture from the doorway.
     await page.mouse.move(320, 20);
     await expect(canvas).toHaveCSS('cursor', 'grab');
     await page.mouse.move(570, 100);
     await expect(canvas).toHaveCSS('cursor', 'pointer');
     await page.mouse.click(570, 100);
 
-    await expect(page).toHaveURL('/cars/porsche-911-turbo-1975');
+    await expect(page).toHaveURL(`/cars/${first.slug}`);
   });
 
   test('is not fetched for a page without the hall, which needs no 3D', async ({ page }) => {
@@ -257,9 +260,10 @@ test.describe('the hall', () => {
   test('keeps the light car when the detailed one does not come, and fetches it again on a click', async ({
     page,
   }) => {
-    // Only the Porsche's: it keeps its light model, the BMW beside it shows its detailed one, and one file fails.
-    const porscheHero = '**/models/porsche-911-turbo-1975/**/hero.glb*';
-    await page.route(porscheHero, (route) => route.abort());
+    // Only that of the first car: it keeps its light model, the car beside it gets its detailed one, and one file
+    // fails.
+    const [detailed, light] = [`${first.files}/hero.glb`, `${first.files}/far.glb`];
+    await page.route(`**/models/${detailed}*`, (route) => route.abort());
     // On High, which a computer that draws on its processor would soon leave.
     await page.goto('/hall?quality=high');
     await arrival(page);
@@ -267,12 +271,10 @@ test.describe('the hall', () => {
     await expect(page.getByRole('alert')).toContainText('Part of the showroom did not load.');
     await expect
       .poll(async () => (await showroom(page))?.models)
-      .toEqual(modelsAt(1, 'hero').map((file) => file.replace(/^(porsche.+)hero/, '$1far')));
-    expect((await showroom(page))?.problems).toEqual([
-      `model-failed: ${cars[0].files}/hero.glb`,
-    ]);
+      .toEqual(modelsAt(1, 'hero').map((file) => (file === detailed ? light : file)));
+    expect((await showroom(page))?.problems).toEqual([`model-failed: ${detailed}`]);
 
-    await page.unroute(porscheHero);
+    await page.unroute(`**/models/${detailed}*`);
     await page.getByRole('button', { name: 'Try again' }).click();
 
     await expect

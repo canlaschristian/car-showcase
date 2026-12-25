@@ -43,12 +43,6 @@ export const dial = (page: Page) => page.getByRole('navigation', { name: 'Cars i
 /** What a screen reader reads out when something has changed that no heading says. */
 export const spoken = (page: Page) => page.locator('main > .for-screen-readers[aria-live]');
 
-/** The standard options of the Porsche, as the configurator writes them into the address. */
-export const standard =
-  'paint-signal-red.finish-gloss.rims-original.caliper-black.headlights-on.taillights-on.accent-white.wall-match';
-/** The standard options of the BMW. The cars differ only in the paint that they come in. */
-export const standardOfTheBmw = standard.replace('paint-signal-red', 'paint-paper-white');
-
 /** The options of a group, such as the paints. */
 export const choices = (page: Page, { label }: { label: string }) =>
   page.getByRole('group', { name: label, exact: true });

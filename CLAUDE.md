@@ -62,7 +62,7 @@ The browser tests save builds in your local database `Longhall`, and they stay t
 
 `npm run test:safari` runs the browser tests in Safari's engine (`safari.config.ts`). So far only GitHub's machines have done that, with the engine from Playwright's own image: here it downloads it first, about 100 MB. What only Chromium can do needs another way there, as in `phone.spec.ts` and `stills.spec.ts`, or `test.skip`. Playwright's engine is not Safari itself, so a phone still has to see the page.
 
-The browser tests in `e2e/` have no formatter and no lint, and Playwright only strips their types, so `npm run types` checks them. Write them in the style they have, with single quotes and lines of up to about 115 characters, and do not run Prettier there: with the page's settings it rewrites whole files.
+The browser tests in `e2e/` have no formatter and no lint, and Playwright only strips their types, so `npm run types` checks them. Write them in the style they have, with single quotes and lines of up to about 115 characters, and do not run Prettier there: with the page's settings it rewrites whole files. They take what they need of a car, such as a paint that costs extra, from the catalogue file (`catalogue.ts`), so a new price or name needs no change there. Only two tests in `configurator.spec.ts` have prices of the Porsche written out.
 
 ## The hall and the models
 

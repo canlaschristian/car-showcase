@@ -3,8 +3,8 @@ import { cars, modelsAt } from './catalogue';
 import { arrival, atRest, hallAtRest, showroom, ShowroomState, standsAt, test, withOnly } from './showroom';
 
 /** One car is enough for a level, and much quicker without a graphics card. */
-const porsche = cars.slice(0, 1);
-test.beforeEach(({ page }) => withOnly(page, porsche));
+const one = cars.slice(0, 1);
+test.beforeEach(({ page }) => withOnly(page, one));
 
 /** Notes every level that the engine is on from now on, one after another. A level may last only for some frames. */
 async function recordLevels(page: Page): Promise<() => Promise<string[]>> {
@@ -51,7 +51,7 @@ test.describe('on a touch screen', () => {
     await page.goto('/hall');
     await arrival(page);
     // The car of a phone, on Medium as on Low.
-    await hallAtRest(page, modelsAt(1, 'lite', porsche));
+    await hallAtRest(page, modelsAt(1, 'lite', one));
 
     // A little to and fro in the hall, over and over. Without a graphics card every picture of it takes too long. It is
     // too little to lead to the car, so the camera comes to rest in between: some work waits for that, and until it is
@@ -98,17 +98,18 @@ test.describe('on a computer', () => {
     page,
   }) => {
     const words = page.getByRole('alert');
-    const whole = modelsAt(1, 'lite', porsche);
-    const atPorsche = { at: 'car', slug: 'porsche-911-turbo-1975' };
-    await page.goto('/cars/porsche-911-turbo-1975?quality=medium');
-    await standsAt(page, atPorsche);
+    const whole = modelsAt(1, 'lite', one);
+    const [{ slug }] = one;
+    const atTheCar = { at: 'car', slug };
+    await page.goto(`/cars/${slug}?quality=medium`);
+    await standsAt(page, atTheCar);
 
     await dropThePicture(page);
     await expect(words).toHaveText('The graphics card has dropped the picture. It should be back in a moment.');
     // The browser paints the empty canvas white, and the words could not be read on it.
     await expect(page.locator('canvas')).toBeHidden();
     await bringItBack(page);
-    await standsAt(page, atPorsche);
+    await standsAt(page, atTheCar);
     await expect(words).toHaveCount(0);
     expect((await showroom(page))?.quality).toBe('low');
     await hallAtRest(page, whole);
@@ -119,7 +120,7 @@ test.describe('on a computer', () => {
     await dropThePicture(page);
     await expect(words).toHaveCount(1);
     await bringItBack(page);
-    await standsAt(page, atPorsche);
+    await standsAt(page, atTheCar);
     await expect(words).toHaveCount(0);
     await atRest(page);
     expect((await page.screenshot()).equals(before)).toBe(true);
@@ -127,7 +128,7 @@ test.describe('on a computer', () => {
     await dropThePicture(page);
     await expect(words).toContainText('this browser cannot bring it back');
     await words.getByRole('button', { name: 'Reload the page' }).click();
-    await standsAt(page, atPorsche);
+    await standsAt(page, atTheCar);
     expect((await showroom(page))?.problems).toEqual([]);
   });
 
@@ -139,7 +140,7 @@ test.describe('on a computer', () => {
       const state = await arrival(page);
 
       expect(state.quality).toBe(quality);
-      await expect.poll(async () => (await showroom(page))?.models).toEqual(modelsAt(1, 'hero', porsche));
+      await expect.poll(async () => (await showroom(page))?.models).toEqual(modelsAt(1, 'hero', one));
       expect((await showroom(page))?.problems).toEqual([]);
     });
   }
