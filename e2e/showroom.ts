@@ -173,10 +173,10 @@ export interface ShowroomState {
   /** How far the camera opens: 8 outside, 2 in the hall, 1 at a car. */
   exposure: number;
   /**
-   * The part of the canvas that the camera keeps free of the car, in pixels from its right and from its bottom edge:
-   * what the panels of the page cover, at most 60% of each side.
+   * The part of the canvas that the camera keeps free of the car, in pixels from its edges: what the bar and the
+   * panels of the page cover, at most 60% of its width and three quarters of its height.
    */
-  covered: { right: number; bottom: number };
+  covered: { top: number; right: number; bottom: number };
   hallPosition: number;
   quality: string;
   /** Frames drawn since the start. */

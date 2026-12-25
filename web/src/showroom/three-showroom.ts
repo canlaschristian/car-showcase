@@ -21,10 +21,13 @@ import {
   applyLens,
   cornersOf,
   coveredPart,
+  eachEdge,
   freeAspect,
-  freePicture,
   freeInPicture,
+  freePicture,
+  isSameArea,
   lensToFit,
+  NOTHING_COVERED,
   Screen,
 } from './camera/lens';
 import { Opening } from './camera/opening';
@@ -40,6 +43,7 @@ import { OWN_RIMS, RimSupply, WheelSlots } from './cars/wheel-slots';
 import {
   BayCar,
   CarView,
+  CoveredArea,
   Destination,
   EngineEvents,
   FileSizes,
@@ -337,7 +341,10 @@ export class ThreeShowroom implements ShowroomEngine {
   /** At a car: the view that the page asked for, as the visitor has turned and zoomed it. Empty elsewhere. */
   private atCar: TurnedCar | null = null;
   /** The space that the panel takes, as the page says, and as the picture shows it while it follows. */
-  private covered = { wanted: { right: 0, bottom: 0 }, shown: { right: 0, bottom: 0 } };
+  private covered: { wanted: CoveredArea; shown: CoveredArea } = {
+    wanted: NOTHING_COVERED,
+    shown: NOTHING_COVERED,
+  };
   /** Whether the visitor holds the canvas: while they drag, the picture follows them, and heavy work waits. */
   private holding = false;
   /** Where the mouse is over the canvas, in CSS pixels from its top left corner. Empty when it is elsewhere. */
@@ -352,7 +359,7 @@ export class ThreeShowroom implements ShowroomEngine {
    */
   private opening: {
     times: Opening;
-    from: { shot: Shot; covered: { right: number; bottom: number } } | null;
+    from: { shot: Shot; covered: CoveredArea } | null;
   } | null = null;
   /** How the camera moves: it flies, or it cuts with a short fade for a visitor who asked for less motion. */
   private moveStyle: 'fly' | 'cut' = 'fly';
@@ -480,7 +487,7 @@ export class ThreeShowroom implements ShowroomEngine {
     this.kit = createStageKit(this.level, this.touch);
     this.choosesLevel = !parts.quality && !parts.measure;
     this.stepDown = new StepDown(this.level, (level) => {
-      const { width, height } = this.screen({ right: 0, bottom: 0 });
+      const { width, height } = this.screen(NOTHING_COVERED);
       return pixelRatioFor(width, height, this.deviceRatio(), level) ** 2;
     });
     this.deviceRatio = parts.deviceRatio ?? (() => window.devicePixelRatio);
@@ -927,11 +934,11 @@ export class ThreeShowroom implements ShowroomEngine {
   }
 
   /**
-   * The picture follows the space that a panel takes, so that the car stays in the middle of what is free, and
+   * The picture follows the space that the page takes, so that the car stays in the middle of what is free, and
    * the lens of a car widens until the car fits there.
    */
-  setCoveredArea(pixels: { right: number; bottom: number }): void {
-    this.covered.wanted = { right: Math.max(0, pixels.right), bottom: Math.max(0, pixels.bottom) };
+  setCoveredArea(pixels: CoveredArea): void {
+    this.covered.wanted = { ...pixels };
     // The picture glides there, and at a car the lens with it.
     this.endFlying ??= this.loop.keepRunning();
   }
@@ -1933,10 +1940,9 @@ export class ThreeShowroom implements ShowroomEngine {
     this.setNeedle(MathUtils.lerp(this.needle.from, this.needle.to, times.glide));
     // The panel of the street has gone. The picture takes its place on the way, and does not hurry there.
     const { wanted } = this.covered;
-    this.covered.shown = {
-      right: MathUtils.lerp(from.covered.right, wanted.right, times.glide),
-      bottom: MathUtils.lerp(from.covered.bottom, wanted.bottom, times.glide),
-    };
+    this.covered.shown = eachEdge(from.covered, wanted, (was, becomes) =>
+      MathUtils.lerp(was, becomes, times.glide),
+    );
     this.show(blendShots(from.shot, this.shotOf(this.place, stage), times.glide));
     if (times.landed) {
       this.endOpening();
@@ -2052,7 +2058,7 @@ export class ThreeShowroom implements ShowroomEngine {
 
   /** The lens of the hall: 38° high, and wider where that would see less than 45° across. */
   private hallLens(): number {
-    const { width, height } = this.screen({ right: 0, bottom: 0 });
+    const { width, height } = this.screen(NOTHING_COVERED);
     const across = Math.tan(MathUtils.degToRad(LEAST_ACROSS_DEG) / 2);
     return Math.max(HALL_LENS, 2 * MathUtils.radToDeg(Math.atan((across * height) / width)));
   }
@@ -2176,7 +2182,7 @@ export class ThreeShowroom implements ShowroomEngine {
         ).applyMatrix4(matrixWorld);
         const ahead = point.clone().applyMatrix4(this.camera.matrixWorldInverse).z < 0;
         const { x, y } = point.project(this.camera);
-        if (ahead && x >= -1 && x <= free.right && y >= free.bottom && y <= 1) {
+        if (ahead && x >= -1 && x <= free.right && y >= free.bottom && y <= free.top) {
           seen++;
         }
       }
@@ -2185,13 +2191,13 @@ export class ThreeShowroom implements ShowroomEngine {
   }
 
   /** The part of the canvas that the picture keeps free of the car now, in whole pixels. */
-  private coveredAsShown(): { right: number; bottom: number } {
-    const { right, bottom } = coveredPart(this.screen(this.covered.shown));
-    return { right: Math.round(right), bottom: Math.round(bottom) };
+  private coveredAsShown(): CoveredArea {
+    const now = coveredPart(this.screen(this.covered.shown));
+    return eachEdge(now, now, Math.round);
   }
 
-  /** The canvas, and the space that the panel takes on it. Before its size is known, a canvas of 16:9. */
-  private screen(covered: { right: number; bottom: number }): Screen {
+  /** The canvas, and the space that the page takes on it. Before its size is known, a canvas of 16:9. */
+  private screen(covered: CoveredArea): Screen {
     return {
       width: this.canvasSize?.width ?? 1280,
       height: this.canvasSize?.height ?? 720,
@@ -2481,13 +2487,13 @@ export class ThreeShowroom implements ShowroomEngine {
   }
 
   /**
-   * Lets the picture follow the space that the panel takes, a little more with every frame.
+   * Lets the picture follow the space that the page takes, a little more with every frame.
    *
    * @returns Whether it still has a part of that way before it, and goes it by itself.
    */
   private followPanel(elapsedMs: number): boolean {
     const { wanted, shown } = this.covered;
-    if (shown.right === wanted.right && shown.bottom === wanted.bottom) {
+    if (isSameArea(shown, wanted)) {
       return false;
     }
     // A cut moves nothing that the visitor sees: the picture waits for the dark, and then stands in its place. The
@@ -2497,20 +2503,16 @@ export class ThreeShowroom implements ShowroomEngine {
     }
     // The first frame after a rest takes no time, and moves nothing: the glide is still on its way.
     const share = 1 - Math.exp(-elapsedMs / COVER_MS);
-    const near = (from: number, to: number) =>
-      Math.abs(to - from) < COVER_NEAR_PX ? to : MathUtils.lerp(from, to, share);
-    const next = {
-      right: near(shown.right, wanted.right),
-      bottom: near(shown.bottom, wanted.bottom),
-    };
-    this.covered.shown = next;
+    this.covered.shown = eachEdge(shown, wanted, (from, to) =>
+      Math.abs(to - from) < COVER_NEAR_PX ? to : MathUtils.lerp(from, to, share),
+    );
     // At a car the lens follows, so that the car always fits what the panel leaves free.
     this.reshow();
     if (this.course) {
       // On the way the name of the car's wall glides to its place in the free picture as it is now.
       this.placeNames('glide');
     }
-    return next.right !== wanted.right || next.bottom !== wanted.bottom;
+    return !isSameArea(this.covered.shown, wanted);
   }
 
   /**

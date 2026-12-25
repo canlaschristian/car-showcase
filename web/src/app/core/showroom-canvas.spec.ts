@@ -338,7 +338,7 @@ describe('ShowroomCanvas', () => {
     it('stands in the part of the picture that no panel covers', async () => {
       await open('/hall');
 
-      TestBed.inject(SceneStore).cover(Symbol('panel'), { right: 380, bottom: 60 });
+      TestBed.inject(SceneStore).cover(Symbol('panel'), { top: 0, right: 380, bottom: 60 });
       await app.whenStable();
 
       const { paddingRight, paddingBottom } =
@@ -400,7 +400,7 @@ describe('ShowroomCanvas', () => {
     it('lies where the engine will draw the hall, above the words of the page', async () => {
       await open('/');
 
-      TestBed.inject(SceneStore).cover(Symbol('words'), { right: 0, bottom: 253 });
+      TestBed.inject(SceneStore).cover(Symbol('words'), { top: 0, right: 0, bottom: 253 });
       await app.whenStable();
 
       expect(still()?.style.getPropertyValue('--words')).toBe('253px');
@@ -791,13 +791,14 @@ describe('ShowroomCanvas', () => {
         expect(canvas().hidden).toBe(true);
       });
 
-      it('keeps the picture clear of what the panels cover', async () => {
+      it('has its middle where the car stands in 3D, between the bar on top and what lies along the bottom', async () => {
         await open('/cars/bmw-m3-1986', noEngine);
-        TestBed.inject(SceneStore).cover(Symbol('panel'), { right: 380, bottom: 90 });
+        TestBed.inject(SceneStore).cover(Symbol('panel'), { top: 52, right: 380, bottom: 90 });
         await app.whenStable();
 
+        // It lies under the bar as well, so it goes just as far below the free part.
         const { right, bottom } = photo()!.parentElement!.style;
-        expect([right, bottom]).toEqual(['380px', '90px']);
+        expect([right, bottom]).toEqual(['380px', '38px']);
       });
     });
 

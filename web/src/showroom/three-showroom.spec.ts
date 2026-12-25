@@ -1089,7 +1089,7 @@ describe('ThreeShowroom', () => {
         gate: 1,
         lens: 38,
         exposure: 2,
-        covered: { right: 0, bottom: 0 },
+        covered: { top: 0, right: 0, bottom: 0 },
         quality: 'high',
         frames: painter.painted,
         memory: { geometries: 4, textures: 2 },
@@ -3569,7 +3569,7 @@ describe('ThreeShowroom', () => {
     describe('when the panel comes after the move began, as on a phone, and the visitor goes on', () => {
       // The page measures its panel once it has drawn it, a frame after it asked for the place. The engine then
       // widens the lens of the move on the way, so that the car fits what the panel leaves free.
-      const card = { right: 0, bottom: 300 };
+      const card = { top: 0, right: 0, bottom: 300 };
       /** The lens of every picture, unrounded. */
       let lenses: number[];
       const run = (count: number) => {
@@ -3622,7 +3622,7 @@ describe('ThreeShowroom', () => {
         engine.goTo(configuring(front));
         clock.tick(16);
         // The bar of the configurator takes less room than the card of the car.
-        engine.setCoveredArea({ right: 0, bottom: 120 });
+        engine.setCoveredArea({ top: 0, right: 0, bottom: 120 });
         run(15);
 
         engine.goTo(configuring(rear));
@@ -3885,7 +3885,7 @@ describe('ThreeShowroom', () => {
     it('fits the car into what the panel leaves free, and keeps it in the middle of it', () => {
       canvasIs(390, 664);
       engine.goTo(atPorsche(side));
-      engine.setCoveredArea({ right: 0, bottom: 220 });
+      engine.setCoveredArea({ top: 0, right: 0, bottom: 220 });
       untilItRests();
 
       // The panel takes the lowest 220 px: the free part reaches from the top down to 1 - 2 * 444 / 664.
@@ -3898,26 +3898,42 @@ describe('ThreeShowroom', () => {
       expect(aim.y).toBeCloseTo(1 - 444 / 664, 3);
     });
 
-    it('shows the tests the part of the picture that it keeps free of the car: what panels cover, at most 60%', () => {
+    it('shows the tests the part that it keeps free of the car: what the page covers, at most 60% and 75%', () => {
       canvasIs(390, 664);
       engine.goTo(atPorsche(side));
-      engine.setCoveredArea({ right: 0, bottom: 220 });
+      engine.setCoveredArea({ top: 0, right: 0, bottom: 220 });
       untilItRests();
 
-      expect(window.__showroom?.covered).toEqual({ right: 0, bottom: 220 });
+      expect(window.__showroom?.covered).toEqual({ top: 0, right: 0, bottom: 220 });
 
-      engine.setCoveredArea({ right: 0, bottom: 500 });
+      engine.setCoveredArea({ top: 52, right: 300, bottom: 500 });
       untilItRests();
 
-      // 60% of 664 px.
-      expect(window.__showroom?.covered).toEqual({ right: 0, bottom: 398 });
+      // 60% of 390 px, and three quarters of 664 px with the bar on top.
+      expect(window.__showroom?.covered).toEqual({ top: 52, right: 234, bottom: 446 });
+    });
+
+    it('puts the car in the middle between a bar on top and what lies along the bottom', () => {
+      canvasIs(390, 664);
+      engine.goTo(atPorsche(side));
+
+      engine.setCoveredArea({ top: 52, right: 0, bottom: 220 });
+      untilItRests();
+
+      // The middle of the free part lies 52 + 392 / 2 = 248 px below the upper edge.
+      const [aim] = seen(new Vector3(3.5, 1.1, -18));
+      expect(aim.y).toBeCloseTo(1 - (2 * 248) / 664, 3);
+      for (const corner of seen(...cornersOf(CAR_IN_BAY_01))) {
+        expect(corner.y).toBeLessThan(1 - (2 * 52) / 664);
+        expect(corner.y).toBeGreaterThan(1 - (2 * 444) / 664);
+      }
     });
 
     it('lets the picture glide after the panel, and never jump', () => {
       engine.goTo(atPorsche(side));
       untilItRests();
 
-      engine.setCoveredArea({ right: 400, bottom: 0 });
+      engine.setCoveredArea({ top: 0, right: 400, bottom: 0 });
       const across = frames().map(() => seen(new Vector3(3.5, 1.1, -18))[0].x);
 
       // The free part reaches from the left edge to 1 - 2 * 400 / 1280, and its middle lies at -0.3125.
@@ -3931,7 +3947,7 @@ describe('ThreeShowroom', () => {
       untilItRests();
 
       engine.goTo(atPorsche(side), 'cut');
-      engine.setCoveredArea({ right: 400, bottom: 0 });
+      engine.setCoveredArea({ top: 0, right: 400, bottom: 0 });
       clock.tick();
       const shown: { from: string; offset: number }[] = [];
       for (let frame = 0; frame < 60 && clock.waiting > 0; frame++) {
@@ -4216,7 +4232,7 @@ describe('ThreeShowroom', () => {
 
         it('shows both wheels beside the panel of a computer', () => {
           canvasIs(1366, 768);
-          engine.setCoveredArea({ right: 400, bottom: 0 });
+          engine.setCoveredArea({ top: 0, right: 400, bottom: 0 });
           engine.goTo(configuring(WHEELS));
           untilItRests();
 
@@ -4228,7 +4244,7 @@ describe('ThreeShowroom', () => {
 
         it('looks at the front one above the panel of a phone', () => {
           canvasIs(390, 844);
-          engine.setCoveredArea({ right: 0, bottom: 468 });
+          engine.setCoveredArea({ top: 0, right: 0, bottom: 468 });
           engine.goTo(configuring(WHEELS));
           untilItRests();
 
@@ -4250,7 +4266,7 @@ describe('ThreeShowroom', () => {
 
         it('flies there and back around the car without a jump', () => {
           canvasIs(390, 844);
-          engine.setCoveredArea({ right: 0, bottom: 468 });
+          engine.setCoveredArea({ top: 0, right: 0, bottom: 468 });
           engine.goTo(configuring(side));
           untilItRests();
           const start = painter.view!.from;
@@ -4452,7 +4468,7 @@ describe('ThreeShowroom', () => {
 
       it('sees the whole front on an upright phone, above the panel of the page', () => {
         engine.goTo({ at: 'entrance' });
-        engine.setCoveredArea({ right: 0, bottom: 240 });
+        engine.setCoveredArea({ top: 0, right: 0, bottom: 240 });
         canvasIs(390, 664);
         untilItRests();
 
@@ -4596,8 +4612,8 @@ describe('ThreeShowroom', () => {
         engine.goTo({ at: 'entrance' });
         untilItRests();
         mouse('pointermove', { clientX: 640, clientY: 360 });
-        engine.setCoveredArea({ right: 0, bottom: 1 });
-        engine.setCoveredArea({ right: 0, bottom: 0 });
+        engine.setCoveredArea({ top: 0, right: 0, bottom: 1 });
+        engine.setCoveredArea({ top: 0, right: 0, bottom: 0 });
         clock.tick();
         untilItRests();
         expect(painter.painted).toBeGreaterThan(1);
@@ -4746,12 +4762,12 @@ describe('ThreeShowroom', () => {
       });
 
       it('takes the picture out of the way of the panel on the street little by little', () => {
-        engine.setCoveredArea({ right: 0, bottom: 200 });
+        engine.setCoveredArea({ top: 0, right: 0, bottom: 200 });
         engine.goTo({ at: 'entrance' });
         untilItRests();
         // The page of the street goes away with its panel.
         engine.goTo(hall);
-        engine.setCoveredArea({ right: 0, bottom: 0 });
+        engine.setCoveredArea({ top: 0, right: 0, bottom: 0 });
         const covered: number[] = [];
 
         for (let ms = 0; ms < OPENING.glide.to + 100; ms += 10) {
@@ -4771,11 +4787,11 @@ describe('ThreeShowroom', () => {
         untilItRests();
         const direct = window.__showroom!.walls.map(({ name }) => name);
 
-        engine.setCoveredArea({ right: 0, bottom: 240 });
+        engine.setCoveredArea({ top: 0, right: 0, bottom: 240 });
         engine.goTo({ at: 'entrance' });
         untilItRests();
         engine.goTo(hall);
-        engine.setCoveredArea({ right: 0, bottom: 0 });
+        engine.setCoveredArea({ top: 0, right: 0, bottom: 0 });
         untilItRests();
 
         expect(window.__showroom!.walls.map(({ name }) => name)).toEqual(direct);
@@ -4867,7 +4883,7 @@ describe('ThreeShowroom', () => {
         canvasIs(1280, 720);
         engine.goTo({ at: 'entrance' });
         // The empty scene is drawn more than once meanwhile, as the picture follows the panel of the street.
-        engine.setCoveredArea({ right: 0, bottom: 200 });
+        engine.setCoveredArea({ top: 0, right: 0, bottom: 200 });
         untilItRests();
         expect(painter.painted).toBeGreaterThan(2);
         engine.goTo(hall);
@@ -4953,11 +4969,11 @@ describe('ThreeShowroom', () => {
         canvasIs(1280, 720);
         listenToTheOpening();
         engine.goTo({ at: 'entrance' });
-        engine.setCoveredArea({ right: 0, bottom: 200 });
+        engine.setCoveredArea({ top: 0, right: 0, bottom: 200 });
         untilItRests();
         // The panel of the street goes with the click.
         engine.goTo(hall);
-        engine.setCoveredArea({ right: 0, bottom: 0 });
+        engine.setCoveredArea({ top: 0, right: 0, bottom: 0 });
 
         happen();
         await load([porsche, bmw]);
@@ -4987,11 +5003,11 @@ describe('ThreeShowroom', () => {
         canvasIs(1280, 720);
         listenToTheOpening();
         engine.goTo({ at: 'entrance' });
-        engine.setCoveredArea({ right: 0, bottom: 200 });
+        engine.setCoveredArea({ top: 0, right: 0, bottom: 200 });
         untilItRests();
         // The panel of the street goes with the click, and the loop rests until there is something to see.
         engine.goTo(hall);
-        engine.setCoveredArea({ right: 0, bottom: 0 });
+        engine.setCoveredArea({ top: 0, right: 0, bottom: 0 });
         untilItRests();
 
         end();
@@ -5001,7 +5017,10 @@ describe('ThreeShowroom', () => {
         expect(heard).toEqual(['opening waiting', 'opening over', 'arrived hall 0']);
         expect(painter.view?.from).toEqual([0, 1.9, 0]);
         // The picture takes the place of the panel that has gone.
-        expect(window.__showroom).toMatchObject({ gate: 1, covered: { right: 0, bottom: 0 } });
+        expect(window.__showroom).toMatchObject({
+          gate: 1,
+          covered: { top: 0, right: 0, bottom: 0 },
+        });
       });
 
       it('gives way to another place, behind a fade: nobody flies through the gate', () => {

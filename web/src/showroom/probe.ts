@@ -1,5 +1,5 @@
 import { RigState } from './camera/rig';
-import { Destination, Quality } from './contract';
+import { CoveredArea, Destination, Quality } from './contract';
 
 /** What the engine tells the browser tests about itself (section 2.10 of PLAN.md). */
 export interface ShowroomState {
@@ -18,10 +18,10 @@ export interface ShowroomState {
   /** How far the camera opens up where it stands: 8 on the street, 2 in the hall, 1 at a car. */
   exposure: number;
   /**
-   * The part of the canvas that the camera keeps free of the car, in pixels from its right and from its bottom edge:
-   * what the panels of the page cover, at most 60% of each side.
+   * The part of the canvas that the camera keeps free of the car, in pixels from its edges: what the bar and the panels
+   * of the page cover, at most 60% of its width and three quarters of its height.
    */
-  covered: { right: number; bottom: number };
+  covered: CoveredArea;
   quality: Quality;
   /** Frames drawn since the start. In a hall that stands still the number stays. */
   frames: number;

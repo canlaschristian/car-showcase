@@ -1,5 +1,5 @@
 import { Box3, MathUtils, Quaternion, Vector3 } from 'three';
-import { cornersOf, coveredPart, freeAspect, lensToFit, Screen } from './lens';
+import { cornersOf, freeAspect, freePicture, lensToFit, Screen } from './lens';
 import { looking, Shot, UP } from './shot';
 
 /** So far the camera goes to each side, and up and down, while the visitor looks around, in metres. */
@@ -73,7 +73,7 @@ export class StreetView {
   shot(screen: Screen): Shot {
     const straight = looking(this.at, this.turned, this.lensDeg);
     const right = new Vector3(1, 0, 0).applyQuaternion(this.turned);
-    const free = 1 - coveredPart(screen).bottom / screen.height;
+    const free = freePicture(screen).height / screen.height;
     const asLarge = Math.tan(MathUtils.degToRad(this.lensDeg) / 2) * free;
     return {
       at: straight.at

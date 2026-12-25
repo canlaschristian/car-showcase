@@ -11,7 +11,7 @@ const UP_8_DEG = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), (8 * Ma
 const screen = (width: number, height: number, bottom = 0): Screen => ({
   width,
   height,
-  covered: { right: 0, bottom },
+  covered: { top: 0, right: 0, bottom },
 });
 
 describe('StreetView', () => {

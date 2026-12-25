@@ -95,7 +95,8 @@ for (const { card } of (await answer.json()).cars) {
   await page.waitForFunction((slug) => {
     const { arrived, place, waiting, models, covered } = window.__showroom ?? {};
     return (
-      arrived && place.slug === slug && waiting === 0 && covered.right + covered.bottom === 0 &&
+      arrived && place.slug === slug && waiting === 0 &&
+      covered.top + covered.right + covered.bottom === 0 &&
       models.some((file) => file.startsWith(slug) && file.endsWith('hero.glb'))
     );
   }, card.slug);

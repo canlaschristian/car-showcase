@@ -56,6 +56,16 @@ export interface BayCar {
   effects: readonly OptionEffect[];
 }
 
+/**
+ * The space that the page takes of the picture, in CSS pixels from the edges: a bar on top, a panel on the right, or one
+ * along the bottom. The car stands in the middle of the rest.
+ */
+export interface CoveredArea {
+  top: number;
+  right: number;
+  bottom: number;
+}
+
 export type Destination =
   | { at: 'entrance' }
   /** 0 = doors, 1 = first bay, 2 = second bay. 1.5 lies halfway between them. */
@@ -173,8 +183,7 @@ export interface ShowroomEngine {
   /** Zooms there, for buttons beside the wheel, in its notches: ten go all the way, and positive ones come closer. */
   zoomBy(notches: number): void;
   applyEffects(slug: string, effects: readonly OptionEffect[]): void;
-  /** The space that the panel takes. */
-  setCoveredArea(pixels: { right: number; bottom: number }): void;
+  setCoveredArea(pixels: CoveredArea): void;
   /** On "auto" the engine chooses: the level of the device, and a lower one when that is too slow. */
   setQuality(level: Quality | 'auto'): void;
   /**

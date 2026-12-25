@@ -5,6 +5,7 @@ import { SceneStore } from '../data/scene-store';
 import { Icon } from '../ui/icon';
 import { CarList } from './car-list';
 import { CarWays } from './car-ways';
+import { Covers } from './covers';
 import { CurrentPage } from './current-page';
 import { CAR_STEPS, keyForThePage } from './keys';
 import { GivesWay } from './side-panel';
@@ -16,7 +17,7 @@ import { WayUp } from './way-up';
  */
 @Component({
   selector: 'app-top-bar',
-  imports: [RouterLink, Icon, CarList, GivesWay],
+  imports: [RouterLink, Icon, CarList, GivesWay, Covers],
   host: {
     '[class.waits]': 'scene.opens()',
     '[class.at-a-car]': '!!ways.here()',
@@ -24,7 +25,7 @@ import { WayUp } from './way-up';
   },
   template: `
     @if (shows()) {
-      <header>
+      <header [appCovers]="!!ways.here()">
         <a class="wordmark" [href]="up().path" [attr.aria-label]="up().words" (click)="goUp($event)"
           >Longhall</a
         >

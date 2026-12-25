@@ -1,5 +1,6 @@
 import {
   BayCar,
+  CoveredArea,
   Destination,
   EngineEvents,
   FileSizes,
@@ -63,8 +64,8 @@ export class ScriptedShowroom implements ShowroomEngine {
     this.told.push(`change ${slug}`);
   }
 
-  setCoveredArea({ right, bottom }: { right: number; bottom: number }): void {
-    this.told.push(`cover ${right} right, ${bottom} bottom`);
+  setCoveredArea({ top, right, bottom }: CoveredArea): void {
+    this.told.push(`cover ${top} top, ${right} right, ${bottom} bottom`);
   }
 
   setQuality(level: Quality | 'auto'): void {

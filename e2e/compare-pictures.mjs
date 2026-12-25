@@ -72,8 +72,8 @@ async function take(site, level) {
       // Only the canvas, and nothing covers it: two versions with other panels show the same part of the hall.
       await page.addStyleTag({ content: 'app-root > :not(app-showroom-canvas) { display: none !important }' });
       await page.waitForFunction(() => {
-        const { right, bottom } = window.__showroom.covered;
-        return right + bottom === 0;
+        const { top = 0, right, bottom } = window.__showroom.covered;
+        return top + right + bottom === 0;
       });
     }
     // One step after the other, as a visitor walks.

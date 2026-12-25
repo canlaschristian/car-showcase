@@ -1,18 +1,22 @@
 import { Box3, MathUtils, Matrix4, PerspectiveCamera, Vector3 } from 'three';
+import { CoveredArea } from '../contract';
 import { Shot, UP } from './shot';
 
 /** The widest lens, for a box that no lens can show, in degrees. */
 export const WIDEST_LENS_DEG = 120;
 /** Of the free picture, this share stays free around a car on every side. */
 const MARGIN = 0.06;
-/** A panel takes at most this share of the canvas's width or height: the rest stays free for the car. */
-const MOST_COVERED = 0.6;
+/**
+ * The page takes at most this share of the canvas's width, and of its height with the top and the bottom together: the
+ * rest stays free for the car. On an upright phone its options take most of the height, and a car needs little of it.
+ */
+const MOST_COVERED = { width: 0.6, height: 0.75 };
 
-/** The canvas in CSS pixels, and the space that a panel takes on its right and at its bottom. */
+/** The canvas in CSS pixels, and the space that the page takes of it. */
 export interface Screen {
   width: number;
   height: number;
-  covered: { right: number; bottom: number };
+  covered: CoveredArea;
 }
 
 /** The eight corners of a box. */
@@ -52,8 +56,8 @@ export function lensToFit(
 
 /** The free picture, in CSS pixels. */
 export function freePicture(screen: Screen): { width: number; height: number } {
-  const { right, bottom } = coveredPart(screen);
-  return { width: screen.width - right, height: screen.height - bottom };
+  const { top, right, bottom } = coveredPart(screen);
+  return { width: screen.width - right, height: screen.height - top - bottom };
 }
 
 /** The width of the free picture divided by its height. */
@@ -65,16 +69,20 @@ export function freeAspect(screen: Screen): number {
 /**
  * Sets a camera to a lens in the free picture, and shifts its picture so that its middle is the middle of the
  * free part of the canvas (`camera.setViewOffset`). Three.js takes the lens of the whole, larger picture whose
- * window the canvas shows, so the lens grows by the covered part.
+ * window the canvas shows. That one reaches beyond the canvas on the left, and above or below it, on the side that is
+ * covered less.
  */
 export function applyLens(camera: PerspectiveCamera, lensDeg: number, screen: Screen): void {
   const { width, height } = screen;
-  const { right, bottom } = coveredPart(screen);
+  const { top, right, bottom } = coveredPart(screen);
+  const whole = { width: width + right, height: height + Math.abs(bottom - top) };
   const half = Math.tan(MathUtils.degToRad(lensDeg) / 2);
-  camera.fov = 2 * MathUtils.radToDeg(Math.atan((half * (height + bottom)) / (height - bottom)));
-  camera.aspect = (width + right) / (height + bottom);
-  if (right > 0 || bottom > 0) {
-    camera.setViewOffset(width + right, height + bottom, right, bottom, width, height);
+  camera.fov =
+    2 * MathUtils.radToDeg(Math.atan((half * whole.height) / freePicture(screen).height));
+  camera.aspect = whole.width / whole.height;
+  if (right > 0 || top !== bottom) {
+    const above = Math.max(0, bottom - top);
+    camera.setViewOffset(whole.width, whole.height, right, above, width, height);
   } else {
     camera.clearViewOffset();
   }
@@ -82,18 +90,43 @@ export function applyLens(camera: PerspectiveCamera, lensDeg: number, screen: Sc
 }
 
 /**
- * The part of the canvas that no panel covers, in the coordinates of its picture: from -1 to `right` across, and
- * from `bottom` to 1 up.
+ * The part of the canvas that the page leaves free, in the coordinates of its picture: from -1 to `right` across, and
+ * from `bottom` to `top` up.
  */
-export function freeInPicture(screen: Screen): { right: number; bottom: number } {
-  const { right, bottom } = coveredPart(screen);
-  return { right: 1 - (2 * right) / screen.width, bottom: -1 + (2 * bottom) / screen.height };
+export function freeInPicture(screen: Screen): CoveredArea {
+  const { top, right, bottom } = coveredPart(screen);
+  return {
+    top: 1 - (2 * top) / screen.height,
+    right: 1 - (2 * right) / screen.width,
+    bottom: -1 + (2 * bottom) / screen.height,
+  };
 }
 
 /** The covered part, never more than MOST_COVERED of the canvas. */
-export function coveredPart({ width, height, covered }: Screen): { right: number; bottom: number } {
+export function coveredPart({ width, height, covered }: Screen): CoveredArea {
+  const most = height * MOST_COVERED.height;
+  const top = MathUtils.clamp(covered.top, 0, most);
   return {
-    right: MathUtils.clamp(covered.right, 0, width * MOST_COVERED),
-    bottom: MathUtils.clamp(covered.bottom, 0, height * MOST_COVERED),
+    top,
+    right: MathUtils.clamp(covered.right, 0, width * MOST_COVERED.width),
+    bottom: MathUtils.clamp(covered.bottom, 0, most - top),
+  };
+}
+
+export const NOTHING_COVERED: CoveredArea = { top: 0, right: 0, bottom: 0 };
+
+export const isSameArea = (one: CoveredArea, other: CoveredArea): boolean =>
+  one.top === other.top && one.right === other.right && one.bottom === other.bottom;
+
+/** An area with each of its edges worked out from that edge of two others, such as one between them. */
+export function eachEdge(
+  from: CoveredArea,
+  to: CoveredArea,
+  between: (from: number, to: number) => number,
+): CoveredArea {
+  return {
+    top: between(from.top, to.top),
+    right: between(from.right, to.right),
+    bottom: between(from.bottom, to.bottom),
   };
 }

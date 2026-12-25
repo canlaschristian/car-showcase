@@ -1,6 +1,12 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { Subject } from 'rxjs';
-import { Destination, EngineEvents, OptionEffect, Quality } from '../../showroom/contract';
+import {
+  CoveredArea,
+  Destination,
+  EngineEvents,
+  OptionEffect,
+  Quality,
+} from '../../showroom/contract';
 import { PREFERS_REDUCED_MOTION } from '../core/reduced-motion';
 import { Preferences } from './preferences';
 
@@ -13,12 +19,6 @@ const isNotLoaded = ({ kind }: Problem) => kind === 'model-failed' || kind === '
 /** The engine itself, or the model of the hall in any version. Without a car there is a picture, but not without these. */
 const isTheHall = ({ kind, detail }: Problem) =>
   kind === 'engine-failed' || /^hall\/[^/]+\/hall\.glb\b/.test(detail);
-
-/** How much of the picture a panel takes, in CSS pixels from the right edge and from the bottom edge. */
-export interface Covered {
-  right: number;
-  bottom: number;
-}
 
 /** What the page knows about the 3D picture. SceneBridge keeps it up to date, components read it. */
 @Injectable({ providedIn: 'root' })
@@ -144,10 +144,11 @@ export class SceneStore {
    */
   readonly viewPresses = signal(0);
 
-  /** The space that the panels of the page take over the picture: at each edge the most that one of them takes. */
-  readonly covered = computed<Covered>(() => {
+  /** The space that the parts of the page take over the picture: at each edge the most that one of them takes. */
+  readonly covered = computed<CoveredArea>(() => {
     const areas = [...this.panels().values()];
     return {
+      top: Math.max(0, ...areas.map(({ top }) => top)),
       right: Math.max(0, ...areas.map(({ right }) => right)),
       bottom: Math.max(0, ...areas.map(({ bottom }) => bottom)),
     };
@@ -167,7 +168,7 @@ export class SceneStore {
 
   private readonly preferences = inject(Preferences);
   private readonly reducedMotion = inject(PREFERS_REDUCED_MOTION);
-  private readonly panels = signal<ReadonlyMap<symbol, Covered>>(new Map());
+  private readonly panels = signal<ReadonlyMap<symbol, CoveredArea>>(new Map());
 
   /** One step through the hall: on to the next car, or back to the one before. */
   walk(by: 1 | -1): void {
@@ -175,7 +176,7 @@ export class SceneStore {
   }
 
   /** A panel says how much of the picture it takes now. */
-  cover(panel: symbol, area: Covered): void {
+  cover(panel: symbol, area: CoveredArea): void {
     this.panels.update((panels) => new Map(panels).set(panel, area));
   }
 

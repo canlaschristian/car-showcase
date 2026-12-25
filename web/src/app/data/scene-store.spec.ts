@@ -92,29 +92,31 @@ describe('SceneStore', () => {
 
   describe('the space that panels take over the picture', () => {
     it('is nothing until a panel says what it takes', () => {
-      expect(scene.covered()).toEqual({ right: 0, bottom: 0 });
+      expect(scene.covered()).toEqual({ top: 0, right: 0, bottom: 0 });
     });
 
     it('is the most that any panel takes at each edge', () => {
       const card = Symbol('card');
       const dial = Symbol('dial');
+      const bar = Symbol('bar');
 
-      scene.cover(card, { right: 360, bottom: 0 });
-      scene.cover(dial, { right: 0, bottom: 96 });
-      scene.cover(card, { right: 380, bottom: 40 });
+      scene.cover(card, { top: 0, right: 360, bottom: 0 });
+      scene.cover(dial, { top: 0, right: 0, bottom: 96 });
+      scene.cover(bar, { top: 52, right: 0, bottom: 0 });
+      scene.cover(card, { top: 0, right: 380, bottom: 40 });
 
-      expect(scene.covered()).toEqual({ right: 380, bottom: 96 });
+      expect(scene.covered()).toEqual({ top: 52, right: 380, bottom: 96 });
     });
 
     it('forgets a panel that has gone', () => {
       const card = Symbol('card');
       const dial = Symbol('dial');
-      scene.cover(card, { right: 360, bottom: 0 });
-      scene.cover(dial, { right: 0, bottom: 96 });
+      scene.cover(card, { top: 0, right: 360, bottom: 0 });
+      scene.cover(dial, { top: 0, right: 0, bottom: 96 });
 
       scene.uncover(card);
 
-      expect(scene.covered()).toEqual({ right: 0, bottom: 96 });
+      expect(scene.covered()).toEqual({ top: 0, right: 0, bottom: 96 });
     });
   });
 });

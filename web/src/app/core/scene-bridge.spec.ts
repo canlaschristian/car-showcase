@@ -319,15 +319,15 @@ describe('SceneBridge', () => {
       TestBed.tick();
       const card = Symbol('card');
 
-      scene.cover(card, { right: 380, bottom: 0 });
+      scene.cover(card, { top: 52, right: 380, bottom: 0 });
       TestBed.tick();
       scene.uncover(card);
       TestBed.tick();
 
       expect(told('cover')).toEqual([
-        'cover 0 right, 0 bottom',
-        'cover 380 right, 0 bottom',
-        'cover 0 right, 0 bottom',
+        'cover 0 top, 0 right, 0 bottom',
+        'cover 52 top, 380 right, 0 bottom',
+        'cover 0 top, 0 right, 0 bottom',
       ]);
     });
 

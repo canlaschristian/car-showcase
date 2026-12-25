@@ -64,7 +64,7 @@ const levels: readonly Quality[] = ['high', 'medium', 'low'];
       <div
         class="still"
         [style.right.px]="scene.covered().right"
-        [style.bottom.px]="scene.covered().bottom"
+        [style.bottom.px]="scene.covered().bottom - scene.covered().top"
       >
         <img [src]="'stills/' + slug + '.webp'" [alt]="words.ofStill(slug)" />
       </div>
@@ -129,7 +129,8 @@ const levels: readonly Quality[] = ['high', 'medium', 'low'];
       box-sizing: border-box;
       display: grid;
       place-items: center;
-      /* Its inside is what no panel covers. */
+      /* Its inside is what neither the bar nor a panel covers. */
+      padding-top: var(--bar);
       container-type: inline-size;
     }
 
@@ -159,7 +160,10 @@ const levels: readonly Quality[] = ['high', 'medium', 'low'];
       margin-bottom: max(5rem, 12dvh);
     }
 
-    /* It fills what no panel covers. The picture has room around the car for what this cuts off. */
+    /*
+     * It fills what no panel covers, and lies under the bar on top. So it goes on below that for as much, and its middle
+     * is where the car stands in 3D. The picture has room around the car for what this cuts off.
+     */
     .still {
       position: absolute;
       top: 0;
@@ -196,7 +200,7 @@ const levels: readonly Quality[] = ['high', 'medium', 'low'];
       align-self: start;
       gap: 0.75rem;
       max-width: 38rem;
-      margin: calc(var(--bar) + 1rem) 1rem 1rem;
+      margin: 1rem;
       padding: 0.5rem 1rem;
       border: 1px solid var(--lines);
       border-radius: 0.25rem;
@@ -225,7 +229,7 @@ const levels: readonly Quality[] = ['high', 'medium', 'low'];
     @container (max-width: 34rem) {
       .notice {
         gap: 0.5rem;
-        margin: calc(var(--bar) + 0.5rem) 0.5rem 0.5rem;
+        margin: 0.5rem;
         padding-block: 0.375rem;
         padding-left: 0.75rem;
       }

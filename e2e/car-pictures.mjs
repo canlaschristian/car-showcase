@@ -51,13 +51,13 @@ async function open(viewport) {
 /** Goes to an address, waits until everything has come and stands still, and tells what the picture shows then. */
 async function visit(page, address, place) {
   await page.goto(`${site}${address}`);
-  // Without panels the car stands in the middle of the whole picture.
+  // Without the bar and the panels the car stands in the middle of the whole picture.
   await page.addStyleTag({ content: 'app-root > :not(app-showroom-canvas) { display: none !important }' });
   await page.waitForFunction(({ at, slug, view }) => {
     const { arrived, place, waiting, models, covered } = window.__showroom ?? {};
     return (
       arrived && place.at === at && place.slug === slug && place.view?.code === view &&
-      waiting === 0 && covered.right + covered.bottom === 0 &&
+      waiting === 0 && covered.top + covered.right + covered.bottom === 0 &&
       (!slug || models.some((file) => file.startsWith(slug) && file.endsWith('hero.glb')))
     );
   }, place);
