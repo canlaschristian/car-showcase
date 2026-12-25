@@ -18,6 +18,6 @@ The app is built as plain files and runs in the browser only. Every address of t
 ## Consequences
 
 - A deploy is a folder of files, and going back is switching to the previous folder.
-- Nothing shows before the JavaScript has loaded, so its size has a budget: 0.5 MB compressed.
+- No words show before the JavaScript has loaded, so its size has a budget: 0.5 MB compressed. A picture needs no JavaScript and no server: since 25 December 2026 the street shows a still picture of itself, which stands in `index.html`, until the 3D hall takes its place.
 - Every address shares one link preview. A shared car shows the picture of the hall, not of that car.
 - Think again if single cars should be found by search engines or get their own preview.

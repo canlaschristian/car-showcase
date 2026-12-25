@@ -134,6 +134,33 @@ Edge with the processor slowed down four times also holds the picture at a tap: 
 
 **One limit does not fit a computer on Medium:** section 3.6 allowed 400,000 triangles there. A device that is touched draws 320,949 at most on Medium, because it gets the lighter models of the cars. A computer keeps the finest ones on Medium and draws 497,032, as on High. So the limit of High holds for it now. The step from High to Medium saves pixels, which are what a slow graphics card lacks first, and Low saves the triangles too.
 
+## Loading
+
+How long somebody waits on a first visit, with nothing of the page in the browser yet: `node e2e/measure-loading.mjs [site] [address ...]` opens each address three times on three lines, in Edge on the graphics card, and prints the middle visit with the fastest and the slowest. *First picture* is the first thing on the screen, *files here* the moment when everything has come that the first 3D picture needs. Times in seconds, with the built page and its real Worker on this computer:
+
+| Date | Commit | Address | Line | First picture | First words | Files here | 3D picture |
+|---|---|---|---|---|---|---|---|
+| 2026-12-25 | `b6dcf9b`, before | `/` | Computer, 40 Mbit/s | 0.25 | 0.25 | 1.05 | 1.35 |
+| 2026-12-25 | `b6dcf9b`, before | `/` | Phone, 9 Mbit/s | 0.60 | 0.59 | 3.19 | 3.71 |
+| 2026-12-25 | `b6dcf9b`, before | `/` | Phone, 1.6 Mbit/s | 1.97 | 2.02 | 13.42 | 14.55 |
+| 2026-12-25 | `b6dcf9b`, before | `/cars/audi-r8-2015/configure` | Computer, 40 Mbit/s | 0.25 | 0.31 | 1.10 | 1.38 |
+| 2026-12-25 | `b6dcf9b`, before | `/cars/audi-r8-2015/configure` | Phone, 9 Mbit/s | 0.54 | 0.72 | 3.32 | 3.85 |
+| 2026-12-25 | `b6dcf9b`, before | `/cars/audi-r8-2015/configure` | Phone, 1.6 Mbit/s | 1.81 | 2.20 | 13.40 | 14.47 |
+| 2026-12-25 | after | `/` | Computer, 40 Mbit/s | 0.21 | 0.31 | 0.99 | 1.03 |
+| 2026-12-25 | after | `/` | Phone, 9 Mbit/s | 0.31 | 0.64 | 2.33 | 2.44 |
+| 2026-12-25 | after | `/` | Phone, 1.6 Mbit/s | 0.54 | 2.24 | 7.93 | 8.13 |
+| 2026-12-25 | after | `/cars/audi-r8-2015/configure` | Computer, 40 Mbit/s | 0.22 | 0.27 | 0.86 | 0.96 |
+| 2026-12-25 | after | `/cars/audi-r8-2015/configure` | Phone, 9 Mbit/s | 0.55 | 0.73 | 2.48 | 2.66 |
+| 2026-12-25 | after | `/cars/audi-r8-2015/configure` | Phone, 1.6 Mbit/s | 1.86 | 2.21 | 9.04 | 9.61 |
+
+*After* is the commit that brings this table. Three changes make the difference:
+
+- **The first picture waits only for what it shows** ([ADR 19](adr/0019-detailed-models-for-the-nearest-cars-prepared-in-pieces.md)): on the street the hall alone, 0.8 MB in place of 2.2 MB with all five cars, and on the page of a car that car. The hall itself shows all five from its doorway, so `/hall` takes as long as before: 14.2 s on the slowest line.
+- **The shaders that need no file are made while the files come,** and not one after another at the end. From the last file to the 3D picture of the street it took 0.30 to 1.13 s, and now 0.04 to 0.20 s.
+- **The street has a still picture of itself** in `index.html`, 43 kB, and 28 kB for an upright phone. It is there after 0.5 s on the slowest line. The first words come 0.2 s later there, because they share the line with it.
+
+In two of 16 visits to `/hall` on the slowest line, one after the other and while other programs kept this computer busy, everything came 4 s later. In the 13 visits after them it did not happen again. That is as long as the page waits for its unpacking thread before it does the work itself, so the thread probably got no turn on the busy processor.
+
 ## First words and Lighthouse
 
 The first words of the street are its headline, *Walk in, pick a car, make it yours.* They need only the page's own code and its typeface. The 3D engine, the hall and the cars come after them. On the phone over 4G they should show within 2.5 s. An iPhone 14 needed 0.5 s over LTE, in a new private tab that had no file of the page yet, and as long over Wi-Fi. The slower lines are played by Edge, with the code as small as Cloudflare makes it:
