@@ -420,7 +420,7 @@ export interface EngineEvents {
   opening: 'waiting' | 'playing' | 'over';  // waiting for the hall, playing, landed or skipped
   clicked: { thing: 'doors' } | { thing: 'car'; slug: string };   // the engine reports, Angular decides
   quality: { level: Quality; reason: 'start' | 'slow' | 'visitor' | 'lost' };     // 'lost': the picture is back
-  problem: { kind: 'missing-target' | 'model-failed' | 'context-lost' | 'context-gone'; detail: string };
+  problem: { kind: 'missing-target' | 'model-failed' | 'context-lost' | 'context-gone' | 'flaw'; detail: string };   // 'flaw': the picture stands all the same
   measured: { frameMs: number; slowestFrameMs: number; graphicsMs: number | null; drawCalls: number; triangles: number;
     pixels: { width: number; height: number } };                     // only with ?perf and ?bench, once a second
   frame: { ms: number; loading: boolean };                           // only with ?perf and ?bench: how long each frame was on the screen

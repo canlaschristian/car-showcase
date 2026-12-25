@@ -907,7 +907,9 @@ describe('ThreeShowroom', () => {
 
       await inTheFactory();
 
-      expect(window.__showroom?.problems).toEqual(['model-failed: hall/v3/light.webp']);
+      expect(window.__showroom?.problems).toEqual([
+        'model-failed: hall/v3/light.webp: Error: Not Found',
+      ]);
       expect(materialOf('Hall_Shell_1')).toBeInstanceOf(MeshStandardMaterial);
       expect(painter.lights.map((picture) => picture.lamps)).toEqual([['Lamps'], ['Lamps']]);
       // The light walls' light adds to the light of that picture, so without it it is not needed.
@@ -922,7 +924,9 @@ describe('ThreeShowroom', () => {
 
       await inTheFactory();
 
-      expect(window.__showroom?.problems).toEqual(['model-failed: hall/v3/walls.webp']);
+      expect(window.__showroom?.problems).toEqual([
+        'model-failed: hall/v3/walls.webp: Error: Not Found',
+      ]);
       expect(materialOf('Floor').lightMap).toBe(light);
       expect(materialOf('Floor').customProgramCacheKey()).not.toBe('walls-light');
     });
@@ -1307,7 +1311,7 @@ describe('ThreeShowroom', () => {
       expect(window.__showroom?.problems).toEqual(['missing-target: Cam_Hall_End']);
     });
 
-    it('says that the file did not come, and does not pretend to have arrived', async () => {
+    it('says that the file did not come and why, and does not pretend to have arrived', async () => {
       fetchHall = () => Promise.reject(new Error('404'));
       listen('problem', ({ kind, detail }) => `${kind} ${detail}`);
       listen('arrived', place);
@@ -1315,7 +1319,7 @@ describe('ThreeShowroom', () => {
 
       await load([]);
 
-      expect(heard).toEqual(['problem model-failed hall/v3/hall.glb']);
+      expect(heard).toEqual(['problem model-failed hall/v3/hall.glb: Error: 404']);
       expect(window.__showroom?.arrived).toBe(false);
     });
 
@@ -1831,7 +1835,7 @@ describe('ThreeShowroom', () => {
         clock.tick();
 
         expect(modelsAt('Bay_01')).toEqual(['stand-in/v1/far.glb']);
-        expect(heard).toEqual(['problem model-failed stand-in/v1/hero.glb']);
+        expect(heard).toEqual(['problem model-failed stand-in/v1/hero.glb: Error: blocked']);
       });
 
       it('fetches only the detailed model when it is asked again after that', async () => {
@@ -2215,7 +2219,7 @@ describe('ThreeShowroom', () => {
           await load([porsche]);
           clock.tick();
 
-          expect(heard).toEqual([`problem model-failed ${MESH}`]);
+          expect(heard).toEqual([`problem model-failed ${MESH}: Error: blocked`]);
           expect(wears(HERO_FILE)).toEqual({ own: true, other: null });
 
           blocking = false;
@@ -2723,6 +2727,19 @@ describe('ThreeShowroom', () => {
         expect(walls()[0].open).toBe(0);
       });
 
+      it('is missing when it cannot be drawn, and its car stands there without it', async () => {
+        drawWall = () => Promise.reject(new Error('no canvas'));
+
+        await load([porsche]);
+        untilItRests();
+
+        expect(walls()).toEqual([]);
+        expect(modelsAt('Bay_01')).toEqual(['stand-in/v1/hero.glb']);
+        expect(window.__showroom?.problems).toEqual([
+          `flaw: the light wall of ${porsche.slug}: Error: no canvas`,
+        ]);
+      });
+
       it('takes a new name, and frees the picture of the old one', async () => {
         await load([porsche]);
         untilItRests();
@@ -3045,6 +3062,44 @@ describe('ThreeShowroom', () => {
       expect(freed.sort()).toEqual(ALL_OF_A_CAR);
     });
 
+    it('shows what cannot be got ready before it is drawn all the same, and says why it came late', async () => {
+      // eslint-disable-next-line require-yield
+      painter.getReady = function* () {
+        throw new Error('no such shader');
+      };
+      canvasIs(1280, 720);
+      engine.goTo({ at: 'hall', position: 0 });
+
+      await load([porsche]);
+      untilItRests();
+
+      expect(window.__showroom).toMatchObject({
+        arrived: true,
+        models: ['hall/v3/hall.glb', 'stand-in/v1/hero.glb'],
+        problems: [
+          'flaw: the first picture: Error: no such shader',
+          'flaw: the first picture of stand-in/v1/hero.glb: Error: no such shader',
+        ],
+      });
+    });
+
+    it('goes on without the shaders that it cannot make beforehand, and says why', async () => {
+      // eslint-disable-next-line require-yield
+      painter.compile = function* () {
+        throw new Error('no such shader');
+      };
+      canvasIs(1280, 720);
+      engine.goTo({ at: 'hall', position: 0 });
+
+      await load([porsche]);
+      untilItRests();
+
+      expect(window.__showroom?.arrived).toBe(true);
+      expect(window.__showroom?.problems).toContain(
+        'flaw: the shaders of hall/v3/hall.glb: Error: no such shader',
+      );
+    });
+
     it('reports a bay that the hall does not have, frees what it fetched for it, and still arrives', async () => {
       const far = madeUpCar();
       const freed = watchFreed(far);
@@ -3071,8 +3126,8 @@ describe('ThreeShowroom', () => {
 
       expect(heard.sort()).toEqual([
         'arrived hall 0',
-        'problem model-failed stand-in/v1/far.glb',
-        'problem model-failed stand-in/v1/hero.glb',
+        'problem model-failed stand-in/v1/far.glb: Error: 404',
+        'problem model-failed stand-in/v1/hero.glb: Error: 404',
       ]);
       expect(window.__showroom?.models).toEqual(['hall/v3/hall.glb']);
     });
@@ -4520,6 +4575,7 @@ describe('ThreeShowroom', () => {
 
         expect(painter.view!.shapes).not.toContain('Front_Sign');
         expect(window.__showroom!.arrived).toBe(true);
+        expect(window.__showroom!.problems).toEqual(['flaw: the sign: Error: no canvas']);
       });
     });
 
@@ -5563,7 +5619,10 @@ describe('ThreeShowroom', () => {
 
         pass(4100);
 
-        expect(heard).toEqual(['problem context-lost high', 'problem context-gone high']);
+        expect(heard).toEqual([
+          'problem context-lost high',
+          'problem context-gone high: Error: Nothing can be made on a graphics card that is gone.',
+        ]);
         expect(lose()).toBe(false);
         expect(clock.waiting).toBe(0);
       });

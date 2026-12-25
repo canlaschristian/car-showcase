@@ -273,6 +273,8 @@ interface Away {
   /** Comes when the card is back, or when the visitor has left. */
   over: Promise<void>;
   tell: () => void;
+  /** Why it did not stay, when it came back for a moment only. */
+  cause?: unknown;
 }
 
 /** The file of the light model in the folder of a car. */
@@ -467,7 +469,7 @@ export class ThreeShowroom implements ShowroomEngine {
   /** Where the wheels of a detailed model get the rims of other cars. Nothing comes once the page has closed. */
   private readonly rims: RimSupply = {
     fetch: async (file) => (this.disposed ? null : ((await this.fetchModel(file))?.root ?? null)),
-    prepare: (rim) => this.getReady(rim),
+    prepare: (rim) => this.getReady(rim, 'a rim'),
     changed: () => this.loop.invalidate(),
   };
 
@@ -501,7 +503,7 @@ export class ThreeShowroom implements ShowroomEngine {
       parts.clock ?? browserClock,
     );
     this.chores = new Chores(() => this.loop.wake());
-    this.early = this.chores.add(this.doEarly(), 'always').catch(() => false);
+    this.early = this.beginEarly();
     if (this.meter) {
       // A hall at rest shows nothing to measure. So it is drawn frame after frame, as long as the engine lives.
       this.loop.keepRunning();
@@ -630,7 +632,10 @@ export class ThreeShowroom implements ShowroomEngine {
    * first move find it there.
    */
   private async sendAll(stage: Stage): Promise<void> {
-    const done = await this.chores.add(this.everything(stage), 'always').catch(() => true);
+    const done = await this.chores.add(this.everything(stage), 'always').catch((cause: unknown) => {
+      this.flaw('the first picture', cause);
+      return true;
+    });
     if (done) {
       this.sent = true;
       this.goOnLoading();
@@ -654,6 +659,13 @@ export class ThreeShowroom implements ShowroomEngine {
       this.waited = waits;
       this.events.emit('waiting', waits);
     }
+  }
+
+  /** Without them the first pictures wait. */
+  private beginEarly(): Promise<unknown> {
+    return this.chores
+      .add(this.doEarly(), 'always')
+      .catch((cause: unknown) => this.flaw('the first shaders', cause));
   }
 
   /**
@@ -683,8 +695,9 @@ export class ThreeShowroom implements ShowroomEngine {
     showLightModels(true);
     try {
       yield* this.painter.getReady(this.scene, this.scene, this.camera);
-    } catch {
+    } catch (cause) {
       // It is shown all the same, and its first picture waits.
+      this.flaw('the first picture', cause);
     } finally {
       showLightModels(false);
     }
@@ -752,14 +765,15 @@ export class ThreeShowroom implements ShowroomEngine {
     let painter: Painter;
     try {
       painter = this.makePainter();
-    } catch {
+    } catch (cause) {
       // It has gone again in this very moment, so the waiting goes on, for no longer than it would have.
+      away.cause = cause;
       return;
     }
     this.away = null;
     away.endWaiting();
     this.painter = painter;
-    this.early = this.chores.add(this.doEarly(), 'always').catch(() => false);
+    this.early = this.beginEarly();
     this.sizeIsNew = true;
     // Unless the visitor has chosen another level meanwhile.
     const below = this.level === away.level ? levelBelow(away.level) : null;
@@ -778,10 +792,10 @@ export class ThreeShowroom implements ShowroomEngine {
   }
 
   /** There is no picture any more: the graphics card does not come back, or drops everything also on the lowest level. */
-  private stopForGood(level: Quality): void {
+  private stopForGood(level: Quality, cause?: unknown): void {
     this.gone = true;
     this.loop.stop();
-    this.report('context-gone', level);
+    this.report('context-gone', cause ? `${level}: ${cause}` : level);
   }
 
   /** The cars in the order of their way to the visitor. Each stands where it stands in the list. */
@@ -1051,7 +1065,7 @@ export class ThreeShowroom implements ShowroomEngine {
     }
     hall.useLampShadows(this.lampShadows);
     // The pictures of light draw the hall for the first time, one part after another, and would wait for each shader.
-    await this.compile(hall.root, ({ texture }) => hall.reflect(texture, null));
+    await this.compile(hall.root, HALL_FILE, ({ texture }) => hall.reflect(texture, null));
     while (this.away) {
       // The pictures of light are made on the graphics card.
       await this.away.over;
@@ -1102,14 +1116,17 @@ export class ThreeShowroom implements ShowroomEngine {
       return;
     }
     const spec = signSpec(point);
-    const pattern = await this.drawSign(SIGN_TEXT, spec).catch(() => null);
+    const pattern = await this.drawSign(SIGN_TEXT, spec).catch((cause: unknown) => {
+      this.flaw('the sign', cause);
+      return null;
+    });
     if (!pattern) {
       return;
     }
     const sign = new FrontSign(spec, pattern);
     if (this.readying) {
       // It comes after the hall, whose parts are already on their way to the graphics card.
-      await this.getReady(sign.mesh);
+      await this.getReady(sign.mesh, 'the sign');
     }
     if (this.disposed) {
       sign.dispose();
@@ -1156,7 +1173,7 @@ export class ThreeShowroom implements ShowroomEngine {
       // Dressed first, so that the graphics card compiles the shaders of the options that the visitor chose.
       this.dress(far, this.chosen.get(car.slug) ?? car.effects, atOnce);
       if (!this.readying) {
-        void this.compile(far.root);
+        void this.compile(far.root, far.file);
       }
     }
     // Only the hall knows where the bay is, and it may still be on its way.
@@ -1164,7 +1181,7 @@ export class ThreeShowroom implements ShowroomEngine {
     if (far && this.readying) {
       // It comes later than the first picture, which nothing may hold.
       this.lend(far, car.anchor);
-      await this.getReady(far.root);
+      await this.getReady(far.root, far.file);
     }
     const bay = this.bayAt(car.anchor);
     // The wall waits for its typeface, and the car does not wait for the wall.
@@ -1251,7 +1268,7 @@ export class ThreeShowroom implements ShowroomEngine {
       // Dressed first, so that the graphics card compiles the shaders of the options that the visitor chose.
       this.dress(model, this.chosen.get(car.slug) ?? car.effects, atOnce);
       this.lend(model, car.anchor);
-      await this.getReady(model.root, way.signal);
+      await this.getReady(model.root, model.file, way.signal);
       // The rims of another car come with it, so that it does not change once it is shown.
       await model.wheels?.settled();
     }
@@ -1297,9 +1314,14 @@ export class ThreeShowroom implements ShowroomEngine {
    * Has the shaders of a model made beside the page, while other files are still on their way. If that fails, its first
    * picture waits for them.
    *
+   * @param what Its name for the report.
    * @param lend Lets it mirror the picture without light, where it mirrors another one than the scene's own.
    */
-  private async compile(model: Object3D, lend?: (noLight: Light) => void): Promise<void> {
+  private async compile(
+    model: Object3D,
+    what: string,
+    lend?: (noLight: Light) => void,
+  ): Promise<void> {
     await this.early;
     if (this.disposed || this.away) {
       return;
@@ -1314,18 +1336,22 @@ export class ThreeShowroom implements ShowroomEngine {
       }
     });
     const work = this.painter.compile(shapes, this.scene, this.camera);
-    await this.chores.add(work, 'always').catch(() => false);
+    await this.chores
+      .add(work, 'always')
+      .catch((cause: unknown) => this.flaw(`the shaders of ${what}`, cause));
   }
 
   /**
    * Gets a model ready to be drawn without a stop, a piece in each frame. If that fails, it is shown all the same, and
    * its first picture waits.
    */
-  private async getReady(model: Object3D, signal?: AbortSignal): Promise<void> {
+  private async getReady(model: Object3D, what: string, signal?: AbortSignal): Promise<void> {
     // While the graphics card is away, there is nothing to do: what stands in the hall is sent with the rest.
     if (!this.disposed && !this.away) {
       const work = this.painter.getReady(model, this.scene, this.camera);
-      await this.chores.add(work, 'always', signal).catch(() => false);
+      await this.chores
+        .add(work, 'always', signal)
+        .catch((cause: unknown) => this.flaw(`the first picture of ${what}`, cause));
     }
   }
 
@@ -1343,7 +1369,10 @@ export class ThreeShowroom implements ShowroomEngine {
       return;
     }
     const spec = wallSpec(point);
-    const pattern = await this.drawWall(car.wallText, spec).catch(() => null);
+    const pattern = await this.drawWall(car.wallText, spec).catch((cause: unknown) => {
+      this.flaw(`the light wall of ${car.slug}`, cause);
+      return null;
+    });
     const asked = this.cars.find((other) => other.anchor === car.anchor);
     if (!pattern || this.disposed || asked?.wallText !== car.wallText) {
       // It could not be drawn, the visitor has left, or the page asks for another name meanwhile.
@@ -1680,9 +1709,9 @@ export class ThreeShowroom implements ShowroomEngine {
         signal,
       );
       return { file, root };
-    } catch {
+    } catch (cause) {
       if (!signal?.aborted) {
-        this.report('model-failed', file);
+        this.report('model-failed', `${file}: ${cause}`);
       }
       return null;
     }
@@ -1694,8 +1723,8 @@ export class ThreeShowroom implements ShowroomEngine {
       return await this.loadPicture(MODELS + file, (loaded, total) =>
         this.downloads.count(file, loaded, total),
       );
-    } catch {
-      this.report('model-failed', file);
+    } catch (cause) {
+      this.report('model-failed', `${file}: ${cause}`);
       return null;
     }
   }
@@ -2488,7 +2517,7 @@ export class ThreeShowroom implements ShowroomEngine {
     if (this.away) {
       this.away.waitedMs += elapsedMs;
       if (this.away.waitedMs >= CARD_BACK_WITHIN_MS) {
-        this.stopForGood(this.away.level);
+        this.stopForGood(this.away.level, this.away.cause);
       }
       return;
     }
@@ -2653,6 +2682,11 @@ export class ThreeShowroom implements ShowroomEngine {
       this.marked.add(moment);
       performance.mark(MARKS[moment]);
     }
+  }
+
+  /** Something without which the picture still stands went wrong. Only the report hears of it. */
+  private flaw(what: string, cause: unknown): void {
+    this.report('flaw', `${what}: ${cause}`);
   }
 
   private report(kind: EngineEvents['problem']['kind'], detail: string): void {
