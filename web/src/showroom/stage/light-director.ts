@@ -6,10 +6,10 @@ import { BayCar, OptionEffect } from '../contract';
 import { atOnce, Glides, Motion } from '../effects/glides';
 import { handlerFor, Targets } from '../effects/handlers';
 import { Problems } from '../problems';
+import { CardKeeper } from '../render/card-keeper';
 import { Chores, Work } from '../render/chores';
 import { FrameLoop } from '../render/frame-loop';
 import { PICTURES_BEFORE_TIME_COUNTS } from '../render/pace';
-import { Painter } from '../render/painter';
 import { Bay, Bays, StandingWall, wallPointOf } from './bay';
 import { CarLight } from './car-light';
 import { Hall } from './hall';
@@ -28,9 +28,6 @@ const LIGHT_STRENGTH = 1;
 export interface LightHelp {
   /** What moves the camera. It tells the light where the visitor goes, and so is made after it. */
   camera(): CameraDirector;
-  /** Whether the graphics card has dropped everything, and is not back yet. */
-  isAway(): boolean;
-  makeLight: Painter['makeLight'];
   /** Frames follow one another from now on, until no part of the engine is busy any more. */
   run(): void;
 }
@@ -67,6 +64,7 @@ export class LightDirector {
     private readonly bays: Bays,
     private readonly scene: Scene,
     private readonly drawWall: DrawWall,
+    private readonly card: CardKeeper,
     private readonly chores: Chores,
     private readonly loop: FrameLoop,
     private readonly problems: Problems,
@@ -88,7 +86,7 @@ export class LightDirector {
     this.pictures = new LightPictures(
       hall,
       () => this.bays.walls,
-      (shown, from) => this.help.makeLight(shown, from),
+      (shown, from) => this.card.painter.makeLight(shown, from),
     );
     this.scene.environment = this.pictures.ofTheHall;
     this.scene.environmentIntensity = LIGHT_STRENGTH;
@@ -341,7 +339,7 @@ export class LightDirector {
    */
   private relight(): void {
     this.sinceRelitMs = 0;
-    if (this.pictures && !this.relighting && !this.help.isAway()) {
+    if (this.pictures && !this.relighting && !this.card.isAway) {
       this.relighting = true;
       void this.chores.add(this.renew(this.pictures), 'standing');
     }

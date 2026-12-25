@@ -1,4 +1,4 @@
-import { Color, Mesh, Object3D, PerspectiveCamera, Scene, Texture, Vector3 } from 'three';
+import { Color, PerspectiveCamera, Scene, Texture } from 'three';
 import { CameraDirector } from './camera/camera-director';
 import { HALL_LENS } from './camera/framing';
 import { listenToVisitor } from './camera/hall-input';
@@ -17,15 +17,12 @@ import {
 import { Emitter } from './events';
 import { Problems } from './problems';
 import { colorsOf, exposeState, rounded, ShowroomState, wallOf } from './probe';
+import { CardKeeper, CardParts } from './render/card-keeper';
 import { Chores, Work } from './render/chores';
-import { pixelRatioFor } from './render/drawing-size';
 import { browserClock, FrameClock, FrameLoop } from './render/frame-loop';
 import { FrameMeter } from './render/frame-meter';
 import { Pace } from './render/pace';
-import { Light, Painter, webglPainter } from './render/painter';
-import { createStageKit, StageKit } from './render/stage-kit';
-import { levelBelow, StepDown } from './render/step-down';
-import { watchCard } from './render/watch-card';
+import { StageKit } from './render/stage-kit';
 import { watchSize } from './render/watch-size';
 import { Bays } from './stage/bay';
 import { Downloads } from './stage/downloads';
@@ -52,23 +49,10 @@ const LIGHT_TO_COME = '/light of the hall';
  * the loading screen, where nothing moves.
  */
 const PIECES = { shown: 1, loading: 8 };
-/** When the browser has not brought the graphics card back after so long, in ms, it does not bring it back at all. */
-const CARD_BACK_WITHIN_MS = 10_000;
 
 /** What the engine takes from the browser. Tests hand in their own parts. */
-export interface ShowroomParts {
-  /** The level to stay on. Without one, the engine chooses it (section 2.4 of PLAN.md). */
-  quality: Quality;
-  /** The level that this device needed at an earlier visit. The engine starts there and goes on choosing. */
-  startOn: Quality;
-  /** Whether the visitor uses a finger and no mouse, as on a phone or a tablet. */
-  touch: boolean;
-  /** Draws frame after frame and reports what the frames cost, for the ?perf panel. */
-  measure: boolean;
-  painter: (canvas: HTMLCanvasElement) => Painter;
+export interface ShowroomParts extends CardParts {
   clock: FrameClock;
-  /** Pixels of the screen per CSS pixel. */
-  deviceRatio: () => number;
   /** Reports the size of the canvas on the page, now and after every change. The answer stops it. */
   watchSize: (
     canvas: HTMLCanvasElement,
@@ -91,20 +75,6 @@ interface HallFiles {
   wallsLight: Texture | null;
 }
 
-/** The graphics card has dropped everything that it held for the page, and the engine waits for it. */
-interface Away {
-  /** The level on which that happened. */
-  level: Quality;
-  /** Whether everything was there, or on its way there. Otherwise the hall and the cars are still being fetched. */
-  sent: boolean;
-  waitedMs: number;
-  /** Comes when the card is back, or when the visitor has left. */
-  over: Promise<void>;
-  tell: () => void;
-  /** Why it did not stay, when it came back for a moment only. */
-  cause?: unknown;
-}
-
 /** The engine that draws the hall with Three.js. Angular sees only the methods of ShowroomEngine. */
 export class ThreeShowroom implements ShowroomEngine {
   private readonly events = new Emitter<EngineEvents>();
@@ -113,31 +83,17 @@ export class ThreeShowroom implements ShowroomEngine {
   private readonly eye = new PerspectiveCamera(HALL_LENS, 1, 0.1, 200);
   private readonly canvas: HTMLCanvasElement;
   private readonly picker: Picker;
-  private readonly makePainter: () => Painter;
-  /** Another one takes its place when the graphics card has dropped everything. */
-  private painter: Painter;
+  /** Draws, on the level that suits the device, and waits for the graphics card when that has gone. */
+  private readonly card: CardKeeper;
   private readonly loop: FrameLoop;
-  private readonly deviceRatio: () => number;
   private readonly files: ModelFiles;
   private readonly drawSign: DrawSign;
   private readonly stopWatching: () => void;
-  private readonly stopWatchingCard: () => void;
   private readonly stopListening: () => void;
   private readonly hideState: () => void;
   /** Sums up the frames of each second. Only when the engine measures, for the ?perf panel. */
   private readonly meter: FrameMeter | null;
-
-  private readonly touch: boolean;
-  private level: Quality;
-  /** What the level changes: bloom, the glow of the lamps, the detailed car. */
-  private kit: StageKit;
   private levelAnnounced = false;
-  /** Whether the engine chooses the level: not when the visitor or the address did, nor while it is measured. */
-  private choosesLevel: boolean;
-  private readonly stepDown: StepDown;
-  /** Whether the frame before was drawn with nothing else to do. Only then its time says how fast the level is. */
-  private steady = false;
-  private sizeIsNew = false;
   /** What stands in the hall: its bays, with their cars, their light walls and their accent lights. */
   private readonly bays = new Bays();
   /** Lights them. */
@@ -162,31 +118,21 @@ export class ThreeShowroom implements ShowroomEngine {
   private loadingFor = 0;
   /** Whether the first picture can be drawn: the hall is on the graphics card, with the cars that stand in it. */
   private ready = false;
-  /** A picture without light, which whatever mirrors takes until there is a real one. */
-  private noLight: Light | null = null;
-  /** The work that needed no file (doEarly). */
-  private early: Promise<unknown>;
   /** The way there, once the hall has come with the cars that its first picture shows, and whether it is done. */
   private readying: Promise<void> | null = null;
   private sent = false;
   /** Whether the visitor waits for a picture, as the page knows it. */
   private waited = true;
-  /** Empty while the graphics card is there. */
-  private away: Away | null = null;
+  /** Whether all that was there, or on its way, when the card dropped everything. */
+  private hadAll = false;
   /** Whether the page has to learn that there is a picture again, once everything is back on the card. */
   private returns = false;
-  /** Whether the card dropped everything on the lowest level before. The engine tries that level only twice. */
-  private lostOnLow = false;
-  /** Whether the card does not come back. Then there is no frame any more. */
-  private gone = false;
   /** How much has come of the files that the visitor waits for. */
   private readonly downloads = new Downloads((progress) => this.events.emit('progress', progress));
   /** The files of the hall, as far as somebody has named them: the page, or else the hall's own file. */
   private hallFiles: readonly string[] = [HALL_FILE, LIGHT_TO_COME];
   /** Comes with the last of them. The cars that the first picture does not show wait for it. */
   private hallCame: Promise<unknown> = Promise.resolve();
-  /** Whether frames come only to show how fast the level is. */
-  private trying = false;
   /** Ends the frames that follow one another. Empty while no part of the engine is busy. */
   private endRunning: (() => void) | null = null;
   /** The pictures drawn so far, and those of them that showed the hall. Before it comes, the scene is empty. */
@@ -205,15 +151,6 @@ export class ThreeShowroom implements ShowroomEngine {
       () => this.sights(),
       (thing) => this.events.emit('clicked', thing),
     );
-    this.touch = parts.touch ?? usesFinger();
-    this.level = parts.quality ?? lower(parts.startOn ?? 'high', levelOf(this.touch));
-    this.kit = createStageKit(this.level, this.touch);
-    this.choosesLevel = !parts.quality && !parts.measure;
-    this.stepDown = new StepDown(this.level, (level) => {
-      const { width, height } = this.camera.framing.screen;
-      return pixelRatioFor(width, height, this.deviceRatio(), level) ** 2;
-    });
-    this.deviceRatio = parts.deviceRatio ?? (() => window.devicePixelRatio);
     this.files = new ModelFiles(
       parts.loadModel ?? loadGlb,
       parts.loadPicture ?? readPicture,
@@ -222,46 +159,43 @@ export class ThreeShowroom implements ShowroomEngine {
     );
     this.drawSign = parts.drawSign ?? drawFrontSign;
     this.meter = parts.measure ? new FrameMeter() : null;
-    this.makePainter = () => {
-      const painter = (parts.painter ?? webglPainter)(canvas);
-      painter.setBloom(this.kit.bloom);
-      if (this.meter) {
-        painter.startTiming();
-      }
-      return painter;
-    };
-    this.painter = this.makePainter();
     this.loop = new FrameLoop((elapsedMs, draws) => {
       this.frame(elapsedMs, draws);
       this.rest();
     }, parts.clock ?? browserClock);
     this.chores = new Chores(() => this.loop.wake());
-    const { bays, scene, chores, loop, problems } = this;
+    const { bays, scene, eye, chores, loop, problems } = this;
+    try {
+      this.card = new CardKeeper(canvas, parts, scene, eye, chores, loop, problems, {
+        screen: () => this.camera.framing.screen,
+        followLevel: (before) => this.followLevel(before),
+        lost: () => this.loseEverything(),
+        back: () => this.sendAgain(),
+        run: () => this.run(),
+      });
+    } catch (cause) {
+      // There is no WebGL 2, and so no engine. The loop would go on listening to the page.
+      loop.stop();
+      throw cause;
+    }
     const drawWall = parts.drawWall ?? drawWallPattern;
-    this.lights = new LightDirector(bays, scene, drawWall, chores, loop, problems, {
+    this.lights = new LightDirector(bays, scene, drawWall, this.card, chores, loop, problems, {
       camera: () => this.camera,
-      isAway: () => this.away !== null,
-      makeLight: (shown, from) => this.painter.makeLight(shown, from),
       run: () => this.run(),
     });
-    this.camera = new CameraDirector(this.eye, bays, this.lights, this.events, loop, {
+    this.camera = new CameraDirector(eye, bays, this.lights, this.events, loop, {
       isReady: () => this.ready,
       pictures: () => this.hallFrames,
       run: () => this.run(),
     });
-    this.garage = new Garage(bays, this.files, this.lights, chores, loop, problems, {
-      isAway: () => this.away !== null,
+    this.garage = new Garage(bays, this.files, this.lights, this.card, chores, loop, problems, {
       isSending: () => this.readying !== null,
-      detail: () => this.kit.car,
-      compile: (model, what) => this.compile(model, what),
-      getReady: (model, what, signal) => this.getReady(model, what, signal),
-      paintPicture: (scene, camera, width, height) =>
-        this.painter.paintPicture(scene, camera, width, height),
       hall: () => this.fetching,
       reshow: () => this.camera.reshow(),
       goOnLoading: () => this.goOnLoading(),
     });
-    this.early = this.beginEarly();
+    // The shaders for a car's shadows and for a light wall, while the files are on their way.
+    this.card.begin([this.garage.lampShadows.sample, this.lights.sampleWall.mesh]);
     if (this.meter) {
       // A hall at rest shows nothing to measure. So it is drawn frame after frame, as long as the engine lives.
       this.run();
@@ -272,14 +206,8 @@ export class ThreeShowroom implements ShowroomEngine {
 
     this.stopWatching = (parts.watchSize ?? watchSize)(canvas, (width, height) => {
       this.camera.framing.canvasSize = width > 0 && height > 0 ? { width, height } : null;
-      this.sizeIsNew = true;
-      this.loop.invalidate();
+      this.card.newSize();
     });
-    this.stopWatchingCard = watchCard(
-      canvas,
-      () => this.lose(),
-      () => this.comeBack(),
-    );
     this.stopListening = listenToVisitor(canvas, {
       push: (by) => this.camera.push(by),
       step: (direction, held) => this.camera.step(direction, held),
@@ -310,7 +238,7 @@ export class ThreeShowroom implements ShowroomEngine {
     this.loop.wake();
     if (!this.levelAnnounced) {
       this.levelAnnounced = true;
-      this.events.emit('quality', { level: this.level, reason: 'start' });
+      this.tellLevel('start');
     }
     if (!this.bays.hall && !this.fetching) {
       // Cars that came before had no hall to stand in.
@@ -344,7 +272,7 @@ export class ThreeShowroom implements ShowroomEngine {
    * are there that it shows, everything goes to the graphics card, and then it can be drawn.
    */
   private goOnLoading(): void {
-    if (!this.bays.hall || this.ready || this.away || this.disposed) {
+    if (!this.bays.hall || this.ready || this.card.isAway || this.disposed) {
       return;
     }
     const cars = this.camera.carsHere;
@@ -356,7 +284,7 @@ export class ThreeShowroom implements ShowroomEngine {
       this.loop.invalidate();
       if (this.returns) {
         this.returns = false;
-        this.events.emit('quality', { level: this.level, reason: 'lost' });
+        this.tellLevel('lost');
       }
     }
   }
@@ -395,34 +323,12 @@ export class ThreeShowroom implements ShowroomEngine {
     }
   }
 
-  /** Without them the first pictures wait. */
-  private beginEarly(): Promise<unknown> {
-    return this.chores
-      .add(this.doEarly(), 'always')
-      .catch((cause: unknown) => this.problems.flaw('the first shaders', cause));
-  }
-
-  /**
-   * What needs no file, done while the files are on their way: the shaders that draw into pictures before the hall is
-   * shown, for a car's shadows, for a light wall and for the pictures of light. Each would else be made when it is drawn
-   * for the first time, one after another, while the page stands still.
-   */
-  private *doEarly(): Work {
-    const { scene, eye, painter } = this;
-    const samples = [this.garage.lampShadows.sample, this.lights.sampleWall.mesh];
-    yield* painter.compile(samples, scene, eye);
-    this.noLight?.dispose();
-    this.noLight = painter.makeLight(new Scene(), new Vector3());
-    // Whatever mirrors gets the shader now that it will have with a real picture of light.
-    scene.environment ??= this.noLight.texture;
-  }
-
   /** The hall and the cars, and the pictures that only the graphics card had, when it has dropped them. */
   private *everything(): Work {
     // The light models too that wait behind the detailed ones: they are shown when the visitor walks on.
     this.garage.showLightModels(true);
     try {
-      yield* this.painter.getReady(this.scene, this.scene, this.eye);
+      yield* this.card.painter.getReady(this.scene, this.scene, this.eye);
     } catch (cause) {
       // It is shown all the same, and its first picture waits.
       this.problems.flaw('the first picture', cause);
@@ -433,86 +339,30 @@ export class ThreeShowroom implements ShowroomEngine {
     yield* this.lights.renewLost();
   }
 
-  /**
-   * The graphics card has dropped everything that it held for the page, as a phone does that runs out of memory: the
-   * picture is gone. Until the browser brings the card back, time stands still in the hall.
-   *
-   * @returns Whether the engine wants it back.
-   */
-  private lose(): boolean {
-    if (this.away) {
-      // It had come back for a moment only.
-      return !this.gone;
-    }
-    const { level } = this;
-    let tell!: () => void;
-    const over = new Promise<void>((resolve) => (tell = resolve));
-    const sent = this.readying !== null;
-    this.away = { level, sent, waitedMs: 0, over, tell };
-    // The frames count the time.
-    this.run();
+  /** The graphics card has dropped everything that it held for the page. Whatever waits for it is given up. */
+  private loseEverything(): void {
+    this.hadAll = this.readying !== null;
     this.ready = false;
     this.readying = null;
     this.sent = false;
-    this.camera.lose();
-    this.steady = false;
     // The next picture is a first one again, and may hold the browser for a while.
     this.hallFrames = 0;
-    // Whatever waits for the card is given up, and done anew once it is back.
     this.chores.stop();
+    this.camera.lose();
     this.garage.lose();
     this.lights.lose();
-    this.painter.dispose();
-    const again = level !== 'low' || !this.lostOnLow;
-    this.lostOnLow ||= level === 'low';
-    if (again) {
-      this.problems.report('context-lost', level);
-    } else {
-      this.stopForGood(level);
-    }
-    return again;
   }
 
-  /** The browser has brought the graphics card back, empty: everything is sent again, for the next lower level. */
-  private comeBack(): void {
-    const { away } = this;
-    if (!away || this.gone) {
-      return;
-    }
-    let painter: Painter;
-    try {
-      painter = this.makePainter();
-    } catch (cause) {
-      // It has gone again in this very moment, so the waiting goes on, for no longer than it would have.
-      away.cause = cause;
-      return;
-    }
-    this.away = null;
+  /** The graphics card is back, empty: everything is done anew. */
+  private sendAgain(): void {
     this.rest();
-    this.painter = painter;
-    this.early = this.beginEarly();
-    this.sizeIsNew = true;
-    // Unless the visitor has chosen another level meanwhile.
-    const below = this.level === away.level ? levelBelow(away.level) : null;
-    if (below) {
-      this.stepDown.startAt(below);
-      this.takeLevel(below);
-    }
-    away.tell();
-    if (away.sent && this.bays.hall) {
+    if (this.hadAll && this.bays.hall) {
       this.returns = true;
     } else {
       // The hall is still on its way, behind the loading screen.
-      this.events.emit('quality', { level: this.level, reason: 'lost' });
+      this.tellLevel('lost');
     }
     this.goOnLoading();
-  }
-
-  /** There is no picture any more: the graphics card does not come back, or drops everything also on the lowest level. */
-  private stopForGood(level: Quality, cause?: unknown): void {
-    this.gone = true;
-    this.loop.stop();
-    this.problems.report('context-gone', cause ? `${level}: ${cause}` : level);
   }
 
   /** The cars in the order of their way to the visitor. Each stands where it stands in the list. */
@@ -576,24 +426,22 @@ export class ThreeShowroom implements ShowroomEngine {
     this.lights.lightByHand(lit);
   }
 
-  /** On "auto" the engine starts on the level of this device again, and drops to a lower one when it is too slow. */
   setQuality(level: Quality | 'auto'): void {
-    this.choosesLevel = level === 'auto' && !this.meter;
-    const next = level === 'auto' ? levelOf(this.touch) : level;
-    this.stepDown.startAt(next);
-    this.useLevel(next, level === 'auto' ? 'start' : 'visitor');
+    this.card.setQuality(level);
+    this.tellLevel(level === 'auto' ? 'start' : 'visitor');
   }
 
-  private useLevel(level: Quality, reason: EngineEvents['quality']['reason']): void {
-    this.takeLevel(level);
-    this.events.emit('quality', { level, reason });
+  private tellLevel(reason: EngineEvents['quality']['reason']): void {
+    this.events.emit('quality', { level: this.card.level, reason });
   }
 
-  private takeLevel(level: Quality): void {
-    this.level = level;
-    const { car } = this.kit;
-    this.useKit(createStageKit(level, this.touch));
-    if (this.kit.car !== car) {
+  /** The hall and the garage follow the level of the picture. */
+  private followLevel(before: StageKit): void {
+    const { kit } = this.card;
+    if (this.bays.hall) {
+      this.bays.hall.glow.visible = kit.paintedGlow;
+    }
+    if (kit.car !== before.car) {
       // The level wants other detailed cars. The old ones stay until the new ones have come.
       this.garage.giveUp();
     }
@@ -614,11 +462,7 @@ export class ThreeShowroom implements ShowroomEngine {
     this.disposed = true;
     this.chores.stop();
     this.loop.stop();
-    const { away } = this;
-    this.away = null;
-    away?.tell();
     this.stopWatching();
-    this.stopWatchingCard();
     this.stopListening();
     this.hideState();
     this.events.clear();
@@ -629,13 +473,10 @@ export class ThreeShowroom implements ShowroomEngine {
     this.sign?.mesh.removeFromParent();
     this.sign?.dispose();
     this.sign = null;
-    this.noLight?.dispose();
     this.bays.hall?.dispose();
     this.bays.hall = null;
     this.camera.dispose();
-    if (!away) {
-      this.painter.dispose();
-    }
+    this.card.dispose();
   }
 
   /**
@@ -682,10 +523,10 @@ export class ThreeShowroom implements ShowroomEngine {
     }
     hall.useLampShadows(this.garage.lampShadows);
     // The pictures of light draw the hall for the first time, one part after another, and would wait for each shader.
-    await this.compile(hall.root, HALL_FILE, ({ texture }) => hall.reflect(texture, null));
-    while (this.away) {
+    await this.card.compile(hall.root, HALL_FILE, ({ texture }) => hall.reflect(texture, null));
+    while (this.card.isAway) {
       // The pictures of light are made on the graphics card.
-      await this.away.over;
+      await this.card.whenBack;
     }
     if (this.disposed) {
       // The visitor left the page while a file was on its way.
@@ -696,7 +537,8 @@ export class ThreeShowroom implements ShowroomEngine {
     this.lights.enter(hall);
     this.bays.hall = hall;
     this.scene.add(hall.root);
-    this.useKit(this.kit);
+    hall.glow.visible = this.card.kit.paintedGlow;
+    this.card.applyLevel();
     this.camera.useHall(hall);
     void this.raiseSign(hall);
     this.goOnLoading();
@@ -720,7 +562,7 @@ export class ThreeShowroom implements ShowroomEngine {
     const sign = new FrontSign(spec, pattern);
     if (this.readying) {
       // It comes after the hall, whose parts are already on their way to the graphics card.
-      await this.getReady(sign.mesh, 'the sign');
+      await this.card.getReady(sign.mesh, 'the sign');
     }
     if (this.disposed) {
       sign.dispose();
@@ -741,62 +583,6 @@ export class ThreeShowroom implements ShowroomEngine {
       const rests = camera.stands && camera.arrived && !lights.busy;
       this.garage.follow(stop, rests && chores.waiting === 0);
     }
-  }
-
-  /**
-   * Has the shaders of a model made beside the page, while other files are still on their way. If that fails, its first
-   * picture waits for them.
-   *
-   * @param what Its name for the report.
-   * @param lend Lets it mirror the picture without light, where it mirrors another one than the scene's own.
-   */
-  private async compile(
-    model: Object3D,
-    what: string,
-    lend?: (noLight: Light) => void,
-  ): Promise<void> {
-    await this.early;
-    if (this.disposed || this.away) {
-      return;
-    }
-    if (this.noLight) {
-      lend?.(this.noLight);
-    }
-    const shapes: Mesh[] = [];
-    model.traverseVisible((part) => {
-      if (part instanceof Mesh) {
-        shapes.push(part);
-      }
-    });
-    const work = this.painter.compile(shapes, this.scene, this.eye);
-    await this.chores
-      .add(work, 'always')
-      .catch((cause: unknown) => this.problems.flaw(`the shaders of ${what}`, cause));
-  }
-
-  /**
-   * Gets a model ready to be drawn without a stop, a piece in each frame. If that fails, it is shown all the same, and
-   * its first picture waits.
-   */
-  private async getReady(model: Object3D, what: string, signal?: AbortSignal): Promise<void> {
-    // While the graphics card is away, there is nothing to do: what stands in the hall is sent with the rest.
-    if (!this.disposed && !this.away) {
-      const work = this.painter.getReady(model, this.scene, this.eye);
-      await this.chores
-        .add(work, 'always', signal)
-        .catch((cause: unknown) => this.problems.flaw(`the first picture of ${what}`, cause));
-    }
-  }
-
-  /** Applies what a quality level changes. The new number of pixels follows with the next picture. */
-  private useKit(kit: StageKit): void {
-    this.kit = kit;
-    this.painter.setBloom(kit.bloom);
-    if (this.bays.hall) {
-      this.bays.hall.glow.visible = kit.paintedGlow;
-    }
-    this.sizeIsNew = true;
-    this.loop.invalidate();
   }
 
   /** What the picker can meet under the pointer. */
@@ -826,8 +612,8 @@ export class ThreeShowroom implements ShowroomEngine {
    * later one does can make an earlier one busy again, as a landing lights the walls.
    */
   private rest(): void {
-    const { away, camera, lights, meter, trying } = this;
-    if (!away && !camera.busy && !lights.busy && !meter && !trying) {
+    const { camera, card, lights, meter } = this;
+    if (!camera.busy && !card.busy && !lights.busy && !meter) {
       this.endRunning?.();
       this.endRunning = null;
     }
@@ -838,20 +624,13 @@ export class ThreeShowroom implements ShowroomEngine {
    * nothing in it has changed.
    */
   private frame(elapsedMs: number, draws: boolean): void {
-    if (this.away) {
-      this.away.waitedMs += elapsedMs;
-      if (this.away.waitedMs >= CARD_BACK_WITHIN_MS) {
-        this.stopForGood(this.away.level, this.away.cause);
-      }
+    if (this.card.isAway) {
+      this.card.wait(elapsedMs);
       return;
     }
-    if (this.choosesLevel && elapsedMs > 0) {
-      const level = this.stepDown.add(elapsedMs, this.steady);
-      if (level) {
-        this.useLevel(level, 'slow');
-      }
+    if (this.card.judge(elapsedMs)) {
+      this.tellLevel('slow');
     }
-    this.steady = false;
     const movesMs = this.pace.stepOf(elapsedMs);
     const works = this.chores.waiting > 0;
     // First, so that work for a camera that stands begins after the picture where it came to rest. Behind the loading
@@ -861,7 +640,7 @@ export class ThreeShowroom implements ShowroomEngine {
     // everything. And nothing fades that nobody sees.
     const hidden = this.bays.hall !== null && !this.ready;
     if (!hidden) {
-      this.lights.advance(movesMs, this.camera.flies, this.kit.relightEveryMs);
+      this.lights.advance(movesMs, this.camera.flies, this.card.kit.relightEveryMs);
     }
     this.camera.advance(movesMs);
     this.followVisitor();
@@ -870,8 +649,9 @@ export class ThreeShowroom implements ShowroomEngine {
     }
     this.draw();
     this.tellWaiting();
-    this.steady = !works && this.isQuiet();
-    this.tryLevel();
+    const quiet = this.isQuiet();
+    const onTheStreet = this.camera.rig === 'entrance' && this.camera.arrived;
+    this.card.watch(!works && quiet, onTheStreet && quiet);
     // The first picture may take long: the visitor arrives when it is there.
     this.camera.arriveWhenLoaded();
     // The camera may have come to a place where the mouse can do something else, or have moved a car under it.
@@ -881,7 +661,7 @@ export class ThreeShowroom implements ShowroomEngine {
       const { width, height } = this.canvas;
       this.events.emit('measured', {
         ...second,
-        ...this.painter.cost(),
+        ...this.card.painter.cost(),
         pixels: { width, height },
       });
     }
@@ -890,24 +670,6 @@ export class ThreeShowroom implements ShowroomEngine {
       this.events.emit('frame', { ms: elapsedMs, loading: this.loadingFor > 0 });
     }
     this.loadingFor = this.garage.coming > 0 ? 2 : Math.max(0, this.loadingFor - 1);
-  }
-
-  /**
-   * On the street nothing moves while the visitor reads, so no frame says whether the level suits this device. Without
-   * this the rule would learn it in the middle of the opening. So the street is drawn again and again, once nothing else
-   * is left to do, until the rule knows: for two seconds on a device that is quick enough.
-   */
-  private tryLevel(): void {
-    const tries =
-      this.choosesLevel &&
-      !this.stepDown.settled &&
-      this.camera.rig === 'entrance' &&
-      this.camera.arrived &&
-      this.isQuiet();
-    this.trying = tries;
-    if (tries) {
-      this.run();
-    }
   }
 
   /** Whether nothing is on its way, and nothing waits: then a frame takes only what its picture costs. */
@@ -921,19 +683,12 @@ export class ThreeShowroom implements ShowroomEngine {
     if (!canvasSize) {
       return;
     }
-    if (this.sizeIsNew) {
-      // Only now, and not when the size was reported: a new size empties the canvas, and the browser would
-      // show that empty picture for one frame.
-      this.sizeIsNew = false;
-      const { width, height } = canvasSize;
-      const pixelRatio = pixelRatioFor(width, height, this.deviceRatio(), this.level);
-      this.painter.resize({ width, height, pixelRatio });
+    if (this.card.resize(canvasSize)) {
       // At a car the lens fits the new size.
       this.camera.reshow();
     }
     this.camera.useLens();
-    this.painter.setExposure(this.exposure() * this.camera.brightness);
-    this.painter.paint(this.scene, this.eye);
+    this.card.paint(this.exposure() * this.camera.brightness);
     this.frames++;
     if (this.bays.hall) {
       this.hallFrames++;
@@ -970,9 +725,9 @@ export class ThreeShowroom implements ShowroomEngine {
       lens: rounded(camera.lensDeg, 1),
       exposure: rounded(this.exposure(), 3),
       covered: coveredNow,
-      quality: this.level,
+      quality: this.card.level,
       frames: this.frames,
-      memory: this.painter.memory(),
+      memory: this.card.painter.memory(),
       models: [
         ...(hall ? [HALL_FILE] : []),
         ...this.bays.parked.flatMap(({ shown }) => shown?.files ?? []),
@@ -992,14 +747,3 @@ export class ThreeShowroom implements ShowroomEngine {
     };
   }
 }
-
-/** The level that a device starts on: a computer has a mouse and more power than a phone or a tablet. */
-const levelOf = (touch: boolean): Quality => (touch ? 'medium' : 'high');
-
-/** The lower one of two levels. */
-const lower = (one: Quality, other: Quality): Quality =>
-  one === 'low' || other === 'low' ? 'low' : one === 'medium' ? one : other;
-
-/** Whether the first thing that this device points with is a finger. A test browser may not know the question. */
-const usesFinger = () =>
-  typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;

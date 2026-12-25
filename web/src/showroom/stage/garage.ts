@@ -5,9 +5,9 @@ import { BayCar, OptionEffect } from '../contract';
 import { atOnce, Motion } from '../effects/glides';
 import { handlerFor, Targets } from '../effects/handlers';
 import { Problems } from '../problems';
+import { CardKeeper } from '../render/card-keeper';
 import { Chores, Work } from '../render/chores';
 import { FrameLoop } from '../render/frame-loop';
-import { Painter } from '../render/painter';
 import { AccentLight } from './accent-light';
 import { Bay, Bays } from './bay';
 import { ContactShadows } from './contact-shadow';
@@ -18,15 +18,8 @@ import { farOf, folderOf, ModelFiles } from './model-files';
 
 /** What the garage asks the rest of the engine for. */
 export interface GarageHelp {
-  /** Whether the graphics card has dropped everything, and is not back yet. */
-  isAway(): boolean;
   /** Whether everything is on its way to the graphics card already, for the first picture. */
   isSending(): boolean;
-  /** The detailed model that the level wants, by its name in the folder of a car: "hero" or "lite". */
-  detail(): string;
-  compile(model: Object3D, what: string): Promise<void>;
-  getReady(model: Object3D, what: string, signal?: AbortSignal): Promise<void>;
-  paintPicture: Painter['paintPicture'];
   /** The download of the hall that is under way. */
   hall(): Promise<unknown> | null;
   /** A car has another box: whoever stands at it sees it with another lens. */
@@ -60,7 +53,7 @@ export class Garage {
   /** Where the wheels of a detailed model get the rims of other cars. Nothing comes once the page has closed. */
   private readonly rims: RimSupply = {
     fetch: async (file) => (this.disposed ? null : await this.files.model(file)),
-    prepare: (rim) => this.help.getReady(rim, 'a rim'),
+    prepare: (rim) => this.card.getReady(rim, 'a rim'),
     changed: () => this.loop.invalidate(),
   };
   private disposed = false;
@@ -69,6 +62,7 @@ export class Garage {
     private readonly bays: Bays,
     private readonly files: ModelFiles,
     private readonly lights: LightDirector,
+    private readonly card: CardKeeper,
     private readonly chores: Chores,
     private readonly loop: FrameLoop,
     private readonly problems: Problems,
@@ -107,7 +101,7 @@ export class Garage {
     if (this.disposed) {
       return;
     }
-    const { help, lights } = this;
+    const { card, help, lights } = this;
     const file = farOf(car.assetFolder);
     const far = bay.far?.file === file ? null : await this.fetchCar(file);
     came();
@@ -115,7 +109,7 @@ export class Garage {
       // Dressed first, so that the graphics card compiles the shaders of the options that the visitor chose.
       this.dress(far, this.bays.effectsOf(car), atOnce);
       if (!help.isSending()) {
-        void help.compile(far.root, far.file);
+        void card.compile(far.root, far.file);
       }
     }
     // Only the hall knows where the bay is, and it may still be on its way.
@@ -123,7 +117,7 @@ export class Garage {
     if (far && help.isSending()) {
       // It comes later than the first picture, which nothing may hold.
       lights.lend(far, car.anchor);
-      await help.getReady(far.root, far.file);
+      await card.getReady(far.root, far.file);
     }
     const point = this.bays.point(car.anchor);
     // The wall waits for its typeface, and the car does not wait for the wall.
@@ -194,7 +188,7 @@ export class Garage {
       // Dressed first, so that the graphics card compiles the shaders of the options that the visitor chose.
       this.dress(model, this.bays.effectsOf(car), atOnce);
       this.lights.lend(model, car.anchor);
-      await this.help.getReady(model.root, model.file, way.signal);
+      await this.card.getReady(model.root, model.file, way.signal);
       // The rims of another car come with it, so that it does not change once it is shown.
       await model.wheels?.settled();
     }
@@ -238,7 +232,7 @@ export class Garage {
 
   /** The file of a car's detailed model on the level of now. */
   private fileOf({ assetFolder }: BayCar): string {
-    return `${assetFolder}/${this.help.detail()}.glb`;
+    return `${assetFolder}/${this.card.kit.car}.glb`;
   }
 
   /** Fetches a model of a car and dresses it in the paint of the app. One that does not come is reported. */
@@ -253,7 +247,6 @@ export class Garage {
    * from afar again.
    */
   private put(model: CarModel, bay: Bay, point: Object3D | null): void {
-    const { help } = this;
     const car = this.bays.cars.find(({ anchor }) => anchor === bay.anchor);
     const wanted = car && (model.detailed ? this.fileOf(car) : farOf(car.assetFolder));
     if (!point || !car || model.file !== wanted) {
@@ -291,7 +284,7 @@ export class Garage {
       point.updateWorldMatrix(true, true);
       bay.box = new Box3().setFromObject(model.root);
       // A car that the camera stands at gets a lens that fits it.
-      help.reshow();
+      this.help.reshow();
     }
     bay.far = far;
     bay.detailed = detailed;
@@ -300,14 +293,14 @@ export class Garage {
     }
     // A model that comes to a bay that has its picture mirrors it at once. The first waits for the picture.
     this.lights.lend(model, bay.anchor);
-    if (bay.shadowsOf !== folderOf(model.file) && !help.isAway()) {
+    if (bay.shadowsOf !== folderOf(model.file) && !this.card.isAway) {
       bay.shadowsOf = folderOf(model.file);
       bay.settling = true;
       void this.chores.add(this.settleIn(bay, point), 'standing').then((done) => {
         // When the graphics card has gone, all of them are done anew.
         if (done) {
           bay.settling = false;
-          help.goOnLoading();
+          this.help.goOnLoading();
         }
       });
     }
@@ -343,7 +336,8 @@ export class Garage {
       root,
       point,
       hall.bayLamps(bay.anchor),
-      ({ scene, camera, width, height }) => this.help.paintPicture(scene, camera, width, height),
+      ({ scene, camera, width, height }) =>
+        this.card.painter.paintPicture(scene, camera, width, height),
     );
     root.visible = visible;
     this.loop.invalidate();
