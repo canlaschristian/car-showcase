@@ -6,8 +6,7 @@ import { NullShowroom } from '../showroom/null-showroom';
 import { App } from './app';
 import { routes } from './app.routes';
 import { START_ENGINE } from './core/showroom-engine';
-import { BuildDto, CreditDto } from './data/api/models';
-import { BuildStore } from './data/build-store';
+import { CreditDto } from './data/api/models';
 import { catalogue } from './data/catalogue.testing';
 import { CatalogueRepository } from './data/catalogue-repository';
 import { PAGE_COMMIT } from './data/page-commit';
@@ -281,35 +280,6 @@ describe('App', () => {
 
     expect(page.querySelector('[role=alert]')).toBeNull();
     expect(page.textContent).toContain('BMW M3');
-  });
-
-  it('tells a screen reader that the car of a short link has come, in a line that was there before', async () => {
-    const saved: BuildDto = {
-      shareCode: '7kq2m9xt',
-      carSlug: 'porsche-911-turbo-1975',
-      viewCode: 'side',
-      lines: [
-        { groupCode: 'paint', optionCode: 'paint-lagoon-blue', label: 'Lagoon blue', price: 600 },
-      ],
-      basePrice: 140_000,
-      totalPrice: 140_600,
-      savedAtUtc: '2026-11-03T11:30:00Z',
-    };
-    const page = await open('/cars/porsche-911-turbo-1975');
-    const line = page.querySelector('main > .for-screen-readers[aria-live]')!;
-    expect(line.textContent).toBe('');
-    const build = TestBed.inject(BuildStore);
-
-    // What the page of the short link and then the configurator do.
-    build.openSaved(saved);
-    build.open('porsche-911-turbo-1975', 'paint-lagoon-blue');
-    await settled();
-
-    expect(line.textContent).toBe('The saved build is open: Porsche 911 Turbo.');
-    // From the first change on it is the visitor's own car.
-    build.choose('paint', 'paint-signal-red');
-    await settled();
-    expect(line.textContent).toBe('');
   });
 
   it('leads back from an address that does not exist', async () => {

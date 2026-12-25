@@ -45,7 +45,7 @@ const PAGES: Record<string, Preview | undefined> = {
   },
   // Only the API knows which car it is, and the question would wake its database for every chat that a link passes.
   b: {
-    tab: 'A saved build · Longhall',
+    tab: 'A car made for you · Longhall',
     title: 'Somebody made a car for you',
     words: 'Open it in the 3D hall, look at it from all sides, and change what you like.',
   },

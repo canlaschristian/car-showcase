@@ -44,7 +44,7 @@ export const routes: Routes = [
   { path: 'hall', component: Hall, title: 'The hall · Longhall' },
   { path: 'cars/:slug', component: CarPage },
   { path: 'cars/:slug/configure', component: CarPage },
-  { path: 'b/:code', component: SavedBuild, title: 'A saved build · Longhall' },
+  { path: 'b/:code', component: SavedBuild, title: 'A car made for you · Longhall' },
   { path: 'about', component: About, title: 'How it works · Longhall' },
   { path: 'credits', component: Credits, title: 'Credits · Longhall' },
   { path: '**', component: NotFound, title: 'Not found · Longhall' },

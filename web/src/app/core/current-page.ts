@@ -5,6 +5,8 @@ import { filter, Subject } from 'rxjs';
 
 /** The page with all options of a car. The page "cars/:slug", which tells about it, has the same frame. */
 export const CAR_OPTIONS = 'cars/:slug/configure';
+/** The page of a short link, until the car behind it is here. */
+export const SHORT_LINK = 'b/:code';
 
 /** A page of the site, by its address. */
 export interface Page {

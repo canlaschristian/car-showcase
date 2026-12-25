@@ -229,7 +229,7 @@ describe('the preview of a link', () => {
     vi.stubGlobal('fetch', api);
 
     expect(await said('/b/7kq2m9xt')).toEqual({
-      tab: 'A saved build · Longhall',
+      tab: 'A car made for you · Longhall',
       title: 'Somebody made a car for you',
       words: 'Open it in the 3D hall, look at it from all sides, and change what you like.',
       picture,
@@ -280,7 +280,7 @@ describe('the preview of a link', () => {
       expect([
         'No such car · Longhall',
         'Not found · Longhall',
-        'A saved build · Longhall',
+        'A car made for you · Longhall',
         'Porsche 911 Turbo · Longhall',
         'Configure the Porsche 911 Turbo · Longhall',
       ]).toContain(tab);

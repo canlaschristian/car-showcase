@@ -10,7 +10,6 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { fromEvent, merge } from 'rxjs';
 import { hallPositionOf } from '../data/bays';
-import { BuildStore } from '../data/build-store';
 import { CatalogueStore } from '../data/catalogue-store';
 import { SceneStore } from '../data/scene-store';
 import { CurrentPage } from './current-page';
@@ -29,7 +28,6 @@ const AT_A_STOP = 0.1;
  */
 @Injectable({ providedIn: 'root' })
 export class PageFocus {
-  private readonly build = inject(BuildStore);
   private readonly catalogue = inject(CatalogueStore);
   private readonly scene = inject(SceneStore);
   private readonly page = inject(CurrentPage);
@@ -47,12 +45,6 @@ export class PageFocus {
    * words belongs to the frame of the page (app.ts), which is always there.
    */
   readonly says = computed(() => {
-    // The car of a short link comes maybe after a minute.
-    const saved = this.build.saved();
-    const opened = saved && this.catalogue.find(saved.carSlug)?.card;
-    if (opened) {
-      return `The saved build is open: ${opened.make} ${opened.model}.`;
-    }
     return this.page.now()?.kind === 'hall' ? this.inTheHall() : this.carThatCame();
   });
 
