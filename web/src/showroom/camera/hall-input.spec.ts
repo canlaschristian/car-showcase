@@ -14,6 +14,8 @@ describe('listenToVisitor', () => {
   let holds: boolean[];
   /** Where the mouse was over the canvas, each time the visitor heard of it. */
   let places: string[];
+  /** How large the canvas is on the page. A canvas that is hidden has no size. */
+  let size: { width: number; height: number };
 
   /** One finger of several on a touch screen. Each has its own number; the first of a touch is the primary one. */
   const finger = (type: string, id: number, x: number, y: number, isPrimary = false, button = 0) =>
@@ -44,9 +46,10 @@ describe('listenToVisitor', () => {
 
   beforeEach(() => {
     canvas = document.createElement('canvas');
-    // A canvas of 400 by 300 on the page. Without a real page it would have no size.
-    Object.defineProperty(canvas, 'clientWidth', { value: 400 });
-    Object.defineProperty(canvas, 'clientHeight', { value: 300 });
+    // Without a real page it would have no size.
+    size = { width: 400, height: 300 };
+    Object.defineProperty(canvas, 'clientWidth', { get: () => size.width });
+    Object.defineProperty(canvas, 'clientHeight', { get: () => size.height });
     // The test browser knows of no pressed pointer, so it would refuse to hold one.
     canvas.setPointerCapture = () => undefined;
     document.body.append(canvas);
@@ -218,6 +221,19 @@ describe('listenToVisitor', () => {
       pointer('pointermove', 200, 0);
 
       expect(heard).toEqual([]);
+    });
+
+    it('moves nothing while a page to read hides the canvas, which has no size then, and goes on after it', () => {
+      for (turning of [false, true]) {
+        pointer('pointerdown', 200, 300);
+        size = { width: 0, height: 0 };
+        pointer('pointermove', 200, 225);
+        size = { width: 400, height: 300 };
+        pointer('pointermove', 200, 150);
+        pointer('pointerup', 200, 150);
+      }
+
+      expect(heard).toEqual(['push 0.5', 'turn 0 -0.25']);
     });
 
     it('stops at a second finger, so that a pinch moves nothing', () => {

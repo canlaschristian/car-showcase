@@ -6,7 +6,7 @@ What draws the hall and moves the camera: plain TypeScript with Three.js in `web
 
 The page sends commands, the engine answers with events, and [contract.ts](../web/src/showroom/contract.ts) is all they share. `SceneBridge` is the only class of the page that knows the engine.
 
-Two classes implement the contract. `ThreeShowroom` draws. `NullShowroom` draws nothing and reports "arrived" at once: for the tests of the page, for devices without WebGL 2, and where the first one cannot start or has lost the graphics card for good. `load` and `goTo` can be called again with the same values, and then fetch only what is missing. That is what *Try again* does.
+Two classes implement the contract. `ThreeShowroom` draws. `NullShowroom` draws nothing and reports "arrived" at once: for the tests of the page, for devices without WebGL 2, and where the first one cannot start or has lost the graphics card for good. `load` and `goTo` can be called again with the same values, and then fetch only what is missing: a car, one of its models, or the light of a hall that stands there without it. That is what *Try again* does.
 
 Everything comes through data: which car stands in which bay, what its options change ([the catalogue](catalogue.md)), and the numbers of its views. The engine finds the parts of a model [by their names](models.md#the-names).
 
@@ -69,8 +69,9 @@ One object moves the camera, and it is always in exactly one state. There is no 
 - **Turning** goes 100° to either side and from 3° to 80° up, and the camera never rises above 5 m. In a check of 197,000 positions without that limit, one in eight was outside the roof. With it, none touched the roof, a wall or a car.
 - **Six buttons do what a drag, the wheel and two fingers do**, because not everybody can drag. A press is 15° around the car, 15° up or down, or a fifth of the zoom. A button that is held goes on, three steps a second. While one of them has the focus, the arrow keys turn the car too, and + and - zoom. In the last degree before a limit a button has nothing to do any more.
 - **When the car does not fit**, the lens widens and the camera stays where it is. Moving back would put it outside the hall. Zooming changes the lens too.
+- **A move arrives at its end as that is then** (`towardsShot` in `camera/flight.ts`). The page shows the panel of a car after the move began, and a visitor may turn the phone on the way. Whoever comes back from a page to read sets off before the canvas has a size again.
 - **`camera.setViewOffset` shifts the picture**, so that the car sits in the middle of what the page leaves free. What the page covers counts up to 60% of the width and 75% of the height (`camera/lens.ts`): beyond that the car would be a dot.
-- **Which wheels** the close view shows depends on the window (`camera/wheels.ts`): both, or the front one where the picture is too narrow.
+- **Which wheels** the close view shows depends on what the panel leaves free of the window (`camera/wheels.ts`): both, or the front one where that is too narrow.
 
 With less motion asked for, `moveStyle` is `'cut'`, and the camera jumps behind a short fade.
 
@@ -91,7 +92,7 @@ The first 3D picture waits for the hall and for the cars that it shows: none on 
 | Bloom | On | On | Off; the lamps get a painted glow |
 | Detailed car | `hero` | `hero`, or `lite` on touch devices | `lite` |
 
-**Stepping down** ([ADR 20](adr/0020-three-quality-levels-chosen-by-the-frames.md), `render/step-down.ts`): when the middle frame of two seconds takes longer than 22 ms, the engine goes at once to the first lower level whose pixels promise a frame in at most 26 ms, or else to Low, at most once every five seconds. Only frames that follow one another count, and none while work waits. When no lower level is faster, the browser itself limits the rate, as a phone does in Low Power Mode. Then the engine goes back and leaves it at that for the visit. On the street it draws for two seconds more to find out. The browser remembers a lower level for 30 days, and starts one level higher after that.
+**Stepping down** ([ADR 20](adr/0020-three-quality-levels-chosen-by-the-frames.md), `render/step-down.ts`): when the middle frame of two seconds takes longer than 22 ms, the engine goes at once to the first lower level whose pixels promise a frame in at most 26 ms, or else to Low, at most once every five seconds. Only frames that follow one another and draw a picture count, and none while work waits. When no lower level is faster, the browser itself limits the rate, as a phone does in Low Power Mode. Then the engine goes back and leaves it at that for the visit. On the street it draws for two seconds more to find out. The browser remembers a lower level for 30 days, and starts one level higher after that.
 
 A level from the address or from *Settings* stays, whatever the frames take. `render/drawing-size.ts` holds the number of pixels.
 

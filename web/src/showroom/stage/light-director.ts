@@ -280,6 +280,13 @@ export class LightDirector {
     }
   }
 
+  /** The hall's own light came later than the hall. Its light walls shine on it now, and every picture shows it anew. */
+  relightHall(): void {
+    this.lightByWalls();
+    this.pictures?.lose();
+    this.relight();
+  }
+
   /** The camera stands at this bay now, or at none: the cars and the hall around them take the light of the place. */
   cutTo(anchor: string | null): void {
     this.carLight.cutTo(anchor);

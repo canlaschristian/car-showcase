@@ -88,14 +88,17 @@ export class LightPictures {
     this.bays.set(anchor, { from, ...this.drawBay(anchor, from) });
   }
 
-  /** The graphics card has dropped every picture: each is to be made again, whatever the light walls show. */
+  /**
+   * The graphics card has dropped every picture, or the hall looks different now: each is to be made again, whatever the
+   * light walls show.
+   */
   lose(): void {
     for (const picture of this.all()) {
       picture.walls = null;
     }
   }
 
-  /** Whether the graphics card has dropped a picture that is not made again yet. */
+  /** Whether a picture is lost, and not made again yet. */
   get lost(): boolean {
     return this.all().some(({ walls }) => walls === null);
   }

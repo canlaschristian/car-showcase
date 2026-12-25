@@ -53,7 +53,7 @@ export class Framing {
 
   constructor(private readonly bays: Bays) {}
 
-  /** The canvas, and the space that the page takes on it. Before its size is known, a canvas of 16:9. */
+  /** The canvas, and the space that the page takes on it. Without a size it counts as a canvas of 16:9. */
   get screen(): Screen {
     return {
       width: this.canvasSize?.width ?? 1280,
@@ -133,7 +133,8 @@ export class Framing {
     // As the panel is shown, which follows the page a little later: lens and picture glide together.
     const { screen } = this;
     if (view.alongM > 0) {
-      return closeTo(view, orbit, place, freePicture(screen));
+      const settled = freePicture({ ...screen, covered: this.wanted });
+      return closeTo(view, orbit, place, freePicture(screen), settled);
     }
     if (!bay.box) {
       return orbit;

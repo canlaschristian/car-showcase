@@ -2,6 +2,7 @@ import { devices, expect, Locator, Page } from '@playwright/test';
 import { anotherOf, cars, groupOf, totalOf, viewOf } from './catalogue';
 import {
   arrival,
+  atRest,
   option,
   showroom,
   standsAt,
@@ -394,6 +395,31 @@ test('the hall says to swipe, until a finger has led on to the first car', async
 
   await expect(line).toHaveCount(0);
   await standsAt(page, { at: 'hall', position: 1 });
+});
+
+// That page hides the picture, which has no size then, and the way back begins before it has one again.
+test('the hall looks as it did before a page to read, and fits a phone that was turned there', async ({ page }) => {
+  await withOnly(page, cars.slice(0, 1));
+  const toRead = page.getByRole('heading', { level: 1, name: 'How it works' });
+  const lensNow = async () => Math.round((await showroom(page))!.lens);
+  await page.goto('/hall?quality=low');
+  await arrival(page);
+  const lenses = [await lensNow()];
+
+  for (const window of [upright, onItsSide]) {
+    await page.getByRole('link', { name: 'How it works' }).tap();
+    await expect(toRead).toBeVisible();
+    await page.setViewportSize(window);
+    await page.goBack();
+    await expect(toRead).toBeHidden();
+    await atRest(page);
+    lenses.push(await lensNow());
+  }
+
+  // At least 45° across, and 38° high where that is more.
+  const wide = Math.tan(Math.PI / 8) * (upright.height / upright.width);
+  const high = Math.round((2 * Math.atan(wide) * 180) / Math.PI);
+  expect(lenses).toEqual([high, high, 38]);
 });
 
 // Whoever cannot read small words makes a page larger with two fingers. At a car they bring the car closer, and on the

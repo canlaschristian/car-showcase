@@ -8,7 +8,7 @@ import { Hall } from '../stage/hall';
 import { LightDirector } from '../stage/light-director';
 import { CarPlace } from './car-view';
 import { Fade } from './fade';
-import { alongTheHall, aroundTheCar, Course, fly, towardsLens } from './flight';
+import { alongTheHall, aroundTheCar, Course, fly, towardsShot } from './flight';
 import { CarAt, Framing, HALL_LENS } from './framing';
 import { HallPath } from './hall-path';
 import { HallWalk } from './hall-walk';
@@ -471,10 +471,15 @@ export class CameraDirector {
 
   /**
    * Shows again where the camera stands, after the canvas or the panel changed, with a lens that fits: at a car and on
-   * the street. In the hall the lens follows the shape of the canvas alone.
+   * the street. In the hall the lens follows the shape of the canvas alone. A move arrives at the new picture by itself.
    */
   reshow(): void {
-    if (this.flies || this.fade.isDown) {
+    if (this.isOpening || this.fade.isDown) {
+      return;
+    }
+    if (this.flight) {
+      // On the way the names glide to their places in the free picture as it is now.
+      this.lights.placeNames('glide');
       return;
     }
     const at = this.atCar && this.framing.carAt(this.atCar.slug);
@@ -753,10 +758,9 @@ export class CameraDirector {
     } else {
       course = fly(alongTheHall(this.shot!, end, stage.middle), before);
     }
-    if (car && at) {
-      // The lens arrives at the fit of the car as the panel is then, which may come after the move began.
-      course = towardsLens(course, end.lensDeg, () => framing.carOrbit(car, at).lensDeg);
-    }
+    // The panel of the page may come after the move began, and the canvas may change on the way. Whoever comes back
+    // from a page to read sets off before the canvas has a size again.
+    course = towardsShot(course, end, () => this.shotOf(place, stage));
     this.move = { kind: 'flying', course, around };
     this.atCar = null;
     this.needle = { from: this.hallPosition, to: this.positionOf(place, stage) };
@@ -814,10 +818,6 @@ export class CameraDirector {
     this.framing.follow(elapsedMs);
     // At a car the lens follows, so that the car always fits what the panel leaves free.
     this.reshow();
-    if (this.flight) {
-      // On the way the name of the car's wall glides to its place in the free picture as it is now.
-      this.lights.placeNames('glide');
-    }
     return !this.framing.fitsThePage;
   }
 

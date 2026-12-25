@@ -68,10 +68,9 @@ export interface ShowroomParts extends CardParts {
   drawSign: DrawSign;
 }
 
-/** The hall, and the light that Blender baked for it: that of its lamps, and that of its light walls. */
-interface HallFiles {
-  hall: Hall;
-  lamps: Texture | null;
+/** The light that Blender baked for the hall: that of its lamps, and that of its light walls. Empty where it did not come. */
+interface HallLight {
+  light: Texture | null;
   wallsLight: Texture | null;
 }
 
@@ -119,6 +118,8 @@ export class ThreeShowroom implements ShowroomEngine {
   private loadingFor = 0;
   /** The download of the hall that is under way. */
   private fetching: Promise<void> | null = null;
+  /** That of the hall's light, when it is fetched once more. */
+  private fetchingLight: Promise<void> | null = null;
   /** The files of the hall, as far as somebody has named them: the page, or else the hall's own file. */
   private hallFiles: readonly string[] = [HALL_FILE, LIGHT_TO_COME];
   /** Comes with the last of them. The cars that the first picture does not show wait for it. */
@@ -243,6 +244,7 @@ export class ThreeShowroom implements ShowroomEngine {
 
   /** It never fails: what could not be loaded is reported as a "problem", and the next call tries again. */
   async load(cars: readonly BayCar[], sizes: FileSizes = {}): Promise<void> {
+    const underWay = this.fetching;
     this.bays.cars = cars;
     this.garage.tryAgain();
     this.downloads.know(sizes);
@@ -252,7 +254,7 @@ export class ThreeShowroom implements ShowroomEngine {
       this.levelAnnounced = true;
       this.tellLevel('start');
     }
-    if (!this.bays.hall && !this.fetching) {
+    if (!this.bays.hall && !underWay) {
       // Cars that came before had no hall to stand in.
       for (const bay of this.bays.all) {
         bay.here = false;
@@ -263,8 +265,12 @@ export class ThreeShowroom implements ShowroomEngine {
       const files = this.fetchHall();
       this.hallCame = files;
       this.fetching = files
-        .then((hall) => this.buildHall(hall))
+        .then((came) => (came ? this.buildHall(came.hall, came.light) : undefined))
         .finally(() => (this.fetching = null));
+    } else {
+      this.fetchingLight ??= this.fetchLightAgain(underWay).finally(
+        () => (this.fetchingLight = null),
+      );
     }
     // Together with the hall come the cars that its first picture shows, and then the others, so that they take no
     // part of the line from it: first those next to the visitor. These are the light models. The detailed ones follow
@@ -274,7 +280,7 @@ export class ThreeShowroom implements ShowroomEngine {
     const first = Promise.all([this.hallCame, ...parking.map(({ came }) => came)]);
     const others = this.nearestFirst(cars).filter((car) => !shows.includes(car));
     parking.push(...others.map((car) => this.garage.park(car, first)));
-    await Promise.all([this.fetching, ...parking.map(({ shown }) => shown)]);
+    await Promise.all([this.fetching, this.fetchingLight, ...parking.map(({ shown }) => shown)]);
     await this.readying;
     await Promise.all(parking.map(({ done }) => done));
   }
@@ -284,7 +290,7 @@ export class ThreeShowroom implements ShowroomEngine {
    * of its lamps, and that of its light walls. The file names them. Where the page has named them before, all three come
    * together.
    */
-  private async fetchHall(): Promise<HallFiles | null> {
+  private async fetchHall(): Promise<{ hall: Hall; light: HallLight } | null> {
     const file = this.files.model(HALL_FILE);
     const named = this.hallFiles.filter((name) => name !== HALL_FILE && name !== LIGHT_TO_COME);
     const early = new Map(named.map((picture) => [picture, this.files.picture(picture)]));
@@ -293,35 +299,63 @@ export class ThreeShowroom implements ShowroomEngine {
       return null;
     }
     const hall = new Hall(root, (name) => this.problems.lacks(name));
-    const pictures = [hall.baked, hall.wallsLight].map((light) =>
-      light ? folderOf(HALL_FILE) + light.picture : null,
-    );
     if (named.length === 0) {
-      this.hallFiles = [HALL_FILE, ...pictures.filter((picture) => picture !== null)];
+      this.hallFiles = [HALL_FILE, ...picturesFor(hall).filter((picture) => picture !== null)];
       this.countFiles();
     }
-    const [lamps, wallsLight] = await Promise.all(
-      pictures.map((picture) =>
-        picture && !this.disposed ? (early.get(picture) ?? this.files.picture(picture)) : null,
-      ),
-    );
-    return { hall, lamps, wallsLight };
+    return { hall, light: await this.fetchLight(hall, early) };
   }
 
-  /** Puts up the hall in its light. The cars and their walls come into it as soon as they are there. */
-  private async buildHall(files: HallFiles | null): Promise<void> {
-    if (!files) {
+  /** @param early The pictures that are on their way already, by their files. */
+  private async fetchLight(
+    hall: Hall,
+    early?: ReadonlyMap<string, Promise<Texture | null>>,
+  ): Promise<HallLight> {
+    const [light, wallsLight] = await Promise.all(
+      picturesFor(hall).map((picture) =>
+        picture && !this.disposed ? (early?.get(picture) ?? this.files.picture(picture)) : null,
+      ),
+    );
+    return { light, wallsLight };
+  }
+
+  /**
+   * The hall stands without a part of its light when one of its pictures did not come. They are asked for once more.
+   *
+   * @param underWay The hall, when that is still on its way, perhaps without its light.
+   */
+  private async fetchLightAgain(underWay: Promise<void> | null): Promise<void> {
+    await underWay;
+    const { hall } = this.bays;
+    if (!hall || picturesFor(hall).every((picture) => picture === null)) {
       return;
     }
-    const { hall, lamps, wallsLight } = files;
-    if (lamps) {
-      hall.useBakedLight(lamps);
+    const came = await this.fetchLight(hall);
+    if (this.disposed) {
+      came.light?.dispose();
+      came.wallsLight?.dispose();
+    } else if (came.light || came.wallsLight) {
+      this.lightHall(hall, came);
+      this.lights.relightHall();
+      this.loop.invalidate();
+    }
+  }
+
+  private lightHall(hall: Hall, { light, wallsLight }: HallLight): void {
+    if (light) {
+      hall.useBakedLight(light);
     }
     if (wallsLight) {
       // Without the picture of light it frees this one again.
       hall.useWallsLight(wallsLight);
     }
+    // Last, because a shadow takes away from all the light that lies on the floor.
     hall.useLampShadows(this.garage.lampShadows);
+  }
+
+  /** Puts up the hall in its light. The cars and their walls come into it as soon as they are there. */
+  private async buildHall(hall: Hall, light: HallLight): Promise<void> {
+    this.lightHall(hall, light);
     // The pictures of light draw the hall for the first time, one part after another, and would wait for each shader.
     await this.card.compile(hall.root, HALL_FILE, ({ texture }) => hall.reflect(texture, null));
     while (this.card.isAway) {
@@ -598,9 +632,10 @@ export class ThreeShowroom implements ShowroomEngine {
     if (!draws || hidden) {
       return;
     }
-    this.draw();
+    const drew = this.draw();
     this.tellWaiting();
-    const quiet = this.isQuiet();
+    // A frame without a picture says nothing about the level.
+    const quiet = drew && this.isQuiet();
     const onTheStreet = this.camera.rig === 'entrance' && this.camera.arrived;
     this.card.watch(!works && quiet, onTheStreet && quiet);
     // The first picture may take long: the visitor arrives when it is there.
@@ -649,10 +684,11 @@ export class ThreeShowroom implements ShowroomEngine {
     this.events.emit('complete', place);
   }
 
-  private draw(): void {
+  /** @returns Whether it drew: a hidden canvas has no size, and gets no picture. */
+  private draw(): boolean {
     const { canvasSize } = this.camera.framing;
     if (!canvasSize) {
-      return;
+      return false;
     }
     if (this.card.resize(canvasSize)) {
       // At a car the lens fits the new size.
@@ -665,6 +701,7 @@ export class ThreeShowroom implements ShowroomEngine {
       this.hallFrames++;
       this.mark('shown');
     }
+    return true;
   }
 
   /** How far the camera opens up where it stands. */
@@ -736,4 +773,10 @@ export class ThreeShowroom implements ShowroomEngine {
     this.camera.dispose();
     this.card.dispose();
   }
+}
+
+/** The files of the pictures of light that the hall still lacks (Hall.lacks). */
+function picturesFor(hall: Hall): (string | null)[] {
+  const { light, wallsLight } = hall.lacks;
+  return [light, wallsLight].map((picture) => picture && folderOf(HALL_FILE) + picture);
 }

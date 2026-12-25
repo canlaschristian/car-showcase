@@ -140,10 +140,15 @@ export function listenToVisitor(canvas: HTMLCanvasElement, visitor: Visitor): ()
     if (!held || event.pointerId !== held.id) {
       return;
     }
+    const { clientWidth, clientHeight } = canvas;
     const sideways = goesSideways(event.clientX - held.x, event.clientY - held.y);
-    const right = (event.clientX - held.x) / canvas.clientWidth;
-    const lower = (event.clientY - held.y) / canvas.clientHeight;
+    const right = (event.clientX - held.x) / clientWidth;
+    const lower = (event.clientY - held.y) / clientHeight;
     held = { id: held.id, x: event.clientX, y: event.clientY };
+    if (clientWidth === 0 || clientHeight === 0) {
+      // Another page has come and hides the canvas, while the visitor still holds it.
+      return;
+    }
     if (visitor.turning()) {
       visitor.turn(right, lower);
     } else {

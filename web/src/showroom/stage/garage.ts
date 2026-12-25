@@ -330,27 +330,25 @@ export class Garage {
     if (!root || !hall) {
       return;
     }
-    // One of the two is hidden while the other is shown, and a hidden car casts none.
-    const { visible } = root;
     // The soft shadow is measured out of the bay, so that the model has the bay's directions. The shadows of the bay's
     // lamps fall from the model as it stands in its bay.
-    root.visible = true;
-    point.remove(root);
-    this.shadows.lay(point, root);
-    point.add(root);
-    root.visible = visible;
+    asIfShown(root, () => {
+      point.remove(root);
+      this.shadows.lay(point, root);
+      point.add(root);
+    });
     this.loop.invalidate();
     yield;
-    root.visible = true;
-    point.updateWorldMatrix(true, true);
-    this.lampShadows.cast(
-      root,
-      point,
-      hall.bayLamps(bay.anchor),
-      ({ scene, camera, width, height }) =>
-        this.card.painter.paintPicture(scene, camera, width, height),
-    );
-    root.visible = visible;
+    asIfShown(root, () => {
+      point.updateWorldMatrix(true, true);
+      this.lampShadows.cast(
+        root,
+        point,
+        hall.bayLamps(bay.anchor),
+        ({ scene, camera, width, height }) =>
+          this.card.painter.paintPicture(scene, camera, width, height),
+      );
+    });
     this.loop.invalidate();
     yield;
     this.lights.addPicture(bay, point);
@@ -462,4 +460,15 @@ export class Garage {
     this.shadows.dispose();
     this.lampShadows.dispose();
   }
+}
+
+/**
+ * Works with a model as if it were shown: one of the two in a bay is hidden, and a hidden car casts no shadow. Which of
+ * them that is can change between two pieces of work, when the detailed one comes.
+ */
+function asIfShown(root: Object3D, work: () => void): void {
+  const { visible } = root;
+  root.visible = true;
+  work();
+  root.visible = visible;
 }

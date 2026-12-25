@@ -519,6 +519,17 @@ export class Hall {
     return exposureAt(this.root.worldToLocal(camera.clone()).z, this.exposure);
   }
 
+  /**
+   * The pictures that the hall still lacks, as the file names them: that of its light, and that of its light walls'
+   * light, which needs the first one. Null for one that it has, or that the file does not name.
+   */
+  get lacks(): { light: string | null; wallsLight: string | null } {
+    return {
+      light: this.light ? null : (this.baked?.picture ?? null),
+      wallsLight: this.walls ? null : (this.wallsLight?.picture ?? null),
+    };
+  }
+
   /** The parts that show their baked light. Empty until its picture has come. */
   get bakedParts(): readonly Mesh[] {
     return this.lit;
