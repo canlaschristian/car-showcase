@@ -37,6 +37,9 @@ export class CatalogueStore {
     return bays.map((bay) => ({ ...bay, car: this.find(bay.car.slug)?.card ?? bay.car }));
   });
 
+  /** How large the files of the models are, for the loading bar. Empty where no build has written it down. */
+  readonly sizes = computed(() => (this.file.hasValue() ? this.file.value().sizes : undefined));
+
   /** Every model of the showroom: who made it, where it comes from, its licence and what was changed. */
   readonly credits = computed<readonly CreditDto[]>(() =>
     this.file.hasValue() ? this.file.value().credits : [],

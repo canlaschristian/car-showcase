@@ -67,10 +67,14 @@ describe('NullShowroom', () => {
 
   it('has nothing to load, and does not make anybody wait for it', async () => {
     listen('progress', ({ loaded, total }) => `${loaded} of ${total}`);
+    listen('waiting', String);
 
     await engine.load([]);
+    engine.goTo({ at: 'hall', position: 0 });
+    engine.goTo({ at: 'entrance' });
 
-    expect(heard).toEqual([]);
+    // Said once: from then on nothing changes.
+    expect(heard).toEqual(['waiting false']);
   });
 
   it('reports the level that a visitor chose', () => {

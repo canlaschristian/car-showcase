@@ -103,6 +103,16 @@ describe('SceneBridge', () => {
       expect(told('load')).toEqual([threeCars]);
     });
 
+    it('hands over how large the files are, which the loading bar needs from the first moment on', () => {
+      const sizes = { 'hall/v3/hall.glb': 312_000 };
+      start(of({ ...catalogue, sizes }));
+
+      bridge.attach(engine);
+      TestBed.tick();
+
+      expect(engine.sizes).toEqual(sizes);
+    });
+
     it('hands over each car with the effects of its default options, which it shows until somebody chooses', () => {
       start();
 
@@ -417,6 +427,17 @@ describe('SceneBridge', () => {
       engine.say('progress', { loaded: 300, total: 1200 });
 
       expect(scene.progress()).toEqual({ loaded: 300, total: 1200 });
+    });
+
+    it('knows whether the visitor waits for the picture, from the first moment on', () => {
+      const heard = [scene.waiting()];
+
+      for (const waiting of [false, true, false]) {
+        engine.say('waiting', waiting);
+        heard.push(scene.waiting());
+      }
+
+      expect(heard).toEqual([true, false, true, false]);
     });
 
     it('knows whether the camera travels or stands', () => {

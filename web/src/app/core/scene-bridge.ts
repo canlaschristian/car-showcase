@@ -8,7 +8,7 @@ import {
   untracked,
 } from '@angular/core';
 import { Router } from '@angular/router';
-import { BayCar, Destination, ShowroomEngine } from '../../showroom/contract';
+import { BayCar, Destination, FileSizes, ShowroomEngine } from '../../showroom/contract';
 import { BuildStore } from '../data/build-store';
 import { CatalogueStore } from '../data/catalogue-store';
 import { effectsOf } from '../data/choices';
@@ -91,10 +91,11 @@ export class SceneBridge {
     effect(() => {
       const engine = this.engine();
       const cars = this.cars();
+      const sizes = this.catalogue.sizes();
       // After "Try again" the same call fetches only what is still missing.
       this.scene.attempts();
       if (engine && cars) {
-        untracked(() => void this.load(engine, cars));
+        untracked(() => void this.load(engine, cars, sizes));
       }
     });
     effect(() => {
@@ -131,6 +132,7 @@ export class SceneBridge {
 
   attach(engine: ShowroomEngine): void {
     engine.on('progress', (progress) => this.scene.progress.set(progress));
+    engine.on('waiting', (waiting) => this.scene.waiting.set(waiting));
     engine.on('departed', () => {
       this.scene.arrived.set(null);
       // The engine follows its rule for the light walls again after every move.
@@ -191,9 +193,13 @@ export class SceneBridge {
    * The engine reports a file that does not come, and goes on. After any other error the hall would never be there, so
    * the page says that it did not load, instead of loading for ever.
    */
-  private async load(engine: ShowroomEngine, cars: readonly BayCar[]): Promise<void> {
+  private async load(
+    engine: ShowroomEngine,
+    cars: readonly BayCar[],
+    sizes?: FileSizes,
+  ): Promise<void> {
     try {
-      await engine.load(cars);
+      await engine.load(cars, sizes);
     } catch (error) {
       this.errors.handleError(error);
       this.scene.report({ kind: 'model-failed', detail: 'The engine broke off.' });

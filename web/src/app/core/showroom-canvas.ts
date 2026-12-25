@@ -3,23 +3,27 @@ import {
   Component,
   computed,
   DestroyRef,
+  DOCUMENT,
+  effect,
   ElementRef,
   inject,
   PendingTasks,
+  signal,
   untracked,
   viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
 import { Quality, ShowroomEngine } from '../../showroom/contract';
 import { NullShowroom } from '../../showroom/null-showroom';
-import { CatalogueStore } from '../data/catalogue-store';
 import { Preferences } from '../data/preferences';
 import { SceneStore } from '../data/scene-store';
 import { LoadingScreen } from '../ui/loading-screen';
+import { PictureScreen } from './picture-screen';
 import { PictureWords } from './picture-words';
 import { Reload } from './reload';
 import { SceneBridge } from './scene-bridge';
 import { START_ENGINE } from './showroom-engine';
+import { StreetStill, takeStreetPicture } from './street-still';
 
 const levels: readonly Quality[] = ['high', 'medium', 'low'];
 
@@ -29,7 +33,7 @@ const levels: readonly Quality[] = ['high', 'medium', 'low'];
  */
 @Component({
   selector: 'app-showroom-canvas',
-  imports: [LoadingScreen],
+  imports: [LoadingScreen, StreetStill],
   // The hall lies behind every page, outside its main part: a landmark of its own while it shows, so that it is not
   // lost there. The words that take the place of the picture stand in the middle of what no panel covers.
   host: {
@@ -47,6 +51,9 @@ const levels: readonly Quality[] = ['high', 'medium', 'low'];
       [hidden]="!scene.destination() || !scene.canDraw()"
       [style.visibility]="scene.picture() === 'there' ? null : 'hidden'"
     ></canvas>
+    @if (streetPicture(); as picture) {
+      <app-street-still animate.leave="gone" [picture]="picture" />
+    }
     @switch (screen()) {
       @case ('cannot-draw') {
         @if (still(); as slug) {
@@ -92,7 +99,14 @@ const levels: readonly Quality[] = ['high', 'medium', 'low'];
         </p>
       }
       @case ('loading') {
-        <app-loading-screen [progress]="scene.progress()" />
+        <!-- On the street it stands with the words of the page (features/entrance/entrance.ts). -->
+        @if (scene.destination()?.at !== 'entrance') {
+          <app-loading-screen
+            [class.below]="beforeTheHall()"
+            [progress]="scene.progress()"
+            [forCars]="scene.ready()"
+          />
+        }
       }
     }
   `,
@@ -112,9 +126,21 @@ const levels: readonly Quality[] = ['high', 'medium', 'low'];
       height: 100%;
     }
 
+    /* The 3D picture below shows the same, so the one melts into the other. */
+    app-street-still.gone {
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+
     p,
     app-loading-screen {
       position: relative;
+    }
+
+    /* The front of the hall stands in the middle of the picture, and the forecourt before it is black. */
+    app-loading-screen.below {
+      align-self: end;
+      margin-bottom: max(5rem, 12dvh);
     }
 
     /* It fills what no panel covers. The picture has room around the car for what this cuts off. */
@@ -181,7 +207,7 @@ export class ShowroomCanvas {
   protected readonly scene = inject(SceneStore);
   protected readonly reload = inject(Reload);
   protected readonly words = inject(PictureWords);
-  private readonly catalogue = inject(CatalogueStore);
+  protected readonly screen = inject(PictureScreen).shows;
   private readonly bridge = inject(SceneBridge);
   private readonly startEngine = inject(START_ENGINE);
   private readonly preferences = inject(Preferences);
@@ -199,28 +225,27 @@ export class ShowroomCanvas {
     return place?.at === 'car' || place?.at === 'configure' ? place.slug : null;
   });
 
-  /** What lies over the canvas while there is no picture. */
-  protected readonly screen = computed(() => {
-    if (!this.scene.overHall()) {
-      return 'nothing';
-    }
-    if (!this.scene.canDraw()) {
-      return 'cannot-draw';
-    }
-    const picture = this.scene.picture();
-    if (picture !== 'there') {
-      return picture;
-    }
-    if (this.scene.failed()) {
-      // With the hall on the screen, a car or one of its models is missing, or the hall's light: the picture
-      // stays in view.
-      return this.scene.ready() ? 'part-failed' : 'failed';
-    }
-    // Without the catalogue nothing loads. The frame of the page says that, with a button of its own.
-    return this.scene.ready() || this.catalogue.state() === 'failed' ? 'nothing' : 'loading';
+  /** Whether the picture shows the hall from the street, or will: also while the opening waits there. */
+  protected readonly beforeTheHall = computed(
+    () => this.scene.destination()?.at === 'entrance' || this.scene.opening(),
+  );
+
+  /** Only whoever has come in from the street has got its still picture. */
+  private readonly street = signal<Element | null>(null);
+  /** The same, as long as it takes the place of a 3D picture that is not there yet. */
+  protected readonly streetPicture = computed(() => {
+    const waits = this.screen() === 'loading' || this.screen() === 'nothing';
+    return waits && this.beforeTheHall() && !this.scene.ready() ? this.street() : null;
   });
 
   constructor() {
+    const page = inject(DOCUMENT);
+    effect(() => {
+      // Until the page knows where the visitor is, the picture stays where index.html has put it.
+      if (this.scene.destination() && !untracked(this.street)) {
+        this.street.set(takeStreetPicture(page));
+      }
+    });
     afterRenderEffect(() => {
       // "Try again" also asks once more for an engine that did not come.
       this.scene.attempts();

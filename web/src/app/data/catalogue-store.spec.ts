@@ -40,6 +40,22 @@ describe('CatalogueStore', () => {
     expect(store.cars()).toEqual([porsche, bmw, mazda]);
   });
 
+  it('knows how large the files of the models are, which the build writes into the file', async () => {
+    const before = store.sizes();
+
+    http.expectOne(file).flush({ ...catalogue, sizes: { 'hall/v3/hall.glb': 312_000 } });
+    await settled();
+
+    expect(before).toBeUndefined();
+    expect(store.sizes()).toEqual({ 'hall/v3/hall.glb': 312_000 });
+  });
+
+  it("knows no sizes where no build has written them, as on a developer's computer", async () => {
+    await open();
+
+    expect(store.sizes()).toBeUndefined();
+  });
+
   it('says that the file did not come, and can try again', async () => {
     http.expectOne(file).error(new ProgressEvent('error'));
     await settled();

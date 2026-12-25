@@ -49,7 +49,7 @@ import { Visits } from '../../data/visits';
         aria-keyshortcuts="Escape"
         (click)="skip()"
       >
-        Skip
+        Skip the opening
       </button>
     }
   `,

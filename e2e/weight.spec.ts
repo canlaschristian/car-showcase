@@ -5,6 +5,8 @@ import { standsAt, test } from './showroom';
 
 /** The budget of the whole page, in bytes (section 3.6 of PLAN.md). 1 MB is 1,000,000 bytes. */
 const budget = { firstView: 4_500_000, everyCar: 26_000_000, code: 500_000 };
+/** The still pictures of the street come first of all, and a visitor on a slow line sees nothing until then. */
+const stills = { 'street.webp': 45_000, 'street-upright.webp': 30_000 };
 
 test.use({ viewport: { width: 640, height: 360 } });
 
@@ -61,4 +63,12 @@ test('the first view, the program and a visit to every car weigh no more than th
   expect(weights.code).toBeLessThan(budget.code);
   expect(weights.firstView).toBeLessThan(budget.firstView);
   expect(weights.everyCar).toBeLessThan(budget.everyCar);
+});
+
+test('the still pictures of the street are light enough to come before everything else', async ({ request }) => {
+  for (const [name, most] of Object.entries(stills)) {
+    const response = await request.get(`/stills/${name}`);
+    expect(response.status(), name).toBe(200);
+    expect((await response.body()).length, name).toBeLessThan(most);
+  }
 });

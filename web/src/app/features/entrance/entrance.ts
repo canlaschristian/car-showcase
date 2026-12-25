@@ -1,7 +1,9 @@
 import { Component, DestroyRef, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Covers } from '../../core/covers';
+import { PictureScreen } from '../../core/picture-screen';
 import { SceneStore } from '../../data/scene-store';
+import { LoadingScreen } from '../../ui/loading-screen';
 
 /**
  * The street before the hall at blue hour (section 1.1 of PLAN.md): one headline, what is special here, one button, and
@@ -10,14 +12,19 @@ import { SceneStore } from '../../data/scene-store';
  */
 @Component({
   selector: 'app-entrance',
-  imports: [RouterLink, Covers],
+  imports: [RouterLink, Covers, LoadingScreen],
   template: `
     <div class="invitation" appCovers>
       <h1>Walk in, pick&nbsp;a&nbsp;car, make&nbsp;it&nbsp;yours.</h1>
       <p class="idea">
         Five cars stand in a 3D hall. Every paint, rim and price in it is a row in a database.
       </p>
-      <a class="button main" routerLink="/hall">Open the hall</a>
+      <div class="way-in">
+        <a class="button main" routerLink="/hall">Open the hall</a>
+        @if (screen() === 'loading') {
+          <app-loading-screen [progress]="scene.progress()" />
+        }
+      </div>
       <p class="maker">
         Made by Christian Canlas, .NET and Angular developer.
         <a routerLink="/about">How it works</a>
@@ -78,6 +85,19 @@ import { SceneStore } from '../../data/scene-store';
       line-height: 1.4;
     }
 
+    /* The loading bar lies in the space below the button, so nothing moves when it comes and goes. */
+    .way-in {
+      position: relative;
+      display: grid;
+      justify-items: center;
+      margin-bottom: 1.25rem;
+    }
+
+    app-loading-screen {
+      position: absolute;
+      top: calc(100% + 0.5rem);
+    }
+
     .button {
       padding: 0.75rem 1.5rem;
       font-size: 1rem;
@@ -117,19 +137,33 @@ import { SceneStore } from '../../data/scene-store';
         font-size: 0.8125rem;
       }
 
-      .button {
+      .way-in {
         grid-area: 1 / 2;
+        margin: 0;
+      }
+
+      .button {
         padding: 0.5rem 1rem;
+      }
+
+      /* There is room for the bar, but not for its words. */
+      app-loading-screen {
+        --loading-words: none;
+
+        top: calc(100% + 0.25rem);
+        width: 100%;
       }
     }
   `,
 })
 export class Entrance {
+  protected readonly scene = inject(SceneStore);
+  protected readonly screen = inject(PictureScreen).shows;
+
   constructor() {
-    const scene = inject(SceneStore);
-    scene.destination.set({ at: 'entrance' });
+    this.scene.destination.set({ at: 'entrance' });
     // Whoever comes in from here starts in the doorway, wherever they left the hall.
-    scene.standingInHall.set(0);
-    inject(DestroyRef).onDestroy(() => scene.destination.set(null));
+    this.scene.standingInHall.set(0);
+    inject(DestroyRef).onDestroy(() => this.scene.destination.set(null));
   }
 }

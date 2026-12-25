@@ -134,9 +134,11 @@ test.describe('a page whose program is gone, as the old one is that may still co
     await stopTheTime(page);
     await page.route(program, (route) => route.fulfill({ status: 404 }));
 
-    await page.goto('/credits');
+    await page.goto('/');
 
     await expect(page.getByRole('alert')).toHaveText('This page did not load. Reload it in a minute.');
+    // The still picture of the street would lie over these words.
+    await expect(page.locator('.street-still')).toHaveCount(0);
     let pages = 0;
     page.on('framenavigated', () => pages++);
     await page.clock.fastForward(30_000);

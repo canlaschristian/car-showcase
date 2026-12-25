@@ -1,6 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable, tap } from 'rxjs';
+import { FileSizes } from '../../showroom/contract';
 import { getCar } from './api/functions';
 import { CarDto, CreditDto, ShowroomDto } from './api/models';
 import { askUntilAnswered, NoAnswer, Waiting } from './ask-until-answered';
@@ -10,6 +11,8 @@ export interface Catalogue {
   showroom: ShowroomDto;
   cars: CarDto[];
   credits: CreditDto[];
+  /** How large the files below /models/ are. Only a finished build knows it (tools/pack-models.mjs). */
+  sizes?: FileSizes;
 }
 
 /** What is known about a car in the database. */

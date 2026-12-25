@@ -81,7 +81,7 @@ async function saves(page: Page, answer: 'saved' | 'refused'): Promise<void> {
 }
 
 test.describe('the type', () => {
-  /** Every text that a visitor can see, with its size and typeface. The loading screen comes before the typeface. */
+  /** Every text that a visitor can see, with its size and typeface. */
   const texts = (page: Page) =>
     page.evaluate(() => {
       const found: { words: string; size: number; typeface: string }[] = [];
@@ -89,7 +89,7 @@ test.describe('the type', () => {
       while (walker.nextNode()) {
         const words = walker.currentNode.textContent?.trim();
         const element = walker.currentNode.parentElement;
-        if (words && element?.checkVisibility() && !element.closest('.for-screen-readers, app-loading-screen')) {
+        if (words && element?.checkVisibility() && !element.closest('.for-screen-readers')) {
           const { fontSize, fontFamily } = getComputedStyle(element);
           found.push({ words, size: parseFloat(fontSize), typeface: fontFamily.split(',')[0].replaceAll('"', '') });
         }
@@ -229,7 +229,7 @@ test.describe('the places', () => {
           return { ...footer, strip: await page.locator('.light-strip').isVisible() };
         };
         await page.goto(address);
-        await expect(page.getByText('Loading', { exact: true }), address).toBeVisible();
+        await expect(page.getByRole('progressbar', { name: 'Loading the hall' }), address).toBeVisible();
         const early = await frame();
 
         await letTheCatalogueCome();
