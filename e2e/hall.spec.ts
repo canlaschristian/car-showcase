@@ -166,7 +166,8 @@ test.describe('the hall', () => {
     await page.goto('/hall?quality=low');
     await arrival(page);
     await expect(line).toBeInViewport({ ratio: 1 });
-    await expect(line.locator('kbd').first()).toHaveCSS('font-family', /^"Mona Sans Variable"/);
+    // Safari's engine writes the name without the quotes.
+    await expect(line.locator('kbd').first()).toHaveCSS('font-family', /^"?Mona Sans Variable/);
 
     // A hand that rests on a touchpad moves the camera a little, and it goes back: that is no step.
     const eye = async () => (await showroom(page))?.eye;

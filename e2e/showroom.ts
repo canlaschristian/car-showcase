@@ -124,7 +124,12 @@ export const misplaced = (page: Page, parts: Record<string, string>): Promise<st
  * enough for small text. The test makes the words there transparent first.
  */
 export async function contrastOver(page: Page, words: Locator, colour: readonly number[]): Promise<number> {
-  const picture = await page.screenshot({ clip: (await words.boundingBox())! });
+  // Only the whole pixels inside the box. Safari's engine rounds a cut down to whole pixels, and where a box begins in
+  // the second half of one, that takes in a row of the picture above the ground that the words lie on.
+  const { x, y, width, height } = (await words.boundingBox())!;
+  const [left, top] = [Math.ceil(x), Math.ceil(y)];
+  const clip = { x: left, y: top, width: Math.floor(x + width) - left, height: Math.floor(y + height) - top };
+  const picture = await page.screenshot({ clip });
   // The page itself may load no picture from an address like this one.
   const reader = await page.context().newPage();
   const contrast = await reader.evaluate(
