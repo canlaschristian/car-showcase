@@ -265,6 +265,29 @@ describe('Share', () => {
       expect(inIt<HTMLAnchorElement>('.address').href).toBe(long('side', BLUE));
     });
 
+    it('says that it is copied for its own moment, also right after the long one', async () => {
+      await make();
+      await answer({ state: 'saved', build: saved });
+      const says = () =>
+        [buttonIn('Copy link')!, button()].map((each) =>
+          each.querySelector('.done')?.classList.contains('shows'),
+        );
+      vi.useFakeTimers({ toFake: ['setTimeout'] });
+
+      buttonIn('Copy link')!.click();
+      await vi.advanceTimersByTimeAsync(2000);
+      const first = says();
+      button().click();
+      // The moment of the long one is over now.
+      await vi.advanceTimersByTimeAsync(600);
+      const then = says();
+      await vi.advanceTimersByTimeAsync(2000);
+
+      expect(first).toEqual([true, false]);
+      expect(then).toEqual([false, true]);
+      expect(says()).toEqual([false, false]);
+    });
+
     it.each<[Saving, string]>([
       [
         { state: 'waking' },
