@@ -1,0 +1,185 @@
+@use 'layouts';
+
+:host {
+  display: block;
+  container-type: inline-size;
+}
+
+/* It lies on the picture without a ground of its own, so its line is lighter than those of the panels. */
+nav {
+  --line: rgb(from var(--text) r g b / 50%);
+
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.line {
+  position: relative;
+}
+
+ol {
+  display: grid;
+  grid-template-columns: repeat(var(--places), minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+a {
+  position: relative;
+  display: grid;
+  box-sizing: border-box;
+  min-height: 3.25rem;
+  align-content: end;
+  padding: var(--s2) var(--s2) var(--s1);
+  /* It lies on the picture, where the grey of the panels is hard to read. */
+  color: rgb(from var(--text) r g b / 78%);
+  font-size: var(--type-body);
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+  text-decoration-line: none;
+}
+
+a::before {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 2px;
+  background: var(--line);
+  content: '';
+}
+
+.year {
+  display: block;
+  font-size: var(--type-small);
+  font-weight: 400;
+}
+
+/* White is where the visitor is. */
+[aria-current] {
+  color: var(--text);
+}
+
+.track {
+  position: absolute;
+  inset: -1px 0 auto;
+  height: 4px;
+  overflow: hidden;
+}
+
+.here {
+  display: block;
+  width: calc(100% / var(--places));
+  height: 100%;
+  background: var(--text);
+}
+
+@media (hover: hover) {
+  a:hover {
+    color: var(--text);
+    text-decoration-line: none;
+  }
+
+  a:not([aria-current]):hover::before {
+    background: var(--text);
+  }
+}
+
+/* Five names with their makers do not fit beside each other here, so the models stand alone. */
+@container (width < 56rem) {
+  a {
+    padding-inline: var(--s1);
+    font-size: var(--type-small);
+  }
+
+  .make {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* Nor do the models here. Each car has a piece of the line, as high as a finger, and the card above names the one
+   ahead. The name of another one shows while the mouse or the keyboard is on its piece. */
+@container (width < 38rem) {
+  a {
+    min-height: 2.75rem;
+    padding: 0;
+  }
+
+  a::before {
+    top: calc(50% - 2px);
+    right: 0.125rem;
+    left: 0.125rem;
+    height: 4px;
+  }
+
+  .track {
+    top: calc(50% - 3px);
+    height: 6px;
+  }
+
+  .words {
+    position: absolute;
+    bottom: 100%;
+    left: 50%;
+    width: max-content;
+    max-width: 9rem;
+    padding: var(--s1) var(--s2);
+    border: 1px solid var(--lines);
+    background: var(--panel);
+    clip-path: inset(50%);
+    pointer-events: none;
+    transform: translateX(-50%);
+  }
+
+  /* The outer ones stay in the window. */
+  li:first-child .words {
+    left: 0;
+    transform: none;
+  }
+
+  li:last-child .words {
+    right: 0;
+    left: auto;
+    transform: none;
+  }
+
+  .make {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+  }
+
+  .year {
+    display: inline;
+  }
+
+  a:focus-visible .words {
+    clip-path: none;
+  }
+
+  @media (hover: hover) {
+    a:hover .words {
+      clip-path: none;
+    }
+  }
+}
+
+@media (forced-colors: active) {
+  a::before {
+    background: CanvasText;
+  }
+
+  .here {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+}

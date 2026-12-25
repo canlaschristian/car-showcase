@@ -1,0 +1,251 @@
+@use 'layouts';
+
+:host {
+  /* The bar on top (core/top-bar.ts). A page and a panel begin below it. */
+  --bar: 3.25rem;
+  /* The last line, where it lies on the picture. */
+  --last: 2.5rem;
+  /* The space beside the text of a page. */
+  --edge: clamp(1.5rem, 7vw, 7rem);
+
+  display: grid;
+  /* Never wider than the window: what does not fit wraps, because the page does not scroll sideways. */
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto;
+  min-height: 100dvh;
+  overflow-x: clip;
+}
+
+/* The canvas lies behind the whole page. Everything else stands in front of it. */
+main,
+footer {
+  position: relative;
+}
+
+app-top-bar {
+  position: sticky;
+  z-index: 3;
+  top: 0;
+}
+
+.skip {
+  position: fixed;
+  z-index: 4;
+  top: var(--s2);
+  left: var(--s2);
+  border-color: var(--text);
+}
+
+.skip:not(:focus) {
+  width: 1px;
+  min-height: 0;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+[role='alert'] {
+  margin: var(--s6) var(--edge) 0;
+}
+
+[role='alert'] .button {
+  margin-left: var(--s2);
+}
+
+/* It covers all of the page, such as a loading screen that would stay for ever. */
+.stuck {
+  position: fixed;
+  z-index: 4;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--s4);
+  margin: 0;
+  background: var(--night);
+}
+
+.stuck > .button {
+  margin: 0;
+}
+
+/* A page to read. */
+main {
+  padding: var(--s6) var(--edge) var(--s7);
+}
+
+footer {
+  padding: var(--s5) var(--edge) var(--s6);
+  border-top: 1px solid var(--hair);
+  color: var(--muted);
+  font-size: var(--type-small);
+  line-height: 1.6;
+}
+
+footer p {
+  max-width: 80ch;
+  margin: 0;
+}
+
+footer p + p {
+  margin-top: var(--s2);
+}
+
+.ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1) var(--s4);
+}
+
+.ways a {
+  padding-block: var(--s2);
+}
+
+.ways span {
+  padding-block: var(--s2);
+}
+
+/*
+ * Over the hall the picture is the page. The frame is as high as the window, its panels lie at the edges of the picture,
+ * and it lets clicks through to it.
+ */
+:host(.over-hall) {
+  --edge: clamp(1rem, 3vw, 2.5rem);
+
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100dvh;
+  min-height: 0;
+}
+
+:host(.at-street) {
+  --bar: 0rem;
+}
+
+:host(.over-hall) :is(main, footer) {
+  pointer-events: none;
+}
+
+/* Down to the edge of the window, and the last line lies on it. */
+:host(.over-hall) main {
+  display: flex;
+  grid-area: 2 / 1 / 4;
+  min-height: 0;
+  flex-direction: column;
+  padding: 0;
+}
+
+:host(.at-street) main {
+  grid-area: 2 / 1;
+}
+
+.line {
+  display: flex;
+  box-sizing: border-box;
+  grid-area: 3 / 1;
+  min-height: var(--last);
+  align-items: center;
+  align-self: end;
+  gap: 0 var(--s3);
+  padding: var(--s1) var(--s5);
+  border: 0;
+  /* It lies on the picture, where the grey of the panels is hard to read. */
+  color: rgb(from var(--text) r g b / 80%);
+  font-size: var(--type-smallest);
+  line-height: 1.4;
+}
+
+.line p {
+  max-width: none;
+}
+
+.line :is(a, button) {
+  pointer-events: auto;
+}
+
+/* As high as the line, or the page would scroll by a pixel. So the ring around it has its place inside. */
+.line :is(a, button) {
+  margin-inline: -0.25rem;
+  padding: 0.625rem 0.25rem;
+}
+
+.line :focus-visible {
+  outline-offset: -2px;
+}
+
+.as-link {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .as-link:hover {
+    color: var(--text);
+    text-decoration-thickness: 2px;
+  }
+}
+
+:host(.at-street) .line {
+  justify-content: center;
+}
+
+@include layouts.sheet {
+  :host(.over-hall) {
+    --last: 2.25rem;
+  }
+
+  /* One short line in the middle. The bar has the way to the rest of it. */
+  .line {
+    justify-content: center;
+    padding-inline: var(--s2);
+    text-align: center;
+  }
+
+  .invented,
+  :host(:not(.at-street)) .credits {
+    display: none;
+  }
+}
+
+/* The picture and what stands on it fill the window. The rest comes below it, and the page scrolls. */
+@include layouts.low {
+  app-top-bar {
+    position: relative;
+  }
+
+  :host(.over-hall) {
+    height: auto;
+    min-height: 100dvh;
+  }
+
+  :host(.over-hall) main,
+  :host(.at-street) main {
+    grid-area: 2 / 1;
+    min-height: calc(100dvh - var(--bar));
+  }
+
+  .line {
+    flex-wrap: wrap;
+    background: var(--night);
+  }
+}
+
+/* The bar has two rows there. */
+@include layouts.narrowest {
+  :host {
+    --bar: 6rem;
+  }
+}
+
+/* The high contrast mode of Windows may have black letters. */
+@media (forced-colors: active) {
+  .line {
+    background: Canvas;
+  }
+}

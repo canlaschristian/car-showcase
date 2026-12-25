@@ -2,6 +2,7 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { Subject } from 'rxjs';
 import { Destination, EngineEvents, OptionEffect, Quality } from '../../showroom/contract';
 import { PREFERS_REDUCED_MOTION } from '../core/reduced-motion';
+import { Preferences } from './preferences';
 
 /** What the engine reports, and that it did not come itself or broke off, which only the page can say. */
 export type Problem = EngineEvents['problem'] | { kind: 'engine-failed'; detail: string };
@@ -56,6 +57,12 @@ export class SceneStore {
   /** Whether the way in from the street is under way, from the click on the gate until the camera has landed. */
   readonly opening = signal(false);
 
+  /**
+   * Whether the page waits for the opening to end. When the hall did not load it does not, and the names of the cars
+   * still lead to them.
+   */
+  readonly opens = computed(() => this.opening() && (this.ready() || !this.failed()));
+
   /** How often the visitor has skipped the opening. */
   readonly skips = signal(0);
 
@@ -65,8 +72,14 @@ export class SceneStore {
    */
   readonly hallPosition = signal(0);
 
-  /** Where the visitor last stood in the hall, as a hall position. The page of the hall returns there. */
+  /**
+   * Where the page of the hall opens, as a hall position: where the visitor last stood there, or before the car that
+   * they come from.
+   */
   readonly standingInHall = signal(0);
+
+  /** The last step through the hall that a button asked for. Each press is a new one. */
+  readonly step = signal<{ by: 1 | -1 } | null>(null);
 
   /** Whether the visitor has taken a step in the hall since they opened the page. Until then the hall says how. */
   readonly walked = signal(false);
@@ -110,8 +123,16 @@ export class SceneStore {
 
   readonly problems = signal<readonly Problem[]>([]);
 
-  /** How the camera moves: it flies, or it cuts with a short fade for a visitor who asked for less motion. */
-  readonly moveStyle = computed<'fly' | 'cut'>(() => (this.reducedMotion() ? 'cut' : 'fly'));
+  /**
+   * How the camera moves: it flies, or it cuts with a short fade. The visitor chooses it in the settings. Until then it
+   * cuts for whoever asked the system for less motion.
+   */
+  readonly moveStyle = computed<'fly' | 'cut'>(() =>
+    (this.preferences.glide() ?? !this.reducedMotion()) ? 'fly' : 'cut',
+  );
+
+  /** From where the car is seen, once the camera has arrived at it, and in which directions it goes no further. */
+  readonly turned = signal<EngineEvents['turned'] | null>(null);
 
   /**
    * How often a view button was pressed. A second press of the same view leaves the address as it is, and the
@@ -137,8 +158,14 @@ export class SceneStore {
   /** A file did not load, or the engine itself. The visitor can try again. */
   readonly failed = computed(() => this.problems().some(isNotLoaded));
 
+  private readonly preferences = inject(Preferences);
   private readonly reducedMotion = inject(PREFERS_REDUCED_MOTION);
   private readonly panels = signal<ReadonlyMap<symbol, Covered>>(new Map());
+
+  /** One step through the hall: on to the next car, or back to the one before. */
+  walk(by: 1 | -1): void {
+    this.step.set({ by });
+  }
 
   /** A panel says how much of the picture it takes now. */
   cover(panel: symbol, area: Covered): void {

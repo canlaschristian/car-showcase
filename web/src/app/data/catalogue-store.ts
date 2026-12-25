@@ -62,13 +62,6 @@ export class CatalogueStore {
     return this.cars().find(({ card }) => card.slug === slug);
   }
 
-  /** The first car has no previous one, and the last one has no next. */
-  neighbours(slug: string): { previous?: CarDto; next?: CarDto } {
-    const cars = this.cars();
-    const place = cars.findIndex(({ card }) => card.slug === slug);
-    return place < 0 ? {} : { previous: cars[place - 1], next: cars[place + 1] };
-  }
-
   reload(): void {
     this.file.reload();
   }

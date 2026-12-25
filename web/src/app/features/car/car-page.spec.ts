@@ -74,95 +74,16 @@ describe('CarPage', () => {
     expect(link('Configure')?.getAttribute('href')).toBe('/cars/bmw-m3-1986/configure');
   });
 
-  it('leads to the cars before and after it, and back to the hall', async () => {
+  it('goes back to the hall with Escape, and leaves it to a field that has the focus', async () => {
     await go('/cars/bmw-m3-1986');
+    const field = document.body.appendChild(document.createElement('input'));
 
-    expect(page().querySelector('a[rel=prev]')?.getAttribute('href')).toBe(
-      '/cars/porsche-911-turbo-1975',
-    );
-    expect(page().querySelector('a[rel=next]')?.getAttribute('href')).toBe('/cars/mazda-rx7-1992');
-    expect(link('Back to the hall')?.getAttribute('href')).toBe('/hall');
-  });
-
-  /** One of the two links to the neighbouring cars. */
-  const way = (rel: 'prev' | 'next') => page().querySelector<HTMLElement>(`a[rel=${rel}]`)!;
-
-  it('has no previous car at the start of the hall, and no next one at its end', async () => {
-    const facts = (link: HTMLElement) => ({
-      words: words(link),
-      leadsTo: link.getAttribute('href'),
-      role: link.getAttribute('role'),
-      disabled: link.getAttribute('aria-disabled'),
-      keyboard: link.tabIndex,
-    });
-    const without = { leadsTo: null, role: 'link', disabled: 'true', keyboard: 0 };
-
-    await go('/cars/porsche-911-turbo-1975');
-    expect(facts(way('prev'))).toEqual({ words: 'Previous car', ...without });
-    expect(way('next').getAttribute('aria-disabled')).toBeNull();
-
-    await go('/cars/mazda-rx7-1992');
-    expect(facts(way('next'))).toEqual({ words: 'Next car', ...without });
-    expect(way('prev').getAttribute('aria-disabled')).toBeNull();
-  });
-
-  it('leaves the focus on the way that the visitor took, also where it ends', async () => {
-    await go('/cars/bmw-m3-1986');
-    const previous = way('prev');
-    previous.focus();
-
-    await go('/cars/porsche-911-turbo-1975');
-
-    expect(document.activeElement).toBe(previous);
-  });
-
-  it('shows the dial of the hall, with every car on it', async () => {
-    await go('/cars/bmw-m3-1986');
-
-    expect([...page().querySelectorAll('app-dial a')].map(words)).toEqual([
-      'Porsche 911 Turbo',
-      'BMW M3',
-      'Mazda RX-7',
-    ]);
-  });
-
-  it('goes to the neighbouring car with the arrow keys, and back to the hall with Escape', async () => {
-    await go('/cars/bmw-m3-1986');
-    const visited: string[] = [];
-
-    for (const key of ['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'Escape']) {
-      await press(key);
-      visited.push(router.url);
-    }
-
-    expect(visited).toEqual([
-      '/cars/mazda-rx7-1992',
-      '/cars/bmw-m3-1986',
-      '/cars/mazda-rx7-1992',
-      '/cars/bmw-m3-1986',
-      '/cars/porsche-911-turbo-1975',
-      '/hall',
-    ]);
-  });
-
-  it('stays at the end of the hall when there is no car after it', async () => {
-    await go('/cars/mazda-rx7-1992');
-
-    await press('ArrowRight');
-
-    expect(router.url).toBe('/cars/mazda-rx7-1992');
-  });
-
-  it('leaves the arrow keys to a field that has the focus, and to the browser with Alt', async () => {
-    await go('/cars/bmw-m3-1986');
-    const field = document.createElement('input');
-    document.body.append(field);
-
-    await press('ArrowRight', {}, field);
-    await press('ArrowLeft', { altKey: true });
+    await press('Escape', {}, field);
+    const before = router.url;
     field.remove();
+    await press('Escape');
 
-    expect(router.url).toBe('/cars/bmw-m3-1986');
+    expect([before, router.url]).toEqual(['/cars/bmw-m3-1986', '/hall']);
   });
 
   it('says so for a car that is not in the showroom, and asks for no place in the hall', async () => {

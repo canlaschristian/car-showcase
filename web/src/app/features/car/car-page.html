@@ -27,34 +27,7 @@
       <a class="button main configure" [routerLink]="['/cars', card.slug, 'configure']"
         >Configure</a
       >
-      <!-- At the ends of the hall a link stays in its place without a way on, so that it keeps the focus. -->
-      <nav class="neighbours" aria-label="Neighbouring cars">
-        @let previous = neighbours().previous?.card;
-        <a
-          rel="prev"
-          role="link"
-          class="button"
-          [routerLink]="previous ? ['/cars', previous.slug] : null"
-          [attr.aria-disabled]="previous ? null : true"
-          [attr.tabindex]="previous ? null : 0"
-        >
-          <small>Previous car</small> {{ previous ? previous.make + ' ' + previous.model : '' }}
-        </a>
-        @let next = neighbours().next?.card;
-        <a
-          rel="next"
-          role="link"
-          class="button"
-          [routerLink]="next ? ['/cars', next.slug] : null"
-          [attr.aria-disabled]="next ? null : true"
-          [attr.tabindex]="next ? null : 0"
-        >
-          <small>Next car</small> {{ next ? next.make + ' ' + next.model : '' }}
-        </a>
-      </nav>
-      <a class="back" routerLink="/hall">Back to the hall</a>
     </article>
-    <app-hall-dial appCovers />
   </div>
 } @else if (ready()) {
   <app-not-found>This car is not in the showroom</app-not-found>

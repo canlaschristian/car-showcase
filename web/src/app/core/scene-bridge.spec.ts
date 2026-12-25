@@ -227,6 +227,22 @@ describe('SceneBridge', () => {
       ]);
     });
 
+    it('takes a step through the hall each time that a button asks for one, and none twice', () => {
+      start();
+      scene.walk(1);
+      TestBed.tick();
+      bridge.attach(engine);
+      TestBed.tick();
+      const early = told('walk');
+
+      for (const by of [1, 1, -1] as const) {
+        scene.walk(by);
+        TestBed.tick();
+      }
+
+      expect([early, told('walk')]).toEqual([[], ['walk 1', 'walk 1', 'walk -1']]);
+    });
+
     it('skips the opening each time the visitor asks for it', () => {
       start();
       bridge.attach(engine);
@@ -515,6 +531,33 @@ describe('SceneBridge', () => {
 
       expect(walked).toBe(1);
       expect([scene.hallPosition(), scene.standingInHall()]).toEqual([2, 1]);
+    });
+
+    it('lets a visitor come back to the hall before the car where they have been', () => {
+      const stood = [scene.standingInHall()];
+
+      for (const slug of ['mazda-rx7-1992', 'porsche-911-turbo-1975']) {
+        scene.destination.set({ at: 'configure', slug, view: side });
+        TestBed.tick();
+        stood.push(scene.standingInHall());
+      }
+
+      expect(stood).toEqual([0, 3, 1]);
+    });
+
+    it('knows whether the visitor has turned the car themself, until the camera sets off again', () => {
+      const turned = { azimuthDeg: 20, elevationDeg: 5, zoom: 0, ends: [] };
+      const byHand = () => scene.turned()?.byHand;
+      const heard = [byHand()];
+
+      engine.say('turned', { ...turned, byHand: false });
+      heard.push(byHand());
+      engine.say('turned', { ...turned, byHand: true });
+      heard.push(byHand());
+      engine.say('departed', { at: 'configure', slug: 'bmw-m3-1986', view: side });
+      heard.push(byHand());
+
+      expect(heard).toEqual([undefined, false, true, undefined]);
     });
 
     it('knows of the first step in the hall, and takes no flight for one', () => {

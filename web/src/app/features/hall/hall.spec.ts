@@ -66,16 +66,19 @@ describe('Hall', () => {
     expect(scene.destination()).toBeNull();
   });
 
-  it('shows the dial with every car, each leading to its page', async () => {
+  it('shows the dial with every car, and above it a card about the place where the visitor stands', async () => {
     await go('/hall');
+    const title = () => page().querySelector('app-nearest-car h2')?.textContent;
+    const titles = [title()];
 
-    const links = [...page().querySelectorAll('app-dial a')];
-    expect(links.map((link) => link.textContent.trim())).toEqual([
-      'Porsche 911 Turbo',
-      'BMW M3',
-      'Mazda RX-7',
-    ]);
-    expect(links[1].getAttribute('href')).toBe('/cars/bmw-m3-1986');
+    scene.hallPosition.set(2);
+    await harness.fixture.whenStable();
+    titles.push(title());
+
+    expect(
+      [...page().querySelectorAll('app-dial a')].map((link) => link.getAttribute('href')),
+    ).toEqual(['/cars/porsche-911-turbo-1975', '/cars/bmw-m3-1986', '/cars/mazda-rx7-1992']);
+    expect(titles).toEqual(['Three cars are waiting', 'BMW M3']);
   });
 
   it('remembers that the visitor has been here, once they stand in the hall and not while it loads', async () => {
@@ -91,7 +94,7 @@ describe('Hall', () => {
 
   it('says how to walk once the visitor stands in the hall, and no more after the first step', async () => {
     const hint = () =>
-      [...page().querySelectorAll('.how-to-walk span')].map(({ textContent }) => textContent);
+      [...page().querySelectorAll('.hint > span')].map(({ textContent }) => textContent);
     await go('/hall');
     const loading = hint();
 
@@ -114,16 +117,15 @@ describe('Hall', () => {
       await harness.fixture.whenStable();
     });
 
-    it('shows only the way to skip it, and the dial and the way out again once it is over', async () => {
-      const later = () =>
-        [...page().querySelectorAll('.later')].map(({ localName }) => localName).sort();
-      const playing = [later(), skip()?.textContent.trim()];
+    it('shows only the way to skip it, and the card and the dial once it is over', async () => {
+      const waits = () => page().querySelector('.walk')?.classList.contains('later');
+      const playing = [waits(), skip()?.textContent.trim()];
 
       scene.opening.set(false);
       await harness.fixture.whenStable();
 
-      expect(playing).toEqual([['a', 'app-hall-dial'], 'Skip the opening']);
-      expect([later(), skip()]).toEqual([[], null]);
+      expect(playing).toEqual([true, 'Skip the opening']);
+      expect([waits(), skip()]).toEqual([false, null]);
     });
 
     it('shows the dial instead when the hall did not load, and waits for the opening again after "Try again"', async () => {
@@ -136,7 +138,7 @@ describe('Hall', () => {
       await harness.fixture.whenStable();
 
       expect(failed).toEqual([false, 0]);
-      expect(shown()).toEqual([true, 2]);
+      expect(shown()).toEqual([true, 1]);
     });
 
     it('goes on when only a part of the hall did not load', async () => {
@@ -158,11 +160,12 @@ describe('Hall', () => {
         return activeElement;
       };
       const heading = page().querySelector('h1');
-      const out = page().querySelector<HTMLElement>('.outside');
+      const elsewhere = document.body.appendChild(document.createElement('button'));
 
       // By itself the browser would drop it, and the next Tab would go to the last line, past all cars.
       expect(await endsWithTheFocusOn(skip())).toBe(heading);
-      expect(await endsWithTheFocusOn(out)).toBe(out);
+      expect(await endsWithTheFocusOn(elsewhere)).toBe(elsewhere);
+      elsewhere.remove();
     });
 
     it('skips it on a click, and on Escape', () => {

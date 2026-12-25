@@ -122,11 +122,11 @@ describe('PageFocus', () => {
       await enter(next);
 
       expect(document.activeElement).toBe(next);
-      expect(says()).toBe('BMW M3, car 2 of 3.');
+      expect(says()).toBe('BMW M3, 1986. Car 2 of 3.');
 
       await enter(page.querySelector<HTMLElement>('a[rel=prev]'));
 
-      expect(says()).toBe('Porsche 911 Turbo, car 1 of 3.');
+      expect(says()).toBe('Porsche 911 Turbo, 1975. Car 1 of 3.');
     },
   );
 
@@ -135,13 +135,13 @@ describe('PageFocus', () => {
 
     await enter(page.querySelector<HTMLElement>('a[rel=next]'));
 
-    expect(says()).toBe('Mazda RX-7, car 2 of 2.');
+    expect(says()).toBe('Mazda RX-7, 1992. Car 2 of 2.');
   });
 
   it('does not say twice what the heading says already, nor anything about another view or option', async () => {
     await open('/cars/porsche-911-turbo-1975');
     await go('/cars/bmw-m3-1986');
-    expect(says()).toBe('BMW M3, car 2 of 3.');
+    expect(says()).toBe('BMW M3, 1986. Car 2 of 3.');
 
     await go('/cars/bmw-m3-1986/configure');
     expect(says()).toBe('');
@@ -151,7 +151,7 @@ describe('PageFocus', () => {
     expect(focused()).toBe('h1 Configure the BMW M3');
   });
 
-  it('says on the way in that the gate opens, and then where the visitor stands, until they walk on', async () => {
+  it('says on the way in that the gate opens, and then where the visitor stands', async () => {
     await open('/');
     await enter(page.querySelector<HTMLElement>('main a.button'));
     // The hall still loads, and the loading screen says so.
@@ -159,17 +159,37 @@ describe('PageFocus', () => {
 
     scene.ready.set(true);
     await settled();
-    expect(says()).toBe('The gate opens. Escape or Skip goes straight in.');
+    expect(says()).toBe('The gate opens. Escape or "Skip the opening" goes straight in.');
 
     scene.opening.set(false);
     scene.arrived.set({ at: 'hall', position: 0 });
     await settled();
     expect(says()).toBe('You stand in the doorway. 3 cars, the first is the Porsche 911 Turbo.');
     expect(focused()).toBe('h1 The hall');
+  });
 
-    scene.hallPosition.set(1);
-    await settled();
-    expect(says()).toBe('');
+  it('says in the hall before which car the visitor stands, and nothing while they walk', async () => {
+    await open('/hall', withoutTheBmw);
+    scene.ready.set(true);
+    scene.arrived.set({ at: 'hall', position: 0 });
+    const heard: (string | undefined)[] = [];
+
+    for (const position of [0.4, 1, 1.05, 1.5, 2, 3]) {
+      scene.hallPosition.set(position);
+      await settled();
+      heard.push(says());
+    }
+
+    expect(heard).toEqual([
+      '',
+      'Porsche 911 Turbo, 1975. Car 1 of 2.',
+      // The camera slides to its stop, and must not say the same car again on the way.
+      'Porsche 911 Turbo, 1975. Car 1 of 2.',
+      '',
+      // The BMW has left.
+      'An empty bay.',
+      'Mazda RX-7, 1992. Car 2 of 2.',
+    ]);
   });
 
   it('says nothing about the hall at a car, on the street and on the page of a short link', async () => {

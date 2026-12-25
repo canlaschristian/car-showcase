@@ -1,0 +1,214 @@
+@use 'layouts';
+
+:host {
+  display: block;
+}
+
+header {
+  display: flex;
+  box-sizing: border-box;
+  height: var(--bar);
+  align-items: center;
+  gap: var(--s4);
+  padding: 0 var(--s4) 0 var(--s2);
+  border-bottom: 1px solid var(--hair);
+  background: var(--panel);
+  /* What fits beside each other depends on the bar alone, and not on the shape of the window. */
+  container-type: inline-size;
+}
+
+/* It comes when the camera has landed in the hall. When an opening begins it is gone at once. */
+@media (prefers-reduced-motion: no-preference) {
+  header {
+    transition: opacity 0.6s;
+  }
+}
+
+:host(.waits) header {
+  visibility: hidden;
+  opacity: 0;
+  transition: none;
+}
+
+.wordmark {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  padding: 0 var(--s4) 0 0.875rem;
+  font-size: var(--type-body);
+  font-stretch: 125%;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-decoration-line: none;
+  text-transform: uppercase;
+}
+
+@media (hover: hover) {
+  .wordmark:hover {
+    text-decoration-line: underline;
+  }
+}
+
+/* The ring would run out of the bar. */
+:is(.wordmark, .button):focus-visible {
+  outline-offset: 0;
+}
+
+nav,
+.tools {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+}
+
+.tools {
+  margin-left: auto;
+}
+
+.button:not(.icon) {
+  padding: 0 var(--s3);
+}
+
+.which {
+  min-width: 0;
+  gap: var(--s2);
+}
+
+/* All of them lie on one place, which is so as wide as the longest. */
+.names {
+  display: inline-grid;
+  min-width: 0;
+}
+
+.names > * {
+  grid-area: 1 / 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.room::after {
+  visibility: hidden;
+  content: attr(data-name);
+}
+
+small {
+  color: var(--muted);
+  font-size: var(--type-small);
+  font-weight: 400;
+}
+
+[aria-current] {
+  text-decoration: underline 1px;
+}
+
+#cars {
+  position: fixed;
+  inset: calc(var(--bar) + var(--s1)) auto auto 8.5rem;
+  box-sizing: border-box;
+  width: 28.5rem;
+  max-height: calc(100dvh - var(--bar) - var(--s2));
+  margin: 0;
+  padding: var(--s2);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--lines);
+  background: var(--panel);
+  color: var(--text);
+}
+
+/* Where the words do not fit, the signs stand alone. A screen reader still reads the words. */
+@container (width < 54rem) {
+  .words {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .tools .button {
+    width: 2.75rem;
+    padding: 0;
+  }
+}
+
+/* A phone has room for the model alone. Its menu leads to the cars beside this one. */
+@container (width < 38rem) {
+  nav > a,
+  .make,
+  .room,
+  small {
+    display: none;
+  }
+
+  .wordmark {
+    padding: 0 var(--s2) 0 var(--s3);
+  }
+
+  .which.button {
+    padding: 0 var(--s2);
+  }
+
+  /* The name of the car takes its place, and the last line leads there too. */
+  :host(.at-a-car) .about {
+    display: none;
+  }
+}
+
+@include layouts.sheet {
+  header {
+    gap: var(--s1);
+    padding: 0 var(--s1);
+  }
+}
+
+@include layouts.phone {
+  #cars {
+    inset: auto 0 0;
+    width: auto;
+    max-height: calc(100dvh - var(--bar));
+    padding: var(--s2) var(--s2) var(--s4);
+    border-width: 1px 0 0;
+  }
+
+  #cars::backdrop {
+    background: rgb(from var(--night) r g b / 45%);
+  }
+}
+
+@include layouts.low {
+  #cars {
+    inset: 0 0 0 auto;
+    width: min(100%, 25rem);
+    height: 100dvh;
+    max-height: none;
+  }
+}
+
+/* The way to the cars has the second row for itself, and the last line of the page leads to how it all works. */
+@include layouts.narrowest {
+  header {
+    flex-wrap: wrap;
+    align-content: center;
+    gap: 0;
+    padding: 0;
+  }
+
+  .wordmark {
+    font-size: var(--type-small);
+  }
+
+  .about {
+    display: none;
+  }
+
+  nav {
+    width: 100%;
+    order: 1;
+  }
+
+  .which.button {
+    padding: 0 var(--s3);
+  }
+}

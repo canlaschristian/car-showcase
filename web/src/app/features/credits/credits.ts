@@ -1,5 +1,4 @@
 import { Component, computed, inject } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import { CreditDto } from '../../data/api/models';
 import { CatalogueStore } from '../../data/catalogue-store';
 
@@ -10,7 +9,6 @@ import { CatalogueStore } from '../../data/catalogue-store';
  */
 @Component({
   selector: 'app-credits',
-  imports: [RouterLink],
   templateUrl: './credits.html',
   styleUrls: ['../../ui/page-to-read.css', './credits.css'],
 })

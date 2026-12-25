@@ -3,7 +3,7 @@ import { Quality } from '../../showroom/contract';
 
 const QUALITY = 'longhall.quality';
 const FOUND_LEVEL = 'longhall.found-level';
-const NUMBER_KEYS = 'longhall.number-keys';
+const GLIDE = 'longhall.glide';
 
 /** From the highest to the lowest. */
 const levels: readonly string[] = ['high', 'medium', 'low'] satisfies Quality[];
@@ -19,16 +19,16 @@ const TRIES_HIGHER_AFTER_DAYS = 30;
 @Injectable({ providedIn: 'root' })
 export class Preferences {
   private readonly chosenQuality = signal(qualityOf(read(QUALITY)));
-  private readonly switchedOn = signal(read(NUMBER_KEYS) !== 'off');
+  private readonly chosenGlide = signal(glideOf(read(GLIDE)));
 
   /** The level of the picture, or "auto": then the engine chooses it. */
   readonly quality = this.chosenQuality.asReadonly();
 
   /**
-   * Whether the number keys choose the view of a car. Somebody who speaks to their computer may press them without
-   * meaning to, so they can be switched off (WCAG 2.1.4).
+   * Whether the camera flies from place to place, or the picture changes with a short fade. Empty until somebody
+   * chooses: then it is as they have asked the system for all pages.
    */
-  readonly numberKeys = this.switchedOn.asReadonly();
+  readonly glide = this.chosenGlide.asReadonly();
 
   /** Whoever lets the engine choose lets it begin anew, also where it had found a level before. */
   chooseQuality(level: Quality | 'auto'): void {
@@ -57,14 +57,18 @@ export class Preferences {
     write(FOUND_LEVEL, level === 'high' ? null : `${level} ${today}`);
   }
 
-  switchNumberKeys(on: boolean): void {
-    this.switchedOn.set(on);
-    write(NUMBER_KEYS, on ? null : 'off');
+  chooseGlide(glides: boolean): void {
+    this.chosenGlide.set(glides);
+    write(GLIDE, glides ? 'on' : 'off');
   }
 }
 
 function qualityOf(kept: string | null): Quality | 'auto' {
   return kept !== null && levels.includes(kept) ? (kept as Quality) : 'auto';
+}
+
+function glideOf(kept: string | null): boolean | null {
+  return kept === 'on' ? true : kept === 'off' ? false : null;
 }
 
 /** A browser that keeps nothing for a page, as some do in a private window, refuses both. */

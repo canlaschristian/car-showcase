@@ -5,14 +5,12 @@ import { provideRouter, Router, withComponentInputBinding } from '@angular/route
 import { RouterTestingHarness } from '@angular/router/testing';
 import { of, Subject } from 'rxjs';
 import { routes } from '../../app.routes';
-import { PageFocus } from '../../core/page-focus';
 import { PREFERS_REDUCED_MOTION } from '../../core/reduced-motion';
 import { CarDto, OptionDto } from '../../data/api/models';
 import { BuildStore } from '../../data/build-store';
 import { catalogue, VIEWS } from '../../data/catalogue.testing';
 import { CatalogueRepository, LatestCar } from '../../data/catalogue-repository';
 import { PAGE_COMMIT } from '../../data/page-commit';
-import { Preferences } from '../../data/preferences';
 import { SceneStore } from '../../data/scene-store';
 import { viewOf } from '../../data/views';
 
@@ -150,89 +148,30 @@ describe('Configurator', () => {
     expect(router.url).toBe('/cars/bmw-m3-1986/configure?v=side&o=paint-signal-red');
   });
 
-  it('chooses the views with the number keys', async () => {
-    await go('/cars/bmw-m3-1986/configure');
-    const visited: string[] = [];
-
-    for (const key of ['2', '5', '6', '1']) {
-      await press(key);
-      visited.push(router.url);
-    }
-
-    expect(visited).toEqual([
-      '/cars/bmw-m3-1986/configure?v=front&o=paint-signal-red',
-      '/cars/bmw-m3-1986/configure?v=top&o=paint-signal-red',
-      '/cars/bmw-m3-1986/configure?v=detail&o=paint-signal-red',
-      '/cars/bmw-m3-1986/configure?v=three-quarter&o=paint-signal-red',
-    ]);
-  });
-
   it('offers no views in a browser that cannot draw in 3D, because its picture shows only one', async () => {
     scene.canDraw.set(false);
     await go('/cars/bmw-m3-1986/configure?v=side');
 
     expect(views()).toEqual([]);
-    await press('1');
-    expect(router.url).toContain('v=side');
-    // The neighbouring cars stay.
-    expect([...page().querySelectorAll('[aria-label="Neighbouring cars"] a')].map(words)).toEqual([
-      'Previous car',
-      'Next car',
-    ]);
   });
 
-  it('leaves the number keys alone for a visitor who switched them off', async () => {
+  it('does nothing at a number or a letter, which speech control presses for many a word', async () => {
     await go('/cars/bmw-m3-1986/configure?v=side');
-    TestBed.inject(Preferences).switchNumberKeys(false);
+    const before = router.url;
 
-    await press('2');
+    for (const key of ['1', '2', '5', 'v', 'r', 's']) {
+      await press(key);
+    }
 
+    expect(router.url).toBe(before);
     expect(scene.destination()).toMatchObject({ view: { code: 'side' } });
-    // The other keys still lead on.
-    await press('ArrowLeft');
-    expect(router.url).toContain('/cars/porsche-911-turbo-1975/configure');
   });
 
-  it('opens the configurator of the neighbouring car in the same view, also with the arrow keys', async () => {
+  it('goes back to the car with Escape', async () => {
     await go('/cars/bmw-m3-1986/configure?v=rear');
-
-    expect(page().querySelector('a[rel=next]')?.getAttribute('href')).toBe(
-      '/cars/mazda-rx7-1992/configure?v=rear&o=paint-signal-red',
-    );
-    await press('ArrowLeft');
-
-    expect(router.url).toBe('/cars/porsche-911-turbo-1975/configure?v=rear&o=paint-signal-red');
-    // At the end of the hall the link stays in its place, so that it keeps the focus, but leads nowhere.
-    const previous = page().querySelector('a[rel=prev]');
-    expect(previous?.hasAttribute('href')).toBe(false);
-    expect(previous?.getAttribute('aria-disabled')).toBe('true');
-    expect(previous?.getAttribute('tabindex')).toBe('0');
-    expect(
-      [...page().querySelectorAll('.neighbours [aria-disabled=true]')].map((each) => words(each)),
-    ).toEqual(['Previous car']);
-  });
-
-  it('opens the neighbouring car also while its heading has the focus, as on every way in', async () => {
-    TestBed.inject(PageFocus);
-    await go('/cars/bmw-m3-1986');
-    await go('/cars/bmw-m3-1986/configure?v=rear');
-    const focused = document.activeElement!;
-
-    await press('ArrowLeft', focused);
-
-    expect(words(focused)).toBe('Configure the Porsche 911 Turbo');
-    expect(router.url).toBe('/cars/porsche-911-turbo-1975/configure?v=rear&o=paint-signal-red');
-  });
-
-  it('goes back to the car with Escape, and with its link', async () => {
-    await go('/cars/bmw-m3-1986/configure?v=rear');
-    const back = [...page().querySelectorAll('a')].find(
-      (anchor) => words(anchor) === 'Back to the car',
-    );
 
     await press('Escape');
 
-    expect(back?.getAttribute('href')).toBe('/cars/bmw-m3-1986');
     expect(router.url).toBe('/cars/bmw-m3-1986');
   });
 
@@ -337,13 +276,11 @@ describe('Configurator', () => {
     it('keeps the choices of a car when the visitor goes to the next car and back', async () => {
       await go('/cars/bmw-m3-1986/configure?v=side&o=paint-lagoon-blue');
 
-      await click(page().querySelector<HTMLElement>('a[rel=next]'));
+      await go('/cars/mazda-rx7-1992/configure?v=side');
       expect(router.url).toBe('/cars/mazda-rx7-1992/configure?v=side&o=paint-signal-red');
-      expect(page().querySelector('a[rel=prev]')?.getAttribute('href')).toBe(
-        '/cars/bmw-m3-1986/configure?v=side&o=paint-lagoon-blue',
-      );
+      expect(TestBed.inject(BuildStore).linkFor('bmw-m3-1986')).toBe('paint-lagoon-blue');
 
-      await click(page().querySelector<HTMLElement>('a[rel=prev]'));
+      await go('/cars/bmw-m3-1986/configure?v=side');
       expect(paint()).toBe('paint-lagoon-blue');
     });
 
@@ -437,7 +374,7 @@ describe('Configurator', () => {
     it('asks for the next car when the visitor goes there, and drops the old question', async () => {
       await go('/cars/bmw-m3-1986/configure');
 
-      await click(page().querySelector<HTMLElement>('a[rel=next]'));
+      await go('/cars/mazda-rx7-1992/configure');
 
       expect(questions['bmw-m3-1986'].observed).toBe(false);
       expect(questions['mazda-rx7-1992'].observed).toBe(true);

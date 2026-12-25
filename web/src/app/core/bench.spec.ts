@@ -109,7 +109,8 @@ describe('Bench', () => {
       `go to configure ${porsche} rear`,
       `go to configure ${porsche} top`,
       `go to configure ${porsche} detail`,
-      'go to hall 0',
+      // The hall opens where the visitor has left it, and that is at the car now.
+      'go to hall 1',
     ]);
   });
 

@@ -119,10 +119,7 @@
       </footer>
     </section>
 
-    <section class="controls" appCovers aria-label="Views and neighbouring cars">
-      <a class="back" [routerLink]="['/cars', card.slug]"
-        >Back<span class="rest"> to the car</span></a
-      >
+    <section class="controls" appCovers aria-label="Views">
       @if (offered().length > 0) {
         <div role="group" aria-label="Views">
           @for (each of offered(); track each.code) {
@@ -141,33 +138,6 @@
           }
         </div>
       }
-      <!-- At the ends of the hall a link stays in its place without a way on, so that it keeps the focus. -->
-      <nav class="neighbours" aria-label="Neighbouring cars">
-        @let previous = ways().previous;
-        <a
-          rel="prev"
-          role="link"
-          class="button"
-          [routerLink]="previous ? ['/cars', previous.slug, 'configure'] : null"
-          [queryParams]="previous?.address"
-          [attr.aria-disabled]="previous ? null : true"
-          [attr.tabindex]="previous ? null : 0"
-        >
-          <span class="rest">Previous car</span>
-        </a>
-        @let next = ways().next;
-        <a
-          rel="next"
-          role="link"
-          class="button"
-          [routerLink]="next ? ['/cars', next.slug, 'configure'] : null"
-          [queryParams]="next?.address"
-          [attr.aria-disabled]="next ? null : true"
-          [attr.tabindex]="next ? null : 0"
-        >
-          <span class="rest">Next car</span>
-        </a>
-      </nav>
     </section>
   </app-sheet>
 } @else if (ready()) {

@@ -92,11 +92,11 @@ import { SceneStore } from '../data/scene-store';
     /* The frame of the page puts it after the footer, so that the browser draws it over all of the page. */
     :host {
       position: fixed;
-      top: 1rem;
+      top: calc(var(--bar) + 1rem);
       right: 1rem;
       max-width: calc(100% - 2rem);
       /* Each car adds its buttons, so on a small screen the panel scrolls instead of running off its edge. */
-      max-height: calc(100% - 2rem);
+      max-height: calc(100% - var(--bar) - 2rem);
       overflow-y: auto;
     }
 

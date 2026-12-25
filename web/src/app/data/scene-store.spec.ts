@@ -1,13 +1,17 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { PREFERS_REDUCED_MOTION } from '../core/reduced-motion';
+import { Preferences } from './preferences';
 import { SceneStore } from './scene-store';
 
 describe('SceneStore', () => {
   let scene: SceneStore;
   const reduced = signal(false);
 
+  afterEach(() => localStorage.clear());
+
   beforeEach(() => {
+    localStorage.clear();
     reduced.set(false);
     TestBed.configureTestingModule({
       providers: [{ provide: PREFERS_REDUCED_MOTION, useValue: reduced }],
@@ -52,6 +56,22 @@ describe('SceneStore', () => {
 
     reduced.set(true);
     styles.push(scene.moveStyle());
+
+    expect(styles).toEqual(['fly', 'cut']);
+  });
+
+  it('does what the visitor has chosen in the settings, whatever the system asks for', () => {
+    const preferences = TestBed.inject(Preferences);
+    const styles: string[] = [];
+
+    for (const [glides, asksForLess] of [
+      [true, true],
+      [false, false],
+    ]) {
+      preferences.chooseGlide(glides);
+      reduced.set(asksForLess);
+      styles.push(scene.moveStyle());
+    }
 
     expect(styles).toEqual(['fly', 'cut']);
   });

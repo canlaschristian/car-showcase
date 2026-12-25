@@ -196,6 +196,17 @@ describe('BuildStore', () => {
     expect(build.linkFor('no-such-car')).toBe('');
   });
 
+  it('knows what any car costs as it stands in the hall, for a list of them', () => {
+    const [porsche] = SEED_CARS;
+    const before = build.priceFor(PORSCHE);
+    build.open(PORSCHE, 'rims-mesh');
+    build.open(BMW, undefined);
+
+    expect(before).toBe(porsche.card.basePrice);
+    expect(build.priceFor(PORSCHE)).toBe(porsche.card.basePrice + 1_800);
+    expect(build.priceFor('no-such-car')).toBeNull();
+  });
+
   it('works out the price with the prices of the API once they came', () => {
     build.open(PORSCHE, 'rims-mesh');
     const [porsche] = SEED_CARS;

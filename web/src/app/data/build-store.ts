@@ -283,6 +283,12 @@ export class BuildStore {
     return linkOf(this.choicesFor(slug));
   }
 
+  /** What it costs with them today. */
+  priceFor(slug: string): number | null {
+    const car = this.catalogue.find(slug);
+    return car ? priceOf(car, readLink(car, this.asked().get(slug)).chosen) : null;
+  }
+
   /** Ends the silence that a visitor asked for. */
   private speak(slug: string): void {
     this.silent.update((all) => new Set([...all].filter((car) => car !== slug)));

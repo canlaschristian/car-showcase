@@ -180,10 +180,10 @@ const levels: readonly Quality[] = ['high', 'medium', 'low'];
       text-align: center;
     }
 
-    /* Above the picture, where neither the panel of a page nor the footer lies. */
+    /* Above the picture, where neither the panel of a page nor the last line lies. */
     .notice {
       position: absolute;
-      top: 1rem;
+      top: calc(var(--bar) + 1rem);
       max-width: none;
       padding: 0.5rem 0.5rem 0.5rem 1rem;
       border: 1px solid var(--lines);

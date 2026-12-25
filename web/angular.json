@@ -26,6 +26,7 @@
               }
             ],
             "styles": ["src/styles.css"],
+            "stylePreprocessorOptions": { "includePaths": ["src/styles"] },
             "define": {
               "BUILD_COMMIT": "'dev'",
               "MODELS_ARE_PACKED": "true"

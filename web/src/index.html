@@ -48,7 +48,7 @@
          (showroom/camera/street-view.ts). e2e/stills.spec.ts compares both. */
       .street-still {
         /* What the words of the page take from the picture. Once they are there, the page writes the exact size here. */
-        --words: 16.25rem;
+        --words: 15.625rem;
 
         position: fixed;
         inset: 0;
@@ -86,19 +86,13 @@
       /* The words take more lines on a phone, and fewer on one that lies on its side. */
       @media (max-width: 39.99rem) {
         .street-still {
-          --words: 18.9375rem;
+          --words: 19.0625rem;
         }
       }
 
-      @media (max-width: 21rem) {
+      @media (max-height: 32rem) and (min-width: 30rem) {
         .street-still {
-          --words: 20.3125rem;
-        }
-      }
-
-      @media (max-height: 30rem) and (min-width: 30rem) {
-        .street-still {
-          --words: 8.5rem;
+          --words: 6rem;
         }
       }
     </style>

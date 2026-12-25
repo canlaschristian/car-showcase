@@ -1,65 +1,77 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { Preferences } from '../data/preferences';
 import { SceneStore } from '../data/scene-store';
+import { letPopoversWork } from '../ui/popover.testing';
+import { PREFERS_REDUCED_MOTION } from './reduced-motion';
 import { Settings } from './settings';
 
 describe('Settings', () => {
   let settings: ComponentFixture<Settings>;
   let scene: SceneStore;
+  let end: () => void;
+  const asksForLessMotion = signal(false);
 
   beforeEach(async () => {
+    end = letPopoversWork();
     localStorage.clear();
+    asksForLessMotion.set(false);
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        { provide: PREFERS_REDUCED_MOTION, useValue: asksForLessMotion },
+      ],
+    });
     settings = TestBed.createComponent(Settings);
     scene = TestBed.inject(SceneStore);
     await settings.whenStable();
   });
 
-  afterEach(() => localStorage.clear());
+  afterEach(() => {
+    end();
+    localStorage.clear();
+  });
 
   const element = () => settings.nativeElement as HTMLElement;
   const words = (node: Element | null | undefined) =>
     node?.textContent?.replace(/\s+/g, ' ').trim();
-  const opener = () => element().querySelector<HTMLButtonElement>('button[popovertarget]')!;
-  const menu = () => element().querySelector<HTMLElement>('[popover]')!;
-  const levels = () => [...menu().querySelectorAll('label')];
+  const panel = () => element().querySelector<HTMLElement>('#settings')!;
+  const levels = () => [...panel().querySelectorAll('label')];
   const chosen = () => words(levels().find((level) => level.querySelector('input')!.checked));
   const choose = async (label: string) => {
     levels()
-      .find((level) => words(level) === label)
+      .find((level) => words(level)?.startsWith(label))
       ?.querySelector('input')
       ?.click();
     await settings.whenStable();
   };
-  const numberKeys = () => menu().querySelector<HTMLButtonElement>('[role=switch]')!;
-  /** What the browser does when the menu opens or closes. The browser of the unit tests has no popovers. */
-  const toggle = async (newState: 'open' | 'closed') => {
-    menu().dispatchEvent(Object.assign(new Event('toggle'), { newState }));
-    await settings.whenStable();
-  };
+  const glide = () => panel().querySelector<HTMLButtonElement>('[role=switch]')!;
+  const describes = (attribute: string, node: Element) =>
+    words(element().querySelector(`#${node.getAttribute(attribute)}`));
 
-  it('is a button that opens a menu with a name', async () => {
-    expect(words(opener())).toBe('Settings');
-    expect(opener().getAttribute('popovertarget')).toBe(menu().id);
-    expect(opener().getAttribute('aria-expanded')).toBe('false');
-    expect(menu().getAttribute('role')).toBe('dialog');
-    const title = document.getElementById(menu().getAttribute('aria-labelledby')!);
-    expect(words(title ?? menu().querySelector('h2'))).toBe('Settings');
+  it('is a panel with a name, which its button closes', async () => {
+    expect(describes('aria-labelledby', panel())).toBe('Settings');
+    panel().showPopover();
 
-    await toggle('open');
-    expect(opener().getAttribute('aria-expanded')).toBe('true');
-    await toggle('closed');
-    expect(opener().getAttribute('aria-expanded')).toBe('false');
+    panel().querySelector<HTMLElement>('[aria-label=Close]')?.click();
+
+    expect(panel().matches(':popover-open')).toBe(false);
   });
 
-  it('offers the three levels, and leaves the choice to the engine at first', () => {
-    expect(levels().map(words)).toEqual(['Automatic', 'High', 'Medium', 'Low']);
-    expect(chosen()).toBe('Automatic');
+  it('offers three pictures, each with what it does, and leaves the choice to the engine at first', () => {
+    expect(levels().map(words)).toEqual([
+      'Automatic Fits your device, and goes lower when it is slow',
+      'Best Sharpest, with glow and the finest cars',
+      'Save battery Softer, without glow',
+    ]);
+    expect(chosen()).toMatch(/^Automatic/);
   });
 
   it('gives the picture the level that the visitor chooses, and keeps it for the next visit', async () => {
-    await choose('Low');
+    await choose('Save battery');
 
-    expect(chosen()).toBe('Low');
+    expect(chosen()).toMatch(/^Save battery/);
     expect(scene.chosenQuality()).toBe('low');
     expect(new Preferences().quality()).toBe('low');
 
@@ -69,44 +81,74 @@ describe('Settings', () => {
     expect(new Preferences().quality()).toBe('auto');
   });
 
-  it('marks a level that came from elsewhere, such as the address', async () => {
-    scene.chosenQuality.set('medium');
-    await settings.whenStable();
-
-    expect(chosen()).toBe('Medium');
-  });
-
-  it('says which level the picture is on, because the engine may have dropped one', async () => {
-    const hint = () => words(menu().querySelector('.hint'));
-    // No picture yet, so there is no level to name.
-    expect(hint()).toBe('A lower level is faster and saves battery.');
-
+  it('says which level the engine has chosen, and where it is on another one than the visitor asked for', async () => {
+    const seen: (string | undefined)[] = [];
     scene.quality.set('medium');
     await settings.whenStable();
+    seen.push(chosen());
 
-    expect(hint()).toBe('Now on Medium. A lower level is faster and saves battery.');
+    await choose('Best');
+    scene.quality.set('high');
+    await settings.whenStable();
+    seen.push(chosen());
+    // The graphics card has dropped the picture, and it came back one level lower.
+    scene.quality.set('medium');
+    await settings.whenStable();
+    seen.push(chosen());
+
+    expect(seen).toEqual([
+      'Automatic, now medium Fits your device, and goes lower when it is slow',
+      'Best Sharpest, with glow and the finest cars',
+      'Best, now medium Sharpest, with glow and the finest cars',
+    ]);
   });
 
-  it('says what the number keys do in the name of their switch, and not in the words that a screen reader passes by', () => {
-    const parts = [...numberKeys().children];
-    const heard = parts.filter((part) => part.getAttribute('aria-hidden') !== 'true');
+  it('offers the level between them only while it is chosen, as in an address or on an earlier visit', async () => {
+    scene.chosenQuality.set('medium');
+    await settings.whenStable();
+    expect([levels().length, chosen()]).toEqual([4, 'Medium Between Best and Save battery']);
 
-    expect(heard.map(words)).toEqual(['Keys 1 to 5 choose the view']);
-    // Whether it is on, the switch says itself.
-    expect(parts.map(words)).toEqual(['Keys 1 to 5 choose the view', 'On', '']);
+    await choose('Automatic');
+
+    expect(levels()).toHaveLength(3);
   });
 
-  it('switches the number keys off and on again, and keeps that for the next visit', async () => {
-    expect(numberKeys().getAttribute('aria-checked')).toBe('true');
-
-    numberKeys().click();
+  it('lets the camera fly or not, at first as the visitor asked the system, and keeps their choice', async () => {
+    const seen: (string | null | undefined)[][] = [];
+    const look = () =>
+      seen.push([glide().getAttribute('aria-checked'), describes('aria-describedby', glide())]);
+    look();
+    asksForLessMotion.set(true);
     await settings.whenStable();
-
-    expect(numberKeys().getAttribute('aria-checked')).toBe('false');
-    expect(new Preferences().numberKeys()).toBe(false);
-
-    numberKeys().click();
+    look();
+    glide().click();
     await settings.whenStable();
-    expect(new Preferences().numberKeys()).toBe(true);
+    look();
+
+    // The name stays the same, or a screen reader would take it for another switch.
+    expect(describes('aria-labelledby', glide())).toBe('Glide from place to place');
+    expect(seen).toEqual([
+      ['true', 'The camera flies to the next car.'],
+      ['false', 'The picture changes with a short fade.'],
+      ['true', 'The camera flies to the next car.'],
+    ]);
+    expect(scene.moveStyle()).toBe('fly');
+    expect(new Preferences().glide()).toBe(true);
+  });
+
+  it('says how to move with a mouse and keys, and how with a finger: the screen shows one of them', () => {
+    const lines = (list: string) =>
+      [...panel().querySelectorAll(`${list} div`)].map((line) => words(line));
+
+    expect(lines('.with-mouse')).toEqual([
+      'Drag Turn the car, or walk through the hall',
+      'Wheel Come closer, or walk on',
+      '← → The next car',
+      'Esc Back to the car, then to the hall',
+    ]);
+    expect(lines('.with-finger')).toEqual([
+      'Swipe Turn the car, or walk through the hall',
+      'Two fingers Come closer',
+    ]);
   });
 });

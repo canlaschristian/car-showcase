@@ -1,0 +1,68 @@
+@use 'layouts';
+
+article {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s5);
+  padding: var(--s3) var(--s3) var(--s3) var(--s4);
+  border: 1px solid var(--hair);
+  background: rgb(from var(--panel) r g b / 94%);
+}
+
+h2 {
+  margin: 0;
+  font-size: var(--type-part);
+  font-stretch: 125%;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+}
+
+p {
+  margin: 0.125rem 0 0;
+  color: var(--muted);
+  font-size: var(--type-body);
+  line-height: 1.4;
+}
+
+.button {
+  flex: none;
+}
+
+/* On a phone the line about the car and the button share a narrow row. */
+@include layouts.sheet {
+  article {
+    gap: var(--s3);
+  }
+
+  p {
+    font-size: var(--type-small);
+  }
+}
+
+/* It stands beside the dial there, on the floor of the picture. */
+@include layouts.low {
+  article {
+    gap: var(--s4);
+    padding: var(--s1) var(--s1) var(--s1) var(--s3);
+  }
+
+  h2 {
+    font-size: 1rem;
+  }
+
+  p {
+    font-size: var(--type-small);
+  }
+}
+
+@include layouts.narrowest {
+  article {
+    flex-wrap: wrap;
+  }
+
+  .button {
+    flex: 1;
+  }
+}

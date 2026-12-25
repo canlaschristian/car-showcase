@@ -64,9 +64,7 @@ describe('App', () => {
   it('leads out to the street on a click on the name of the showroom, also after a visit to the hall', async () => {
     const page = await open('/hall');
 
-    [...page.querySelectorAll<HTMLAnchorElement>('main a')]
-      .find(({ textContent }) => textContent.includes('Longhall'))
-      ?.click();
+    page.querySelector<HTMLElement>('header .wordmark')?.click();
     await settled();
 
     expect(TestBed.inject(Router).url).toBe('/');
@@ -120,39 +118,37 @@ describe('App', () => {
     });
   });
 
-  it('says on every page who is behind it, and which version is live', async () => {
-    const footer = (await open('/')).querySelector('footer');
+  const words = (node: Element | null | undefined) =>
+    node?.textContent?.replace(/\s+/g, ' ').trim();
 
-    expect(footer?.textContent).toContain('non-commercial');
-    expect(footer?.textContent).toContain('not affiliated with or endorsed by any car maker');
-    expect(footer?.textContent).toContain('Prices are invented');
-    expect(footer?.querySelector('a')?.href).toBe(
-      'https://github.com/canlaschristian/car-showcase/issues',
-    );
-    expect(footer?.textContent).toContain('3ff66f4');
-  });
-
-  it('says it in one line where a small screen shows the hall, which CSS decides', async () => {
-    const footer = (await open('/')).querySelector('footer');
-
-    expect(footer?.querySelector('.short')?.textContent.trim()).toBe(
-      'Not affiliated with any car maker.',
-    );
-  });
-
-  // One line is for wide screens, the other for small ones.
-  const lastLines = (page: HTMLElement) =>
-    ['.long', '.short'].map((line) =>
-      page.querySelector(`footer ${line}`)?.textContent.replace(/\s+/g, ' ').trim(),
-    );
-
-  it.each(['/hall', '/cars/bmw-m3-1986', '/cars/bmw-m3-1986/configure', '/about', '/credits'])(
-    'names its maker in the last line at %s',
+  it.each(['/about', '/credits', '/garage'])(
+    'says at %s, which is there to read, what it is, who made it, and which version is live',
     async (address) => {
-      const [long, short] = lastLines(await open(address));
+      const footer = (await open(address)).querySelector('footer');
 
-      expect(long).toMatch(/^By Christian Canlas\. A non-commercial portfolio project, /);
-      expect(short).toBe('By Christian Canlas. Not affiliated with any car maker.');
+      expect(words(footer?.querySelector('p'))).toBe(
+        'Longhall is a non-commercial portfolio project by Christian Canlas. It is not affiliated with or endorsed by ' +
+          'any car maker. Names only identify the cars. Prices are invented. Complaints: the Issues page on GitHub.',
+      );
+      expect(footer?.querySelector('a')?.href).toBe(
+        'https://github.com/canlaschristian/car-showcase/issues',
+      );
+      expect(words(footer)).toContain('Version 3ff66f4');
+    },
+  );
+
+  it.each(['/hall', '/cars/bmw-m3-1986', '/cars/bmw-m3-1986/configure'])(
+    'says it in one line at %s, because the picture needs the room, and leads to the rest of it',
+    async (address) => {
+      const line = (await open(address)).querySelector(':scope > footer')!;
+
+      expect(words(line.querySelector('p'))).toBe(
+        'By Christian Canlas. Not affiliated with any car maker. Prices are invented.',
+      );
+      expect([...line.querySelectorAll('a')].map((link) => link.getAttribute('href'))).toEqual([
+        '/about',
+        '/credits',
+      ]);
     },
   );
 
@@ -160,16 +156,68 @@ describe('App', () => {
     const page = await open('/');
 
     expect(page.querySelector('main')?.textContent).toContain('Christian Canlas');
-    expect(lastLines(page).some((line) => line?.includes('Christian Canlas'))).toBe(false);
+    expect([...page.querySelector(':scope > footer')!.children].map(words)).toEqual([
+      'Not affiliated with any car maker. Prices are invented.',
+      'Credits',
+      'Settings',
+    ]);
   });
 
-  it('has its settings in the footer of every page', async () => {
+  it('has one panel of settings on every page, and a button for it: in the last line of the street, else in the bar', async () => {
+    const page = await open('/');
+    const places: (string | undefined)[][] = [];
+    for (const address of ['/', '/hall', '/credits']) {
+      await TestBed.inject(Router).navigateByUrl(address);
+      await settled();
+      places.push(
+        [...page.querySelectorAll('[popovertarget=settings]')].map(
+          (button) => button.closest('header, footer')?.localName,
+        ),
+      );
+    }
+
+    expect(places).toEqual([['footer'], ['header'], ['header']]);
+    expect(page.querySelectorAll('#settings')).toHaveLength(1);
+  });
+
+  it('has no settings in a browser that cannot draw in 3D, because they are all about the picture', async () => {
     const page = await open('/');
 
-    expect(page.querySelector('footer app-settings button')?.textContent.trim()).toBe('Settings');
+    TestBed.inject(SceneStore).canDraw.set(false);
+    await settled();
+
+    expect(page.querySelectorAll('#settings, [popovertarget=settings]')).toHaveLength(0);
   });
 
-  it('credits on every page the models that stand for no car of their own, with source and licence', async () => {
+  it('begins with a way past the bar, straight to the heading', async () => {
+    const page = await open('/credits');
+    const first = page.querySelector<HTMLElement>('a, button');
+    expect(words(first)).toBe('Skip to the page');
+
+    first?.click();
+
+    expect(document.activeElement).toBe(page.querySelector('h1'));
+  });
+
+  it('gives each kind of page its own frame, because its panels need the picture or the room', async () => {
+    const page = await open('/');
+    const frames: string[] = [];
+    for (const address of ['/', '/hall', '/cars/bmw-m3-1986', '/about', '/cars/no-such-car']) {
+      await TestBed.inject(Router).navigateByUrl(address);
+      await settled();
+      frames.push([...page.classList].sort().join(' '));
+    }
+
+    expect(frames).toEqual([
+      'at-street over-hall',
+      'at-hall over-hall',
+      'at-car over-hall',
+      'reads',
+      'reads',
+    ]);
+  });
+
+  it('credits on a page to read what stands for no car of its own, with source and licence', async () => {
     const standIn: CreditDto = {
       carSlug: null,
       title: 'Car Concept',
@@ -188,7 +236,11 @@ describe('App', () => {
     };
     load.mockReturnValue(of({ ...catalogue, credits: [standIn, porsche] }));
 
-    const credit = (await open('/')).querySelector('footer .credit');
+    const page = await open('/');
+    expect(page.querySelector('footer .credit')).toBeNull();
+    await TestBed.inject(Router).navigateByUrl('/about');
+    await settled();
+    const credit = page.querySelector('footer .credit');
 
     expect(credit?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
       '3D model: Car Concept by Eric Chadwick, Darmstadt Graphics Group GmbH, CC BY 4.0. Parts renamed, logos removed.',
@@ -201,14 +253,16 @@ describe('App', () => {
   });
 
   it.each([
-    ['About', '/about', 'How it works'],
-    ['Credits', '/credits', 'Credits'],
-  ])('leads from every page to %s, at %s, which says "%s"', async (name, address, title) => {
-    const page = await open('/');
-    const link = [...page.querySelectorAll('footer .ways a')].find(
-      ({ textContent }) => textContent.trim() === name,
-    ) as HTMLAnchorElement | undefined;
-    expect(link?.getAttribute('href')).toBe(address);
+    ['/', 'How it works', '/about'],
+    ['/', 'Credits', '/credits'],
+    ['/hall', 'How it works', '/about'],
+    ['/hall', 'Credits', '/credits'],
+    ['/about', 'Credits', '/credits'],
+    ['/credits', 'How it works', '/about'],
+  ])('leads from %s to "%s"', async (from, title, to) => {
+    const page = await open(from);
+    const link = [...page.querySelectorAll('a')].find((each) => words(each) === title);
+    expect(link?.getAttribute('href')).toBe(to);
 
     link?.click();
     await settled();
@@ -222,7 +276,7 @@ describe('App', () => {
     const page = await open('/hall');
     expect(page.querySelector('[role=alert]')?.textContent).toContain('The cars did not load.');
 
-    page.querySelector('button')?.click();
+    page.querySelector<HTMLElement>('[role=alert] button')?.click();
     await settled();
 
     expect(page.querySelector('[role=alert]')).toBeNull();

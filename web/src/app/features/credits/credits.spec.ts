@@ -127,10 +127,4 @@ describe('Credits', () => {
     expect(load).toHaveBeenCalledOnce();
     expect(latest).not.toHaveBeenCalled();
   });
-
-  it('leads back to the hall', async () => {
-    const page = await open();
-
-    expect(page.querySelector('a[href="/hall"]')?.textContent.trim()).toBe('Back to the hall');
-  });
 });

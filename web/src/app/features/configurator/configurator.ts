@@ -1,28 +1,18 @@
-import {
-  Component,
-  computed,
-  DestroyRef,
-  effect,
-  ElementRef,
-  inject,
-  input,
-  untracked,
-  viewChild,
-} from '@angular/core';
+import { Component, computed, DestroyRef, effect, inject, input, untracked } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { Title } from '@angular/platform-browser';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { of, switchMap } from 'rxjs';
 import { Covers } from '../../core/covers';
-import { CAR_STEPS, keyForThePage } from '../../core/keys';
+import { keyForThePage } from '../../core/keys';
 import { NotFound } from '../../core/not-found';
+import { WayUp } from '../../core/way-up';
 import { CarDto } from '../../data/api/models';
 import { firstOf } from '../../data/build-link';
 import { BuildStore } from '../../data/build-store';
 import { LatestCar } from '../../data/catalogue-repository';
 import { CatalogueStore } from '../../data/catalogue-store';
 import { PAGE_COMMIT } from '../../data/page-commit';
-import { Preferences } from '../../data/preferences';
 import { SceneStore } from '../../data/scene-store';
 import { viewOf } from '../../data/views';
 import { dayOf } from '../../ui/day';
@@ -77,7 +67,6 @@ const named = (codes: readonly string[]) => [
 @Component({
   selector: 'app-configurator',
   imports: [
-    RouterLink,
     NotFound,
     Covers,
     Sheet,
@@ -90,16 +79,16 @@ const named = (codes: readonly string[]) => [
   ],
   templateUrl: './configurator.html',
   styleUrl: './configurator.css',
-  host: { '(window:keydown)': 'key($event)' },
+  host: { '(window:keydown.escape)': 'escape($event)' },
 })
 export class Configurator {
   private readonly build = inject(BuildStore);
   private readonly catalogue = inject(CatalogueStore);
   private readonly pageCommit = inject(PAGE_COMMIT);
-  private readonly preferences = inject(Preferences);
   protected readonly scene = inject(SceneStore);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly wayUp = inject(WayUp);
 
   /** From the address. */
   readonly slug = input.required<string>();
@@ -140,8 +129,6 @@ export class Configurator {
     () => !this.build.saved() && ['asking', 'here', 'gone'].includes(this.latest().state),
   );
 
-  protected readonly neighbours = computed(() => this.catalogue.neighbours(this.slug()));
-  /** In the order of the database, which is the order of the number keys. */
   protected readonly views = computed(() => this.car()?.views ?? []);
   /** Those to choose from. A browser that cannot draw in 3D shows a picture, and that has only one. */
   protected readonly offered = computed(() => (this.scene.canDraw() ? this.views() : []));
@@ -150,15 +137,6 @@ export class Configurator {
     () => this.views().find(({ code }) => code === this.v()) ?? this.views()[0],
   );
   protected readonly ready = computed(() => this.catalogue.state() === 'ready');
-
-  /** The configurators of the neighbouring cars, in the same view and with the choices of this visit. */
-  protected readonly ways = computed(() => {
-    const v = this.view()?.code;
-    const way = (car?: CarDto) =>
-      car && { slug: car.card.slug, address: { v, o: this.build.linkFor(car.card.slug) } };
-    const { previous, next } = this.neighbours();
-    return { previous: way(previous), next: way(next) };
-  });
 
   /** The code of the option that the car shows, by the code of its group. */
   protected readonly chosen = computed(
@@ -185,7 +163,6 @@ export class Configurator {
       name: new URL(url).hostname.replace(/^www\./, ''),
     }));
   });
-  private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
 
   /** The address that the store has read last. The API's answer changes the car, and not the address. */
   private address?: { slug: string; o: string | undefined };
@@ -273,39 +250,11 @@ export class Configurator {
     }
   }
 
-  /**
-   * The number keys show the views, unless the visitor has switched them off, the arrows open the neighbouring car, and
-   * Escape goes back to the car. In the panel the arrows stay with the browser: they move between the options of a
-   * group, or scroll the panel. Only its heading has no use for them, and it has the focus on every way in
-   * (core/page-focus.ts).
-   */
-  protected key(event: KeyboardEvent): void {
-    if (!keyForThePage(event)) {
-      return;
-    }
-    const chosen =
-      this.preferences.numberKeys() && /^[1-9]$/.test(event.key)
-        ? this.offered()[Number(event.key) - 1]
-        : undefined;
-    const { target } = event;
-    const inPanel =
-      target instanceof Element &&
-      target.localName !== 'h1' &&
-      !!this.panel()?.nativeElement.contains(target);
-    const step = inPanel ? undefined : CAR_STEPS[event.key];
-    if (chosen) {
+  /** Escape leads up, to the car. */
+  protected escape(event: Event): void {
+    if (keyForThePage(event as KeyboardEvent)) {
       event.preventDefault();
-      this.choose(chosen.code);
-    } else if (step) {
-      const { previous, next } = this.ways();
-      const to = step === 1 ? next : previous;
-      event.preventDefault();
-      if (to) {
-        void this.router.navigate(['/cars', to.slug, 'configure'], { queryParams: to.address });
-      }
-    } else if (event.key === 'Escape') {
-      event.preventDefault();
-      void this.router.navigate(['/cars', this.slug()]);
+      this.wayUp.go(`/cars/${this.slug()}`);
     }
   }
 

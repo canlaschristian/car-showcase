@@ -1,0 +1,41 @@
+/*
+ * The shapes that a window can have, in one place, because a panel, the bar above it and the picture behind it have to
+ * change at the same moment. A window that is none of them has the panel beside the picture.
+ */
+
+/* A phone on its side, or a page that somebody has enlarged. Nothing is pinned over the text there, and the page
+   scrolls. */
+@mixin low {
+  @media (max-height: 32rem) {
+    @content;
+  }
+}
+
+/* An upright phone. What opens for a moment comes from below there, where the thumb is. */
+@mixin phone {
+  @media (max-width: 47.99rem) and (min-height: 32.01rem) {
+    @content;
+  }
+}
+
+/* A phone whose page somebody has made twice as large. What stands side by side elsewhere has no room for that here. */
+@mixin narrowest {
+  @media (max-width: 17rem) {
+    @content;
+  }
+}
+
+/* A phone or a tablet that is held upright: the panel lies along the bottom, under the picture. */
+@mixin sheet {
+  @media (max-width: 47.99rem) and (min-height: 32.01rem),
+    (max-width: 64rem) and (min-height: 32.01rem) and (orientation: portrait) {
+    @content;
+  }
+}
+
+/* An upright tablet. It is a sheet too, with room for two columns. */
+@mixin tablet {
+  @media (min-width: 40rem) and (max-width: 64rem) and (min-height: 50rem) and (orientation: portrait) {
+    @content;
+  }
+}

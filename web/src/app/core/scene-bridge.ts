@@ -9,6 +9,7 @@ import {
 } from '@angular/core';
 import { Router } from '@angular/router';
 import { BayCar, Destination, FileSizes, ShowroomEngine } from '../../showroom/contract';
+import { hallPositionOf } from '../data/bays';
 import { BuildStore } from '../data/build-store';
 import { CatalogueStore } from '../data/catalogue-store';
 import { effectsOf } from '../data/choices';
@@ -77,6 +78,21 @@ export class SceneBridge {
       }
     });
     effect(() => {
+      // Whoever goes back to the hall stands before the car that they come from.
+      const to = this.scene.destination();
+      const bay =
+        to && 'slug' in to && this.catalogue.bays().find(({ car }) => car.slug === to.slug);
+      if (bay) {
+        this.scene.standingInHall.set(hallPositionOf(bay));
+      }
+    });
+    effect(() => {
+      const step = this.scene.step();
+      if (step) {
+        untracked(() => this.engine()?.walkBy(step.by));
+      }
+    });
+    effect(() => {
       if (this.scene.skips() > 0) {
         untracked(() => this.skipOpening());
       }
@@ -135,9 +151,11 @@ export class SceneBridge {
     engine.on('waiting', (waiting) => this.scene.waiting.set(waiting));
     engine.on('departed', () => {
       this.scene.arrived.set(null);
+      this.scene.turned.set(null);
       // The engine follows its rule for the light walls again after every move.
       this.scene.wallsLit.set(null);
     });
+    engine.on('turned', (turned) => this.scene.turned.set(turned));
     engine.on('opening', (stage) => {
       this.scene.opening.set(stage !== 'over');
       if (stage === 'playing') {

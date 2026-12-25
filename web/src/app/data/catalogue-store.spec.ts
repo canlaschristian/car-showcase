@@ -117,15 +117,6 @@ describe('CatalogueStore', () => {
     expect(store.find('unknown')).toBeUndefined();
   });
 
-  it('knows the neighbours, and that the hall has two ends', async () => {
-    await open();
-
-    expect(store.neighbours('bmw-m3-1986')).toEqual({ previous: porsche, next: mazda });
-    expect(store.neighbours('porsche-911-turbo-1975')).toEqual({ previous: undefined, next: bmw });
-    expect(store.neighbours('mazda-rx7-1992')).toEqual({ previous: bmw, next: undefined });
-    expect(store.neighbours('unknown')).toEqual({ previous: undefined, next: undefined });
-  });
-
   it('replaces a car when the API sends it with a new price', async () => {
     await open();
     const dearer = { ...bmw, card: { ...bmw.card, basePrice: 93000 } };

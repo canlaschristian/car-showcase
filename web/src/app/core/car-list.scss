@@ -1,0 +1,114 @@
+:host {
+  display: block;
+  container-type: inline-size;
+}
+
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+a {
+  display: grid;
+  grid-template:
+    'picture name price' auto
+    'picture figures theirs' auto / 6rem 1fr auto;
+  column-gap: var(--s3);
+  align-items: center;
+  padding: var(--s2);
+  text-decoration: none;
+}
+
+/* White is where the visitor is. */
+[aria-current] {
+  background: var(--raised);
+  box-shadow: inset 3px 0 0 var(--text);
+}
+
+img {
+  grid-area: picture;
+  display: block;
+  width: 6rem;
+  height: 3.5rem;
+}
+
+strong {
+  grid-area: name;
+  align-self: end;
+  font-weight: 650;
+}
+
+.figures {
+  grid-area: figures;
+  align-self: start;
+  color: var(--muted);
+  font-size: var(--type-small);
+}
+
+/* It stands in the middle, until there is something to say below it. */
+.price {
+  grid-area: price / price / theirs;
+  text-align: right;
+}
+
+a:has(.theirs) .price {
+  grid-area: price;
+  align-self: end;
+}
+
+.theirs {
+  grid-area: theirs;
+  align-self: start;
+  color: var(--accent);
+  font-size: var(--type-smallest);
+  line-height: 1.6;
+}
+
+/* On an upright phone the figures get the room below the price as well, so that they stay in one line. */
+@container (width < 26rem) {
+  a {
+    grid-template:
+      'picture name price' auto
+      'picture figures figures' auto
+      'picture theirs theirs' auto / 4.5rem 1fr auto;
+    column-gap: var(--s2);
+  }
+
+  img {
+    width: 4.5rem;
+    height: 2.625rem;
+  }
+
+  .price {
+    grid-area: price;
+    align-self: end;
+  }
+}
+
+/* A phone at a zoom of 150% or more has room for the words only. */
+@container (width < 15rem) {
+  a {
+    grid-template: 'name' 'figures' 'price' 'theirs' / 1fr;
+  }
+
+  img {
+    display: none;
+  }
+
+  .price {
+    text-align: left;
+  }
+}
+
+@media (hover: hover) {
+  a:hover {
+    background: var(--raised);
+  }
+}
+
+@media (forced-colors: active) {
+  [aria-current] {
+    border-left: 3px solid Highlight;
+  }
+}

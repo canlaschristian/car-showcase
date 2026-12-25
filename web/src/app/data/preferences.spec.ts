@@ -8,24 +8,25 @@ describe('Preferences', () => {
     localStorage.clear();
   });
 
-  it('leaves the level to the engine and the number keys on, until somebody chooses', () => {
-    const { quality, numberKeys } = new Preferences();
+  it('leaves the level to the engine and the moves of the camera to the system, until somebody chooses', () => {
+    const { quality, glide } = new Preferences();
 
-    expect([quality(), numberKeys()]).toEqual(['auto', true]);
+    expect([quality(), glide()]).toEqual(['auto', null]);
   });
 
   it('keeps what the visitor chose for the next visit', () => {
     const now = new Preferences();
     now.chooseQuality('low');
-    now.switchNumberKeys(false);
+    now.chooseGlide(false);
 
     const next = new Preferences();
-    expect([now.quality(), now.numberKeys()]).toEqual(['low', false]);
-    expect([next.quality(), next.numberKeys()]).toEqual(['low', false]);
+    expect([now.quality(), now.glide()]).toEqual(['low', false]);
+    expect([next.quality(), next.glide()]).toEqual(['low', false]);
 
     next.chooseQuality('auto');
-    next.switchNumberKeys(true);
-    expect([new Preferences().quality(), new Preferences().numberKeys()]).toEqual(['auto', true]);
+    next.chooseGlide(true);
+    // The system may ask for less motion, so this is a choice as well.
+    expect([new Preferences().quality(), new Preferences().glide()]).toEqual(['auto', true]);
   });
 
   it('takes a level that it does not know for no choice, as after a change of their names', () => {
@@ -101,8 +102,8 @@ describe('Preferences', () => {
     const preferences = new Preferences();
 
     preferences.chooseQuality('medium');
-    preferences.switchNumberKeys(false);
+    preferences.chooseGlide(false);
 
-    expect([preferences.quality(), preferences.numberKeys()]).toEqual(['medium', false]);
+    expect([preferences.quality(), preferences.glide()]).toEqual(['medium', false]);
   });
 });

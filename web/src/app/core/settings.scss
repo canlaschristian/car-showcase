@@ -1,0 +1,200 @@
+@use 'layouts';
+
+/* Where the options of a car lie, so that the car beside it stays in view. */
+section {
+  position: fixed;
+  inset: var(--bar) 0 auto auto;
+  box-sizing: border-box;
+  width: 25rem;
+  max-height: calc(100dvh - var(--bar));
+  margin: 0;
+  padding: var(--s5);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* Square, and with a border on every side, as every panel of the page (docs/performance.md). */
+  border: 1px solid var(--hair);
+  background: var(--panel);
+  color: var(--text);
+  font-size: var(--type-body);
+  line-height: 1.45;
+  scrollbar-width: thin;
+}
+
+.at-a-car {
+  height: calc(100dvh - var(--bar));
+}
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: calc(-1 * var(--s2)) calc(-1 * var(--s2)) var(--s2) 0;
+}
+
+h2,
+h3,
+legend {
+  margin: 0;
+  font-weight: 700;
+}
+
+h2 {
+  font-size: var(--type-part);
+}
+
+h3,
+legend {
+  padding: 0;
+  font-size: var(--type-body);
+}
+
+.part {
+  display: block;
+  margin: 0;
+  padding: var(--s4) 0;
+  border: 0;
+  border-top: 1px solid var(--hair);
+}
+
+header + .part {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.part:last-child {
+  padding-bottom: 0;
+}
+
+fieldset {
+  min-width: 0;
+}
+
+/* It stands in the line of the border, unless it floats. */
+legend {
+  float: left;
+  margin-bottom: var(--s2);
+}
+
+label {
+  display: grid;
+  clear: both;
+  grid-template-columns: 1.25rem 1fr;
+  gap: 0 var(--s3);
+  margin: 0 calc(-1 * var(--s2));
+  padding: 0.4375rem var(--s2);
+  cursor: pointer;
+}
+
+input {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0.0625rem 0 0;
+  appearance: none;
+  border: 1.5px solid var(--lines);
+  border-radius: 50%;
+  background: var(--night);
+  cursor: inherit;
+}
+
+input:checked {
+  border: 0.375rem solid var(--accent);
+}
+
+.name {
+  font-weight: 600;
+}
+
+.now {
+  font-weight: 400;
+}
+
+.words {
+  grid-column: 2;
+  color: var(--muted);
+  font-size: var(--type-small);
+}
+
+dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--s2) var(--s4);
+  align-items: baseline;
+  margin: var(--s2) 0 0;
+}
+
+dl > div {
+  display: contents;
+}
+
+dt {
+  font-weight: 600;
+}
+
+dd {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--type-small);
+}
+
+kbd {
+  display: inline-block;
+  min-width: 1.625rem;
+  box-sizing: border-box;
+  padding: 0.0625rem 0.375rem;
+  border: 1px solid var(--lines);
+  border-radius: 0.1875rem;
+  background: var(--night);
+  font: inherit;
+  font-size: var(--type-small);
+  text-align: center;
+}
+
+.with-mouse {
+  display: none;
+}
+
+@media (hover: hover) {
+  label:hover {
+    background: var(--raised);
+  }
+
+  .with-mouse {
+    display: grid;
+  }
+
+  .with-finger {
+    display: none;
+  }
+}
+
+/* The car stays in sight above, so that one sees what a level changes. */
+/* The options lie along the bottom there. */
+@include layouts.sheet {
+  .at-a-car {
+    height: auto;
+  }
+}
+
+/* The picture stays in view above it, because it shows at once what a choice changes. */
+@include layouts.phone {
+  section {
+    inset: auto 0 0;
+    width: auto;
+    max-height: 58dvh;
+    padding: var(--s4);
+  }
+}
+
+@include layouts.low {
+  section {
+    inset: 0 0 0 auto;
+    width: min(100%, 25rem);
+    height: 100dvh;
+    max-height: none;
+    padding: var(--s4);
+  }
+
+  .at-a-car {
+    height: 100dvh;
+  }
+}

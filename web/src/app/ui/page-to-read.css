@@ -1,12 +1,7 @@
 /* A page to read, without the hall, such as Credits, which names this file beside its own. */
 
-.back {
-  color: var(--muted);
-  font-size: 0.875rem;
-}
-
 h1 {
-  margin: 0.4em 0 0.25em -0.04em;
+  margin: 0 0 0.25em -0.04em;
 }
 
 .lead {

@@ -119,7 +119,7 @@ import { LoadingScreen } from '../../ui/loading-screen';
     }
 
     /* A phone on its side has no room for two rows below the front. */
-    @media (max-height: 30rem) and (min-width: 30rem) {
+    @media (max-height: 32rem) and (min-width: 30rem) {
       .invitation {
         grid-template-columns: auto auto;
         gap: 0.25rem 1.25rem;

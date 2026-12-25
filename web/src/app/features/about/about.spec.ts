@@ -69,7 +69,6 @@ describe('About', () => {
       const picture = band.querySelector('img');
       expect(picture?.getAttribute('src')).toBe(HALL_PICTURE);
       expect(picture?.getAttribute('alt')).toBe('');
-      expect(links(band)).toEqual([['Back to the hall', '/hall']]);
     });
   });
 

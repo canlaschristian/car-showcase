@@ -4,7 +4,7 @@
   line-height: 1.55;
 }
 
-/* The hall across the whole window, from its top edge on and over the strip of light, with the title on it. */
+/* The hall across the whole window, from the bar on, with the title on it. */
 .band {
   position: relative;
   isolation: isolate;
@@ -12,11 +12,10 @@
   box-sizing: border-box;
   display: flex;
   min-height: clamp(15rem, 60svh, 22rem);
-  margin: calc(-1 * var(--edge) - 3px) calc(-1 * var(--edge)) 0;
+  margin: calc(-1 * var(--s6)) calc(-1 * var(--edge)) 0;
   padding: var(--s5) var(--edge);
   flex-direction: column;
-  justify-content: space-between;
-  gap: var(--s6);
+  justify-content: flex-end;
 }
 
 /* Then the frame of the page says above it that the cars did not load. */
@@ -36,14 +35,6 @@
   height: 100%;
   object-fit: cover;
   object-position: 50% 42%;
-}
-
-/* On a ground of its own, because the picture is light in places. */
-.back {
-  align-self: start;
-  padding: var(--s3) var(--s4);
-  background: rgb(from var(--night) r g b / 78%);
-  font-size: var(--type-small);
 }
 
 /* A sentence and a picture stand beside it, so it is smaller than the title of a page without them. */

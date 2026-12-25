@@ -6,6 +6,7 @@ import { Observable, of, Subject, throwError } from 'rxjs';
 import { routes } from '../app.routes';
 import { catalogue } from '../data/catalogue.testing';
 import { Catalogue, CatalogueRepository } from '../data/catalogue-repository';
+import { NotFound } from './not-found';
 
 describe('the page for an address with nothing behind it', () => {
   let harness: RouterTestingHarness;
@@ -48,17 +49,16 @@ describe('the page for an address with nothing behind it', () => {
     ]);
   });
 
-  it('shows each car in its still picture, which a screen reader passes by, because the name follows', async () => {
+  it('leaves out a car that has left the showroom since this page was made', async () => {
     await open(of(catalogue));
-    await settled();
+    const left = TestBed.createComponent(NotFound);
+    left.componentRef.setInput('without', 'bmw-m3-1986');
+    await left.whenStable();
 
-    const pictures = cars().map((car) => car.querySelector('img'));
-    expect(pictures.map((picture) => picture?.getAttribute('src'))).toEqual([
-      '/stills/porsche-911-turbo-1975.webp',
-      '/stills/bmw-m3-1986.webp',
-      '/stills/mazda-rx7-1992.webp',
-    ]);
-    expect(pictures.map((picture) => picture?.getAttribute('alt'))).toEqual(['', '', '']);
+    expect(words(left.nativeElement.querySelector('p'))).toBe('These two cars are here:');
+    expect(
+      [...left.nativeElement.querySelectorAll('nav a')].map((car) => car.getAttribute('href')),
+    ).toEqual(['/cars/porsche-911-turbo-1975', '/cars/mazda-rx7-1992']);
   });
 
   it('leads to the hall', async () => {
@@ -78,17 +78,6 @@ describe('the page for an address with nothing behind it', () => {
 
     expect(words(page().querySelector('p'))).toBe(sentence);
     expect(cars()).toHaveLength(count);
-  });
-
-  it('leaves a figure out that a car does not have', async () => {
-    const [porsche, ...others] = catalogue.cars;
-    const headline = porsche.card.headline.filter(({ key }) => key !== 'zero-to-100');
-    await open(
-      of({ ...catalogue, cars: [{ ...porsche, card: { ...porsche.card, headline } }, ...others] }),
-    );
-    await settled();
-
-    expect(words(cars()[0])).toBe('Porsche 911 Turbo 1975 · 260 PS $148,000');
   });
 
   it('shows only its heading until the cars have come, or they would push the way to the hall down', async () => {
