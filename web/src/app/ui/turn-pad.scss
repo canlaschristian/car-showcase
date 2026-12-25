@@ -31,17 +31,18 @@
   }
 }
 
-/* A phone whose page somebody has enlarged. */
+/*
+ * A phone whose page somebody has made twice as large. One row leaves more of the car than two, and its narrow buttons
+ * are on the screen still larger than those of another phone.
+ */
 @container (width < 17rem) {
   [role='group'] {
-    grid-template-columns: repeat(3, auto);
+    box-sizing: border-box;
+    width: 100cqw;
+    grid-template-columns: repeat(6, 1fr);
   }
 
-  .button:nth-child(4) {
-    border-left: 0;
-  }
-
-  .button:nth-child(n + 4) {
-    border-top: 1px solid var(--hair);
+  .button {
+    width: auto;
   }
 }

@@ -1,6 +1,18 @@
 import { devices, expect, Locator, Page } from '@playwright/test';
-import { anotherOf, cars, totalOf, viewOf } from './catalogue';
-import { arrival, option, showroom, standsAt, tab, test, total, viewButton, withOnly } from './showroom';
+import { anotherOf, cars, groupOf, totalOf, viewOf } from './catalogue';
+import {
+  arrival,
+  option,
+  showroom,
+  standsAt,
+  tab,
+  test,
+  toggle,
+  total,
+  viewButton,
+  withOnly,
+  withoutModels,
+} from './showroom';
 
 /** An iPhone 14 as Brave shows a page on it: upright, and on its side, where it keeps the page clear of the notch. */
 const upright = { width: 390, height: 664 };
@@ -287,6 +299,7 @@ test.describe('without the hall', () => {
   // A fingertip covers about 44 px. A word in a sentence is as high as its line, and the quiet links of the last line
   // have at least the 24 px of WCAG 2.5.8.
   test('whatever a finger can press is as large as its tip, on every page of a phone and a tablet', async ({ page }) => {
+    await withoutModels(page);
     const small: string[] = [];
     for (const size of [upright, { width: 320, height: 568 }, onItsSide, { width: 768, height: 1024 }]) {
       await page.setViewportSize(size);
@@ -294,6 +307,14 @@ test.describe('without the hall', () => {
         await page.goto(address);
         await expect(page.getByRole('heading', { level: 1 })).toBeAttached();
         await page.evaluate(() => document.fonts.ready);
+        // On the picture of a car: the buttons that turn it, and the way to a choice that does not show.
+        const turn = page.getByRole('button', { name: 'Turn and zoom', exact: true });
+        if (await turn.isVisible()) await turn.click();
+        const tailLights = toggle(page, groupOf(first, 'taillights'));
+        if (await tailLights.isVisible()) {
+          await tailLights.click();
+          await expect(page.getByRole('button', { name: 'See the rear' })).toBeVisible();
+        }
         // The menus are the same on every page.
         for (const menu of address === '/hall' ? ['', 'cars', 'settings'] : ['']) {
           if (menu) await page.locator(`[popovertarget=${menu}]`).click();

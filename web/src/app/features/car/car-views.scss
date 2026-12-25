@@ -123,10 +123,18 @@
   font-size: inherit;
 }
 
-/* On top of the open buttons it would lie on the wheels that it speaks of, where the picture is small. There it goes up
-   to the edge of the picture, to which ".above" reaches only then. */
+/*
+ * On top of the open buttons it would lie on the wheels that it speaks of, where the picture is small. There it goes up
+ * to the edge of the picture, to which ".above" reaches only then.
+ */
 .turn[aria-expanded='true'] ~ .above > .line {
-  margin-bottom: auto;
+  margin-bottom: var(--to-the-edge, auto);
+}
+
+/* A notice (showroom-canvas.ts) or the line about a shared car (shared-car-line.ts) has that place already. */
+:host-context(body:has(app-showroom-canvas .notice)),
+:host-context(body:has(app-shared-car-line.shows)) {
+  --to-the-edge: 0;
 }
 
 /* As in the hall. */
@@ -203,10 +211,16 @@
   }
 
   [role='group'] button {
-    min-width: 0;
     flex: 1 1 auto;
     padding: 0 0.25rem;
     font-size: var(--type-small);
+  }
+}
+
+/* Too narrow for six fingertips and the button beside them. */
+@container (width < 20rem) {
+  [role='group'] button {
+    min-width: 0;
   }
 }
 
@@ -226,6 +240,13 @@
   /* The tab of the wheels leads there. */
   .close {
     display: none;
+  }
+
+  /* The five others have room for a fingertip each, down to the smallest phone. */
+  @container (width >= 18rem) {
+    [role='group'] button {
+      min-width: 2.75rem;
+    }
   }
 }
 
@@ -272,7 +293,7 @@
   }
 
   .line {
-    margin-bottom: auto;
+    margin-bottom: var(--to-the-edge, auto);
   }
 }
 

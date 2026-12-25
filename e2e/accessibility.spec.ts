@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
-import { anotherOf, cars, codesOf } from './catalogue';
-import { arrival, brokenRules, test, withOnly } from './showroom';
+import { anotherOf, cars, codesOf, groupOf } from './catalogue';
+import { arrival, brokenRules, tab, test, toggle, withOnly } from './showroom';
 
 /**
  * Every page, by the rules of accessibility that axe can check, on a desktop and on a phone held upright. Sharing a
@@ -19,12 +19,24 @@ for (const [address, more] of [['/'], ['/hall'], [`/cars/${car.slug}`], [`/cars/
     await withOnly(page, cars.slice(0, 2));
     await page.goto(`${address}?${['quality=low', more].filter(Boolean).join('&')}`);
     await arrival(page);
-    // In the doorway a line fades in, and half-way axe would find it too dark.
-    if (address === '/hall') await expect(page.locator('app-hall .hint')).toHaveCSS('opacity', '1');
+    // In the doorway and at a car a line fades in, and half-way axe would find it too dark.
+    if (address !== '/') {
+      await expect(page.locator('app-hall .hint, app-car-views .hint')).toHaveCSS('opacity', '1');
+    }
     expect(await brokenRules(page)).toEqual([]);
 
     await page.setViewportSize(phone);
     expect(await brokenRules(page)).toEqual([]);
+
+    if (address.startsWith('/cars/')) {
+      await page.getByRole('button', { name: 'Turn and zoom', exact: true }).click();
+      if (address.endsWith('/configure')) {
+        await tab(page, 'Light').click();
+        await toggle(page, groupOf(car, 'taillights')).click();
+        await expect(page.locator('app-car-views .line')).toBeVisible();
+      }
+      expect(await brokenRules(page)).toEqual([]);
+    }
 
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
     await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible();
