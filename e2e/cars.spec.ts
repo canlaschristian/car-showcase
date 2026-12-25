@@ -320,19 +320,20 @@ test('the Credits page names author, source, licence and changes of every model,
 
   await expect(page).toHaveURL('/credits');
   await expect(page).toHaveTitle('Credits · Longhall');
-  // Every car has its credit, which names it and says what was changed on its model.
+  // Every car has its credit, with its picture, and with what was changed on its model.
   expect(models.map(({ carSlug }) => carSlug).sort()).toEqual(cars.map(({ slug }) => slug).sort());
   for (const { title, carSlug, author, sourceUrl, licence, licenceUrl, changesMade } of models) {
+    const { name, card } = cars.find(({ slug }) => slug === carSlug)!;
     const credit = page
       .getByRole('listitem')
-      .filter({ has: page.getByRole('heading', { name: title, exact: true }) });
-    await expect(credit).toContainText(cars.find(({ slug }) => slug === carSlug)!.name);
-    await expect(credit).toContainText(author);
-    // The page calls a source by its site, and writes a licence without hyphens.
-    const [site, terms] = [new URL(sourceUrl).hostname.replace(/^www\./, ''), licence.replaceAll('-', ' ')];
-    await expect(credit.getByRole('link', { name: site })).toHaveAttribute('href', sourceUrl);
+      .filter({ has: page.getByRole('heading', { name: `${name}, ${card.year}`, exact: true }) });
+    await expect(credit.locator('img')).toHaveJSProperty('naturalWidth', 1600);
+    // The page writes a licence without hyphens.
+    const terms = licence.replaceAll('-', ' ');
+    await expect(credit).toContainText(`${title} by ${author}, ${terms}`);
+    await expect(credit.getByRole('link', { name: title, exact: true })).toHaveAttribute('href', sourceUrl);
     await expect(credit.getByRole('link', { name: terms })).toHaveAttribute('href', licenceUrl);
-    await expect(credit.getByRole('definition').last()).toHaveText(changesMade);
+    await expect(credit).toContainText(`What was changed ${changesMade}`);
   }
   // The stand-in left the site with its files in milestone 6, one release after the Porsche's own model came.
   await expect(page.getByRole('heading', { name: 'Car Concept' })).toHaveCount(0);

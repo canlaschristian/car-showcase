@@ -5,29 +5,43 @@
   project changed.
 </p>
 
-<ul class="parts" [class.coming]="coming()">
-  @for (model of models(); track model.credit.sourceUrl) {
-    @let credit = model.credit;
-    <li class="part">
-      <h2>{{ credit.title }}</h2>
-      <dl>
-        @if (model.car) {
-          <dt>Car</dt>
-          <dd>{{ model.car }}</dd>
-        }
-        <dt>Author</dt>
-        <dd>{{ credit.author }}</dd>
-        <dt>Source</dt>
-        <dd>
-          <a [href]="credit.sourceUrl">{{ model.site }}</a>
-        </dd>
-        <dt>Licence</dt>
-        <dd>
-          <a [href]="credit.licenceUrl">{{ model.licence }}</a>
-        </dd>
-        <dt>Changes</dt>
-        <dd>{{ credit.changesMade }}</dd>
-      </dl>
+<ul class="cards" [class.coming]="coming()">
+  @for (credit of cars(); track credit.sourceUrl) {
+    <li>
+      <img alt="" width="1600" height="1200" [src]="'/stills/' + credit.slug + '.webp'" />
+      <h2>{{ credit.car }}</h2>
+      <p>
+        <a [href]="credit.sourceUrl">{{ credit.title }}</a> by {{ credit.author }},
+        <a class="licence" [href]="credit.licenceUrl">{{ credit.licence.replaceAll('-', ' ') }}</a>
+      </p>
+      <p class="changes">
+        <span class="label">What was changed</span>
+        {{ credit.changesMade }}
+      </p>
     </li>
   }
 </ul>
+
+@if (others().length > 0) {
+  <ul class="parts">
+    @for (credit of others(); track credit.sourceUrl) {
+      <li class="part">
+        <h2>{{ credit.title }}</h2>
+        <dl>
+          <dt>Author</dt>
+          <dd>{{ credit.author }}</dd>
+          <dt>Source</dt>
+          <dd>
+            <a [href]="credit.sourceUrl">{{ credit.site }}</a>
+          </dd>
+          <dt>Licence</dt>
+          <dd>
+            <a [href]="credit.licenceUrl">{{ credit.licence.replaceAll('-', ' ') }}</a>
+          </dd>
+          <dt>Changes</dt>
+          <dd>{{ credit.changesMade }}</dd>
+        </dl>
+      </li>
+    }
+  </ul>
+}

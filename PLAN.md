@@ -773,7 +773,7 @@ NoAI mark:              none on <date>
 Changes:                clearcoat shell removed, badges covered, parts split and renamed, compressed
 ```
 
-The Credits page shows the same facts: title, author, link, licence with link, and what was changed. A note that must be repeated goes at the end of the title, for example "Porsche 911 Turbo 3.0 (1975), car design by Porsche AG". Sketchfab [suggests the wording](https://help.sketchfab.com/en/articles/16152215-crediting-users-for-3d-model-downloads).
+The Credits page shows the same facts on a card for each car: title, author, link, licence with link, and what was changed. The heading is the name of the car, because some titles are made for a list of downloads, such as "[FREE] BMW M3 E30". A note that must be repeated goes at the end of the title, for example "Porsche 911 Turbo 3.0 (1975), car design by Porsche AG". Sketchfab [suggests the wording](https://help.sketchfab.com/en/articles/16152215-crediting-users-for-3d-model-downloads).
 
 ### 3.3 Names
 
