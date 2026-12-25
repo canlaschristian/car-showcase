@@ -60,6 +60,8 @@ export const radio = (page: Page, { group, name }: Option) =>
 /** What a mouse clicks to choose an option: the label around its radio button, which only a screen reader sees. */
 export const option = (page: Page, { group, name }: Option) =>
   choices(page, group).locator('label', { has: page.getByRole('radio', { name, exact: true }) });
+/** The same on the page "How it works", which names the paints without their prices. */
+export const paintByName = (page: Page, paint: Option) => option(page, { ...paint, name: paint.label });
 /** The switch of a group that is only on or off, such as the headlights. */
 export const toggle = (page: Page, { label }: { label: string }) => page.getByRole('switch', { name: label });
 /** The button that shows a car from one of its views. */

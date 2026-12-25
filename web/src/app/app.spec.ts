@@ -201,9 +201,9 @@ describe('App', () => {
   });
 
   it.each([
-    ['About', '/about'],
-    ['Credits', '/credits'],
-  ])('leads from every page to %s, which has an address of its own', async (name, address) => {
+    ['About', '/about', 'How it works'],
+    ['Credits', '/credits', 'Credits'],
+  ])('leads from every page to %s, at %s, which says "%s"', async (name, address, title) => {
     const page = await open('/');
     const link = [...page.querySelectorAll('footer .ways a')].find(
       ({ textContent }) => textContent.trim() === name,
@@ -213,8 +213,8 @@ describe('App', () => {
     link?.click();
     await settled();
 
-    expect(page.querySelector('h1')?.textContent).toBe(name);
-    expect(TestBed.inject(Title).getTitle()).toBe(`${name} · Longhall`);
+    expect(page.querySelector('h1')?.textContent).toBe(title);
+    expect(TestBed.inject(Title).getTitle()).toBe(`${title} · Longhall`);
   });
 
   it('says when the cars did not load, and tries again on a click', async () => {

@@ -32,6 +32,8 @@ for (const address of ['/about', '/credits', '/cars/nothing', '/nothing']) {
   test(`${address} breaks no rule of accessibility`, async ({ page }) => {
     await page.goto(address);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    // Its paints come with the cars, a moment after the heading.
+    if (address === '/about') await expect(page.getByRole('table')).toBeVisible();
     expect(await brokenRules(page)).toEqual([]);
 
     await page.setViewportSize(phone);
