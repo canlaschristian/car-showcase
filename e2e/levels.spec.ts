@@ -83,18 +83,16 @@ test.describe('on a touch screen', () => {
     await expect.poll(walk, { intervals: [250] }).toEqual(['medium', 'low']);
 
     await settings(page).tap();
-    await expect(level(page, 'Automatic')).toBeChecked();
-    await expect(menu(page)).toContainText('Now on Low.');
-    await menu(page).getByText('Medium', { exact: true }).tap();
-    await expect(menu(page)).toContainText('Now on Medium.');
-    await expect.poll(levels).toEqual(['medium', 'low', 'medium']);
+    await expect(level(page, 'Automatic, now low')).toBeChecked();
+    await menu(page).getByText('Best', { exact: true }).tap();
+    await expect.poll(levels).toEqual(['medium', 'low', 'high']);
 
     // The browser keeps the choice for the next visit.
     await page.reload();
     await arrival(page);
     await settings(page).tap();
-    await expect(level(page, 'Medium')).toBeChecked();
-    expect((await levels())[0]).toBe('medium');
+    await expect(level(page, 'Best')).toBeChecked();
+    expect((await levels())[0]).toBe('high');
     expect((await showroom(page))?.problems).toEqual([]);
   });
 });
