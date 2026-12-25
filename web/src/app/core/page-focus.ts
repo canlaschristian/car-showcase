@@ -1,4 +1,12 @@
-import { afterNextRender, computed, inject, Injectable, Injector, signal } from '@angular/core';
+import {
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  Injectable,
+  Injector,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { fromEvent, merge } from 'rxjs';
 import { hallPositionOf } from '../data/bays';
@@ -64,6 +72,14 @@ export class PageFocus {
         }
       } else if (now.slug !== before?.slug) {
         this.nextCar.set(now.slug);
+      }
+    });
+    effect(() => {
+      if (this.scene.picture() === 'gone') {
+        // With the 3D picture go the controls for it, such as a view or the settings, and the one that has the focus
+        // would drop it. They are still there now: they go when the canvas learns of it.
+        const { activeElement: had } = document;
+        afterNextRender(() => had && !had.isConnected && this.toHeading(), { injector });
       }
     });
   }

@@ -1,6 +1,16 @@
 import { expect, Page } from '@playwright/test';
 import { cars, modelsAt } from './catalogue';
-import { arrival, atRest, hallAtRest, showroom, ShowroomState, standsAt, test, withOnly } from './showroom';
+import {
+  arrival,
+  atRest,
+  hallAtRest,
+  showroom,
+  ShowroomState,
+  standsAt,
+  test,
+  viewButton,
+  withOnly,
+} from './showroom';
 
 /** One car is enough for a level, and much quicker without a graphics card. */
 const one = cars.slice(0, 1);
@@ -172,6 +182,30 @@ test.describe('on a computer', () => {
     await standsAt(page, atTheCar);
     await expect(words).toHaveCount(0);
     expect(await levels()).toEqual(['low']);
+  });
+
+  test('a control for the 3D picture that goes with it leaves the focus to the heading', async ({ page }) => {
+    const [{ slug, views }] = one;
+    const heading = page.getByRole('heading', { level: 1 });
+    await page.clock.install();
+    await page.goto(`/cars/${slug}/configure?quality=low`);
+    await standsAt(page, { at: 'configure', slug });
+    const side = viewButton(page, views[2]);
+    await side.press('Enter');
+    await expect(side).toBeFocused();
+
+    await dropItForGood(page);
+    await expect(side).toHaveCount(0);
+    await expect(heading).toBeFocused();
+
+    await page.goto('/hall?quality=low');
+    await standsAt(page, { at: 'hall' });
+    await settings(page).click();
+    await expect(menu(page).getByRole('heading', { name: 'Settings' })).toBeFocused();
+
+    await dropItForGood(page);
+    await expect(menu(page)).toHaveCount(0);
+    await expect(heading).toBeFocused();
   });
 
   // The start on Low is the first test of the hall.
