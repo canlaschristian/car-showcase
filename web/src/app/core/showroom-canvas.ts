@@ -70,7 +70,7 @@ const levels: readonly Quality[] = ['high', 'medium', 'low'];
       </div>
     }
     @if (screen.lacks()) {
-      <p role="alert" class="notice">
+      <p role="alert" class="notice" [class.in-the-hall]="scene.destination()?.at === 'hall'">
         {{ words.missing() }}
         <button type="button" class="button" (click)="tryAgain()">Try again</button>
       </p>
@@ -232,6 +232,13 @@ const levels: readonly Quality[] = ['high', 'medium', 'low'];
 
       .notice button {
         max-width: 7.5rem;
+      }
+    }
+
+    /* There the way back to the street stands in the corner, and only a wide window has room for both side by side. */
+    @container (max-width: 56rem) {
+      .notice.in-the-hall {
+        margin-top: 3.5rem;
       }
     }
   `,

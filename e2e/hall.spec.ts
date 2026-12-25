@@ -298,6 +298,12 @@ test.describe('the hall', () => {
     await expect(page.getByRole('alert')).toContainText(`The ${missing.name} did not load.`);
     const withoutIt = ['hall/v3/hall.glb', `${here.files}/lite.glb`].sort();
     await expect.poll(async () => (await showroom(page))?.models).toEqual(withoutIt);
+    // On a phone the way back to the street begins above it, and hides nothing of the name.
+    const size = page.viewportSize()!;
+    await page.setViewportSize({ width: 360, height: 640 });
+    const parts = { 'The notice': 'app-showroom-canvas .notice', Longhall: '.outside' };
+    expect(await misplaced(page, parts)).toEqual([]);
+    await page.setViewportSize(size);
 
     // Its page is there all the same, with its options.
     await dial(page).getByRole('link', { name: missing.name }).click();
