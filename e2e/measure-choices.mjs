@@ -68,7 +68,7 @@ function choose([group, name, mark]) {
   );
   const target =
     radio?.closest("label") ??
-    [...document.querySelectorAll("button[role=switch]")].find((button) => words(button.querySelector(".label")) === name);
+    [...document.querySelectorAll("button[role=switch]")].find((button) => words(button.querySelector(".name")) === name);
   if (!target) {
     return false;
   }
