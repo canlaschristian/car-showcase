@@ -105,6 +105,13 @@ describe('Configurator', () => {
     expect(router.url).toBe('/cars/bmw-m3-1986/configure?v=three-quarter&o=paint-signal-red');
   });
 
+  it('takes the first view and the first choices of an address that holds them twice', async () => {
+    await go('/cars/bmw-m3-1986/configure?v=side&v=top&o=paint-lagoon-blue&o=paint-signal-red');
+
+    expect(scene.destination()).toMatchObject({ view: { code: 'side' } });
+    expect(paint()).toBe('paint-lagoon-blue');
+  });
+
   it('shows a button for every view, and marks the view that it shows', async () => {
     await go('/cars/bmw-m3-1986/configure?v=side');
 
@@ -311,6 +318,22 @@ describe('Configurator', () => {
       expect(text('.notice')).toBe('This link asks for sunroof-open, which the M3 does not have.');
     });
 
+    it('names three of the options that the car does not have, and counts the others', async () => {
+      await go('/cars/bmw-m3-1986/configure?o=sunroof-open.tow-bar.roof-rack.ski-box.spoiler-tall');
+
+      expect(text('.notice')).toBe(
+        'This link asks for sunroof-open, tow-bar, roof-rack and 2 more, which the M3 does not have.',
+      );
+    });
+
+    it('cuts a name that would fill the panel', async () => {
+      await go(`/cars/bmw-m3-1986/configure?o=paint-${'gold'.repeat(400)}`);
+
+      expect(text('.notice')).toBe(
+        'This link asks for paint-goldgoldgoldgoldgoldgold…, which the M3 does not have. Paint shows Signal red, its standard option.',
+      );
+    });
+
     it('keeps the choices of a car when the visitor goes to the next car and back', async () => {
       await go('/cars/bmw-m3-1986/configure?v=side&o=paint-lagoon-blue');
 
@@ -448,15 +471,22 @@ describe('Configurator', () => {
 
       await answer('bmw-m3-1986', { state: 'gone' });
 
-      expect(words(page().querySelector('h1'))).toBe('This car is not in the showroom.');
+      expect(words(page().querySelector('h1'))).toBe('This car is not in the showroom');
+      expect(TestBed.inject(Title).getTitle()).toBe('No such car · Longhall');
       expect(scene.destination()).toBeNull();
+      // The file of this page still has it, but it is no way on.
+      expect([...page().querySelectorAll('nav a')].map((car) => car.getAttribute('href'))).toEqual([
+        '/cars/porsche-911-turbo-1975',
+        '/cars/mazda-rx7-1992',
+      ]);
     });
   });
 
   it('says so for a car that is not in the showroom, also behind an old share link', async () => {
     await go('/cars/lada-niva-1977/configure?v=side&o=paint-signal-red');
 
-    expect(words(page().querySelector('h1'))).toBe('This car is not in the showroom.');
+    expect(words(page().querySelector('h1'))).toBe('This car is not in the showroom');
+    expect(TestBed.inject(Title).getTitle()).toBe('No such car · Longhall');
     expect(scene.destination()).toBeNull();
   });
 });

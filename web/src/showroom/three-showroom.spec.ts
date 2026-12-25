@@ -3205,6 +3205,21 @@ describe('ThreeShowroom', () => {
       alongM: 0,
     };
 
+    it('reports the points of a bay that the hall does not have once, however often it looks for them', async () => {
+      await load([{ ...porsche, anchor: 'Bay_09' }]);
+
+      engine.goTo({ at: 'car', slug: porsche.slug, view: side });
+      for (const width of [1280, 1024, 768]) {
+        canvasIs(width, 720);
+        clock.tick();
+      }
+
+      expect(window.__showroom?.problems).toEqual([
+        'missing-target: Bay_09',
+        'missing-target: Wall_Bay_09',
+      ]);
+    });
+
     it('cuts to a view: the camera stands where it says, looks at the car and takes its lens', async () => {
       canvasIs(1280, 720);
       await load([porsche]);

@@ -129,3 +129,10 @@ export const catalogue: Catalogue = {
   cars,
   credits: [],
 };
+
+/** The same once the BMW has left: its bay stays empty, and the other cars keep theirs. */
+export const withoutTheBmw: Catalogue = {
+  ...catalogue,
+  showroom: { bays: catalogue.showroom.bays.filter(({ car }) => car.slug !== 'bmw-m3-1986') },
+  cars: cars.filter(({ card }) => card.slug !== 'bmw-m3-1986'),
+};

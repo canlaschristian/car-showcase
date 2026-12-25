@@ -48,7 +48,8 @@ export class CarPage {
       const view = car && firstViewOf(car);
       this.scene.destination.set(car && view ? { at: 'car', slug: car.card.slug, view } : null);
       this.scene.placeComes.set(this.catalogue.state() === 'loading');
-      title.setTitle(car ? `${car.card.make} ${car.card.model} · Longhall` : 'Longhall');
+      const name = car ? `${car.card.make} ${car.card.model}` : this.ready() && 'No such car';
+      title.setTitle(name ? `${name} · Longhall` : 'Longhall');
     });
     inject(DestroyRef).onDestroy(() => {
       this.scene.destination.set(null);

@@ -1,4 +1,5 @@
 import { Component, computed, inject } from '@angular/core';
+import { hallPositionOf } from '../data/bays';
 import { CatalogueStore } from '../data/catalogue-store';
 import { SceneStore } from '../data/scene-store';
 import { Dial, DialStop } from '../ui/dial';
@@ -14,10 +15,10 @@ export class HallDial {
   private readonly catalogue = inject(CatalogueStore);
 
   protected readonly stops = computed<DialStop[]>(() =>
-    this.catalogue.bays().map(({ sequence, car }) => ({
-      label: `${car.make} ${car.model}`,
-      position: sequence,
-      link: ['/cars', car.slug],
+    this.catalogue.bays().map((bay) => ({
+      label: `${bay.car.make} ${bay.car.model}`,
+      position: hallPositionOf(bay),
+      link: ['/cars', bay.car.slug],
     })),
   );
 }

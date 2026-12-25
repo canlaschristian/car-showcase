@@ -66,28 +66,8 @@ export class HallPath {
     return { at, turnDeg, quaternion };
   }
 
-  /** The hall position of the point on the way that is nearest to a place. */
-  positionOf(place: Vector3): number {
-    const toFirst = this.nearestOn(this.doors, this.first, place);
-    const entry = { position: toFirst.share * Math.min(1, this.last), distance: toFirst.distance };
-    if (this.last <= 1) {
-      return entry.position;
-    }
-    const toLast = this.nearestOn(this.first, this.final, place);
-    return toLast.distance <= entry.distance ? 1 + toLast.share * (this.last - 1) : entry.position;
-  }
-
   private turnAt(wholePosition: number): number {
     // A turn to the left is positive, so a bay on the right gets a negative one. In the doorway: none.
     return wholePosition === 0 ? 0 : -this.sides[wholePosition - 1] * TURN_TO_CAR_DEG;
-  }
-
-  /** How far along the line from one point to another the nearest point to a place lies, from 0 to 1. */
-  private nearestOn(from: Vector3, to: Vector3, place: Vector3) {
-    const line = to.clone().sub(from);
-    const length = line.lengthSq();
-    const share =
-      length === 0 ? 0 : MathUtils.clamp(place.clone().sub(from).dot(line) / length, 0, 1);
-    return { share, distance: from.clone().addScaledVector(line, share).distanceTo(place) };
   }
 }

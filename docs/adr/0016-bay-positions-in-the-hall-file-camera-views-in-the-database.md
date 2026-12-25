@@ -14,7 +14,7 @@ The first kind belongs to the building. `hall.py` builds the hall from `assets/b
 - **The database only names a bay.** A row of `Bays` holds the name of its empty and its order, and a car names its bay. It holds no coordinates.
 - **The database holds the views.** Each car has its rows in `CameraPresets`: a code, a label, the angle around the car, the height above the floor, the distance, the height of the point that the camera looks at, the lens, the order, and for a view of the wheels how far the front axle lies from the middle of the car. They come from the car's seed file and reach the page in the catalogue file.
 - **The engine turns a view into a camera** around the car's bay ([section 2.4](../../PLAN.md#24-the-3d-engine)). The view's lens is the narrowest that the engine uses: it widens it until all 8 corners of the car's box fit the part of the picture that no panel covers. So one row serves a desktop and an upright phone. A view of the wheels cuts the car off on purpose. There the lens fits both wheels of the near side, or, where they would come out smaller than 130 px, as on a phone, the camera looks at the front wheel through the lens of the row (`camera/wheels.ts`).
-- **The walk through the hall follows from the hall file too.** Hall position 0 is the doorway, and position k stands 12 m before car k, turned 16° towards it. The engine works that out from the camera points and the side of each bay, so a new bay needs no code.
+- **The walk through the hall follows from the hall file too.** Hall position 0 is the doorway, and position k stands 12 m before bay k, turned 16° towards it. The engine works that out from the camera points and the side of each bay, so a new bay needs no code for the walk. Two things have to follow the hall file, though: the order of the rows in `Bays`, and the number of places that the shader of the floor has for the shadows in the bays, so far five (`stage/lamp-shadows.ts`). `check-models.mjs` compares all three, on GitHub too, and says what to do.
 
 ## Alternatives
 
@@ -25,7 +25,7 @@ The first kind belongs to the building. `hall.py` builds the hall from `assets/b
 ## Consequences
 
 - **A new version of the hall can move its bays** without a change of the database, as long as the names stay.
-- **A new car needs only rows**: its seed file names its bay and holds its views.
+- **A new car needs only rows** while a bay is free: its seed file names its bay and holds its views. A sixth car needs a new version of the hall first, and one more place in the shader of the floor.
 - **The lens of a view is a lower limit,** not the lens that a visitor always sees. On an upright phone the Porsche's top view uses 66° instead of its 55°. Only for both wheels it can become narrower than its row, down to 21°.
 - **The engine checks the views** in its tests: the camera stays clear of the car, the columns, the walls and the ceiling on every path between two places and at every distance of the six views (`camera/clearance.spec.ts`). Those tests read the views of each car from its seed file, for the bay where it stands. So a view row that would put the camera into a wall fails in the tests, not online.
 - **When to think again:** when bays should be arranged without a new hall file, for example by somebody who runs the showroom, or when the right view of a car depends on its bay.

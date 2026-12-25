@@ -1,4 +1,9 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import {
+  ComponentFixture,
+  DeferBlockBehavior,
+  DeferBlockState,
+  TestBed,
+} from '@angular/core/testing';
 import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import { NEVER, Observable, of, throwError } from 'rxjs';
 import { EngineEvents } from '../../showroom/contract';
@@ -40,12 +45,14 @@ describe('ShowroomCanvas', () => {
     address: string,
     startEngine: StartEngine = () => Promise.resolve(engine),
     file: () => Observable<Catalogue> = () => of(catalogue),
+    deferBlockBehavior = DeferBlockBehavior.Playthrough,
   ) => {
     const counting: StartEngine = (canvas, start) => {
       starts.push({ canvas, ...start });
       return startEngine(canvas, start);
     };
     TestBed.configureTestingModule({
+      deferBlockBehavior,
       providers: [
         provideRouter(routes, withComponentInputBinding()),
         { provide: CatalogueRepository, useValue: { load: () => file(), latest: () => NEVER } },
@@ -210,6 +217,16 @@ describe('ShowroomCanvas', () => {
 
       // Of the parts that lie over each other, the browser draws the later one on top.
       expect(page().querySelector('footer ~ app-perf-panel')).not.toBeNull();
+    });
+
+    it('comes as a file of its own, because no visitor needs it', async () => {
+      await open('/hall?perf', undefined, undefined, DeferBlockBehavior.Manual);
+      expect(panel()).toBeNull();
+
+      const [file] = await app.getDeferBlocks();
+      await file.render(DeferBlockState.Complete);
+
+      expect(panel()).not.toBeNull();
     });
 
     it('is not there without ?perf', async () => {

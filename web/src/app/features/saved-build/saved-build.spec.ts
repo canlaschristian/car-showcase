@@ -136,8 +136,9 @@ describe('The page of a short link', () => {
 
     await answer({ state: 'here', build: saved });
 
-    expect(words('h1')).toBe('The car of this saved build is no longer in the showroom.');
-    expect(page().querySelector('a')?.getAttribute('href')).toBe('/hall');
+    expect(words('h1')).toBe('The car of this saved build is no longer in the showroom');
+    expect(TestBed.inject(Title).getTitle()).toBe('No such car · Longhall');
+    expect(page().querySelector('a.button')?.getAttribute('href')).toBe('/hall');
     expect(router.url).toBe('/b/7kq2m9xt');
     expect(TestBed.inject(SceneStore).destination()).toBeNull();
   });
@@ -147,7 +148,8 @@ describe('The page of a short link', () => {
 
     await answer({ state: 'unknown' });
 
-    expect(words('h1')).toBe('There is no saved build behind this link.');
+    expect(words('h1')).toBe('There is no saved build behind this link');
+    expect(TestBed.inject(Title).getTitle()).toBe('No saved build · Longhall');
     expect(TestBed.inject(SceneStore).destination()).toBeNull();
   });
 
@@ -160,7 +162,7 @@ describe('The page of a short link', () => {
 
     // A line that came together with its words would not be read out.
     expect(line.isConnected).toBe(true);
-    expect(line.textContent).toBe('There is no saved build behind this link.');
+    expect(line.textContent).toBe('There is no saved build behind this link');
   });
 
   it('says when the database is back, once its free month is used up', async () => {

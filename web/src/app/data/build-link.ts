@@ -11,6 +11,13 @@ export interface UnknownCode {
 }
 
 /**
+ * What an address asks for under one name, such as "v". The router hands over a list when the name stands in it twice,
+ * as in "?v=side&v=top": then the first counts.
+ */
+export const firstOf = (value: string | string[] | undefined): string | undefined =>
+  Array.isArray(value) ? value[0] : value;
+
+/**
  * The choices for the address, "?o=paint-lagoon-blue.finish-gloss…" (section 2.3 of PLAN.md): the option of every
  * group, defaults included, so that a later change of a default does not change an old link. Option codes never
  * change, because links hold them (rule 4).

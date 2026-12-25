@@ -1,6 +1,7 @@
 import { expect, Page, test } from '@playwright/test';
 import { cars } from './catalogue';
 import { apiAddress, commit } from './playwright.config';
+import { contrastOver } from './showroom';
 
 const shortCommit = commit.slice(0, 7);
 
@@ -27,6 +28,26 @@ test.describe('the start page', () => {
     await page.getByRole('link', { name: 'How it works' }).click();
     await expect(page).toHaveURL('/about');
   });
+
+  // The forecourt ends at a straight line, which runs behind the words in most windows, and at a zoom of 200% they lie
+  // over the front of the hall and its lit windows. White is brighter than all of it, and 18 is the contrast on black.
+  test('has a dark ground behind its words, as high as they are, in every window', async ({ page }) => {
+    await page.goto('/');
+    await page.addStyleTag({
+      content: `
+        app-showroom-canvas, .invitation > * { visibility: hidden !important }
+        body { background: white !important }`,
+    });
+    for (const [width, height] of [
+      ...[[195, 332], [320, 568], [390, 664], [390, 844], [430, 932]], // phones held upright, the first zoomed in
+      ...[[568, 320], [844, 390]], // and on their side
+      ...[[768, 1024], [1366, 300], [1366, 400], [1366, 768], [1920, 1080]],
+    ]) {
+      await page.setViewportSize({ width, height });
+      const contrast = await contrastOver(page, page.locator('.invitation'), [236, 238, 241]);
+      expect(contrast, `${width} × ${height}`).toBeGreaterThan(15);
+    }
+  });
 });
 
 test('the About page says what this is, and shows the commit that is live', async ({ page }) => {
@@ -35,6 +56,23 @@ test('the About page says what this is, and shows the commit that is live', asyn
   await expect(page).toHaveTitle('About · Longhall');
   await expect(page.getByRole('main')).toContainText('non-commercial portfolio project');
   await expect(page.getByText(`Commit ${shortCommit}`)).toBeVisible();
+});
+
+test.describe('without JavaScript', () => {
+  test.use({ javaScriptEnabled: false });
+
+  test('every address says why the page is empty, and where to read how it was made', async ({ page }) => {
+    for (const address of ['/', '/cars/bmw-m3-1986']) {
+      await page.goto(address);
+
+      // Playwright finds nothing in there by its words or its role, because scripts are mostly on.
+      const words = page.locator('noscript p');
+      await expect(words).toBeVisible();
+      expect(await words.innerText()).toMatch(/^Longhall is a car showroom in 3D and needs JavaScript\. /);
+      const repository = 'https://github.com/canlaschristian/car-showcase';
+      await expect(words.locator('a')).toHaveAttribute('href', repository);
+    }
+  });
 });
 
 test.describe('a page whose program is gone, as the old one is that may still come right after a deploy', () => {
@@ -180,6 +218,15 @@ test.describe('the Worker', () => {
     expect(response?.status()).toBe(200);
     await expect(page.getByRole('heading', { name })).toBeVisible();
     expect(errors).toEqual([]);
+  });
+
+  test('opens the app where it has no page too, and says 404 to a program that checks links', async ({ page }) => {
+    const response = await page.goto('/garage');
+
+    expect(response?.status()).toBe(404);
+    expect(response?.headers()['content-security-policy']).toContain("default-src 'none'");
+    await expect(page).toHaveTitle('Not found · Longhall');
+    await expect(page.getByRole('main').getByRole('link', { name: 'BMW M3' })).toBeVisible();
   });
 
   test('lets browsers ask for the catalogue file again, because each deploy can change it', async ({

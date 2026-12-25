@@ -141,6 +141,8 @@ app-toggle + app-toggle {
   background: rgb(from var(--accent) r g b / 10%);
   font-size: 0.875rem;
   line-height: 1.4;
+  /* It repeats words of an address, which have no place to break. */
+  overflow-wrap: anywhere;
 }
 
 .figures,
@@ -369,6 +371,12 @@ app-save-status::before {
     :host {
       --open: 37.75rem;
     }
+  }
+
+  /* A car that does not exist has no sheet. */
+  :host(:has(app-not-found)) {
+    margin: 0;
+    padding: 0;
   }
 
   app-sheet {

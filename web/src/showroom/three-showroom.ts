@@ -461,7 +461,7 @@ export class ThreeShowroom implements ShowroomEngine {
   /** How many of the next frames still belong to the start of a move. */
   private firstFrames = 0;
   private readonly problems: string[] = [];
-  /** What the options looked for in vain. */
+  /** What the hall lacks, and what the options looked for in vain. */
   private readonly missing = new Set<string>();
   private disposed = false;
   /** Where the wheels of a detailed model get the rims of other cars. Nothing comes once the page has closed. */
@@ -1020,7 +1020,7 @@ export class ThreeShowroom implements ShowroomEngine {
     if (!model) {
       return null;
     }
-    const hall = new Hall(model.root, (name) => this.report('missing-target', name));
+    const hall = new Hall(model.root, (name) => this.reportMissing(name));
     const pictures = [hall.baked, hall.wallsLight].map((light) =>
       light ? folderOf(HALL_FILE) + light.picture : null,
     );
@@ -1480,9 +1480,12 @@ export class ThreeShowroom implements ShowroomEngine {
     this.lightCar(model);
   }
 
-  /** Reports what an option looks for in vain, once for each place. The other options still work. */
-  private reportMissing(target: string, place: string): void {
-    const detail = `${target} in ${place}`;
+  /**
+   * Reports once what the hall lacks, however often somebody asks for it, and what an option looks for in vain, once
+   * for each place. The rest still works.
+   */
+  private reportMissing(target: string, place = ''): void {
+    const detail = place ? `${target} in ${place}` : target;
     if (!this.missing.has(detail)) {
       this.missing.add(detail);
       this.report('missing-target', detail);

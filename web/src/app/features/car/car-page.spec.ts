@@ -168,7 +168,8 @@ describe('CarPage', () => {
   it('says so for a car that is not in the showroom, and asks for no place in the hall', async () => {
     await go('/cars/lada-niva-1977');
 
-    expect(words(page().querySelector('h1'))).toBe('This car is not in the showroom.');
+    expect(words(page().querySelector('h1'))).toBe('This car is not in the showroom');
+    expect(TestBed.inject(Title).getTitle()).toBe('No such car · Longhall');
     expect(scene.destination()).toBeNull();
   });
 

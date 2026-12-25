@@ -1,4 +1,5 @@
 import { computed, inject, Injectable } from '@angular/core';
+import { hallPositionOf } from '../data/bays';
 import { BuildStore } from '../data/build-store';
 import { CatalogueStore } from '../data/catalogue-store';
 import { Choice, choicesOf } from '../data/choices';
@@ -41,11 +42,19 @@ export class PictureWords {
 
   private hall(stop: number): string {
     const bays = this.catalogue.bays();
-    const car = bays.find(({ sequence }) => sequence === stop)?.car;
-    return car
-      ? `The hall, before the ${car.make} ${car.model}, car ${stop} of ${bays.length}.`
-      : `The hall from its doorway: an old brick workshop with steel frames under its roof, where ${bays.length} ` +
-          'cars stand on both sides, each before a wall of light with its name.';
+    if (stop === 0) {
+      return (
+        `The hall from its doorway: an old brick workshop with steel frames under its roof, where ${bays.length} ` +
+        'cars stand on both sides, each before a wall of light with its name.'
+      );
+    }
+    const index = bays.findIndex((bay) => hallPositionOf(bay) === stop);
+    if (index < 0) {
+      // Its car has left the showroom.
+      return 'The hall, before an empty bay.';
+    }
+    const { make, model } = bays[index].car;
+    return `The hall, before the ${make} ${model}, car ${index + 1} of ${bays.length}.`;
   }
 
   private car(slug: string, view: string, choices: readonly Choice[]): string {

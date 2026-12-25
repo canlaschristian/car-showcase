@@ -348,6 +348,21 @@ describe('SceneBridge', () => {
       expect(told('load')).toEqual([threeCars, threeCars]);
     });
 
+    it('says that the hall did not load when the engine breaks off, or its loading screen would stay for ever', async () => {
+      const heard = vi.spyOn(console, 'error').mockReturnValue(undefined);
+      start();
+      const mistake = new TypeError("Cannot read properties of null (reading 'wall')");
+      vi.spyOn(engine, 'load').mockRejectedValue(mistake);
+
+      bridge.attach(engine);
+      TestBed.tick();
+
+      await vi.waitFor(() => expect(scene.failed()).toBe(true));
+      // Its cause stays in the console.
+      expect(heard).toHaveBeenCalledWith('ERROR', mistake);
+      heard.mockRestore();
+    });
+
     it('leaves the level to the engine until one is chosen', () => {
       start();
       bridge.attach(engine);

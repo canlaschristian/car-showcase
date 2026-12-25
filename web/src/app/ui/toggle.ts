@@ -44,6 +44,8 @@ import { PricePipe } from './price-pipe';
 
     .track {
       position: relative;
+      /* A long name breaks, and never squeezes it. */
+      flex: none;
       width: 2.25rem;
       height: 1.25rem;
       box-sizing: border-box;

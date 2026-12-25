@@ -28,7 +28,7 @@ const { positionals: named, values: options } = parseArgs({
 
 /** This repository at GitHub. The page links to files of it. */
 const repository = 'https://github.com/canlaschristian/car-showcase';
-/** It answers every address with its page, except those of files. So asking it says nothing about a wrong one. */
+/** It says 200 for a car or a saved build that does not exist too. So asking it says little about a wrong address. */
 const site = 'https://longhall.dev';
 
 /** Without what git ignores, such as the sources of the models: nobody finds that at GitHub. */

@@ -282,12 +282,12 @@ test('with less motion asked for, the camera cuts to the car behind a short fade
 
 test('an unknown address leads back to the hall', async ({ page }) => {
   await page.goto('/garage');
-  await expect(page.getByRole('heading')).toHaveText('There is nothing at this address.');
+  await expect(page.getByRole('heading')).toHaveText('There is nothing at this address');
 
   await page.goto('/cars/unknown/configure');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('This car is not in the showroom.');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('This car is not in the showroom');
 
-  await page.getByRole('link', { name: 'Back to the hall' }).click();
+  await page.getByRole('link', { name: 'Go to the hall' }).click();
   await expect(page).toHaveURL('/hall');
 });
 
@@ -296,10 +296,10 @@ test('a car that has left the showroom says so, also behind an old share link', 
   await withOnly(page, cars.slice(0, -1));
 
   await page.goto(`${addressOf(gone)}/configure?v=side&o=${standardOf(gone, 'paint').code}`);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('This car is not in the showroom.');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('This car is not in the showroom');
 
   await page.goto(addressOf(gone));
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('This car is not in the showroom.');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('This car is not in the showroom');
 });
 
 test('the Credits page names author, source, licence and changes of every model, without the API', async ({
@@ -320,19 +320,20 @@ test('the Credits page names author, source, licence and changes of every model,
 
   await expect(page).toHaveURL('/credits');
   await expect(page).toHaveTitle('Credits · Longhall');
-  // Every car has its credit, which names it and says what was changed on its model.
+  // Every car has its credit, with its picture, and with what was changed on its model.
   expect(models.map(({ carSlug }) => carSlug).sort()).toEqual(cars.map(({ slug }) => slug).sort());
   for (const { title, carSlug, author, sourceUrl, licence, licenceUrl, changesMade } of models) {
+    const { name, card } = cars.find(({ slug }) => slug === carSlug)!;
     const credit = page
       .getByRole('listitem')
-      .filter({ has: page.getByRole('heading', { name: title, exact: true }) });
-    await expect(credit).toContainText(cars.find(({ slug }) => slug === carSlug)!.name);
-    await expect(credit).toContainText(author);
-    // The page calls a source by its site, and writes a licence without hyphens.
-    const [site, terms] = [new URL(sourceUrl).hostname.replace(/^www\./, ''), licence.replaceAll('-', ' ')];
-    await expect(credit.getByRole('link', { name: site })).toHaveAttribute('href', sourceUrl);
+      .filter({ has: page.getByRole('heading', { name: `${name}, ${card.year}`, exact: true }) });
+    await expect(credit.locator('img')).toHaveJSProperty('naturalWidth', 1600);
+    // The page writes a licence without hyphens.
+    const terms = licence.replaceAll('-', ' ');
+    await expect(credit).toContainText(`${title} by ${author}, ${terms}`);
+    await expect(credit.getByRole('link', { name: title, exact: true })).toHaveAttribute('href', sourceUrl);
     await expect(credit.getByRole('link', { name: terms })).toHaveAttribute('href', licenceUrl);
-    await expect(credit.getByRole('definition').last()).toHaveText(changesMade);
+    await expect(credit).toContainText(`What was changed ${changesMade}`);
   }
   // The stand-in left the site with its files in milestone 6, one release after the Porsche's own model came.
   await expect(page.getByRole('heading', { name: 'Car Concept' })).toHaveCount(0);

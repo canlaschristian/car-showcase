@@ -125,13 +125,15 @@ test.describe('the type', () => {
     await expect(page.locator('.total strong')).toHaveCSS('font-stretch', '125%');
   });
 
-  // A page without the hall has no picture. Its title takes that place.
+  // A page without the hall has no picture, and its title takes that place. A page for something that does not exist
+  // shows the cars, so its title is smaller.
   test('is wide and large in the title of a page without the hall, which stays whole on a small phone', async ({
     page,
   }) => {
     const sizes = [{ ...laptop, least: 90 }, { ...phone, least: 44 }, { width: 320, height: 568, least: 36 }];
     for (const address of ['/about', '/credits', '/garage', '/cars/nothing']) {
-      for (const { least, ...viewport } of sizes) {
+      for (const { least: large, ...viewport } of sizes) {
+        const least = /garage|nothing/.test(address) ? 26 : large;
         await page.setViewportSize(viewport);
         await open(page, address);
 
@@ -253,6 +255,23 @@ test.describe('the places', () => {
       await letTheCatalogueCome();
       await expect(page.getByRole('heading', { level: 2 }).first()).toBeVisible();
       await expect(footer).not.toBeInViewport();
+    }
+  });
+
+  test('the cars on the page for an unknown address push nothing away when they come', async ({ page }) => {
+    const title = page.getByRole('heading', { level: 1 });
+    for (const viewport of [laptop, phone]) {
+      await page.setViewportSize(viewport);
+      const letTheCatalogueCome = await holdTheCatalogue(page);
+      await page.goto('/garage');
+      await page.evaluate(() => document.fonts.ready);
+      const early = await title.boundingBox();
+      await expect(page.getByRole('link', { name: 'Go to the hall' })).toHaveCount(0);
+      await expect(page.locator('app-root > footer')).not.toBeInViewport();
+
+      await letTheCatalogueCome();
+      await expect(page.getByRole('link', { name: 'Go to the hall' })).toBeVisible();
+      expect((await title.boundingBox())!.y).toBe(early!.y);
     }
   });
 
@@ -862,6 +881,10 @@ test.describe('the signs', () => {
       'Back to the hall': page.getByRole('link', { name: 'Back to the hall' }),
       'a source': page.getByRole('main').getByRole('listitem').getByRole('link').first(),
     }),
+    '/garage': (page) => ({
+      'a car': page.getByRole('main').getByRole('listitem').getByRole('link').first(),
+      'Go to the hall': page.getByRole('link', { name: 'Go to the hall' }),
+    }),
   });
   /** What a click would leave as it is. */
   const staysStill = (): Record<string, (page: Page) => Record<string, Locator>> => ({
@@ -908,30 +931,57 @@ test.describe('the signs', () => {
     }
   });
 
-  test('a page for an unknown address has one button, which leads to the hall and shows on every screen', async ({
+  test('a page for something that does not exist shows the cars at once, and one button, which leads to the hall', async ({
     page,
   }) => {
     await page.route('**/api/v1/builds/by-code/*', (route) =>
       route.fulfill({ status: 404, headers: { 'Content-Type': 'application/problem+json' }, body: '{}' }),
     );
     const outOfSight: string[] = [];
-    // Upright and on its side, where a sentence in large letters fills the whole screen of a phone.
+    // Upright and on its side, where the cars stand beside the words.
     for (const [width, height] of [[1366, 650], [390, 664], [320, 568], [844, 390], [750, 331], [568, 320]]) {
       await page.setViewportSize({ width, height });
-      for (const address of ['/garage', '/cars/nothing', shortLink]) {
+      for (const address of ['/garage', '/cars/nothing', '/cars/nothing/configure', shortLink]) {
         await page.goto(address);
         await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^(There is no|This car is not)/);
         await page.evaluate(() => document.fonts.ready);
 
-        const way = page.getByRole('main').getByRole('link');
-        await expect(way).toHaveText('Back to the hall');
-        await expect(way).toHaveCSS('background-color', orange);
-        const button = (await way.boundingBox())!;
-        expect(button.height).toBeGreaterThanOrEqual(44);
-        if (button.y + button.height > height) outOfSight.push(`${address} at ${width} × ${height}`);
+        const seen = async (way: Locator) => {
+          const { y, height: high } = (await way.boundingBox())!;
+          expect(high).toBeGreaterThanOrEqual(44);
+          return y + high <= height;
+        };
+        const ways = page.getByRole('main').getByRole('link');
+        const toTheHall = ways.last();
+        await expect(toTheHall).toHaveText('Go to the hall');
+        await expect(toTheHall).toHaveCSS('background-color', orange);
+        if (!(await seen(ways.first()))) outOfSight.push(`the first car, ${address} at ${width} × ${height}`);
+        // On the smallest phone the button follows below the cars.
+        if (width !== 320 && !(await seen(toTheHall))) outOfSight.push(`the hall, ${address} at ${width} × ${height}`);
       }
     }
     expect(outOfSight).toEqual([]);
+  });
+
+  test('the cars on such a page keep to their panel, at every width that a window can have', async ({ page }) => {
+    const beside: string[] = [];
+    await page.goto('/garage');
+    await expect(page.getByRole('main').getByRole('listitem').first()).toBeVisible();
+    for (let width = 180; width <= 1366; width += 31) {
+      for (const height of [320, 800]) {
+        await page.setViewportSize({ width, height });
+        const out = await page.evaluate(() =>
+          [...document.querySelectorAll('main li a')].flatMap((car) => {
+            const room = car.getBoundingClientRect();
+            return [...car.children]
+              .map((part) => part.getBoundingClientRect())
+              .filter(({ width, left, right }) => width > 0 && (left < room.left || right > room.right + 0.5));
+          }).length,
+        );
+        if (out > 0) beside.push(`${out} parts at ${width} × ${height}`);
+      }
+    }
+    expect(beside).toEqual([]);
   });
 
   test('what is chosen stays orange under the mouse', async ({ page }) => {

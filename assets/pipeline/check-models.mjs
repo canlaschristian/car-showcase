@@ -9,6 +9,8 @@
 // when the paint in lite shows through a part that covers it in hero, on more than 20 cm² of one side of the car.
 // Where Blender's export of a car lies in assets/source/, which is not in git and so only on the machine where the
 // car was made, it also fails when the parts of one material in hero or lite have moved by more than 2 cm.
+// It compares the bays of the seed files with the newest hall too: each needs its place and its light wall there, in
+// the order of the hall, and a place for its shadows in the shader of the floor.
 // The hall has a budget of its own in assets/blender/hall.json, which hall-file.spec.mjs checks.
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
@@ -37,6 +39,9 @@ const LARGEST_MOVE = 0.02;
  * Porsche had 105 of them on its stone guards, and the most of the other cars is 12, along the edges of the Lancia's.
  */
 const LARGEST_SPOTS = 20;
+/** The file with the shader of the floor, and its line that says in how many bays a car can cast shadows. */
+const FLOOR = 'web/src/showroom/stage/lamp-shadows.ts';
+const FLOOR_PLACES = /^const BAYS = (\d+);/m;
 
 const io = new NodeIO()
   .registerExtensions(ALL_EXTENSIONS)
@@ -119,7 +124,12 @@ async function readSeed(seed) {
   const effects = new Map(
     groups.flatMap((group) => group.options.map((option) => [option.code, option.effects ?? []])),
   );
-  return { cars, effects, credits: await json(new URL('credits.json', seed)) };
+  return {
+    cars,
+    effects,
+    credits: await json(new URL('credits.json', seed)),
+    bays: await json(new URL('bays.json', seed)),
+  };
 }
 
 /** Every model file under the folder, by the folder it lies in, such as "porsche-911-turbo-1975/v2". */
@@ -175,14 +185,58 @@ function namesNeeded(usedBy, effects) {
   return needed;
 }
 
+/**
+ * What keeps a car out of its bay: the hall lacks the bay, has it at another place on the way through it, or its floor
+ * has no place for the shadows there.
+ *
+ * @param bays The rows of bays.json.
+ * @param {string} file The hall's file, as the problems name it.
+ * @param {string[]} points The names of all objects in that file.
+ * @param {string} floor The code of the floor's shader.
+ */
+function problemsOfBays(bays, file, points, floor) {
+  const problems = [];
+  // As the website counts them, from the doors to the end of the hall.
+  const inTheHall = points.filter((name) => /^Bay_\d+$/.test(name)).sort();
+  for (const { anchorName, sequence } of bays) {
+    const lacks = [anchorName, `Wall_${anchorName}`].find((name) => !points.includes(name));
+    const place = inTheHall.indexOf(anchorName) + 1;
+    if (lacks) {
+      problems.push(
+        `the bay ${anchorName}: ${file} has no point ${lacks}. Leave the bay out of bays.json, or build the next ` +
+          'version of the hall with it (BAY_COUNT in assets/blender/hall.py) and name that in HALL_FILE of ' +
+          'web/src/showroom/three-showroom.ts.',
+      );
+    } else if (sequence !== place) {
+      problems.push(
+        `the bay ${anchorName}: its sequence in bays.json is ${sequence}, but it is bay ${place} of ${file}. ` +
+          'Visitors walk along the hall, so give the bay the sequence of its place there.',
+      );
+    }
+  }
+  const places = Number(FLOOR_PLACES.exec(floor)?.[1]);
+  if (Number.isNaN(places)) {
+    problems.push(
+      `${FLOOR}: has no line such as "const BAYS = 5;" any more, from which this check reads for how many bays the ` +
+        'shader of the floor has places.',
+    );
+  } else if (bays.length > places) {
+    problems.push(
+      `bays.json: has ${bays.length} bays, but the shader of the floor has places for the shadows in ${places}. ` +
+        `Raise BAYS in ${FLOOR}, and measure a frame before and after.`,
+    );
+  }
+  return problems;
+}
+
 const megabytes = (bytes) => `${(bytes / 1_000_000).toFixed(2)} MB`;
 const count = (number) => number.toLocaleString('en-US');
 
 /**
  * Checks the models of the website.
  *
- * @param {{ models?: URL, seed?: URL, sources?: URL, budgets?: object, rims?: object }} [where] Other folders,
- *   another budget and other rims, for tests.
+ * @param {{ models?: URL, seed?: URL, sources?: URL, budgets?: object, rims?: object, floor?: URL }} [where] Other
+ *   folders, another budget, other rims and another shader of the floor, for tests.
  * @returns {Promise<{ problems: string[], files: object[], notCompared: string[] }>} What breaks a rule, one line
  *   each; the numbers of every file; and the car folders that could not be compared with Blender's export.
  */
@@ -193,9 +247,10 @@ export async function checkModels(where = {}) {
     sources = new URL('assets/source/', repository),
     budgets = await json(new URL('budgets.json', import.meta.url)),
     rims = await json(new URL('rims.json', import.meta.url)),
+    floor = new URL(FLOOR, repository),
   } = where;
   await MeshoptDecoder.ready;
-  const { cars, effects, credits } = await readSeed(seed);
+  const { cars, effects, credits, bays } = await readSeed(seed);
   const folders = await modelFolders(models);
   const newest = newestVersions([...folders.keys()]);
   const problems = [];
@@ -336,6 +391,16 @@ export async function checkModels(where = {}) {
         'moved at most': moved,
       });
     }
+  }
+
+  if (bays.length > 0) {
+    const hall = `${newest.get('hall')}/hall.glb`;
+    const doc = await io.read(fileURLToPath(new URL(hall, models)));
+    const points = doc
+      .getRoot()
+      .listNodes()
+      .map((node) => node.getName());
+    problems.push(...problemsOfBays(bays, hall, points, await readFile(floor, 'utf8')));
   }
 
   for (const car of cars.filter((c) => c.isPublished)) {

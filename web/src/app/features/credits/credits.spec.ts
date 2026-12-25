@@ -48,14 +48,29 @@ describe('Credits', () => {
   const factsOf = (model: Element) =>
     [...model.querySelectorAll('dt')].map((term) => [words(term), words(term.nextElementSibling)]);
 
-  it('names every model with its author, source, licence and what was changed', async () => {
+  it('shows each car with its picture, and thanks the artist of its model in the first line', async () => {
+    const page = await open();
+
+    const [card] = page.querySelectorAll('li');
+    expect(card.querySelector('img')?.getAttribute('src')).toBe(
+      '/stills/porsche-911-turbo-1975.webp',
+    );
+    expect(words(card.querySelector('h2'))).toBe('Porsche 911 Turbo, 1975');
+    expect([...card.querySelectorAll('p')].map(words)).toEqual([
+      'FREE 1975 Porsche 911 (930) Turbo by Lionsharp Studios, CC BY 4.0',
+      'What was changed Badges covered, parts renamed, compressed.',
+    ]);
+  });
+
+  it('lists a model that is no car of the hall below the cars, by its title', async () => {
     const page = await open();
 
     const models = [...page.querySelectorAll('li')];
     expect(models.map((model) => words(model.querySelector('h2')))).toEqual([
-      'FREE 1975 Porsche 911 (930) Turbo',
+      'Porsche 911 Turbo, 1975',
       'Car Concept',
     ]);
+    expect(models[1].querySelector('img')).toBeNull();
     expect(factsOf(models[1])).toEqual([
       ['Author', 'Eric Chadwick, Darmstadt Graphics Group GmbH'],
       ['Source', 'github.com'],
@@ -70,10 +85,12 @@ describe('Credits', () => {
   it('links to the page of each model and to its licence', async () => {
     const page = await open();
 
-    const [, model] = page.querySelectorAll('li');
-    expect([...model.querySelectorAll('a')].map((link) => link.href)).toEqual([
-      'https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept',
-      'https://creativecommons.org/licenses/by/4.0/',
+    const linksOf = (model: Element) =>
+      [...model.querySelectorAll('a')].map((link) => [words(link), link.href]);
+    const licence = ['CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/'];
+    expect([...page.querySelectorAll('li')].map(linksOf)).toEqual([
+      [[ofPorsche.title, ofPorsche.sourceUrl], licence],
+      [['github.com', standIn.sourceUrl], licence],
     ]);
   });
 
@@ -91,15 +108,17 @@ describe('Credits', () => {
     expect(list().classList.contains('coming')).toBe(false);
   });
 
-  it('names the car whose own model it is', async () => {
+  // There is no picture of it, and no name that this page could know.
+  it('lists the model of a car that is not in the hall by its title too', async () => {
+    const ofNobody = { ...ofPorsche, carSlug: 'porsche-959-1987', title: 'Porsche 959' };
+    load.mockReturnValue(of({ ...catalogue, credits: [ofNobody] }));
+
     const page = await open();
 
     const [model] = page.querySelectorAll('li');
-    expect(factsOf(model).slice(0, 3)).toEqual([
-      ['Car', 'Porsche 911 Turbo'],
-      ['Author', 'Lionsharp Studios'],
-      ['Source', 'sketchfab.com'],
-    ]);
+    expect(words(model.querySelector('h2'))).toBe('Porsche 959');
+    expect(model.querySelector('img')).toBeNull();
+    expect(factsOf(model)[0]).toEqual(['Author', 'Lionsharp Studios']);
   });
 
   it('asks the API nothing, so that the database can sleep', async () => {

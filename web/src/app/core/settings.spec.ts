@@ -87,6 +87,15 @@ describe('Settings', () => {
     expect(hint()).toBe('Now on Medium. A lower level is faster and saves battery.');
   });
 
+  it('says what the number keys do in the name of their switch, and not in the words that a screen reader passes by', () => {
+    const parts = [...numberKeys().children];
+    const heard = parts.filter((part) => part.getAttribute('aria-hidden') !== 'true');
+
+    expect(heard.map(words)).toEqual(['Keys 1 to 5 choose the view']);
+    // Whether it is on, the switch says itself.
+    expect(parts.map(words)).toEqual(['Keys 1 to 5 choose the view', 'On', '']);
+  });
+
   it('switches the number keys off and on again, and keeps that for the next visit', async () => {
     expect(numberKeys().getAttribute('aria-checked')).toBe('true');
 

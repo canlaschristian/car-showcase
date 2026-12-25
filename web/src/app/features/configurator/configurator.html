@@ -44,6 +44,7 @@
                 (choose)="pick(group.code, $event)"
               />
             }
+            @default never;
           }
         }
 
@@ -170,5 +171,5 @@
     </section>
   </app-sheet>
 } @else if (ready()) {
-  <app-not-found>This car is not in the showroom.</app-not-found>
+  <app-not-found [without]="slug()">This car is not in the showroom</app-not-found>
 }

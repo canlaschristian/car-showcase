@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import worker, { type Env } from './index';
 
@@ -151,5 +152,30 @@ describe('the Worker', () => {
     expect(await response.text()).toBe('the app');
     expect(String(files.mock.calls[0][0])).toBe('https://longhall.example/');
     expect(api).not.toHaveBeenCalled();
+  });
+
+  it.each(['/garage', '/cars', '/cars/bmw-m3-1986/doors', '/hall(menu:cars)'])(
+    'opens the app for %s too, which shows the way on, but says 404 to a program that checks links',
+    async (path) => {
+      const headers = { 'Content-Security-Policy': "default-src 'self'" };
+      files.mockResolvedValue(new Response('the app', { headers }));
+
+      const response = await call(path);
+
+      expect(response.status).toBe(404);
+      expect(await response.text()).toBe('the app');
+      expect(response.headers.get('Content-Security-Policy')).toBe("default-src 'self'");
+    },
+  );
+
+  it('knows every address that the app has a page for', async () => {
+    const routes = readFileSync(new URL('../src/app/app.routes.ts', import.meta.url), 'utf8');
+    const pages = [...routes.matchAll(/ path: '([^'*]*)'/g)].map(([, path]) => `/${path}`);
+    expect(pages).toContain('/cars/:slug/configure');
+
+    for (const page of pages) {
+      const response = await call(page.replaceAll(/:\w+/g, 'anything'));
+      expect(response.status, page).toBe(200);
+    }
   });
 });

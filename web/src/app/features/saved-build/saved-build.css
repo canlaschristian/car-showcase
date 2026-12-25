@@ -34,8 +34,7 @@ button {
   margin-top: 1rem;
 }
 
-app-hall-dial,
-app-not-found {
+app-hall-dial {
   grid-column: 1 / -1;
 }
 

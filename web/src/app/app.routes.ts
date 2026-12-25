@@ -1,5 +1,5 @@
 import { inject } from '@angular/core';
-import { CanActivateFn, Router, Routes } from '@angular/router';
+import { CanActivateFn, NavigationError, RedirectCommand, Router, Routes } from '@angular/router';
 import { NotFound } from './core/not-found';
 import { Visits } from './data/visits';
 import { About } from './features/about/about';
@@ -21,6 +21,18 @@ const startsInTheHallAgain: CanActivateFn = ({ queryParams }) => {
     : router.createUrlTree(['/hall'], { queryParams });
 };
 
+/** The router's number for an address that fits no route, NG04002. */
+const FITS_NO_ROUTE = 4002;
+
+/**
+ * Leads an address that the router cannot read, such as "/hall(menu:cars)", to the page for an unknown address. It stays
+ * in the address bar. Every other error of a navigation is a mistake of the page, and goes on to UnexpectedErrors.
+ */
+export const toNotFound = ({ error }: NavigationError): RedirectCommand | undefined =>
+  (error as { code?: number } | null)?.code === FITS_NO_ROUTE
+    ? new RedirectCommand(inject(Router).parseUrl('/unknown'), { skipLocationChange: true })
+    : undefined;
+
 /** The address decides where the visitor is (section 2.3 of PLAN.md). */
 export const routes: Routes = [
   {
@@ -36,5 +48,5 @@ export const routes: Routes = [
   { path: 'b/:code', component: SavedBuild, title: 'A saved build · Longhall' },
   { path: 'about', component: About, title: 'About · Longhall' },
   { path: 'credits', component: Credits, title: 'Credits · Longhall' },
-  { path: '**', component: NotFound, title: 'Longhall' },
+  { path: '**', component: NotFound, title: 'Not found · Longhall' },
 ];

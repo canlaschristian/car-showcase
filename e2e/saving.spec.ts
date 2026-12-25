@@ -217,7 +217,7 @@ test.describe('without the hall', () => {
   test('a short link that nobody saved leads to the hall', async ({ page }) => {
     await page.goto('/b/00000000');
 
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('There is no saved build behind this link.');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('There is no saved build behind this link');
     await page.getByRole('link', { name: 'hall' }).click();
     await expect(page).toHaveURL('/hall');
   });

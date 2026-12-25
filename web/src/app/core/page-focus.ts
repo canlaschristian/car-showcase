@@ -106,8 +106,10 @@ export class PageFocus {
   }
 
   private carThatCame(): string {
-    const cars = this.catalogue.bays();
-    const bay = cars.find(({ car }) => car.slug === this.nextCar());
-    return bay ? `${bay.car.make} ${bay.car.model}, car ${bay.sequence} of ${cars.length}.` : '';
+    const cars = this.catalogue.bays().map(({ car }) => car);
+    const index = cars.findIndex(({ slug }) => slug === this.nextCar());
+    return index < 0
+      ? ''
+      : `${cars[index].make} ${cars[index].model}, car ${index + 1} of ${cars.length}.`;
   }
 }

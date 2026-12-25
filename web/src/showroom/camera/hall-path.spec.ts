@@ -70,24 +70,6 @@ describe('HallPath', () => {
     }
   });
 
-  it('finds the position of a place, and the place of that position again', () => {
-    const way = path();
-
-    for (let position = 0; position <= 5; position += 0.125) {
-      expect(way.positionOf(way.poseAt(position).at), `position ${position}`).toBeCloseTo(
-        position,
-        9,
-      );
-    }
-  });
-
-  it('takes the nearest point of the path for a place beside it', () => {
-    const way = path();
-
-    expect(way.positionOf(new Vector3(3, 0.5, -16))).toBeCloseTo(2, 9);
-    expect(way.positionOf(new Vector3(-2, 4, -3))).toBeCloseTo(0.5, 9);
-  });
-
   it('does not go beyond the doorway or the last car', () => {
     const way = path();
 
@@ -95,8 +77,6 @@ describe('HallPath', () => {
     expect(way.clamp(7.3)).toBe(5);
     expect(way.clamp(2.5)).toBe(2.5);
     expect(round(way.poseAt(9).at.toArray())).toEqual([0, 1.9, -46]);
-    expect(way.positionOf(new Vector3(0, 1.9, 30))).toBe(0);
-    expect(way.positionOf(new Vector3(0, 1.9, -90))).toBe(5);
   });
 
   it('works in a hall with a single bay, where the first car is also the last', () => {
@@ -105,7 +85,6 @@ describe('HallPath', () => {
     expect(way.last).toBe(1);
     expect(round(way.poseAt(1).at.toArray())).toEqual([0, 1.9, -6]);
     expect(way.poseAt(1).turnDeg).toBe(16);
-    expect(way.positionOf(new Vector3(0, 1.9, -3))).toBeCloseTo(0.5, 9);
   });
 
   it('works in a hall without bays, where the doorway is the only place', () => {
@@ -113,7 +92,6 @@ describe('HallPath', () => {
 
     expect(way.last).toBe(0);
     expect(round(way.poseAt(1).at.toArray())).toEqual([0, 1.9, 0]);
-    expect(way.positionOf(new Vector3(0, 1.9, -3))).toBe(0);
   });
 
   it('looks along the hall, whatever direction the hall has in its file', () => {

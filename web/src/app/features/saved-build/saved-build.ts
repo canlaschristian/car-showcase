@@ -9,6 +9,7 @@ import {
   untracked,
 } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { Title } from '@angular/platform-browser';
 import { Router } from '@angular/router';
 import { switchMap } from 'rxjs';
 import { HallDial } from '../../core/hall-dial';
@@ -30,7 +31,7 @@ import { SceneStore } from '../../data/scene-store';
   imports: [HallDial, NotFound],
   template: `
     @if (missing(); as missing) {
-      <app-not-found>{{ missing }}</app-not-found>
+      <app-not-found>{{ missing.words }}</app-not-found>
     } @else {
       <section aria-labelledby="saved-build">
         <h1 id="saved-build">
@@ -52,7 +53,7 @@ import { SceneStore } from '../../data/scene-store';
       <app-hall-dial />
     }
     <!-- It is always there, so that a screen reader also reads out that the wait has ended with nothing. -->
-    <p class="for-screen-readers" aria-live="polite">{{ missing() }}</p>
+    <p class="for-screen-readers" aria-live="polite">{{ missing()?.words }}</p>
   `,
   styleUrl: './saved-build.css',
 })
@@ -91,25 +92,30 @@ export class SavedBuild {
     }
   });
 
-  /** Why the link leads nowhere. Empty while it may lead somewhere. */
+  /** Why the link leads nowhere, for the tab and for the page. Null while it may lead somewhere. */
   protected readonly missing = computed(() => {
     const opening = this.opening();
     if (opening.state === 'unknown') {
-      return 'There is no saved build behind this link.';
+      return { tab: 'No saved build', words: 'There is no saved build behind this link' };
     }
     const gone =
       opening.state === 'here' &&
       this.catalogue.state() === 'ready' &&
       !this.catalogue.find(opening.build.carSlug);
-    return gone ? 'The car of this saved build is no longer in the showroom.' : '';
+    const words = 'The car of this saved build is no longer in the showroom';
+    return gone ? { tab: 'No such car', words } : null;
   });
 
   constructor() {
+    const title = inject(Title);
     effect(() => {
-      const nothing = this.missing() !== '';
+      const missing = this.missing();
       this.scene.destination.set(
-        nothing ? null : { at: 'hall', position: untracked(this.scene.standingInHall) },
+        missing ? null : { at: 'hall', position: untracked(this.scene.standingInHall) },
       );
+      if (missing) {
+        title.setTitle(`${missing.tab} · Longhall`);
+      }
     });
     effect(() => {
       const opening = this.opening();

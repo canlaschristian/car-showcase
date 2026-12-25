@@ -4,7 +4,7 @@ import { NEVER, of } from 'rxjs';
 import { App } from '../app';
 import { routes } from '../app.routes';
 import { BuildRepository } from '../data/build-repository';
-import { catalogue } from '../data/catalogue.testing';
+import { catalogue, withoutTheBmw } from '../data/catalogue.testing';
 import { CatalogueRepository } from '../data/catalogue-repository';
 import { SceneStore } from '../data/scene-store';
 import { START_ENGINE } from './showroom-engine';
@@ -18,13 +18,13 @@ describe('PageFocus', () => {
   afterAll(() => localStorage.clear());
 
   /** A page whose 3D engine never comes, so that only the test moves the visitor in the hall. */
-  const open = async (address: string) => {
+  const open = async (address: string, file = catalogue) => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter(routes, withComponentInputBinding()),
         {
           provide: CatalogueRepository,
-          useValue: { load: () => of(catalogue), latest: () => NEVER },
+          useValue: { load: () => of(file), latest: () => NEVER },
         },
         { provide: BuildRepository, useValue: { open: () => NEVER } },
         { provide: START_ENGINE, useValue: () => new Promise(() => undefined) },
@@ -70,7 +70,7 @@ describe('PageFocus', () => {
     ['/cars/bmw-m3-1986/configure', '/cars/bmw-m3-1986', 'BMW M3'],
     ['/cars/bmw-m3-1986', '/hall', 'The hall'],
     ['/hall', '/credits', 'Credits'],
-    ['/credits', '/garage', 'There is nothing at this address.'],
+    ['/credits', '/garage', 'There is nothing at this address'],
   ])('puts the focus from %s to %s on the new heading', async (from, to, heading) => {
     await open(from);
 
@@ -129,6 +129,14 @@ describe('PageFocus', () => {
       expect(says()).toBe('Porsche 911 Turbo, car 1 of 3.');
     },
   );
+
+  it('counts the cars that are here, also when one has left and its bay is empty', async () => {
+    await open('/cars/porsche-911-turbo-1975', withoutTheBmw);
+
+    await enter(page.querySelector<HTMLElement>('a[rel=next]'));
+
+    expect(says()).toBe('Mazda RX-7, car 2 of 2.');
+  });
 
   it('does not say twice what the heading says already, nor anything about another view or option', async () => {
     await open('/cars/porsche-911-turbo-1975');

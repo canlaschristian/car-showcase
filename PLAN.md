@@ -261,7 +261,7 @@ Standalone components, signals, no zone.js, Vitest: all defaults of `ng new` in 
 | `/cars/:slug/configure?v=side&o=paint-lagoon-blue.finish-gloss…` | Configurator with this view, or three-quarter without `v`. The link lists every choice, so a later change of defaults does not alter old links. *Previous* and *Next* open the neighbour's configurator in the same view |
 | `/b/:code` | Loads a saved build, opens the configurator and replaces the address with the long one. The panel shows the saved price until the visitor changes something |
 | `/credits`, `/about` | Plain pages |
-| Anything else, or a car that is not published | A short message and a button to the hall |
+| Anything else, or a car that is not published | What is missing, the cars that are there with their pictures, and a button to the hall |
 
 The canvas sits in the app shell, outside the router outlet, so it survives every page change.
 
@@ -294,6 +294,7 @@ Feature components read stores and navigate. Components in `ui/` only have input
 - **For whoever does not see the picture**, it has words that follow the visitor (`core/picture-words.ts`): the place, and at a car its view and every option that it shows.
 - **With the keyboard or a screen reader** each kind of page begins at its heading, which gets the focus when the page opens (`core/page-focus.ts`): a screen reader reads it out, and Tab goes on from there. The first page keeps what the browser does with it. From car to car the focus stays on the link, and a line that only a screen reader reads names the car: "BMW M3, car 2 of 5." The same line tells that the gate opens, and then that the visitor stands in the doorway. The ring around the heading shows only for whoever has used the keyboard last. The page sees to that itself, because Safari would draw it after every tap.
 - **Without WebGL 2** each car shows a still picture beside the same panel, with its prices, options and specifications, and the page says that the picture does not follow the choices. `e2e/take-stills.mjs` takes the pictures in the app itself.
+- **When a page has a mistake** that keeps it from being drawn, it says "Something went wrong", with a button that loads it again and a link to the hall (`core/unexpected-errors.ts`). A catalogue file that lacks something counts as one that did not come. So nothing loads for ever.
 - **After a deploy** the files of the program have new names, so a page of the version before finds its own gone (404). Then it loads itself again: a few lines in `index.html` see to the program and the styles, every 3 s for half a minute, and `core/reload.ts` to what comes later, by itself only once.
 
 ### 2.4 The 3D engine
@@ -712,7 +713,7 @@ Where each group stands in the panel, and which views show it. The first of its 
 - Files under `/models/` sit in versioned folders and are cached for a year. The rule is in `web/public/_headers`: `/models/*` gets `Cache-Control: public, max-age=31536000, immutable`. So does `/media/*`, where the build puts the typeface under a name that changes with its content, and since milestone 10 the program and its styles, whose names change the same way.
 - The small `far` cars load first, together with the hall. `hero` loads when you head for a car or come near it in the hall, its neighbours one after another when the hall is quiet. A download that nobody needs any more is given up ([ADR 19](docs/adr/0019-detailed-models-for-the-nearest-cars-prepared-in-pieces.md)).
 - Meshopt shrinks the files themselves, because Cloudflare does not compress GLB on the way. `npm run build` then puts a copy packed with gzip beside each of them, `hero.glb.gz` beside `hero.glb`, which is a fifth smaller again. The page fetches these copies, and its loader unpacks them while they come, in pieces, so that no frame waits. They are never in git, and `npm start` has none: there the page takes the files as they are.
-- A missing file must answer 404, or the loader fails with a confusing message. Cloudflare sends existing files without running the Worker and hands it every other path. The Worker forwards `/api/`, answers 404 for a path with a file extension, and returns the app for the rest: `env.ASSETS.fetch(new URL('/', request.url))`.
+- A missing file must answer 404, or the loader fails with a confusing message. Cloudflare sends existing files without running the Worker and hands it every other path. The Worker forwards `/api/`, answers 404 for a path with a file extension, and returns the app for the rest: `env.ASSETS.fetch(new URL('/', request.url))`. Where the app has no page, it returns the app with the status 404, so that a program that checks links notices.
 
 ```jsonc
 // web/wrangler.jsonc, the part that matters
@@ -791,7 +792,7 @@ NoAI mark:              none on <date>
 Changes:                clearcoat shell removed, badges covered, parts split and renamed, compressed
 ```
 
-The Credits page shows the same facts: title, author, link, licence with link, and what was changed. A note that must be repeated goes at the end of the title, for example "Porsche 911 Turbo 3.0 (1975), car design by Porsche AG". Sketchfab [suggests the wording](https://help.sketchfab.com/en/articles/16152215-crediting-users-for-3d-model-downloads).
+The Credits page shows the same facts on a card for each car: title, author, link, licence with link, and what was changed. The heading is the name of the car, because some titles are made for a list of downloads, such as "[FREE] BMW M3 E30". A note that must be repeated goes at the end of the title, for example "Porsche 911 Turbo 3.0 (1975), car design by Porsche AG". Sketchfab [suggests the wording](https://help.sketchfab.com/en/articles/16152215-crediting-users-for-3d-model-downloads).
 
 ### 3.3 Names
 
@@ -1054,7 +1055,8 @@ So never use refracting glass, lower the pixel ratio first, and switch off bloom
 - in `hero` or `lite`, the box around all parts of one material has moved by more than 2 cm compared with `export.glb` (checked on your machine, because the source files are not in git),
 - the newest `lite` of a car shows its paint on more than 20 cm² of one side where `hero` shows another part (`paint-spots.mjs` draws both from five sides, milestone 10),
 - a published car has no credit, or its folder is missing a file,
-- a rim on the website came from a car that is not published, because its author is credited only through that car (`rims.json`).
+- a rim on the website came from a car that is not published, because its author is credited only through that car (`rims.json`),
+- a bay of `bays.json` is missing in the newest hall file, has no light wall there or another place in its order, or there are more bays than the shader of the floor has places for their shadows.
 
 The tests for this plan showed why. One version of the script put all four wheels in the wrong place. Another merged three materials into one, because their values happened to be equal. Neither gave an error.
 

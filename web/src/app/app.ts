@@ -3,8 +3,10 @@ import { RouterLink, RouterOutlet } from '@angular/router';
 import { Bench } from './core/bench';
 import { PageFocus } from './core/page-focus';
 import { PerfPanel } from './core/perf-panel';
+import { Reload } from './core/reload';
 import { Settings } from './core/settings';
 import { ShowroomCanvas } from './core/showroom-canvas';
+import { UnexpectedErrors } from './core/unexpected-errors';
 import { CatalogueStore } from './data/catalogue-store';
 import { PAGE_COMMIT } from './data/page-commit';
 import { SceneStore } from './data/scene-store';
@@ -22,6 +24,14 @@ import { SceneStore } from './data/scene-store';
         <p role="alert">
           The cars did not load.
           <button type="button" class="button" (click)="catalogue.reload()">Try again</button>
+        </p>
+      }
+      @if (errors.stuck()) {
+        <!-- Above the outlet, or a page with a mistake would keep it from being drawn. The link loads everything anew. -->
+        <p role="alert" class="stuck">
+          Something went wrong.
+          <button type="button" class="button" (click)="reload.now()">Reload the page</button>
+          <a class="button" href="/hall">Go to the hall</a>
         </p>
       }
       <p class="for-screen-readers" aria-live="polite">{{ focus.says() }}</p>
@@ -60,10 +70,13 @@ import { SceneStore } from './data/scene-store';
         }
       </div>
     </footer>
+    <!-- This panel and the tour after it are only for measuring. Each is a file of its own, which no visitor loads. -->
     @if (scene.measuring() && scene.destination()) {
-      <app-perf-panel />
+      @defer (on immediate) {
+        <app-perf-panel />
+      }
     }
-    <!-- It outlives the pages, because its tour leads from one to the next. A file of its own: no visitor needs it. -->
+    <!-- It outlives the pages, because its tour leads from one to the next. -->
     @if (scene.benching()) {
       @defer (on immediate) {
         <app-bench />
@@ -105,6 +118,27 @@ import { SceneStore } from './data/scene-store';
 
     button {
       margin-left: 0.5rem;
+    }
+
+    /* It covers what is left of the page, such as a loading screen that would stay for ever, but not the footer. */
+    .stuck,
+    main:has(.stuck) + footer {
+      z-index: 1;
+    }
+
+    .stuck {
+      position: fixed;
+      inset: 0;
+      display: grid;
+      place-content: center;
+      justify-items: center;
+      gap: 1rem;
+      margin: 0;
+      background: var(--night);
+    }
+
+    .stuck > button {
+      margin: 0;
     }
 
     footer {
@@ -276,6 +310,8 @@ export class App {
   protected readonly catalogue = inject(CatalogueStore);
   protected readonly scene = inject(SceneStore);
   protected readonly focus = inject(PageFocus);
+  protected readonly errors = inject(UnexpectedErrors);
+  protected readonly reload = inject(Reload);
   protected readonly commit = inject(PAGE_COMMIT);
 
   /** The page of the street names its maker itself, right above the last line. */
