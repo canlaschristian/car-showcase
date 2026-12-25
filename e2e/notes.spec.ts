@@ -1,6 +1,6 @@
 import { BrowserContext, expect, Page } from '@playwright/test';
 import { anotherOf, cars, onLow } from './catalogue';
-import { option, save, saved, standsAt, standsInDetail, test } from './showroom';
+import { makeShortLink, option, shortLink, standsAt, standsInDetail, test } from './showroom';
 
 // CI machines draw without a graphics card. A small picture on the Low level keeps that quick.
 test.use({ viewport: { width: 640, height: 360 } });
@@ -73,9 +73,9 @@ test('the Worker hears of each step of a visit once, and only what may be counte
     await standsInDetail(page, { at: 'configure', slug: car.slug }, onLow);
     await option(page, anotherOf(car, group)).click();
     const answer = page.waitForResponse(saving);
-    await save(page).click();
+    await makeShortLink(page);
     await answer;
-    await expect(saved(page)).toContainText('Saved on 3 November 2026');
+    await expect(shortLink(page)).toBeVisible();
     await page.goBack();
     await standsAt(page, { at: 'car', slug: car.slug });
   }

@@ -1,12 +1,15 @@
 import { expect, Locator, Page } from '@playwright/test';
 import { anotherOf, cars, codesOf, extraOf, groupOf, money, optionsOf, standardOf, totalOf } from './catalogue';
 import {
+  asleep,
   contrastOver,
+  makeShortLink,
   misplaced,
   option,
   paintByName,
-  save,
-  saved,
+  share,
+  sharing,
+  shortLink,
   tab,
   test,
   toggle,
@@ -29,10 +32,10 @@ const car = `/cars/${first.slug}`;
 const longestCode = first.optionGroups
   .flatMap(({ options }) => options.map(({ code }) => code))
   .reduce((one, other) => (other.length > one.length ? other : one));
-/** Its page waits for the build, because in these tests nobody answers. */
-const shortLink = '/b/7kq2m9xt';
+/** The page of a short link waits for its car, because in these tests nobody answers. */
+const madeForYou = '/b/7kq2m9xt';
 /** The street comes first: whoever has been in the hall starts there the next time. */
-const pages = ['/', '/hall', car, `${car}/configure`, shortLink, '/about', '/credits', '/cars/nothing'];
+const pages = ['/', '/hall', car, `${car}/configure`, madeForYou, '/about', '/credits', '/cars/nothing'];
 /** What a browser leaves the page on a small laptop, and on an iPhone 14 held upright. */
 const laptop = { width: 1366, height: 650 };
 const phone = { width: 390, height: 664 };
@@ -47,18 +50,18 @@ async function open(page: Page, address: string): Promise<void> {
   await page.evaluate(() => document.fonts.ready);
 }
 
-/** Opens a page with all that it can show: the configurator after "Save", with the short link. */
+/** Opens a page with all that it can show: the options with "Share" over them, and in it the short link. */
 async function openWhole(page: Page, address: string): Promise<void> {
   await open(page, address);
   if (address.endsWith('/configure')) {
-    await save(page).click();
-    await expect(saved(page)).toContainText(`Saved on 3 November 2026 at ${money(first.card.basePrice)}.`);
+    await makeShortLink(page);
+    await expect(shortLink(page)).toBeVisible();
   }
 }
 
 /**
- * What the API says to "Save" from now on. The answers are made up, so that these tests put nothing into the
- * database and use up none of the ten saves a minute.
+ * What the API says to "Make a short link" from now on. The answers are made up, so that these tests put nothing into
+ * the database and use up none of the ten saves a minute.
  */
 async function saves(page: Page, answer: 'saved' | 'refused'): Promise<void> {
   const builds = '**/api/v1/builds/**';
@@ -184,7 +187,7 @@ test.describe('the places', () => {
     const moved: string[] = [];
     for (const viewport of [laptop, phone]) {
       await page.setViewportSize(viewport);
-      for (const address of ['/', '/hall', car, `${car}/configure`, shortLink]) {
+      for (const address of ['/', '/hall', car, `${car}/configure`, madeForYou]) {
         const letTheCatalogueCome = await holdTheCatalogue(page);
         const frame = async () => {
           await page.evaluate(() => document.fonts.ready);
@@ -194,7 +197,8 @@ test.describe('the places', () => {
           return { ...footer, strip: await page.locator('.light-strip').isVisible() };
         };
         await page.goto(address);
-        await expect(page.getByRole('progressbar', { name: 'Loading the hall' }), address).toBeVisible();
+        const first = address === madeForYou ? page.getByText('Fetching it now.') : page.getByRole('progressbar');
+        await expect(first, address).toBeVisible();
         const early = await frame();
 
         await letTheCatalogueCome();
@@ -345,20 +349,34 @@ test.describe('the places', () => {
     expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(600);
   });
 
-  test('a short link that waits for its build has the dial where the hall has it', async ({ page }) => {
-    for (const viewport of [laptop, phone, { width: 640, height: 360 }]) {
-      await page.setViewportSize(viewport);
-      await open(page, '/hall');
-      const inTheHall = await page.locator('app-dial').boundingBox();
+  test('a short link that waits has its words in the middle, and nothing moves when they change', async ({ page }) => {
+    let answer = () => {};
+    await page.route('**/api/v1/builds/by-code/*', async (route) => {
+      await new Promise<void>((resolve) => (answer = resolve));
+      await route.fulfill(asleep);
+    });
+    const parts = { 'The box': 'app-saved-build section', 'the bar': 'app-top-bar header', 'the last line': '.line' };
+    for (const [width, height] of [[1366, 650], [390, 664], [768, 1024], [320, 568], [750, 331]]) {
+      const size = `${width} × ${height}`;
+      await page.setViewportSize({ width, height });
+      await open(page, madeForYou);
+      expect(await misplaced(page, parts, height <= 512), size).toEqual([]);
+      const places = () =>
+        page.locator('app-saved-build :is(h1, .ways)').evaluateAll((all) =>
+          all.map((each) => Math.round(each.getBoundingClientRect().top)),
+        );
+      const before = await places();
+      await expect(page.getByText('Fetching it now.')).toBeVisible();
 
-      await open(page, shortLink);
+      answer();
 
-      expect(await page.locator('app-dial').boundingBox(), `${viewport.width} px wide`).toEqual(inTheHall);
+      await expect(page.getByText('It is stored in a database that sleeps')).toBeVisible();
+      if (height > 512) expect(await places(), size).toEqual(before);
     }
   });
 
-  // The line below the total changes with a choice, and a car that somebody has saved has the longest one. A second row
-  // of it would push the options up, away from the mouse that aims at one.
+  // The line below the total changes with a choice, and a car that somebody has saved has the longest one. A further row
+  // of it would push the options up, away from the mouse that aims at one, and "Reset" comes with the first choice.
   test('the panel keeps its places, whatever the line below the price says', async ({ page }) => {
     const sizes = {
       laptop,
@@ -366,6 +384,8 @@ test.describe('the places', () => {
       'an iPad held upright': { width: 768, height: 954 },
       phone,
       'a small phone': { width: 344, height: 700 },
+      'the smallest phone': { width: 320, height: 568 },
+      'a phone on its side': { width: 750, height: 331 },
     };
     const [paint, free] = [extraOf(first, 'paint'), groupOf(first, 'headlights')];
     const places: Record<string, Record<string, unknown>> = {};
@@ -399,12 +419,12 @@ test.describe('the places', () => {
             .map((optionCode) => ({ groupCode: '', label: '', optionCode, price: 0 })),
           basePrice: base - 1000,
           totalPrice: base - 1000,
-          savedAtUtc: '2026-11-03T11:30:00Z',
+          savedAtUtc: '2026-11-30T11:30:00Z',
         },
       }),
     );
-    await page.goto(shortLink);
-    await says(`Price of 3 November 2026. Today it is ${totalOf(first, paint)}.`);
+    await page.goto(madeForYou);
+    await says(`Price of 30 Nov 2026. Today ${totalOf(first, paint)}.`);
 
     for (const [size, found] of Object.entries(places)) {
       const [asItComes] = Object.values(found);
@@ -416,7 +436,7 @@ test.describe('the places', () => {
   // the list. Then another option lies under the mouse, and a double-click chooses that one too.
   // Beside the picture the list scrolls. On a phone on its side the whole page does.
   for (const [press, { scrolls, ...device }] of Object.entries({
-    'a click in a low window': { scrolls: '.inside', viewport: { width: 1366, height: 520 } },
+    'a click in a low window': { scrolls: '.panel .inside', viewport: { width: 1366, height: 520 } },
     'a tap on a phone on its side': {
       scrolls: 'html',
       viewport: { width: 750, height: 331 },
@@ -433,7 +453,7 @@ test.describe('the places', () => {
         expect(over).toBeGreaterThan(40);
 
         const moved: string[] = [];
-        for (const option of await page.locator('.inside label').all()) {
+        for (const option of await page.locator('.panel .inside label').all()) {
           for (const edge of ['top', 'bottom'] as const) {
             // The option lies whole at an edge of the list, and nothing has the focus.
             const before = await option.evaluate(
@@ -535,6 +555,89 @@ test.describe('the places', () => {
 
   // At a zoom of 200% an iPhone 14 gives the page 195 px, and most Android phones 180. No page scrolls sideways, so
   // what lies beside the window can be neither read nor reached.
+  test('nothing leaves "Settings" and "Share" or the window, also with the text spacing that a reader may ask for', async ({
+    page,
+  }) => {
+    // One more short link than that to the car that shows, so that "Share" has all of its parts.
+    const { slug, card, views } = second;
+    const kept = { shareCode: '2bbbbbbb', carSlug: slug, viewCode: views[0].code, lines: [] };
+    const build = { ...kept, basePrice: card.basePrice, totalPrice: card.basePrice, savedAtUtc: '2026-11-30T11:30:00Z' };
+    await page.addInitScript((links) => localStorage.setItem('longhall.links', links), JSON.stringify([build]));
+    const outside = (id: string) =>
+      page.evaluate((id) => {
+        const panel = document.querySelector(id)!;
+        const { left, right, top, bottom } = panel.getBoundingClientRect();
+        const found = [...panel.querySelectorAll('h2, h3, label, legend, dt, dd, button, button span, a, img, p')]
+          .filter((part) => {
+            const box = part.getBoundingClientRect();
+            return box.width > 1 && (box.left < left || box.right > right);
+          })
+          .map((part) => part.textContent!.trim());
+        if (panel.scrollWidth > panel.clientWidth) found.push('the panel scrolls sideways');
+        const track = panel.querySelector('.track');
+        if (track && track.getBoundingClientRect().width < 36) found.push('the switch is squeezed');
+        if (left < 0 || top < 0 || right > innerWidth || bottom > innerHeight) found.push('the panel leaves the window');
+        return found;
+      }, id);
+
+    for (const id of ['#settings', '#share']) {
+      await open(page, `${car}/configure`);
+      if (id === '#settings') await page.getByRole('button', { name: 'Settings' }).click();
+      else await makeShortLink(page);
+      await expect(page.locator(id)).toBeVisible();
+      if (id === '#share') await expect(page.locator(id).getByRole('listitem')).toHaveCount(1);
+      for (const spacing of ['', 'with more space']) {
+        if (spacing) {
+          await page.addStyleTag({
+            content: '* { letter-spacing: 0.12em !important; word-spacing: 0.16em !important }',
+          });
+        }
+        for (const [width, height] of [
+          ...[[320, 568], [390, 664], [568, 320], [750, 331], [768, 954], [1366, 650]],
+          ...[[320, 256], [195, 332]],
+        ]) {
+          await page.setViewportSize({ width, height });
+          expect(await outside(id), `${id} at ${width} × ${height} ${spacing}`).toEqual([]);
+        }
+      }
+    }
+  });
+
+  test('the tick on a chosen option covers no letter of its name', async ({ page }) => {
+    const found: string[] = [];
+    for (const { slug } of cars) {
+      await open(page, `/cars/${slug}/configure`);
+      // Each option gets the tick that it has when it is chosen.
+      await page.addStyleTag({ content: 'app-option-tiles .tick { display: block !important }' });
+      for (const [width, height] of [
+        [320, 568], [344, 720], [360, 640], [390, 664], [430, 740], [640, 360], [750, 331], [768, 1024], [1366, 650],
+        [1920, 1080],
+      ]) {
+        await page.setViewportSize({ width, height });
+        for (const name of ['Paint', 'Wheels', 'Light']) {
+          if (await tab(page, name).isVisible()) await tab(page, name).click();
+          found.push(
+            ...(await page.locator('app-option-tiles label').evaluateAll(
+              (tiles, where) =>
+                tiles.flatMap((tile) => {
+                  const tick = tile.querySelector('.tick')!.getBoundingClientRect();
+                  const name = document.createRange();
+                  name.selectNodeContents(tile.querySelector('.name')!);
+                  // The highest letters begin a good quarter of the line below its top.
+                  const covers = [...name.getClientRects()].some(
+                    ({ right, top, height }) => right > tick.left && top + height / 4 < tick.bottom,
+                  );
+                  return covers ? [`${where}: ${name}`] : [];
+                }),
+              `${width} × ${height}`,
+            )),
+          );
+        }
+      }
+    }
+    expect([...new Set(found)]).toEqual([]);
+  });
+
   test('nothing leaves an upright phone at its sides, also at a zoom of 200%', async ({ page }) => {
     const beside: string[] = [];
     for (const address of [...pages, '/garage']) {
@@ -698,24 +801,26 @@ test.describe('the signs', () => {
   test("the keyboard's ring is white, lies outside the orange mark of a choice, and is never cut", async ({
     page,
   }) => {
-    await openWhole(page, `${car}/configure`);
+    // With other rims, so that "Reset" is there.
+    await open(page, `${car}/configure?o=${anotherOf(first, 'rims').code}`);
 
-    /** The ring around what has the focus: for an option that is the label around its radio button. */
+    /** The ring around what has the focus: for an option that is the tile around its radio button. */
     const ring = () =>
       page.evaluate(() => {
         const focused = document.activeElement;
-        const shown = focused?.closest('label') ?? focused;
+        const shown = focused?.closest('app-option-tiles label') ?? focused;
         if (!focused || !shown || focused === document.body) {
           return null;
         }
         const { outlineColor, outlineStyle, outlineWidth, outlineOffset } = getComputedStyle(shown);
         const reach = parseFloat(outlineWidth) + parseFloat(outlineOffset);
         const box = shown.getBoundingClientRect();
-        const list = shown.closest('.inside');
-        const { top: upper, bottom: lower } = list?.getBoundingClientRect() ?? new DOMRect(0, 0, 0, innerHeight);
+        const list = shown.closest('.panel .inside, app-side-panel');
+        const { left, right, top, bottom: lower } =
+          list?.getBoundingClientRect() ?? new DOMRect(0, 0, innerWidth, innerHeight);
         // A shade of 28 px lies over the lower edge of the list, but not at its end.
         const goesOn = !!list && list.scrollHeight - list.clientHeight - list.scrollTop > 1;
-        const [top, bottom] = [upper, lower - (goesOn ? 28 : 0)];
+        const bottom = lower - (goesOn ? 28 : 0);
         return {
           what: shown.textContent?.replace(/\s+/g, ' ').trim(),
           ring: `${outlineWidth} ${outlineStyle} ${outlineColor}`,
@@ -724,8 +829,8 @@ test.describe('the signs', () => {
           whole:
             box.top - reach >= top &&
             box.bottom + reach <= bottom &&
-            box.left - reach >= 0 &&
-            box.right + reach <= innerWidth,
+            box.left - reach >= left &&
+            box.right + reach <= right,
         };
       });
     const walk = async (key: string) => {
@@ -741,11 +846,20 @@ test.describe('the signs', () => {
       return stops;
     };
 
-    // From "Save" to the end. Then down through all of the page, the bar on top, the views, the panel and the last line,
-    // and back up again.
-    const stops = [...(await walk('Tab')), ...(await walk('Tab')), ...(await walk('Shift+Tab'))];
+    // Down through all of the page, the bar on top, the views, the panel and the last line, and back up again.
+    const stops = [...(await walk('Tab')), ...(await walk('Shift+Tab'))];
+    expect(stops.length).toBeGreaterThan(50);
 
-    expect(stops.length).toBeGreaterThan(55);
+    // The panels that lie over the options, each from its first button on.
+    for (const show of [() => makeShortLink(page), () => page.getByRole('button', { name: 'Settings' }).click()]) {
+      await show();
+      const panel = page.locator('app-side-panel:popover-open');
+      await expect(panel.getByRole('heading', { level: 2 })).toBeVisible();
+      if (await shortLink(page).isVisible()) await shortLink(page).focus();
+      const inThere = [...(await walk('Shift+Tab')), ...(await walk('Tab'))];
+      expect(inThere.length).toBeGreaterThan(20);
+      stops.push(...inThere);
+    }
     expect(stops.filter(({ ring }) => ring !== `2px solid ${white}`)).toEqual([]);
     expect(stops.filter(({ gap }) => !gap)).toEqual([]);
     expect(stops.filter(({ whole }) => !whole)).toEqual([]);
@@ -793,13 +907,15 @@ test.describe('the signs', () => {
       'the other rims': option(page, standardOf(first, 'rims')),
       'a switch that is on': toggle(page, groupOf(first, 'headlights')),
       Reset: page.getByRole('button', { name: 'Reset' }),
-      Save: save(page),
+      Share: share(page),
       'the other tab': tab(page, 'The car'),
     }),
     [`${car}/configure`]: (page) => ({
-      'the short link': saved(page).getByRole('link'),
-      Copy: page.getByRole('button', { name: 'Copy the link' }),
-      Close: page.getByRole('button', { name: 'Close' }),
+      'the long link': sharing(page).locator('.address'),
+      'Copy link': sharing(page).getByRole('button', { name: 'Copy link' }),
+      'the short link': shortLink(page),
+      'Copy short link': sharing(page).getByRole('button', { name: 'Copy short link' }),
+      Close: sharing(page).getByRole('button', { name: 'Close' }),
     }),
     '/about': (page) => ({
       'to the hall': inTheBar(page, 'link', 'Longhall, to the hall'),
@@ -827,10 +943,9 @@ test.describe('the signs', () => {
       'the chosen paint': option(page, standardOf(first, 'paint')),
       'the view that shows': viewButton(page, first.views[0]),
     }),
-    [`${car}/configure`]: (page) => ({
+    [`${car}/configure?v=side`]: (page) => ({
       'the open tab': tab(page, 'Options'),
       'the chosen finish': option(page, standardOf(first, 'finish')),
-      'a build that is saved': save(page),
     }),
   });
 
@@ -908,7 +1023,7 @@ test.describe('the signs', () => {
     // Upright and on its side, where the cars stand beside the words.
     for (const [width, height] of [[1366, 650], [390, 664], [320, 568], [844, 390], [750, 331], [568, 320]]) {
       await page.setViewportSize({ width, height });
-      for (const address of ['/garage', '/cars/nothing', '/cars/nothing/configure', shortLink]) {
+      for (const address of ['/garage', '/cars/nothing', '/cars/nothing/configure', madeForYou]) {
         await page.goto(address);
         await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^(There is no|This car is not)/);
         await page.evaluate(() => document.fonts.ready);
@@ -989,7 +1104,7 @@ test.describe('the signs', () => {
 
           // Every control has an edge that differs from the ground, or it is a word with a line under it.
           const controls = `.button:not(.quiet), .segments, app-option-tiles label, .boxed, [role="switch"] .track,
-            [aria-label="Views"], #settings, #cars`;
+            [aria-label="Views"], #settings, #share, #cars`;
           for (const control of document.querySelectorAll(controls)) {
             if (!control.checkVisibility()) continue;
             const { borderTopWidth, borderTopColor } = getComputedStyle(control);

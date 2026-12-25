@@ -1,15 +1,19 @@
 import { randomInt, randomUUID } from 'node:crypto';
-import { expect, Page } from '@playwright/test';
+import { APIRequestContext, expect } from '@playwright/test';
 import { anotherOf, cars, codesOf, coloursOf, extraOf, onLow, standardOf, totalOf, viewOf } from './catalogue';
 import {
   asleep,
   blurCheaply,
   brokenRules,
   errorsOf,
+  makeShortLink,
   option,
   radio,
-  save,
-  saved,
+  share,
+  sharedCar,
+  sharing,
+  short,
+  shortLink,
   showroom,
   standsInDetail,
   test,
@@ -35,11 +39,16 @@ const newVisitor = () =>
   ({ 'CF-Connecting-IP': `2001:db8:${randomInt(0x10000).toString(16)}:${randomInt(0x10000).toString(16)}::1` });
 test.beforeEach(({ page }) => page.setExtraHTTPHeaders(newVisitor()));
 
-/** The short link that the page shows. */
-const shortLink = (page: Page) => saved(page).getByRole('link', { name: /\/b\// });
-/** "3 November 2026", as the page writes a day. */
-const today = () =>
-  new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date());
+/** Saves the car as it comes, seen from above, as somebody else would. */
+async function saveFor(request: APIRequestContext): Promise<string> {
+  const response = await request.put(`/api/v1/builds/${randomUUID()}`, {
+    headers: newVisitor(),
+    data: { carSlug: slug, optionCodes: codesOf(car).split('.'), viewCode: 'top' },
+  });
+  return (await response.json()).shareCode;
+}
+
+const onItsWay = 'The short link is on its way. That can take two minutes. You may close this: it will be here.';
 
 test('a short link opens the saved car, options and view in a private window, at the price of that day', async ({
   page,
@@ -56,9 +65,8 @@ test('a short link opens the saved car, options and view in a private window, at
   await viewButton(page, viewOf(car, 'rear')).click();
   await expect(total(page)).toHaveText(`Total ${price}`);
 
-  await save(page).click();
+  await makeShortLink(page);
 
-  await expect(saved(page)).toContainText(`Saved on ${today()} at ${price}.`);
   await expect(shortLink(page)).toHaveText(new RegExp(`^${new URL(baseURL!).host}/b/[0-9a-z]{8}$`));
   const link = await shortLink(page).getAttribute('href');
   expect(errors).toEqual([]);
@@ -74,13 +82,14 @@ test('a short link opens the saved car, options and view in a private window, at
   await expect(copy).toHaveURL(`${address}?quality=low&v=rear&o=${codesOf(car, paint, finish)}`);
   await expect(radio(copy, paint)).toBeChecked();
   await expect(radio(copy, finish)).toBeChecked();
-  await expect(copy.getByText(`The saved build is open: ${car.name}.`)).toBeAttached(); // for screen readers
+  await expect(sharedCar(copy)).toContainText('This car was made for you. Change it as you like');
   await expect(total(copy)).toHaveText(`Total ${price}`);
   await expect
     .poll(async () => (await showroom(copy))?.colors[slug]?.['Body_Paint'])
     .toBe(coloursOf(paint).paint);
   await option(copy, standardOf(car, 'finish')).click();
   await expect(total(copy)).toHaveText(`Total ${totalOf(car, paint)}`);
+  await expect(sharedCar(copy).getByRole('status')).toHaveText('');
   expect(errorsThere).toEqual([]);
   await privately.close();
 });
@@ -90,21 +99,21 @@ test.describe('without the hall', () => {
   // its timers with it.
   test.beforeEach(({ page }) => page.route('**/models/**', (route) => route.abort()));
 
-  test('each car of the hall has builds of its own', async ({ page }) => {
+  test('each car of the hall has short links of its own', async ({ page }) => {
     const paint = anotherOf(car, 'paint');
     const ofTheNext = [anotherOf(next, 'paint'), extraOf(next, 'rims')];
     await page.goto(`${address}?v=side`);
     await option(page, paint).click();
-    await save(page).click();
+    await makeShortLink(page);
     await expect(shortLink(page)).toBeVisible();
     const link = await shortLink(page).getAttribute('href');
+    await page.keyboard.press('Escape');
 
     await page.getByRole('link', { name: 'Next car' }).click();
     await expect(page).toHaveURL(new RegExp(`/cars/${next.slug}/configure`));
-    await expect(saved(page)).toHaveText('');
     for (const each of ofTheNext) await option(page, each).click();
     await expect(total(page)).toHaveText(`Total ${totalOf(next, ...ofTheNext)}`);
-    await save(page).click();
+    await makeShortLink(page);
     await expect(shortLink(page)).toBeVisible();
     await page.goto((await shortLink(page).getAttribute('href'))!);
 
@@ -131,11 +140,11 @@ test.describe('without the hall', () => {
     await page.clock.install();
     await page.goto(`${address}?v=side`);
 
-    await save(page).click();
-    await expect(saved(page)).toContainText('The API does not answer yet. Trying again.');
+    await makeShortLink(page);
+    await expect(short(page)).toContainText('The database does not answer yet. Trying again.');
     read.resolve();
     await page.clock.runFor(10_000);
-    await expect(saved(page)).toContainText(`Saved on ${today()} at ${totalOf(car)}.`);
+    await expect(shortLink(page)).toBeVisible();
 
     // The same id with the same build: created by the first try, and only found by the second.
     expect(tries.map(({ status }) => status)).toEqual([201, 200]);
@@ -150,69 +159,97 @@ test.describe('without the hall', () => {
     await page.goto(`${address}?v=side`);
     await option(page, paint).click();
 
-    await save(page).click();
+    await makeShortLink(page);
 
-    await expect(saved(page)).toContainText('Waking the database, this can take two minutes.');
-    const long = saved(page).getByRole('link', { name: 'The long link works now' });
+    await expect(short(page)).toContainText(onItsWay);
     const build = `${address}?v=side&o=${codesOf(car, paint)}`;
-    await expect(long).toHaveAttribute('href', `${baseURL}${build}`);
-    // The visitor goes on, and the build that they saved stays as it was.
+    await expect(sharing(page).locator('.address')).toHaveAttribute('href', `${baseURL}${build}`);
+    // The visitor goes on, and the car that they wanted the link for stays as it was.
+    await page.keyboard.press('Escape');
     await option(page, standardOf(car, 'paint')).click();
     awake = true;
     await page.clock.runFor(10_000);
-    await expect(saved(page)).toContainText(`Saved before your changes, at ${totalOf(car, paint)}.`);
-    await page.goto((await shortLink(page).getAttribute('href'))!);
+    await expect(share(page)).toHaveAccessibleName('Share, the short link is here');
+    await share(page).click();
+    await expect(short(page)).toContainText('Make a short link');
+    const made = sharing(page).getByRole('listitem').filter({ hasText: totalOf(car, paint) });
+    await made.getByRole('link', { name: car.name }).click();
     await expect(page).toHaveURL(build);
   });
 
-  // On a phone the card with these words lies on the car, so many close it.
-  test('a save goes on when the visitor closes its words, and gives its link by itself', async ({ page }) => {
+  // On a phone the panel hides the options, so many close it.
+  test('a short link comes also when the visitor has closed the panel, and the button says so', async ({ page }) => {
     let awake = false;
     await page.route(saving, (route) => (awake ? route.continue() : route.fulfill(asleep)));
     await page.clock.install();
     await page.goto(`${address}?v=side`);
-    await save(page).click();
-    await expect(saved(page)).toContainText('Waking the database, this can take two minutes.');
+    await makeShortLink(page);
+    await expect(short(page)).toContainText(onItsWay);
 
-    await page.getByRole('button', { name: 'Close' }).click();
+    await sharing(page).getByRole('button', { name: 'Close' }).click();
     await page.clock.runFor(10_000);
 
-    await expect(saved(page).getByRole('link')).toBeHidden();
-    await expect(save(page)).toBeFocused();
+    await expect(share(page)).toHaveAccessibleName('Share');
+    await expect(share(page)).toBeFocused();
     awake = true;
     await page.clock.runFor(10_000);
+    await expect(share(page)).toHaveAccessibleName('Share, the short link is here');
+    await share(page).click();
     await expect(shortLink(page)).toBeVisible();
-    await expect(saved(page)).toContainText(`at ${totalOf(car)}.`);
+    await expect(share(page)).toHaveAccessibleName('Share');
   });
 
-  test('a short link opened while the database sleeps shows the hall, and then the build', async ({
+  test('a short link says what is coming while the database sleeps, and then the car opens by itself', async ({
     page,
     request,
   }) => {
-    const response = await request.put(`/api/v1/builds/${randomUUID()}`, {
-      headers: newVisitor(),
-      data: { carSlug: slug, optionCodes: codesOf(car).split('.'), viewCode: 'top' },
-    });
-    const { shareCode } = await response.json();
+    const shareCode = await saveFor(request);
     let awake = false;
     await page.route(opening, (route) => (awake ? route.continue() : route.fulfill(asleep)));
     await page.clock.install();
 
     await page.goto(`/b/${shareCode}`);
 
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Opening a saved build');
-    await expect(page.getByText('Waking the database, this can take two minutes.')).toBeVisible();
-    await expect(page.getByRole('navigation', { name: 'Cars in the hall' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Somebody made a car for you');
+    await expect(page.getByText('It is stored in a database that sleeps')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Look around the hall meanwhile' })).toBeVisible();
     expect(await brokenRules(page)).toEqual([]);
     awake = true;
     await page.clock.runFor(10_000);
     await expect(page).toHaveURL(`${address}?v=top&o=${codesOf(car)}`);
   });
 
-  test('a short link that nobody saved leads to the hall', async ({ page }) => {
+  test('the car behind a short link also comes while the visitor looks around, and waits for a click', async ({
+    page,
+    request,
+  }) => {
+    const shareCode = await saveFor(request);
+    let awake = false;
+    await page.route(opening, (route) => (awake ? route.continue() : route.fulfill(asleep)));
+    await page.clock.install();
+    await page.goto(`/b/${shareCode}`);
+
+    await page.getByRole('link', { name: 'Look around the hall meanwhile' }).click();
+
+    await expect(page).toHaveURL('/hall');
+    const says = sharedCar(page).getByRole('status');
+    await expect(says).toHaveText('The car that was made for you is on its way.');
+    awake = true;
+    await page.clock.runFor(10_000);
+    await expect(says).toHaveText('The car that was made for you is here.');
+    await expect(page).toHaveURL('/hall');
+    expect(await brokenRules(page)).toEqual([]);
+    await sharedCar(page).getByRole('button', { name: 'Open it' }).click();
+    await expect(page).toHaveURL(`${address}?v=top&o=${codesOf(car)}`);
+    await expect(says).toHaveText('This car was made for you. Change it as you like: the link keeps the original.');
+    // The button that led here is gone, and the focus is on the heading of the car.
+    await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+  });
+
+  test('a short link that nobody has made leads to the hall', async ({ page }) => {
     await page.goto('/b/00000000');
 
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('There is no saved build behind this link');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('There is no car behind this link');
     await page.getByRole('link', { name: 'Go to the hall' }).click();
     await expect(page).toHaveURL('/hall');
   });
@@ -223,20 +260,20 @@ test.describe('without the hall', () => {
     await page.goto(`${address}?v=side`);
     await option(page, paint).click();
 
-    await save(page).click();
+    await makeShortLink(page);
 
-    await expect(saved(page)).toContainText('The API does not answer yet. Trying again.');
+    await expect(short(page)).toContainText('The database does not answer yet. Trying again.');
     const copy = await context.newPage();
-    await copy.goto((await saved(page).getByRole('link').getAttribute('href'))!);
+    await copy.goto((await sharing(page).locator('.address').getAttribute('href'))!);
     await expect(radio(copy, paint)).toBeChecked();
     await expect(total(copy)).toHaveText(`Total ${totalOf(car, paint)}`);
   });
 
-  test('the eleventh save within a minute waits for its turn, and says so', async ({ page, request }) => {
+  test('the eleventh short link within a minute waits for its turn, and says so', async ({ page, request }) => {
     const visitor = newVisitor();
     await page.setExtraHTTPHeaders(visitor);
     await page.goto(`${address}?v=side`);
-    await expect(save(page)).toBeVisible();
+    await expect(share(page)).toBeVisible();
     // Ten times the same build: each counts, and the database holds it once. All at the same time and just before
     // the eleventh, so that they fall into one minute on a busy computer too.
     const build = `/api/v1/builds/${randomUUID()}`;
@@ -244,9 +281,9 @@ test.describe('without the hall', () => {
     const ten = Array.from({ length: 10 }, () => request.put(build, { headers: visitor, data }));
     expect((await Promise.all(ten)).map((answer) => answer.ok())).toEqual(Array<boolean>(10).fill(true));
 
-    await save(page).click();
+    await makeShortLink(page);
 
-    await expect(saved(page)).toContainText('Ten saves a minute is the limit. This one follows in a minute.');
-    await expect(saved(page).getByRole('link', { name: 'The long link works now' })).toBeVisible();
+    await expect(short(page)).toContainText('Ten short links a minute is the limit. This one follows in a minute.');
+    await expect(sharing(page).getByText('It works at once')).toBeVisible();
   });
 });

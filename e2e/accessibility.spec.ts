@@ -1,19 +1,23 @@
 import { expect } from '@playwright/test';
-import { cars } from './catalogue';
+import { anotherOf, cars, codesOf } from './catalogue';
 import { arrival, brokenRules, test, withOnly } from './showroom';
 
 /**
- * Every page, by the rules of accessibility that axe can check, on a desktop and on a phone held upright. The
- * configurator with a saved build, a short link and the pages without 3D have the same check in their own files.
+ * Every page, by the rules of accessibility that axe can check, on a desktop and on a phone held upright. Sharing a
+ * car, the page of a short link and the pages without 3D have the same check in their own files.
  */
 const phone = { width: 390, height: 664 };
 test.use({ viewport: { width: 1366, height: 650 } });
 
-for (const address of ['/', '/hall', `/cars/${cars[0].slug}`, `/cars/${cars[0].slug}/configure`]) {
+const [car] = cars;
+// With other rims: the tab of their part says so on a phone, and the foot of the panel everywhere.
+const changed = `o=${codesOf(car, anotherOf(car, 'rims'))}`;
+
+for (const [address, more] of [['/'], ['/hall'], [`/cars/${car.slug}`], [`/cars/${car.slug}/configure`, changed]]) {
   test(`${address} breaks no rule of accessibility over the 3D picture`, async ({ page }) => {
     // Fewer cars, so that the picture comes sooner without a graphics card.
     await withOnly(page, cars.slice(0, 2));
-    await page.goto(`${address}?quality=low`);
+    await page.goto(`${address}?${['quality=low', more].filter(Boolean).join('&')}`);
     await arrival(page);
     // In the doorway a line fades in, and half-way axe would find it too dark.
     if (address === '/hall') await expect(page.locator('app-hall .hint')).toHaveCSS('opacity', '1');

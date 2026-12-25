@@ -87,16 +87,37 @@ export const viewButton = (page: Page, { label }: { label: string }) =>
 /** The total, which a screen reader reads out each time it changes. */
 export const total = (page: Page) => page.locator('[aria-live="polite"]', { hasText: 'Total' });
 
-export const save = (page: Page) => page.getByRole('button', { name: 'Save', exact: true });
-/** What the page says about the saved build, with its link. */
-export const saved = (page: Page) => page.locator('app-save-status');
+/** The button in the foot of the panel that opens "Share". Its name also says when a short link has come meanwhile. */
+export const share = (page: Page) => page.locator('[popovertarget=share]');
+/** The panel "Share", with the links to the car that shows. */
+export const sharing = (page: Page) => page.getByRole('dialog', { name: /^Share this / });
+/** Opens it and asks for a short link, which saves the car in the database. */
+export async function makeShortLink(page: Page): Promise<void> {
+  await share(page).click();
+  await sharing(page).getByRole('button', { name: 'Make a short link' }).click();
+}
+/** The part about the short link: the button that makes it, what it waits for, and then the link itself. */
+export const short = (page: Page) => sharing(page).locator('.short');
+export const shortLink = (page: Page) => short(page).getByRole('link');
+/** What a line says on every page about the car that somebody has made for the visitor, with its buttons. */
+export const sharedCar = (page: Page) => page.locator('app-shared-car-line');
 
-/** The rules of accessibility that the page breaks now, of all those that axe can check. */
+/**
+ * A name with a space before a comma or a full stop, such as "Wheels , changed". Hidden words in a box of their own
+ * bring it, and a screen reader stops there twice.
+ */
+const STRAY_SPACE = /"[^"]*\s[,.:;!?](?=\s|")[^"]*"/;
+
+/** The rules of accessibility that the page breaks now, of all those that axe can check, and names with a stray space. */
 export async function brokenRules(page: Page): Promise<string[]> {
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
     .analyze();
-  return violations.map(({ id, nodes }) => `${id}: ${nodes.map(({ target }) => target.join(' ')).join(', ')}`);
+  const controls = (await page.locator('body').ariaSnapshot()).split('\n');
+  return [
+    ...violations.map(({ id, nodes }) => `${id}: ${nodes.map(({ target }) => target.join(' ')).join(', ')}`),
+    ...controls.filter((line) => STRAY_SPACE.test(line)).map((line) => `a stray space in ${line.trim()}`),
+  ];
 }
 
 /**

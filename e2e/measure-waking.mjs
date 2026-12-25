@@ -7,8 +7,8 @@
  *   node e2e/measure-waking.mjs save [site]
  *   node e2e/measure-waking.mjs <share code> [site]
  *
- * Without a site it measures https://longhall.dev. "save" opens the configurator and presses Save at once, so that
- * nothing has had time to wake up, and stores one build. A share code opens its short link.
+ * Without a site it measures https://longhall.dev. "save" opens the options of a car and asks for a short link at once,
+ * so that nothing has had time to wake up, and stores one build. A share code opens its short link.
  *
  * Both the database and the API have to sleep at the start, 20 to 35 minutes after the last visit. Asking Azure wakes
  * neither: the first of these has to say "Paused", and the second one 0.
@@ -49,21 +49,22 @@ page.on("response", (response) => {
 
 const saving = what === "save";
 const arrived = saving
-  ? () => page.locator("app-save-status a[href*='/b/']").count()
+  ? () => page.locator("#share .short a[href*='/b/']").count()
   : () => page.url().includes("/configure");
 if (saving) {
   await page.goto(`${site}/cars/porsche-911-turbo-1975/configure`);
-  const save = page.getByRole("button", { name: "Save", exact: true });
-  await save.waitFor();
+  await page.locator("[popovertarget=share]").click();
+  const make = page.getByRole("button", { name: "Make a short link" });
+  await make.waitFor();
   from = performance.now();
-  await save.click();
+  await make.click();
 } else {
   await page.goto(`${site}/b/${what}`, { waitUntil: "commit" });
 }
 
 let words = "";
 while (!(await arrived()) && performance.now() - from < 180_000) {
-  const parts = await page.locator("app-save-status, app-saved-build p").allInnerTexts();
+  const parts = await page.locator("#share .short p, app-saved-build p").allInnerTexts();
   const now = parts.join(" ").replace(/\s+/g, " ").trim();
   if (now && now !== words) {
     say(`"${now}"`);
