@@ -17,6 +17,7 @@ import { BuildStore } from '../data/build-store';
 import { CatalogueStore } from '../data/catalogue-store';
 import { Problem, SceneStore } from '../data/scene-store';
 import { Visits } from '../data/visits';
+import { CAR_OPTIONS, CurrentPage } from './current-page';
 import { UnexpectedErrors } from './unexpected-errors';
 
 type Shown = Extract<Note, { kind: 'shown' }>;
@@ -66,6 +67,7 @@ export class Notes {
   private readonly build = inject(BuildStore);
   private readonly catalogue = inject(CatalogueStore);
   private readonly errors = inject(UnexpectedErrors);
+  private readonly page = inject(CurrentPage).now;
   private readonly router = inject(Router);
   private readonly visits = inject(Visits);
   private readonly injector = inject(Injector);
@@ -149,7 +151,7 @@ export class Notes {
       }
     });
     const steps: readonly (readonly [Step, () => boolean])[] = [
-      ['configure', () => this.build.slug() !== null],
+      ['configure', () => this.page()?.kind === CAR_OPTIONS],
       ['chosen', this.build.hasChosen],
       ['saved', this.build.hasSavedOne],
       ['shared', this.shared],

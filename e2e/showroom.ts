@@ -59,17 +59,26 @@ export async function openCar(page: Page, { name }: { name: string }): Promise<v
 /** What a screen reader reads out when something has changed that no heading says. */
 export const spoken = (page: Page) => page.locator('main > .for-screen-readers[aria-live]');
 
+/**
+ * A tab of the panel of a car: "The car" and "Options", and on an upright phone in place of the second one its parts,
+ * "Paint", "Wheels" and "Light".
+ */
+export const tab = (page: Page, name: string) => page.locator('.panel .tabs').getByRole('link', { name });
+
 /** The options of a group, such as the paints. */
 export const choices = (page: Page, { label }: { label: string }) =>
-  page.getByRole('group', { name: label, exact: true });
-/** The radio button of an option, in its own group: the accent light can be white, and the light wall too. */
+  page.getByRole('radiogroup', { name: label, exact: true });
+/** The radio button of an option, in its own group: the light around the car can be white, and the light wall too. */
 export const radio = (page: Page, { group, name }: Option) =>
   choices(page, group).getByRole('radio', { name, exact: true });
-/** What a mouse clicks to choose an option: the label around its radio button, which only a screen reader sees. */
+/** The tile of an option, with its look, its name and its price. */
 export const option = (page: Page, { group, name }: Option) =>
   choices(page, group).locator('label', { has: page.getByRole('radio', { name, exact: true }) });
-/** The same on the page "How it works", which names the paints without their prices. */
-export const paintByName = (page: Page, paint: Option) => option(page, { ...paint, name: paint.label });
+/** A paint on the page "How it works", which names them without their prices. */
+export const paintByName = (page: Page, { group, label }: Option) =>
+  page
+    .getByRole('group', { name: group.label, exact: true })
+    .locator('label', { has: page.getByRole('radio', { name: label, exact: true }) });
 /** The switch of a group that is only on or off, such as the headlights. */
 export const toggle = (page: Page, { label }: { label: string }) => page.getByRole('switch', { name: label });
 /** The button that shows a car from one of its views. */

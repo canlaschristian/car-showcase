@@ -114,7 +114,7 @@ describe('The page of a short link', () => {
     expect(router.url).toBe(`/cars/porsche-911-turbo-1975/configure?v=side&o=${CODES}`);
     // Back leads to where the visitor came from, and not to the short link again.
     expect(navigate.mock.calls[0][1]).toEqual(expect.objectContaining({ replaceUrl: true }));
-    expect(words('.total')).toBe('Total $140,600');
+    expect(words('.total [aria-live]')).toBe('Total $140,600');
     expect(TestBed.inject(BuildStore).saved()).toEqual(saved);
   });
 

@@ -6,10 +6,10 @@ const BESIDE = 1 / 3;
 
 /**
  * Tells the engine how much of the picture a part of the page takes, so that the car stays whole in the middle of what
- * is free (section 2.4 of PLAN.md). A panel beside the picture takes the space from its left side to the right edge. Any
- * other part takes it from its top to the bottom edge when it reaches into the lower half, as the views, the panel and
- * the last line of a phone do, which lie on each other, and else from the top edge to its foot, as the bar on top does.
- * The canvas fills the window.
+ * is free (section 2.4 of PLAN.md). A panel beside the picture takes the space from its left side to the right edge. A
+ * part that begins at the top edge, as the bar does, takes it down to its foot. Any other one takes it from its top to
+ * the bottom edge, as the views, the panel and the last line of a phone do, which lie on each other. The canvas fills
+ * the window.
  */
 @Directive({ selector: '[appCovers]' })
 export class Covers {
@@ -30,12 +30,12 @@ export class Covers {
       // Where it lies before anybody scrolls: a page scrolls over the picture, which stays where it is.
       const scrolled = isPinned(element) ? 0 : scrollY;
       const beside = box.left > width * BESIDE;
-      const below = !beside && box.bottom + scrolled > height / 2;
+      const onTop = !beside && box.top + scrolled < 1;
       const px = (free: number) => Math.round(Math.max(0, free));
       scene.cover(panel, {
-        top: beside || below ? 0 : px(box.bottom + scrolled),
+        top: onTop ? px(box.bottom + scrolled) : 0,
         right: beside ? px(width - box.left) : 0,
-        bottom: below ? px(height - box.top - scrolled) : 0,
+        bottom: beside || onTop ? 0 : px(height - box.top - scrolled),
       });
     };
     afterRenderEffect(measure);

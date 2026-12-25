@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { of } from 'rxjs';
 import { BuildStore } from '../data/build-store';
 import { catalogue, VIEWS } from '../data/catalogue.testing';
@@ -13,7 +13,7 @@ describe('CarList', () => {
   const show = async (file: Catalogue = catalogue) => {
     TestBed.configureTestingModule({
       providers: [
-        provideRouter([]),
+        provideRouter([{ path: 'cars/:slug/configure', children: [] }]),
         { provide: CatalogueRepository, useValue: { load: () => of(file) } },
       ],
     });
@@ -61,6 +61,7 @@ describe('CarList', () => {
   it('marks the car where the visitor is, and keeps to the kind of page', async () => {
     await show();
 
+    await TestBed.inject(Router).navigateByUrl('/cars/bmw-m3-1986/configure?v=side');
     TestBed.inject(SceneStore).destination.set({
       at: 'configure',
       slug: 'bmw-m3-1986',

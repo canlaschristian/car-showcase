@@ -11,6 +11,13 @@
   }
 }
 
+/* A low window that is wide enough for the panel to stand beside the picture all the same, as a phone on its side. */
+@mixin low-beside {
+  @media (max-height: 32rem) and (min-width: 40rem) {
+    @content;
+  }
+}
+
 /* An upright phone. What opens for a moment comes from below there, where the thumb is. */
 @mixin phone {
   @media (max-width: 47.99rem) and (min-height: 32.01rem) {

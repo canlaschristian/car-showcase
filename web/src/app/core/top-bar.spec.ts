@@ -125,13 +125,13 @@ describe('TopBar', () => {
   it('leads from one configurator to the next, in the same view and with the choices of this visit', async () => {
     TestBed.inject(BuildStore).open(MAZDA, 'paint-lagoon-blue');
 
-    await go(`/cars/${BMW}/configure`);
+    await go(`/cars/${BMW}/configure?v=side`);
 
     expect(beside()[1][1]).toBe(`/cars/${MAZDA}/configure?v=side&o=paint-lagoon-blue`);
   });
 
   it('opens the car beside it with the arrow keys, and does nothing with them on a page without a car', async () => {
-    await go(`/cars/${BMW}/configure`);
+    await go(`/cars/${BMW}/configure?v=side`);
     await press('ArrowRight');
     const next = router.url;
     await go(`/cars/${PORSCHE}`);

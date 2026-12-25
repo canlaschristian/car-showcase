@@ -1,4 +1,4 @@
-/* In the panel it lies between the options and the total. Until the visitor saves, it is empty and takes no room. */
+/* It lies above the total. Until the visitor saves, it is empty and takes no room. */
 :host(.open) {
   padding: 0.75rem 1.25rem;
   border-top: 1px solid rgb(from var(--lines) r g b / 40%);

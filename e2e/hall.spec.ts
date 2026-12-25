@@ -319,7 +319,7 @@ test.describe('the hall', () => {
     // Its page is there all the same, with its options.
     await dial(page).getByRole('link', { name: missing.name }).click();
     await standsAt(page, { at: 'car', slug: missing.slug });
-    await page.getByRole('link', { name: 'Configure' }).click();
+    await page.getByRole('link', { name: 'All options' }).click();
     await expect(total(page)).toContainText(totalOf(missing));
 
     await page.unroute(`**/models/${missing.files}/**`);

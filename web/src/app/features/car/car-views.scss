@@ -1,0 +1,150 @@
+@use 'layouts';
+
+/* On the floor of the picture. Its width says how much of each name has room. */
+:host {
+  position: absolute;
+  right: var(--panel-width);
+  bottom: calc(var(--last) + 0.125rem);
+  left: 0;
+  display: flex;
+  justify-content: center;
+  padding: 0 var(--s2);
+  container-type: inline-size;
+}
+
+[role='group'] {
+  display: flex;
+  border: 1px solid var(--lines);
+  border-radius: 0.25rem;
+  background: var(--panel);
+}
+
+button {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  box-sizing: border-box;
+  padding: 0 var(--s4);
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--type-body);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+button + button {
+  border-left: 1px solid var(--hair);
+}
+
+.brief {
+  display: none;
+}
+
+@media (hover: hover) {
+  button:hover {
+    background: var(--raised);
+  }
+}
+
+button:active {
+  background: var(--pressed);
+}
+
+/* White is where the visitor is. */
+[aria-pressed='true'],
+[aria-pressed='true']:active,
+[aria-pressed='true']:hover {
+  background: var(--text);
+  color: var(--night);
+}
+
+:focus-visible {
+  z-index: 1;
+}
+
+@container (width < 34rem) {
+  .whole {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .brief {
+    display: inline;
+  }
+
+  button {
+    padding: 0 var(--s3);
+  }
+}
+
+/* A row as wide as the window, for a thumb. */
+@container (width < 25rem) {
+  [role='group'] {
+    flex: 1;
+  }
+
+  button {
+    min-width: 0;
+    flex: 1 1 auto;
+    padding: 0 0.25rem;
+    font-size: var(--type-small);
+  }
+}
+
+@include layouts.sheet {
+  :host {
+    right: 0;
+    bottom: calc(var(--last) + var(--sheet) + 0.5rem);
+  }
+
+  /* The tab of the wheels leads there. */
+  .close {
+    display: none;
+  }
+}
+
+@include layouts.tablet {
+  .close {
+    display: block;
+  }
+}
+
+@include layouts.low {
+  :host {
+    position: relative;
+    right: auto;
+    bottom: auto;
+    margin-top: max(9rem, 100dvh - var(--bar) - 3.75rem);
+    padding-block: var(--s2);
+  }
+}
+
+@include layouts.low-beside {
+  :host {
+    position: fixed;
+    right: var(--panel-width);
+    bottom: 0;
+    margin: 0;
+  }
+}
+
+/* 320 px, which is also what a page that is made four times as large leaves of a common screen. */
+@container (width < 18rem) {
+  [role='group'] {
+    flex-wrap: wrap;
+  }
+}
+
+@media (forced-colors: active) {
+  [aria-pressed='true'] {
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+}

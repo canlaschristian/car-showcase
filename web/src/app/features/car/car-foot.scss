@@ -1,0 +1,82 @@
+@use 'layouts';
+
+:host {
+  display: block;
+  border-top: 1px solid var(--hair);
+}
+
+/* So high that the words below the price may take two rows, as those about a saved car do, and nothing above moves. */
+.row {
+  display: flex;
+  min-height: 4.75rem;
+  box-sizing: border-box;
+  align-items: center;
+  gap: var(--s2);
+  padding: 0.25rem var(--s5) 0.5rem;
+}
+
+.total {
+  display: grid;
+  min-width: 0;
+  margin: 0 auto 0 0;
+  line-height: 1.2;
+}
+
+strong {
+  font-size: var(--type-heading);
+  font-stretch: 125%;
+  font-weight: 800;
+}
+
+.sum {
+  color: var(--muted);
+  font-size: var(--type-small);
+}
+
+.button {
+  --icon: 1rem;
+}
+
+.button.quiet {
+  padding-inline: var(--s3);
+}
+
+.button.main {
+  min-height: 3rem;
+}
+
+@include layouts.sheet {
+  :host {
+    border-top: 0;
+  }
+
+  .row {
+    min-height: 3.4375rem;
+    padding: 0.1875rem var(--s3) 0;
+  }
+
+  .total {
+    line-height: 1.15;
+  }
+
+  strong {
+    font-size: var(--type-part);
+  }
+
+  .button.main {
+    min-height: 2.75rem;
+  }
+}
+
+@include layouts.tablet {
+  .row {
+    padding-inline: var(--s5);
+  }
+}
+
+@include layouts.low {
+  .row {
+    flex-wrap: wrap;
+    padding-inline: var(--s3);
+  }
+}

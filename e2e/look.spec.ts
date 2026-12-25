@@ -1,13 +1,13 @@
-import { expect, Locator, Page, Route } from '@playwright/test';
-import { anotherOf, cars, groupOf, money, optionsOf, standardOf } from './catalogue';
+import { expect, Locator, Page } from '@playwright/test';
+import { anotherOf, cars, codesOf, extraOf, groupOf, money, optionsOf, standardOf, totalOf } from './catalogue';
 import {
-  choices,
   contrastOver,
   misplaced,
   option,
   paintByName,
   save,
   saved,
+  tab,
   test,
   toggle,
   viewButton,
@@ -125,14 +125,10 @@ test.describe('the type', () => {
     });
   }
 
-  test('is wide in the name of a car, its power and the total', async ({ page }) => {
-    const name = page.getByRole('heading', { level: 1 });
+  test('is wide in the name of a car, its figures and the total', async ({ page }) => {
     await open(page, car);
-    await expect(name).toHaveCSS('font-stretch', '125%');
-    await expect(page.locator('app-rolling-counter .wheels')).toHaveCSS('font-stretch', '125%');
-
-    await open(page, `${car}/configure`);
-    await expect(name).toHaveCSS('font-stretch', '125%');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveCSS('font-stretch', '125%');
+    await expect(page.locator('.figures dd').first()).toHaveCSS('font-stretch', '112%');
     await expect(page.locator('.total strong')).toHaveCSS('font-stretch', '125%');
   });
 
@@ -162,48 +158,6 @@ test.describe('the type', () => {
         expect(right, where).toBeLessThanOrEqual(viewport.width - 24);
       }
     }
-  });
-
-  test('shows whole digits in the rolling number, also with the text spacing that a reader may ask for', async ({
-    page,
-  }) => {
-    await open(page, car);
-    // What WCAG 1.4.12 lets a reader set, without anything getting lost.
-    await page.addStyleTag({
-      content: '* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important }',
-    });
-
-    /** What each wheel shows: the digit in its window, and how far it reaches out of the window. */
-    const wheels = () =>
-      page.evaluate(() =>
-        [...document.querySelectorAll('app-rolling-counter .wheel')].map((wheel) => {
-          const window = wheel.getBoundingClientRect();
-          const middle = (window.top + window.bottom) / 2;
-          const digits = [...wheel.querySelectorAll('.strip > span')].map((span) => {
-            const letters = document.createRange();
-            letters.selectNodeContents(span);
-            return { digit: span.textContent?.trim(), box: letters.getBoundingClientRect() };
-          });
-          const [nearest] = digits
-            .map(({ digit, box }) => ({ digit, box, off: Math.abs((box.top + box.bottom) / 2 - middle) }))
-            .sort((one, other) => one.off - other.off);
-          return {
-            digit: nearest.digit,
-            inTheMiddle: nearest.off < 1.5,
-            cut: Math.max(0, window.left - nearest.box.left, nearest.box.right - window.right) > 0.5,
-            width: Math.round(window.width),
-          };
-        }),
-      );
-
-    // The number rolls for about a second.
-    const power = first.card.headline.find(({ key }) => key === 'power')!.number;
-    await expect
-      .poll(async () => (await wheels()).map(({ digit, inTheMiddle, cut }) => ({ digit, inTheMiddle, cut })))
-      .toEqual([...`${power}`].map((digit) => ({ digit, inTheMiddle: true, cut: false })));
-    // Wheels of one width, with the normal digits of the typeface: its digits of one width have a slashed nought.
-    expect(new Set((await wheels()).map(({ width }) => width)).size).toBe(1);
-    await expect(page.locator('app-rolling-counter')).toHaveCSS('font-variant-numeric', 'normal');
   });
 });
 
@@ -365,20 +319,23 @@ test.describe('the places', () => {
 
   test.use({ viewport: laptop });
 
-  const place = async (target: Locator) => ({
-    box: await target.boundingBox(),
-    size: await target.evaluate((element) => getComputedStyle(element).fontSize),
-  });
+  test('the other tab of a car leaves its tabs, its views and its price where they are', async ({ page }) => {
+    const parts = ['.panel', '.panel .tabs', 'app-car-views', 'app-car-foot', '.total strong'];
+    const places = () => Promise.all(parts.map((part) => page.locator(part).boundingBox()));
+    for (const [other, viewport] of [
+      ['Options', laptop],
+      ['Options', { width: 768, height: 954 }],
+      ['Paint', phone],
+    ] as const) {
+      await page.setViewportSize(viewport);
+      await open(page, car);
+      const before = await places();
 
-  test('"Configure" leaves the name of the car where it stands, in the same size', async ({ page }) => {
-    await open(page, car);
-    const before = await place(page.getByRole('heading', { level: 1, name: first.name }));
+      await tab(page, other).click();
+      await expect(page.getByRole('heading', { level: 1, name: `Configure the ${first.name}` })).toBeAttached();
 
-    await page.getByRole('link', { name: 'Configure' }).click();
-
-    const name = page.getByRole('heading', { level: 1, name: `Configure the ${first.name}` });
-    await expect(name).toBeVisible();
-    expect(await place(name)).toEqual(before);
+      expect(await places(), `${viewport.width} px wide`).toEqual(before);
+    }
   });
 
   test('the page of a car needs no scrolling, also in a low window', async ({ page }) => {
@@ -400,104 +357,100 @@ test.describe('the places', () => {
     }
   });
 
-  // The line about the prices changes while the API wakes up. A second row of it would push the options down, away
-  // from the mouse that aims at one.
-  test('the options keep their place, whatever the line about the prices says', async ({ page }) => {
+  // The line below the total changes with a choice, and a car that somebody has saved has the longest one. A second row
+  // of it would push the options up, away from the mouse that aims at one.
+  test('the panel keeps its places, whatever the line below the price says', async ({ page }) => {
     const sizes = {
       laptop,
+      'a low window': { width: 1280, height: 620 },
       'an iPad held upright': { width: 768, height: 954 },
-      'a small phone': { width: 375, height: 667 },
-      'a narrow phone': { width: 344, height: 700 },
-      'a small phone on its side': { width: 667, height: 375 },
+      phone,
+      'a small phone': { width: 344, height: 700 },
     };
-    // The page's time stands still but for these moments to draw in. So its words stay while they are measured, also
-    // on a busy computer: "Asking" shows for two seconds only. The clock runs until it is stopped, and cannot stop at
-    // a moment that is over, so that moment lies far ahead.
-    await page.clock.install({ time: '2026-11-03T11:30:00Z' });
-    await page.clock.pauseAt('2026-11-03T12:00:00Z');
-    const draw = () => page.clock.runFor(50);
-    const places: Record<string, Record<string, number>> = {};
+    const [paint, free] = [extraOf(first, 'paint'), groupOf(first, 'headlights')];
+    const places: Record<string, Record<string, unknown>> = {};
     const says = async (words: string) => {
-      const read = async () => {
-        await draw();
-        return page.locator('.news').allTextContents();
-      };
-      await expect.poll(read).toEqual([words]);
-      await page.evaluate(() => document.fonts.ready);
+      await expect(page.locator('.sum')).toHaveText(words);
       for (const [size, viewport] of Object.entries(sizes)) {
         await page.setViewportSize(viewport);
-        await draw();
-        const paints = await choices(page, groupOf(first, 'paint')).boundingBox();
-        places[size] = { ...places[size], [words]: paints!.y };
+        const [list, foot] = [page.locator('.panel .inside'), page.locator('app-car-foot')];
+        places[size] = { ...places[size], [words]: [await list.boundingBox(), await foot.boundingBox()] };
       }
+      await page.setViewportSize(laptop);
     };
-    const answer = '**/api/v1/cars/*';
-    const opened = async (route: (route: Route) => unknown) => {
-      await page.unroute(answer);
-      await page.route(answer, route);
-      await page.goto(`${car}/configure`);
-    };
-    const asleep = (headers: Record<string, string>) => (route: Route) =>
-      route.fulfill({
-        status: 503,
-        headers: { 'Content-Type': 'application/problem+json', ...headers },
-        body: '{}',
-      });
+    const base = first.card.basePrice;
 
-    // No answer at all: after 2 s the API is waking up, and after three minutes the page gives up.
-    await opened(() => undefined);
-    await says('Asking for the prices of today.');
-    await page.clock.runFor(2_000);
-    await says('Prices of the last update. The API is waking up.');
-    await page.clock.runFor(180_000);
-    await says('Prices of the last update. The API does not answer.');
-    await opened(asleep({ 'Retry-After': '10' }));
-    await says('Prices of the last update. The database is waking up.');
-    await opened(asleep({}));
-    await says('Prices of the last update. The database is off this month.');
-    await opened((route) => route.abort());
-    await says('Prices of the last update. Trying to reach the API.');
-    await opened(async (route) => {
-      const response = await route.fetch();
-      await route.fulfill({ response, headers: { ...response.headers(), 'x-api-commit': 'd5b1c86' } });
-    });
-    await says('Prices of today, from version d5b1c86 of the API.');
-    await opened((route) => route.continue());
-    await says('These are the prices of today.');
+    await open(page, `${car}/configure`);
+    await says('All standard, nothing extra');
+    await toggle(page, free).click();
+    await says('Your options cost nothing extra');
+    await option(page, paint).click();
+    await says(`${money(base)} + ${money(paint.price)} options`);
+    // Somebody has saved it when it cost less than today.
+    await page.route('**/api/v1/builds/by-code/*', (route) =>
+      route.fulfill({
+        headers: { 'X-Api-Commit': 'd5b1c86' },
+        json: {
+          shareCode: '7kq2m9xt',
+          carSlug: first.slug,
+          viewCode: first.views[0].code,
+          lines: codesOf(first, paint)
+            .split('.')
+            .map((optionCode) => ({ groupCode: '', label: '', optionCode, price: 0 })),
+          basePrice: base - 1000,
+          totalPrice: base - 1000,
+          savedAtUtc: '2026-11-03T11:30:00Z',
+        },
+      }),
+    );
+    await page.goto(shortLink);
+    await says(`Price of 3 November 2026. Today it is ${totalOf(first, paint)}.`);
 
     for (const [size, found] of Object.entries(places)) {
-      const [first] = Object.values(found);
-      expect(found, size).toEqual(Object.fromEntries(Object.keys(found).map((words) => [words, first])));
+      const [asItComes] = Object.values(found);
+      expect(found, size).toEqual(Object.fromEntries(Object.keys(found).map((words) => [words, asItComes])));
     }
   });
 
   // A click gives the option the focus as well, and the browser may scroll what gets the focus clear of the edges of
   // the list. Then another option lies under the mouse, and a double-click chooses that one too.
-  for (const [press, device] of Object.entries({
-    'a click': { viewport: laptop },
-    'a tap on a phone': { viewport: phone, hasTouch: true, isMobile: true },
+  // Beside the picture the list scrolls. On a phone on its side the whole page does.
+  for (const [press, { scrolls, ...device }] of Object.entries({
+    'a click in a low window': { scrolls: '.inside', viewport: { width: 1366, height: 520 } },
+    'a tap on a phone on its side': {
+      scrolls: 'html',
+      viewport: { width: 750, height: 331 },
+      hasTouch: true,
+      isMobile: true,
+    },
   })) {
     test.describe(press, () => {
       test.use(device);
 
       test('on an option leaves the list where it is', async ({ page, hasTouch }) => {
         await open(page, `${car}/configure`);
+        const over = await page.locator(scrolls).evaluate((list) => list.scrollHeight - list.clientHeight);
+        expect(over).toBeGreaterThan(40);
 
         const moved: string[] = [];
-        for (const option of await page.locator('.choices label').all()) {
+        for (const option of await page.locator('.inside label').all()) {
           for (const edge of ['top', 'bottom'] as const) {
             // The option lies whole at an edge of the list, and nothing has the focus.
-            const before = await option.evaluate((element, edge) => {
-              (document.activeElement as HTMLElement).blur();
-              const list = element.closest('.choices')!;
-              list.scrollTop += element.getBoundingClientRect()[edge] - list.getBoundingClientRect()[edge];
-              return list.scrollTop;
-            }, edge);
+            const before = await option.evaluate(
+              (element, [edge, scrolls]) => {
+                (document.activeElement as HTMLElement).blur();
+                const list = document.querySelector(scrolls)!;
+                const { top, bottom } = scrolls === 'html' ? new DOMRect(0, 0, 0, innerHeight) : list.getBoundingClientRect();
+                list.scrollTop += element.getBoundingClientRect()[edge] - { top, bottom }[edge];
+                return list.scrollTop;
+              },
+              [edge, scrolls] as const,
+            );
             const box = (await option.boundingBox())!;
             const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
             await (hasTouch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
             await expect(option.getByRole('radio')).toBeChecked();
-            const after = await option.evaluate((element) => element.closest('.choices')!.scrollTop);
+            const after = await page.locator(scrolls).evaluate((list) => list.scrollTop);
             if (after !== before) {
               const name = (await option.textContent())!.replace(/\s+/g, ' ').trim();
               moved.push(`"${name}" at the ${edge}, by ${after - before} px`);
@@ -509,121 +462,6 @@ test.describe('the places', () => {
       });
     });
   }
-
-  // "Save" makes the line about the build appear, and its words change while the visitor waits for the database.
-  test('the options and "Save" keep their place, whatever the page says about a saved build', async ({
-    page,
-    browserName,
-  }) => {
-    const sizes = { laptop, 'an iPad held upright': { width: 768, height: 954 }, phone };
-    // Safari's engine asks for no such permission: there the click is enough.
-    if (browserName === 'chromium') await page.context().grantPermissions(['clipboard-write']);
-    for (const [size, viewport] of Object.entries(sizes)) {
-      await page.setViewportSize(viewport);
-      await open(page, `${car}/configure`);
-      const places = async () => [
-        await choices(page, groupOf(first, 'paint')).boundingBox(),
-        await save(page).boundingBox(),
-      ];
-      const before = await places();
-
-      await saves(page, 'refused');
-      await save(page).click();
-      await expect(saved(page)).toContainText('This build cannot be saved.');
-      expect(await places(), size).toEqual(before);
-
-      await saves(page, 'saved');
-      await save(page).click();
-      const copy = page.getByRole('button', { name: 'Copy the link' });
-      const close = page.getByRole('button', { name: 'Close' });
-      const closed = await close.boundingBox();
-      await copy.click();
-      await expect(saved(page)).toContainText('Copied');
-      expect(await places(), size).toEqual(before);
-      expect(await close.boundingBox(), size).toEqual(closed);
-    }
-  });
-
-  // 360 px is what most Android phones give a page, and 320 px what an iPhone 14 gives it at a zoom of 120%. The low
-  // one is a small iPhone with the bars of its browser, and the last two lie on their side.
-  test('in the configurator nothing leaves its box on a narrow phone, and the paints can be seen', async ({ page }) => {
-    const whole = [phone, { width: 360, height: 640 }, { width: 344, height: 700 }];
-    const low = [{ width: 375, height: 548 }, { width: 320, height: 568 }];
-    const onTheirSide = [{ width: 640, height: 360 }, { width: 568, height: 320 }];
-    const leaving = () =>
-      page.evaluate(() => {
-        const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
-        const [panel, end, bar] = [box('.panel'), box('.panel > footer'), box('.controls')];
-        const found: string[] = [];
-        /** Within half a pixel, because the browser rounds. */
-        const check = (words: string, inner: DOMRect, outer: DOMRect) => {
-          const over = {
-            left: outer.left - inner.left,
-            right: inner.right - outer.right,
-            top: outer.top - inner.top,
-            bottom: inner.bottom - outer.bottom,
-          };
-          for (const [side, by] of Object.entries(over)) {
-            if (by > 0.5) found.push(`${words}, by ${Math.round(by)} px at the ${side}`);
-          }
-        };
-        for (const control of document.querySelectorAll('.controls :is(a, button)')) {
-          check(`"${control.textContent!.trim()}" leaves the bar`, control.getBoundingClientRect(), bar);
-        }
-        for (const part of document.querySelectorAll('.panel > footer > *')) {
-          check(`"${part.textContent!.trim()}" leaves the end of the panel`, part.getBoundingClientRect(), end);
-        }
-        check('the end of the panel leaves the panel', end, panel);
-        const window = new DOMRect(0, 0, innerWidth, innerHeight);
-        check('the bar leaves the window', bar, window);
-        // A small screen shows a saved build over the picture, because its list of options has no room to give away.
-        const saved = box('app-save-status');
-        if (saved.height > 0) {
-          check('the saved build leaves the window', saved, window);
-          for (const part of document.querySelectorAll('app-save-status :is(p, a, button)')) {
-            check(`"${part.textContent!.trim()}" leaves the saved build`, part.getBoundingClientRect(), saved);
-          }
-          // As on the live site, whose address is shorter than that of these tests.
-          const link = document.querySelector('app-save-status a')!;
-          link.textContent = link.textContent!.replace(/^localhost:\d+/, 'longhall.dev');
-          const letters = document.createRange();
-          letters.selectNodeContents(link);
-          const rows = new Set([...letters.getClientRects()].map(({ top }) => Math.round(top))).size;
-          if (rows !== 1) found.push(`"${link.textContent}" takes ${rows} rows`);
-          for (const [name, other] of Object.entries({ panel, bar })) {
-            const apart =
-              saved.right <= other.left ||
-              saved.left >= other.right ||
-              saved.bottom <= other.top ||
-              saved.top >= other.bottom;
-            if (!apart) found.push(`the saved build lies on the ${name}`);
-          }
-        }
-        // Upright the panel lies between the car and the bar, and is as high as they and the legal text allow.
-        if (innerHeight > innerWidth) {
-          if (panel.bottom > bar.top) found.push('the panel lies on the bar');
-          check('the first paint leaves the list', box('.choices label'), box('.choices'));
-        }
-        return found;
-      });
-
-    for (const viewport of [...whole, ...low, ...onTheirSide]) {
-      const size = `${viewport.width} × ${viewport.height}`;
-      await page.setViewportSize(viewport);
-      await open(page, `${car}/configure`);
-      expect(await leaving(), size).toEqual([]);
-      for (const answer of ['refused', 'saved'] as const) {
-        await saves(page, answer);
-        await save(page).click();
-        const words = { refused: 'This build cannot be saved.', saved: 'Saved on 3 November 2026' }[answer];
-        await expect(saved(page)).toContainText(words);
-        expect(await leaving(), `${size}, ${answer}`).toEqual([]);
-      }
-      // In a low window the legal text goes below the edge, and not what the visitor came for.
-      const scrolls = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
-      if (!low.includes(viewport)) expect(scrolls, `${size} scrolls`).toBe(0);
-    }
-  });
 
   // Where the hall would be, the page says that it did not load, and offers to try again. While it loads, the bar with
   // how much has come stands there, which is less high.
@@ -659,35 +497,38 @@ test.describe('the places', () => {
     }
   });
 
-  // With the spacing of WCAG 1.4.12 the words are a fifth longer. On a tablet the panel is only 307 px wide.
-  test('the configurator never scrolls sideways, also with the text spacing that a reader may ask for', async ({
+  // With the spacing of WCAG 1.4.12 the words are a fifth longer.
+  test('the panel of a car never scrolls sideways, also with the text spacing that a reader may ask for', async ({
     page,
   }) => {
-    await open(page, `${car}/configure`);
-    for (const spacing of ['as it is', 'with more space']) {
-      if (spacing !== 'as it is') {
-        await page.addStyleTag({
-          content: '* { letter-spacing: 0.12em !important; word-spacing: 0.16em !important }',
-        });
-      }
-      for (const width of [320, 390, 768, 800, 824, 1024, 1366]) {
-        await page.setViewportSize({ width, height: width < 768 ? 664 : 954 });
-        const wrong = await page.evaluate(() => {
-          const list = document.querySelector('.choices')!;
-          const found = list.scrollWidth > list.clientWidth ? ['the options scroll sideways'] : [];
-          for (const name of ['.choices', '.panel > footer', '.controls']) {
-            const frame = document.querySelector(name)!;
-            const { left, right } = frame.getBoundingClientRect();
-            for (const part of frame.querySelectorAll('label, button, a, dt, dd, p')) {
-              const box = part.getBoundingClientRect();
-              if (box.width > 1 && (box.left < left - 0.5 || box.right > right + 0.5)) {
-                found.push(`"${part.textContent!.replace(/\s+/g, ' ').trim()}" leaves ${name}`);
+    for (const address of [car, `${car}/configure`]) {
+      await open(page, address);
+      for (const spacing of ['as it is', 'with more space']) {
+        if (spacing !== 'as it is') {
+          await page.addStyleTag({
+            content: `* {
+              line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important }`,
+          });
+        }
+        for (const width of [320, 390, 768, 800, 824, 1024, 1366]) {
+          await page.setViewportSize({ width, height: width < 768 ? 664 : 954 });
+          const wrong = await page.evaluate(() => {
+            const list = document.querySelector('.panel .inside')!;
+            const found = list.scrollWidth > list.clientWidth ? ['the options scroll sideways'] : [];
+            for (const name of ['.panel .tabs', '.panel .inside', 'app-car-foot', 'app-car-views']) {
+              const frame = document.querySelector(name)!;
+              const { left, right } = frame.getBoundingClientRect();
+              for (const part of frame.querySelectorAll('label, button, a, dt, dd, p, h1')) {
+                const box = part.getBoundingClientRect();
+                if (box.width > 1 && (box.left < left - 0.5 || box.right > right + 0.5)) {
+                  found.push(`"${part.textContent!.replace(/\s+/g, ' ').trim()}" leaves ${name}`);
+                }
               }
             }
-          }
-          return found;
-        });
-        expect(wrong, `${width} px, ${spacing}`).toEqual([]);
+            return found;
+          });
+          expect(wrong, `${address} at ${width} px, ${spacing}`).toEqual([]);
+        }
       }
     }
   });
@@ -838,19 +679,16 @@ test.describe('the signs', () => {
         const { outlineColor, outlineStyle, outlineWidth, outlineOffset } = getComputedStyle(shown);
         const reach = parseFloat(outlineWidth) + parseFloat(outlineOffset);
         const box = shown.getBoundingClientRect();
-        const list = shown.closest('.choices')?.getBoundingClientRect();
-        // A shade of 24 px lies over the end of the list.
-        const [top, bottom] = list ? [list.top, list.bottom - 24] : [0, innerHeight];
-        // How far the mark of a chosen colour reaches out of it: "… 0px 0px 0px 4px". Other marks lie inside.
-        const marks = [shown, ...shown.querySelectorAll('.color')].flatMap((part) =>
-          [...getComputedStyle(part).boxShadow.matchAll(/ 0px 0px 0px (\d+)px(?! inset)/g)].map(
-            ([, spread]) => Number(spread),
-          ),
-        );
+        const list = shown.closest('.inside');
+        const { top: upper, bottom: lower } = list?.getBoundingClientRect() ?? new DOMRect(0, 0, 0, innerHeight);
+        // A shade of 28 px lies over the lower edge of the list, but not at its end.
+        const goesOn = !!list && list.scrollHeight - list.clientHeight - list.scrollTop > 1;
+        const [top, bottom] = [upper, lower - (goesOn ? 28 : 0)];
         return {
           what: shown.textContent?.replace(/\s+/g, ' ').trim(),
           ring: `${outlineWidth} ${outlineStyle} ${outlineColor}`,
-          gap: marks.length === 0 || parseFloat(outlineOffset) - Math.max(...marks) >= 2,
+          // The orange frame of a tile ends at its edge.
+          gap: !shown.matches('label') || parseFloat(outlineOffset) >= 2,
           whole:
             box.top - reach >= top &&
             box.bottom + reach <= bottom &&
@@ -871,10 +709,11 @@ test.describe('the signs', () => {
       return stops;
     };
 
-    // Down through the panel, the bar and the legal text, and back up again.
-    const stops = [...(await walk('Tab')), ...(await walk('Shift+Tab'))];
+    // From "Save" to the end. Then down through all of the page, the bar on top, the views, the panel and the last line,
+    // and back up again.
+    const stops = [...(await walk('Tab')), ...(await walk('Tab')), ...(await walk('Shift+Tab'))];
 
-    expect(stops.length).toBeGreaterThan(30);
+    expect(stops.length).toBeGreaterThan(55);
     expect(stops.filter(({ ring }) => ring !== `2px solid ${white}`)).toEqual([]);
     expect(stops.filter(({ gap }) => !gap)).toEqual([]);
     expect(stops.filter(({ whole }) => !whole)).toEqual([]);
@@ -900,14 +739,17 @@ test.describe('the signs', () => {
       Credits: inFooter(page, 'Credits'),
     }),
     [car]: (page) => ({
-      Configure: page.getByRole('link', { name: 'Configure' }),
-      'Next car': page.getByRole('link', { name: `Next car ${second.name}` }),
-      'Back to the hall': page.getByRole('link', { name: 'Back to the hall' }),
-      'a name on the dial': page.locator('app-dial').getByRole('link', { name: second.name }),
-      About: inFooter(page, 'About'),
+      'to the hall': inTheBar(page, 'link', 'Longhall, to the hall'),
+      'the name of the car': inTheBar(page, 'button', first.name),
+      'Next car': inTheBar(page, 'link', `Next car: ${second.name}`),
+      'the other tab': tab(page, 'Options'),
+      'another paint': option(page, anotherOf(first, 'paint')),
+      'a source': page.locator('.sources a').first(),
+      'All options': page.getByRole('link', { name: 'All options' }),
+      'another view': viewButton(page, first.views[1]),
       Credits: inFooter(page, 'Credits'),
     }),
-    // With other rims, so that "Standard options" has something to do.
+    // With other rims, so that "Reset" is there.
     [`${car}/configure?o=${anotherOf(first, 'rims').code}`]: (page) => ({
       // Every colour, because the sign has to show on a dark one as well as on a light one.
       ...Object.fromEntries(
@@ -916,14 +758,11 @@ test.describe('the signs', () => {
           .map((paint) => [paint.label, option(page, paint)]),
       ),
       'a finish': option(page, anotherOf(first, 'finish')),
+      'the other rims': option(page, standardOf(first, 'rims')),
       'a switch that is on': toggle(page, groupOf(first, 'headlights')),
-      'Standard options': page.getByRole('button', { name: 'Standard options' }),
-      'the source of the figures': page.getByRole('region', { name: 'Specifications' }).getByRole('link').first(),
+      Reset: page.getByRole('button', { name: 'Reset' }),
       Save: save(page),
-      'a view': viewButton(page, first.views[1]),
-      'the chosen view': viewButton(page, first.views[0]),
-      'Next car': page.getByRole('link', { name: 'Next car' }),
-      'Back to the car': page.getByRole('link', { name: 'Back to the car' }),
+      'the other tab': tab(page, 'The car'),
     }),
     [`${car}/configure`]: (page) => ({
       'the short link': saved(page).getByRole('link'),
@@ -950,13 +789,16 @@ test.describe('the signs', () => {
   const staysStill = (): Record<string, (page: Page) => Record<string, Locator>> => ({
     '/hall': (page) => ({ 'no step back from the doors': page.getByRole('button', { name: 'Walk back' }) }),
     '/about': (page) => ({ 'the paint of the car': paintByName(page, standardOf(first, 'paint')) }),
-    [car]: (page) => ({ 'no car before the first': page.getByRole('link', { name: 'Previous car' }) }),
+    [car]: (page) => ({
+      'no car before the first': inTheBar(page, 'link', 'Previous car'),
+      'the open tab': tab(page, 'The car'),
+      'the chosen paint': option(page, standardOf(first, 'paint')),
+      'the view that shows': viewButton(page, first.views[0]),
+    }),
     [`${car}/configure`]: (page) => ({
-      'the chosen colour': option(page, standardOf(first, 'paint')),
+      'the open tab': tab(page, 'Options'),
       'the chosen finish': option(page, standardOf(first, 'finish')),
-      'Standard options': page.getByRole('button', { name: 'Standard options' }),
       'a build that is saved': save(page),
-      'no car before the first': page.getByRole('link', { name: 'Previous car' }),
     }),
   });
 
@@ -965,7 +807,9 @@ test.describe('the signs', () => {
     target.evaluate((element) =>
       [element, ...element.querySelectorAll('*')].map((part) => {
         const { borderColor, backgroundColor, boxShadow, color, textDecoration } = getComputedStyle(part);
-        return [borderColor, backgroundColor, boxShadow, color, textDecoration].join(' | ');
+        const { textDecorationLine } = getComputedStyle(part);
+        const line = textDecorationLine === 'none' ? '' : textDecoration;
+        return [borderColor, backgroundColor, boxShadow, color, line].join(' | ');
       }),
     );
   /** The names of the controls whose look changes when the mouse comes over them. */
@@ -991,6 +835,35 @@ test.describe('the signs', () => {
       await openWhole(page, address);
       expect(await changing(page, controls(page)), address).toEqual([]);
     }
+  });
+
+  // Until something happens, only this says that the page has got the press. A word with a line under it is enough of a
+  // sign by itself.
+  test('what is pressed looks different from what lies under the mouse', async ({ page }) => {
+    const same: string[] = [];
+    let pressed = 0;
+    for (const [address, controls] of Object.entries(reacts())) {
+      await openWhole(page, address);
+      // The press is what counts here, and not where it leads.
+      await page.evaluate(() =>
+        addEventListener('click', (event) => (event.preventDefault(), event.stopImmediatePropagation()), true),
+      );
+      for (const [name, control] of Object.entries(controls(page))) {
+        await page.mouse.move(1, 1);
+        const underlined = await control.evaluate((element) =>
+          getComputedStyle(element).textDecorationLine.includes('underline'),
+        );
+        if (underlined) continue;
+        await control.hover();
+        const under = await look(control);
+        await page.mouse.down();
+        if ((await look(control)).join() === under.join()) same.push(`${name} on ${address}`);
+        await page.mouse.up();
+        pressed++;
+      }
+    }
+    expect(same).toEqual([]);
+    expect(pressed).toBeGreaterThan(20);
   });
 
   test('a page for something that does not exist shows the cars at once, and one button, which leads to the hall', async ({
@@ -1046,15 +919,18 @@ test.describe('the signs', () => {
     expect(beside).toEqual([]);
   });
 
-  test('what is chosen stays orange under the mouse', async ({ page }) => {
+  test('what is chosen stays orange under the mouse, and the view that shows stays white', async ({ page }) => {
     await open(page, `${car}/configure`);
 
-    const view = viewButton(page, first.views[0]);
-    await view.hover();
-    await expect(view).toHaveCSS('border-color', orange);
+    const paint = option(page, standardOf(first, 'paint'));
+    await paint.hover();
+    await expect(paint).toHaveCSS('border-color', orange);
     const headlights = toggle(page, groupOf(first, 'headlights'));
     await headlights.hover();
     await expect(headlights.locator('.track')).toHaveCSS('border-color', orange);
+    const view = viewButton(page, first.views[0]);
+    await view.hover();
+    await expect(view).toHaveCSS('background-color', white);
   });
 
   // Its own few colours take the place of the page's there, and it draws no shadows. So what a colour or a shadow says
@@ -1080,7 +956,8 @@ test.describe('the signs', () => {
           const isThere = (color: string) => color !== ground && !/^rgba\(.*, 0\)$| \/ 0\)$/.test(color);
 
           // Every control has an edge that differs from the ground, or it is a word with a line under it.
-          const controls = '.button:not(.quiet), .segments, .swatches .color, [role="switch"] .track, #settings, #cars';
+          const controls = `.button:not(.quiet), .segments, app-option-tiles label, .boxed, [role="switch"] .track,
+            [aria-label="Views"], #settings, #cars`;
           for (const control of document.querySelectorAll(controls)) {
             if (!control.checkVisibility()) continue;
             const { borderTopWidth, borderTopColor } = getComputedStyle(control);
@@ -1088,21 +965,18 @@ test.describe('the signs', () => {
           }
           // What is chosen looks different from what is not, and so does what has nothing to do.
           const look = (element: Element) => {
-            const { color, backgroundColor, borderTopColor, boxShadow, forcedColorAdjust } = getComputedStyle(element);
-            return [color, backgroundColor, borderTopColor, forcedColorAdjust === 'none' ? boxShadow : ''].join(' | ');
+            const { color, backgroundColor, borderTopColor } = getComputedStyle(element);
+            return [color, backgroundColor, borderTopColor].join(' | ');
           };
           const pairs = [
-            ['.swatches :checked ~ .color', '.swatches :not(:checked) ~ .color'],
+            ['app-option-tiles label:has(:checked)', 'app-option-tiles label:not(:has(:checked))'],
             ['.segments label:has(:checked)', '.segments label:not(:has(:checked))'],
-            ['.controls [aria-pressed="true"]', '.controls [aria-pressed="false"]'],
-            ['.neighbours [aria-disabled]', '.neighbours .button:not([aria-disabled])'],
+            ['[aria-label="Views"] [aria-pressed="true"]', '[aria-label="Views"] [aria-pressed="false"]'],
+            ['app-top-bar a[aria-disabled]', 'app-top-bar a.icon:not([aria-disabled])'],
           ];
           for (const [chosen, other] of pairs) {
             const [one, two] = [document.querySelector(chosen), document.querySelector(other)];
-            // The colour of a paint is no sign of a choice.
-            const signs = (element: Element) =>
-              element.matches('.color') ? getComputedStyle(element).boxShadow : look(element);
-            if (one && two && signs(one) === signs(two)) found.push(`${chosen} looks like ${other}`);
+            if (one && two && look(one) === look(two)) found.push(`${chosen} looks like ${other}`);
           }
           // A switch says with its knob whether it is on.
           for (const track of document.querySelectorAll('[role="switch"] .track')) {
@@ -1111,20 +985,16 @@ test.describe('the signs', () => {
               found.push('a switch has no knob');
             }
           }
-          // The browser lays a plate under every word there. Those under the hidden digits of the rolling number would
-          // cover the digits beside them.
-          const digits = document.querySelector('app-rolling-counter .strip');
-          if (digits && getComputedStyle(digits).forcedColorAdjust !== 'none') found.push('the number is cut');
           // Orange is a colour of the page, and none of that mode.
-          const chosen = 'label:has(:checked), :checked ~ .color, [aria-pressed="true"]';
-          for (const one of document.querySelectorAll(chosen)) {
-            if (getComputedStyle(one).boxShadow.includes('255, 122, 61')) found.push(`${nameOf(one)} is orange`);
+          for (const one of document.querySelectorAll('label:has(:checked), label:has(:checked) .tick')) {
+            const { boxShadow, outlineColor, backgroundColor } = getComputedStyle(one);
+            if ([boxShadow, outlineColor, backgroundColor].join().includes('255, 122, 61')) {
+              found.push(`${nameOf(one)} is orange`);
+            }
           }
           // A paint keeps its colour, or all of them would look alike.
-          for (const paint of document.querySelectorAll<HTMLElement>('.swatches .color, .dot')) {
-            if (getComputedStyle(paint).backgroundColor !== paint.style.backgroundColor) {
-              found.push(`${nameOf(paint)} lost its colour`);
-            }
+          for (const paint of document.querySelectorAll<HTMLElement>('.look:not(.picture), .dot')) {
+            if (getComputedStyle(paint).forcedColorAdjust !== 'none') found.push(`${nameOf(paint)} lost its colour`);
           }
           const mark = document.querySelector('app-dial .here');
           const line = document.querySelector('app-dial li a');
@@ -1170,10 +1040,18 @@ test.describe('the signs', () => {
     await page.route('**/models/**', (route) => route.abort());
     await saves(page, 'saved');
 
+    let tapped = 0;
     for (const [address, controls] of Object.entries(reacts())) {
       await openWhole(page, address);
-      expect(await changing(page, controls(page)), address).toEqual([]);
+      // A phone does not show all of them: each part of the options has a tab of its own, and the last line is short.
+      const shown: Record<string, Locator> = {};
+      for (const [name, control] of Object.entries(controls(page))) {
+        if (await control.isVisible()) shown[name] = control;
+      }
+      expect(await changing(page, shown), address).toEqual([]);
+      tapped += Object.keys(shown).length;
     }
+    expect(tapped).toBeGreaterThan(25);
     await context.close();
   });
 

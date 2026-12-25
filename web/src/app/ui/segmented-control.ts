@@ -98,6 +98,10 @@ import { PricePipe } from './price-pipe';
       }
     }
 
+    label:not(:has(:checked)):active {
+      background: var(--pressed);
+    }
+
     @media (forced-colors: active) {
       label:has(:checked) {
         background: Highlight;

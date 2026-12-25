@@ -389,6 +389,9 @@ ul {
 .ways .button {
   padding: var(--s3) var(--s4);
   font-size: var(--type-body);
+  text-align: center;
+  /* Each stays in one row wherever that fits the window. */
+  white-space: normal;
 }
 
 .facts li {

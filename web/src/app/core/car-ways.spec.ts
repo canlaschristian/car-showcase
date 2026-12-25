@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
 import { of } from 'rxjs';
 import { BuildStore } from '../data/build-store';
 import { catalogue, VIEWS, withoutTheBmw } from '../data/catalogue.testing';
@@ -12,7 +13,10 @@ describe('CarWays', () => {
 
   const start = async (file = catalogue) => {
     TestBed.configureTestingModule({
-      providers: [{ provide: CatalogueRepository, useValue: { load: () => of(file) } }],
+      providers: [
+        provideRouter([{ path: 'cars/:slug/configure', children: [] }]),
+        { provide: CatalogueRepository, useValue: { load: () => of(file) } },
+      ],
     });
     ways = TestBed.inject(CarWays);
     scene = TestBed.inject(SceneStore);
@@ -59,6 +63,14 @@ describe('CarWays', () => {
     expect(ways.place()).toBe(3);
   });
 
+  it('lead to the page of each car from the options of one that has left the showroom', async () => {
+    await start(withoutTheBmw);
+
+    await TestBed.inject(Router).navigateByUrl('/cars/bmw-m3-1986/configure?v=side');
+
+    expect(addresses()).toEqual([['/cars/porsche-911-turbo-1975'], ['/cars/mazda-rx7-1992']]);
+  });
+
   it('count the cars that are here, also where one has left', async () => {
     await start(withoutTheBmw);
     scene.destination.set({ at: 'car', slug: 'mazda-rx7-1992', view: VIEWS[0] });
@@ -66,18 +78,21 @@ describe('CarWays', () => {
     expect([ways.previous()?.model, ways.place(), ways.cars().length]).toEqual(['911 Turbo', 2, 2]);
   });
 
-  it('lead from a configurator to the others, in the same view and with the choices of this visit', async () => {
+  it('lead from the options of a car to those of the others, in the same view, with the choices of this visit and at the same part', async () => {
     await start();
     const build = TestBed.inject(BuildStore);
     build.open('bmw-m3-1986', 'paint-lagoon-blue');
     build.open('porsche-911-turbo-1975', undefined);
 
-    scene.destination.set({ at: 'configure', slug: 'porsche-911-turbo-1975', view: VIEWS[2] });
+    const here = '/cars/porsche-911-turbo-1975/configure';
+    await TestBed.inject(Router).navigateByUrl(`${here}?v=side&part=wheels&quality=low`);
+    // The camera shows the wheels from close by, because their part is open. The visitor's own view is another one.
+    scene.destination.set({ at: 'configure', slug: 'porsche-911-turbo-1975', view: VIEWS[5] });
 
     expect(addresses()).toEqual([
-      ['/cars/porsche-911-turbo-1975/configure', { v: 'side', o: 'paint-signal-red' }],
-      ['/cars/bmw-m3-1986/configure', { v: 'side', o: 'paint-lagoon-blue' }],
-      ['/cars/mazda-rx7-1992/configure', { v: 'side', o: 'paint-signal-red' }],
+      [here, { v: 'side', o: 'paint-signal-red', part: 'wheels' }],
+      ['/cars/bmw-m3-1986/configure', { v: 'side', o: 'paint-lagoon-blue', part: 'wheels' }],
+      ['/cars/mazda-rx7-1992/configure', { v: 'side', o: 'paint-signal-red', part: 'wheels' }],
     ]);
   });
 });

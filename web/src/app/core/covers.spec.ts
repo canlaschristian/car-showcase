@@ -76,10 +76,16 @@ describe('Covers', () => {
     expect(covered()).toEqual({ top: 0, right: 0, bottom: 420 });
   });
 
-  it('says the same for a panel that lies on another at the bottom, and reaches into the lower half', async () => {
-    await start(box(16, 200, 1248, 200), Page);
+  it('says the same for a panel that lies on another at the bottom', async () => {
+    await start(box(16, 400, 1248, 100), Page);
 
-    expect(covered()).toEqual({ top: 0, right: 0, bottom: 520 });
+    expect(covered()).toEqual({ top: 0, right: 0, bottom: 320 });
+  });
+
+  it('says the same for one in the upper half of a small phone, whose other panels take the lower half', async () => {
+    await start(box(16, 250, 1248, 46), Page);
+
+    expect(covered()).toEqual({ top: 0, right: 0, bottom: 470 });
   });
 
   it('says how much a bar takes from the top edge, and only where it counts', async () => {

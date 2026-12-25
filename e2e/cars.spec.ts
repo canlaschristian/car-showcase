@@ -10,6 +10,7 @@ import {
   showroom,
   standsAt,
   stopTheClock,
+  tab,
   test,
   viewButton,
   withOnly,
@@ -41,18 +42,15 @@ async function keepsTheCarClearOf(page: Page, panels: Locator[]): Promise<void> 
     .toEqual(panels.map(() => true));
 }
 
-/** The two panels of the first car's configurator. */
-const configurator = (page: Page) => [
-  page.getByRole('region', { name: 'Views and neighbouring cars' }),
-  page.getByRole('region', { name: `Configure the ${first.name}` }),
-];
+/** What lies on the picture of a car: its panel and its views. */
+const overThePicture = (page: Page) => [page.locator('.panel'), page.getByRole('group', { name: 'Views' })];
 
 test('a visitor goes from the street through the hall to a car and its views, and Back returns place by place', async ({
   page,
 }) => {
   const errors = errorsOf(page);
-  // The street, the hall and the page of a car ask the API nothing. The configurator asks once for the car's prices
-  // of today, however many views the visitor looks at.
+  // The street, the hall and the page of a car ask the API nothing. Its options ask once for the prices of today,
+  // however many views the visitor looks at.
   const calls: string[] = [];
   page.on('request', (request) => {
     const { pathname } = new URL(request.url());
@@ -76,7 +74,7 @@ test('a visitor goes from the street through the hall to a car and its views, an
   await expect(page.getByRole('heading', { name: first.name })).toBeVisible();
   await standsAt(page, { at: 'car', slug: first.slug, view: { code: standard.code } });
 
-  await page.getByRole('link', { name: 'Configure' }).click();
+  await page.getByRole('link', { name: 'All options' }).click();
   // The address names the view and the options, so that it can be shared.
   const showing = (code: string) => `${addressOf(first)}/configure?v=${code}&o=${codesOf(first)}`;
   await expect(page).toHaveURL(showing(standard.code));
@@ -92,7 +90,8 @@ test('a visitor goes from the street through the hall to a car and its views, an
   await standsAt(page, { at: 'car', view: { code: standard.code } });
   await page.goBack();
   await expect(page).toHaveURL('/hall');
-  await standsAt(page, { at: 'hall', position: 0 });
+  // The hall begins at the car that the visitor comes from.
+  await standsAt(page, { at: 'hall', position: 1 });
   await page.goBack();
   await expect(page).toHaveURL('/?quality=low');
   await standsAt(page, { at: 'entrance' });
@@ -117,7 +116,7 @@ test('Next, Previous and Next, clicked quickly, end at the next car in one move'
     ['prev', first],
     ['next', second],
   ] as const) {
-    await page.locator(`app-car-page a[rel=${rel}]`).click();
+    await page.locator(`app-top-bar a[rel=${rel}]`).click();
     await pass(100);
     await expect(page).toHaveURL((url) => url.pathname === addressOf(car));
   }
@@ -132,18 +131,15 @@ test('Next, Previous and Next, clicked quickly, end at the next car in one move'
   expect(arrived.at(-1)).toBe(true);
 });
 
-test('the keys choose the views and the neighbouring car, and Escape goes back up to the hall', async ({
+test('the arrows lead to the neighbouring car in the same view, and Escape goes back up to the hall', async ({
   page,
 }) => {
   await page.goto(`${addressOf(first)}/configure?v=side&quality=low`);
   await standsAt(page, { at: 'configure', slug: first.slug, view: { code: 'side' } });
 
-  await page.keyboard.press('2');
-  const [, { code }] = first.views;
-  await expect(page).toHaveURL(`${addressOf(first)}/configure?quality=low&v=${code}&o=${codesOf(first)}`);
   await page.keyboard.press('ArrowRight');
-  await expect(page).toHaveURL(`${addressOf(second)}/configure?v=${code}&o=${codesOf(second)}`);
-  await standsAt(page, { at: 'configure', slug: second.slug, view: { code } });
+  await expect(page).toHaveURL(`${addressOf(second)}/configure?v=side&o=${codesOf(second)}`);
+  await standsAt(page, { at: 'configure', slug: second.slug, view: { code: 'side' } });
 
   await page.keyboard.press('Escape');
   await expect(page).toHaveURL(addressOf(second));
@@ -151,7 +147,7 @@ test('the keys choose the views and the neighbouring car, and Escape goes back u
   await expect(page).toHaveURL(addressOf(first));
   await page.keyboard.press('Escape');
   await expect(page).toHaveURL('/hall');
-  await standsAt(page, { at: 'hall', position: 0 });
+  await standsAt(page, { at: 'hall', position: 1 });
 });
 
 test('in the hall every light wall glows, and at a car only its own', async ({ page }) => {
@@ -184,7 +180,7 @@ test('at a car the camera closes down and its light wall steps back, and in the 
   await expect.poll(light).toEqual({ exposure: 1, behind: cars.map((car) => (car === second ? 1 : 0)) });
 
   await page.keyboard.press('Escape');
-  await standsAt(page, { at: 'hall', position: 0 });
+  await standsAt(page, { at: 'hall', position: 2 });
   await expect.poll(light).toEqual(asInTheHall);
 });
 
@@ -193,7 +189,7 @@ test('a drag turns a car on its own page too', async ({ page }) => {
   await standsAt(page, { at: 'car', slug: first.slug });
   const eye = async () => (await showroom(page))?.eye ?? [];
   const before = await eye();
-  // Left of the card with the figures.
+  // Left of the panel, and above the views.
   await page.mouse.move(80, 150);
   await page.mouse.down();
   await page.mouse.move(200, 150, { steps: 4 });
@@ -207,16 +203,31 @@ test.describe('on an upright phone', () => {
   // As much of an iPhone 14 as Brave leaves the page, upright.
   test.use({ viewport: { width: 390, height: 664 } });
 
-  test('the configurator keeps clear of the car, which every view shows whole above it', async ({ page }) => {
-    await page.goto(`${addressOf(first)}/configure?v=front&quality=low`);
-    await arrival(page);
+  test('the wheels show from close by while their tab is open, and then the car as the visitor had turned it', async ({
+    page,
+  }) => {
+    await page.goto(`${addressOf(first)}/configure?v=side&quality=low`);
+    await standsAt(page, { at: 'configure', view: { code: 'side' } });
+    const eye = async () => (await showroom(page))?.eye ?? [];
+    const before = await eye();
+    await page.mouse.move(80, 200);
+    await page.mouse.down();
+    await page.mouse.move(200, 220, { steps: 4 });
+    await page.mouse.up();
+    await expect.poll(eye).not.toEqual(before);
+    await atRest(page);
+    const turned = await eye();
 
-    // The camera fits the car into what the panels leave free, which is never less than 40% of the height.
-    await keepsTheCarClearOf(page, configurator(page));
-    // Below the car, the views, the first choices and the total stay on the screen.
-    await expect(viewButton(page, first.views.at(-1)!)).toBeInViewport({ ratio: 1 });
-    await expect(option(page, optionsOf(first, 'paint')[0])).toBeInViewport({ ratio: 1 });
-    await expect(page.locator('app-configurator .total')).toBeInViewport({ ratio: 1 });
+    await tab(page, 'Wheels').click();
+    await standsAt(page, { at: 'configure', view: { code: 'detail' } });
+    // The page went there and not the visitor, so a link still shows the car as they left it.
+    await expect(page).toHaveURL((url) => url.searchParams.get('v') === 'side');
+
+    // Every view shows the paint, and so does the visitor's own.
+    await tab(page, 'Paint').click();
+    await standsAt(page, { at: 'configure', view: { code: 'side' } });
+    await atRest(page);
+    for (const [k, along] of (await eye()).entries()) expect(along).toBeCloseTo(turned[k], 2);
   });
 
   test('the name on the light wall shrinks into the part of the wall that a view shows, and stays whole', async ({
@@ -234,7 +245,7 @@ test.describe('on an upright phone', () => {
     expect((await name())?.scale).toBeLessThan(1);
 
     // From the front it sees the far end of the wall, and the name moves there: more than a metre along the wall,
-    // at about half its size. Under the configurator's panel the picture keeps the top 60% of the phone for the car.
+    // at about half its size.
     await viewButton(page, viewOf(first, 'front')).click();
     await standsAt(page, { at: 'configure', view: { code: 'front' } });
     await expect.poll(name).toMatchObject({ seen: 1 });
@@ -252,15 +263,14 @@ test.describe('on an upright phone', () => {
 test.describe('on a phone on its side', () => {
   test.use({ viewport: { width: 844, height: 390 } });
 
-  test('the configurator keeps clear of the car, beside the panel and above the bar', async ({ page }) => {
+  test('the camera keeps the car beside the panel and above the views', async ({ page }) => {
     await page.goto(`${addressOf(first)}/configure?v=front&quality=low`);
     await arrival(page);
 
-    await keepsTheCarClearOf(page, configurator(page));
+    await keepsTheCarClearOf(page, overThePicture(page));
     await expect(viewButton(page, first.views.at(-1)!)).toBeInViewport({ ratio: 1 });
-    // The panel shows a whole row of choices, not only the name of the first group.
+    // The panel shows a whole row of options without scrolling.
     await expect(option(page, optionsOf(first, 'paint')[0])).toBeInViewport({ ratio: 1 });
-    await expect(page.locator('app-configurator .total')).toBeInViewport({ ratio: 1 });
   });
 });
 

@@ -1,6 +1,6 @@
 import { expect, Page } from '@playwright/test';
 import { cars } from './catalogue';
-import { spoken, standsAt, test, withOnly } from './showroom';
+import { spoken, standsAt, tab, test, withOnly } from './showroom';
 
 /**
  * The ways through the site with the keyboard alone: where the focus is after a change of page, and what a screen reader
@@ -48,6 +48,7 @@ test('from car to car the focus stays and the name is read out, and other pages 
   page,
 }) => {
   const [first, second, third] = cars;
+  const said = ({ name, card }: (typeof cars)[number], place: number) => `${name}, ${card.year}. Car ${place} of 3.`;
   await withOnly(page, [first, second, third]);
   await page.goto(`/cars/${first.slug}?quality=low`);
   await standsAt(page, { at: 'car', slug: first.slug });
@@ -57,32 +58,35 @@ test('from car to car the focus stays and the name is read out, and other pages 
   await next.focus();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(`/cars/${second.slug}`);
-  await expect(spoken(page)).toHaveText(`${second.name}, car 2 of 3.`);
+  await expect(spoken(page)).toHaveText(said(second, 2));
   await expect(next).toBeFocused();
 
-  await page.getByRole('link', { name: 'Configure', exact: true }).focus();
+  // Both tabs of a car are one page, so the focus goes to the open one and not to a heading.
+  await page.getByRole('link', { name: 'All options' }).focus();
   await page.keyboard.press('Enter');
-  await expect(heading(page, `Configure the ${second.name}`)).toBeFocused();
+  await expect(heading(page, `Configure the ${second.name}`)).toBeAttached();
+  await expect(tab(page, 'Options')).toBeFocused();
+  await expect(tab(page, 'Options')).toHaveCSS('outline-style', 'solid');
   await expect(spoken(page)).toHaveText('');
 
-  // The arrows lead on from the heading too, although it lies in the panel, whose options use them.
+  // The arrows lead on from there too, although it lies in the panel, whose options use them.
   await page.keyboard.press('ArrowLeft');
-  await expect(spoken(page)).toHaveText(`${first.name}, car 1 of 3.`);
-  await expect(heading(page, `Configure the ${first.name}`)).toBeFocused();
+  await expect(spoken(page)).toHaveText(said(first, 1));
+  await expect(tab(page, 'Options')).toBeFocused();
   await page.keyboard.press('ArrowRight');
-  await expect(spoken(page)).toHaveText(`${second.name}, car 2 of 3.`);
+  await expect(spoken(page)).toHaveText(said(second, 2));
 
   await next.focus();
   await page.keyboard.press('Enter');
   await expect(heading(page, `Configure the ${third.name}`)).toBeAttached();
-  await expect(spoken(page)).toHaveText(`${third.name}, car 3 of 3.`);
+  await expect(spoken(page)).toHaveText(said(third, 3));
   await expect(next).toBeFocused();
 
   // Escape goes up one level at a time, and Back returns.
   await page.keyboard.press('Escape');
-  await expect(heading(page, third.name)).toBeFocused();
+  await expect(tab(page, 'The car')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(heading(page, 'The hall')).toBeFocused();
   await page.goBack();
-  await expect(heading(page, third.name)).toBeFocused();
+  await expect(page.getByRole('heading', { level: 1, name: third.name })).toBeFocused();
 });

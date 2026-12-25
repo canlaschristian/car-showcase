@@ -55,7 +55,7 @@ const SIDE_BY_SIDE = 3;
             />
             @if (option.look; as look) {
               @if (look.kind === 'picture') {
-                <img class="look picture" [src]="look.url" alt="" width="192" height="128" />
+                <img class="look picture" [src]="look.url" alt="" width="128" height="128" />
               } @else {
                 <span
                   class="look"

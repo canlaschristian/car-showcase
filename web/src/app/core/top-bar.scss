@@ -49,6 +49,10 @@ header {
   }
 }
 
+.wordmark:active {
+  background: var(--pressed);
+}
+
 /* The ring would run out of the bar. */
 :is(.wordmark, .button):focus-visible {
   outline-offset: 0;

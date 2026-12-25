@@ -113,11 +113,11 @@ label:has(.picture) {
 }
 
 .picture {
-  width: 4.75rem;
+  width: 3.125rem;
   height: 3.125rem;
   border: 0;
-  border-radius: 0.125rem;
-  object-fit: cover;
+  border-radius: 0;
+  background: none;
 }
 
 /* The look above the name. All are equally wide, and what has no room goes to a second row. */
@@ -188,6 +188,10 @@ label:has(:focus-visible) {
   }
 }
 
+label:not(:has(:checked)):active {
+  background: var(--pressed);
+}
+
 /* What is plain to see needs no heading there, and only a screen reader gets it. The other groups have a short one
    beside their tiles. */
 @include layouts.compact {
@@ -245,7 +249,7 @@ label:has(:focus-visible) {
   }
 
   .picture {
-    width: 6rem;
+    width: 4rem;
     height: 4rem;
   }
 }

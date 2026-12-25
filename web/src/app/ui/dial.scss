@@ -88,6 +88,14 @@ a::before {
   }
 }
 
+a:active {
+  color: rgb(from var(--text) r g b / 60%);
+}
+
+a:not([aria-current]):active::before {
+  background: var(--text);
+}
+
 /* Five names with their makers do not fit beside each other here, so the models stand alone. */
 @container (width < 56rem) {
   a {

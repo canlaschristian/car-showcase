@@ -258,8 +258,16 @@ describe('listenToVisitor', () => {
       expect(heard).toEqual(['push 1']);
     });
 
-    it('tells the browser not to scroll or zoom the page with a finger on the canvas', () => {
-      expect(canvas.style.touchAction).toBe('none');
+    it('stops where the browser takes the fingers away, to enlarge the page', () => {
+      finger('pointerdown', 1, 100, 200, true);
+      finger('pointerdown', 2, 300, 200);
+      finger('pointercancel', 1, 100, 200);
+      finger('pointercancel', 2, 300, 200);
+      finger('pointermove', 1, 100, 50);
+      finger('pointerdown', 3, 200, 300, true);
+      finger('pointermove', 3, 200, 150);
+
+      expect(heard).toEqual(['push 1']);
     });
   });
 
@@ -499,6 +507,5 @@ describe('listenToVisitor', () => {
     key('ArrowUp');
 
     expect(heard).toEqual([]);
-    expect(canvas.style.touchAction).toBe('');
   });
 });

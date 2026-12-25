@@ -57,7 +57,7 @@ test.describe('the page "How it works"', () => {
     await expect(page).toHaveTitle('How it works · Longhall');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('How it works');
     await expect(page.getByRole('main')).toContainText('non-commercial portfolio project');
-    await expect(page.getByText(`Commit ${shortCommit}`)).toBeVisible();
+    await expect(page.getByText(`Version ${shortCommit}`)).toBeVisible();
   });
 
   test('changes the picture of the car and the rows beside it with the paint, and loads no model', async ({ page }) => {

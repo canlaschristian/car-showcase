@@ -1,66 +1,79 @@
-import { Component, computed, DestroyRef, effect, inject, input } from '@angular/core';
-import { Title } from '@angular/platform-browser';
+import {
+  afterRenderEffect,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  untracked,
+  viewChild,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Covers } from '../../core/covers';
 import { keyForThePage } from '../../core/keys';
 import { NotFound } from '../../core/not-found';
 import { WayUp } from '../../core/way-up';
-import { CatalogueStore } from '../../data/catalogue-store';
-import { SceneStore } from '../../data/scene-store';
-import { firstViewOf } from '../../data/views';
-import { FigurePipe } from '../../ui/figure-pipe';
-import { RollingCounter } from '../../ui/rolling-counter';
+import { BuildStore } from '../../data/build-store';
+import { AtTheCar } from './at-the-car';
+import { CarFoot } from './car-foot';
+import { CarOptions } from './car-options';
+import { CarStory } from './car-story';
+import { CarViews } from './car-views';
+import { linkNotice } from './link-notice';
 
 /**
- * A car in the hall (section 1.1 of PLAN.md). The camera stops at it in its first view, and a card shows the maker,
- * the power counting up, three figures and Configure, with the neighbouring cars and the way back to the hall.
+ * A car in the hall (section 1.1 of PLAN.md), with its two pages in one frame: "/cars/<slug>" tells about it, and
+ * "/cars/<slug>/configure" has all its options. A panel holds the one or the other, with a tab for each. On an upright
+ * phone it lies along the bottom, and there every part of the options has a tab of its own. All tabs are in the page, and
+ * the styles say which of them a window shows.
  */
 @Component({
   selector: 'app-car-page',
-  imports: [RouterLink, NotFound, FigurePipe, RollingCounter, Covers],
+  imports: [RouterLink, NotFound, Covers, CarViews, CarStory, CarOptions, CarFoot],
+  providers: [AtTheCar],
   templateUrl: './car-page.html',
-  styleUrl: './car-page.css',
+  styleUrl: './car-page.scss',
   host: { '(window:keydown.escape)': 'escape($event)' },
 })
 export class CarPage {
-  protected readonly scene = inject(SceneStore);
-  private readonly catalogue = inject(CatalogueStore);
+  protected readonly at = inject(AtTheCar);
+  private readonly build = inject(BuildStore);
   private readonly wayUp = inject(WayUp);
+  private readonly inside = viewChild<ElementRef<HTMLElement>>('inside');
 
-  /** From the address. */
-  readonly slug = input.required<string>();
-
-  protected readonly car = computed(() => this.catalogue.find(this.slug()));
-  protected readonly power = computed(() =>
-    this.car()?.card.headline.find(({ key }) => key === 'power'),
-  );
-  /** The other figures of the card, as the database marks them. */
-  protected readonly figures = computed(
-    () => this.car()?.card.headline.filter(({ key }) => key !== 'power') ?? [],
-  );
-  protected readonly ready = computed(() => this.catalogue.state() === 'ready');
+  protected readonly path = computed(() => `/cars/${this.at.slug()}`);
+  protected readonly notice = computed(() => {
+    const model = this.at.car()?.card.model;
+    return model ? linkNotice(this.build.unknown(), this.build.choices(), model) : '';
+  });
 
   constructor() {
-    const title = inject(Title);
-    effect(() => {
-      const car = this.car();
-      const view = car && firstViewOf(car);
-      this.scene.destination.set(car && view ? { at: 'car', slug: car.card.slug, view } : null);
-      this.scene.placeComes.set(this.catalogue.state() === 'loading');
-      const name = car ? `${car.card.make} ${car.card.model}` : this.ready() && 'No such car';
-      title.setTitle(name ? `${name} · Longhall` : 'Longhall');
-    });
-    inject(DestroyRef).onDestroy(() => {
-      this.scene.destination.set(null);
-      this.scene.placeComes.set(false);
+    // Another page of the car, another part or another car begins at its top.
+    afterRenderEffect(() => {
+      this.at.slug();
+      this.at.configures();
+      this.at.part();
+      const inside = untracked(this.inside);
+      if (inside) {
+        inside.nativeElement.scrollTop = 0;
+      }
     });
   }
 
-  /** Escape leads up, to the hall. */
+  /** The tab leads up, as Escape does: where the visitor comes from this page, it goes back to it. */
+  protected goToTheCar(event: MouseEvent): void {
+    // With a key or another button the browser opens the link in a tab or a window of its own.
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+      return;
+    }
+    event.preventDefault();
+    this.wayUp.go(this.path());
+  }
+
+  /** Escape leads up: from the options to the car, and from there to the hall. */
   protected escape(event: Event): void {
     if (keyForThePage(event as KeyboardEvent)) {
       event.preventDefault();
-      this.wayUp.go('/hall');
+      this.wayUp.go(this.at.configures() ? this.path() : '/hall');
     }
   }
 }

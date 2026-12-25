@@ -37,7 +37,6 @@ test.beforeEach(({ page }) => page.setExtraHTTPHeaders(newVisitor()));
 
 /** The short link that the page shows. */
 const shortLink = (page: Page) => saved(page).getByRole('link', { name: /\/b\// });
-const news = (page: Page) => page.getByRole('status');
 /** "3 November 2026", as the page writes a day. */
 const today = () =>
   new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date());
@@ -75,15 +74,12 @@ test('a short link opens the saved car, options and view in a private window, at
   await expect(copy).toHaveURL(`${address}?quality=low&v=rear&o=${codesOf(car, paint, finish)}`);
   await expect(radio(copy, paint)).toBeChecked();
   await expect(radio(copy, finish)).toBeChecked();
-  await expect(news(copy)).toHaveText(`Saved on ${today()}, at the price of that day.`);
   await expect(copy.getByText(`The saved build is open: ${car.name}.`)).toBeAttached(); // for screen readers
   await expect(total(copy)).toHaveText(`Total ${price}`);
   await expect
     .poll(async () => (await showroom(copy))?.colors[slug]?.['Body_Paint'])
     .toBe(coloursOf(paint).paint);
-  // With the visitor's first change the prices are those of today again.
   await option(copy, standardOf(car, 'finish')).click();
-  await expect(news(copy)).toHaveText('These are the prices of today.');
   await expect(total(copy)).toHaveText(`Total ${totalOf(car, paint)}`);
   expect(errorsThere).toEqual([]);
   await privately.close();
@@ -211,14 +207,13 @@ test.describe('without the hall', () => {
     awake = true;
     await page.clock.runFor(10_000);
     await expect(page).toHaveURL(`${address}?v=top&o=${codesOf(car)}`);
-    await expect(news(page)).toHaveText(`Saved on ${today()}, at the price of that day.`);
   });
 
   test('a short link that nobody saved leads to the hall', async ({ page }) => {
     await page.goto('/b/00000000');
 
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('There is no saved build behind this link');
-    await page.getByRole('link', { name: 'hall' }).click();
+    await page.getByRole('link', { name: 'Go to the hall' }).click();
     await expect(page).toHaveURL('/hall');
   });
 

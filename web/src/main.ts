@@ -8,6 +8,7 @@ import {
 import { bootstrapApplication } from '@angular/platform-browser';
 import {
   provideRouter,
+  RouteReuseStrategy,
   withComponentInputBinding,
   withInMemoryScrolling,
   withNavigationErrorHandler,
@@ -15,6 +16,7 @@ import {
 import { App } from './app/app';
 import { routes, toNotFound } from './app/app.routes';
 import { Notes } from './app/core/notes';
+import { SamePage } from './app/core/same-page';
 import { UnexpectedErrors } from './app/core/unexpected-errors';
 
 bootstrapApplication(App, {
@@ -30,5 +32,6 @@ bootstrapApplication(App, {
       withInMemoryScrolling({ scrollPositionRestoration: 'enabled' }),
       withNavigationErrorHandler(toNotFound),
     ),
+    { provide: RouteReuseStrategy, useClass: SamePage },
   ],
 }).catch((error) => console.error(error));

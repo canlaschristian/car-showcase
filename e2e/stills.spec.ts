@@ -56,12 +56,15 @@ for (const car of cars) {
         return Math.min(x / scale, y / scale);
       });
       expect(seen, `${width} × ${height}`).toBeGreaterThan(0.7);
-      // The picture ends where the panel begins: on its left side, or on an upright phone above it and its handle.
-      const panel = (await page.getByRole('region', { name: 'Configure the' }).boundingBox())!;
-      const box = (await picture.boundingBox())!;
-      const gap = Math.max(panel.x - (box.x + box.width), panel.y - (box.y + box.height));
-      expect(gap, `${width} × ${height}`).toBeGreaterThan(-1);
-      expect(gap, `${width} × ${height}`).toBeLessThan(24);
+      // It goes on behind the bar, and its middle is that of what the bar, the panel and the last line leave free.
+      const off = await picture.evaluate((image) => {
+        const parts = ['app-top-bar header', '.panel', 'footer.line'];
+        const [bar, panel, line] = parts.map((part) => document.querySelector(part)!.getBoundingClientRect());
+        const [right, bottom] = panel.left > 1 ? [panel.left, line.top] : [innerWidth, panel.top];
+        const box = image.getBoundingClientRect();
+        return [box.left + box.right - right, box.top + box.bottom - bar.bottom - bottom].map((by) => Math.abs(by) / 2);
+      });
+      expect(Math.max(...off), `${width} × ${height}`).toBeLessThan(6);
     }
 
     expect(errors).toEqual([]);
@@ -81,7 +84,6 @@ test('without 3D the configurator works as ever, except for the views', async ({
   await expect(page).toHaveURL(new RegExp(paint.code));
   // The words of the picture are those of the car that it shows.
   await expect(page.getByRole('img', { name: `${standard.group.label}: ${standard.label}` })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Specifications' })).toBeAttached();
   expect(await brokenRules(page)).toEqual([]);
   await expect(page.getByRole('group', { name: 'Views' })).toHaveCount(0);
 });

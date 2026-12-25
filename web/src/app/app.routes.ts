@@ -4,7 +4,6 @@ import { NotFound } from './core/not-found';
 import { Visits } from './data/visits';
 import { About } from './features/about/about';
 import { CarPage } from './features/car/car-page';
-import { Configurator } from './features/configurator/configurator';
 import { Credits } from './features/credits/credits';
 import { Entrance } from './features/entrance/entrance';
 import { Hall } from './features/hall/hall';
@@ -44,7 +43,7 @@ export const routes: Routes = [
   },
   { path: 'hall', component: Hall, title: 'The hall · Longhall' },
   { path: 'cars/:slug', component: CarPage },
-  { path: 'cars/:slug/configure', component: Configurator },
+  { path: 'cars/:slug/configure', component: CarPage },
   { path: 'b/:code', component: SavedBuild, title: 'A saved build · Longhall' },
   { path: 'about', component: About, title: 'How it works · Longhall' },
   { path: 'credits', component: Credits, title: 'Credits · Longhall' },

@@ -1,7 +1,10 @@
 import { inject, Injectable, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router } from '@angular/router';
+import { NavigationEnd, ParamMap, Router } from '@angular/router';
 import { filter, Subject } from 'rxjs';
+
+/** The page with all options of a car. The page "cars/:slug", which tells about it, has the same frame. */
+export const CAR_OPTIONS = 'cars/:slug/configure';
 
 /** A page of the site, by its address. */
 export interface Page {
@@ -9,6 +12,10 @@ export interface Page {
   kind: string;
   /** The car in its address. */
   slug: string | null;
+  /** What stands behind "?" in its address. */
+  query: ParamMap;
+  /** Whether Back or Forward has led there: to an address that the browser has kept from before. */
+  again: boolean;
 }
 
 /** Which page is open: for the parts of the frame, which stay while one page follows another. */
@@ -30,11 +37,13 @@ export class CurrentPage {
         takeUntilDestroyed(),
       )
       .subscribe(() => {
-        const route = router.routerState.snapshot.root.firstChild;
+        const { root } = router.routerState.snapshot;
         const before = this.open();
         const now = {
-          kind: route?.routeConfig?.path ?? '**',
-          slug: route?.paramMap.get('slug') ?? null,
+          kind: root.firstChild?.routeConfig?.path ?? '**',
+          slug: root.firstChild?.paramMap.get('slug') ?? null,
+          query: root.queryParamMap,
+          again: (router.currentNavigation()?.trigger ?? 'imperative') !== 'imperative',
         };
         this.open.set(now);
         this.changed.next({ before, now });

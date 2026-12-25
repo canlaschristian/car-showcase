@@ -15,8 +15,9 @@ const AT_A_STOP = 0.1;
  * browser loads a page it does both, but here only a part of the page changes.
  *
  * Another kind of page gets the focus on its heading, which a screen reader reads out, and Tab goes on from there. The
- * ring shows only for a visitor who uses the keyboard. Where only the car changes, the focus stays on what led to it,
- * such as "Next car", and the words name the car.
+ * ring shows only for a visitor who uses the keyboard. The two pages of a car are tabs in one frame, so there the open
+ * tab gets it. Where only the car changes, the focus stays on what led to it, such as "Next car", and the words name
+ * the car.
  */
 @Injectable({ providedIn: 'root' })
 export class PageFocus {
@@ -60,7 +61,8 @@ export class PageFocus {
         this.nextCar.set(null);
         // The first page is one that the browser has loaded.
         if (before) {
-          afterNextRender(() => this.toHeading(), { injector });
+          const isSameCar = now.slug !== null && now.slug === before.slug;
+          afterNextRender(() => (isSameCar ? this.toOpenTab() : this.toHeading()), { injector });
         }
       } else if (now.slug !== before?.slug) {
         this.nextCar.set(now.slug);
@@ -73,10 +75,26 @@ export class PageFocus {
     const heading = document.querySelector('h1');
     if (heading) {
       heading.tabIndex = -1;
-      heading.style.outlineStyle = this.usesKeys ? '' : 'none';
       // How far the page is scrolled is the router's to say.
-      heading.focus({ preventScroll: true });
+      this.focus(heading, { preventScroll: true });
     }
+  }
+
+  /** Puts it on the tab of the page that is open now, and brings it into the window: the link to it can stand below. */
+  private toOpenTab(): void {
+    const tabs = document.querySelectorAll<HTMLElement>('.tabs [aria-current=page]');
+    // A phone has other tabs than a wide window (features/car/car-page.scss), and only those that show take the focus.
+    const open = [...tabs].find((tab) => getComputedStyle(tab).display !== 'none');
+    if (open) {
+      this.focus(open);
+    }
+  }
+
+  private focus(element: HTMLElement, options?: FocusOptions): void {
+    element.style.outlineStyle = this.usesKeys ? '' : 'none';
+    // The next time somebody else may put it there.
+    element.addEventListener('blur', () => (element.style.outlineStyle = ''), { once: true });
+    element.focus(options);
   }
 
   /** What happens on the way in from the street, and then before which car the visitor stands. */

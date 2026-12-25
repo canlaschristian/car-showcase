@@ -157,6 +157,10 @@ export interface EngineEvents {
  */
 export const MARKS = { files: 'longhall files', shown: 'longhall shown' } as const;
 
+/**
+ * It draws on a canvas of the page, whose style "touch-action" stays with the page: that says which fingers the browser
+ * keeps for itself, to enlarge the page or to scroll it. The engine hears only that they are gone.
+ */
 export interface ShowroomEngine {
   /**
    * Called again with the same cars, it fetches only what is missing. First comes what the place needs where the visitor

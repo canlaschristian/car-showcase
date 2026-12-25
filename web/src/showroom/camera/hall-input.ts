@@ -52,6 +52,9 @@ export interface Visitor {
  * the arrow keys. In the hall, scrolling down or to the right and pushing the picture up or to the left lead into the
  * hall, as on a page. At a car a drag turns it, and the wheel or two fingers zoom.
  *
+ * The page says with the style "touch-action" of the canvas what of a finger the browser keeps for itself, such as two
+ * fingers that enlarge the page. Nothing of that arrives here but its end.
+ *
  * @returns A function that stops the listening.
  */
 export function listenToVisitor(canvas: HTMLCanvasElement, visitor: Visitor): () => void {
@@ -176,8 +179,6 @@ export function listenToVisitor(canvas: HTMLCanvasElement, visitor: Visitor): ()
     }
   };
 
-  // Without this a finger on the canvas would scroll or zoom the page, and the drag would end at once.
-  canvas.style.touchAction = 'none';
   // "passive: false", because a wheel listener may otherwise not hold back the scrolling of the page.
   canvas.addEventListener('wheel', wheel, { passive: false });
   canvas.addEventListener('pointerdown', down);
@@ -190,7 +191,6 @@ export function listenToVisitor(canvas: HTMLCanvasElement, visitor: Visitor): ()
   window.addEventListener('keydown', key);
 
   return () => {
-    canvas.style.touchAction = '';
     canvas.removeEventListener('wheel', wheel);
     canvas.removeEventListener('pointerdown', down);
     canvas.removeEventListener('pointermove', move);

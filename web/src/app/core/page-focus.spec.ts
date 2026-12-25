@@ -65,9 +65,9 @@ describe('PageFocus', () => {
   it.each([
     ['/', '/hall', 'The hall'],
     ['/hall', '/', 'Walk in, pick a car, make it yours.'],
-    ['/hall', '/cars/bmw-m3-1986', 'BMW M3'],
-    ['/cars/bmw-m3-1986', '/cars/bmw-m3-1986/configure', 'Configure the BMW M3'],
-    ['/cars/bmw-m3-1986/configure', '/cars/bmw-m3-1986', 'BMW M3'],
+    ['/hall', '/cars/bmw-m3-1986', 'BMW M3 1986'],
+    ['/hall', '/cars/bmw-m3-1986/configure', 'Configure the BMW M3'],
+    ['/cars/bmw-m3-1986', '/cars/mazda-rx7-1992/configure', 'Configure the Mazda RX-7'],
     ['/cars/bmw-m3-1986', '/hall', 'The hall'],
     ['/hall', '/credits', 'Credits'],
     ['/credits', '/garage', 'There is nothing at this address'],
@@ -79,6 +79,24 @@ describe('PageFocus', () => {
     expect(focused()).toBe(`h1 ${heading}`);
     // Only the page puts it there: Tab passes by a heading.
     expect(document.activeElement?.getAttribute('tabindex')).toBe('-1');
+  });
+
+  it('puts it on the tab that is open now, between the two pages of a car', async () => {
+    await open('/cars/bmw-m3-1986');
+    const ring = () => (document.activeElement as HTMLElement).style.outlineStyle;
+
+    await go('/cars/bmw-m3-1986/configure');
+    const options = focused();
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    await go('/cars/bmw-m3-1986');
+
+    expect([options, focused()]).toEqual(['a Options', 'a The car']);
+    // It shows no ring to a visitor who has used the mouse, until something else puts the focus there again.
+    const tab = document.activeElement as HTMLElement;
+    expect(ring()).toBe('none');
+    tab.blur();
+    tab.focus();
+    expect(ring()).toBe('');
   });
 
   it('takes the focus along from a link in the last line, which lies far below the new page', async () => {
@@ -148,7 +166,7 @@ describe('PageFocus', () => {
 
     await go('/cars/bmw-m3-1986/configure?v=side');
     expect(says()).toBe('');
-    expect(focused()).toBe('h1 Configure the BMW M3');
+    expect(focused()).toBe('a Options');
   });
 
   it('says on the way in that the gate opens, and then where the visitor stands', async () => {

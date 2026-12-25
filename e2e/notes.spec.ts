@@ -69,7 +69,7 @@ test('the Worker hears of each step of a visit once, and only what may be counte
   await expect.poll(() => notes).toHaveLength(1);
   // The whole way twice. The second time is no news.
   for (const group of ['paint', 'finish']) {
-    await page.getByRole('link', { name: 'Configure' }).click();
+    await page.getByRole('link', { name: 'All options' }).click();
     await standsInDetail(page, { at: 'configure', slug: car.slug }, onLow);
     await option(page, anotherOf(car, group)).click();
     const answer = page.waitForResponse(saving);
@@ -102,7 +102,7 @@ test('without its first picture a visit does not count, and the Worker hears onl
 
   await page.goto(`${visited(baseURL)}/cars/${car.slug}?quality=low`);
   await expect(page.getByRole('alert')).toContainText('The hall did not load.');
-  await page.getByRole('link', { name: 'Configure' }).click();
+  await page.getByRole('link', { name: 'All options' }).click();
   await option(page, anotherOf(car, 'paint')).click();
   await allTold(page);
 

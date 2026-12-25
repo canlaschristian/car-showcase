@@ -48,6 +48,7 @@ const levels: readonly Quality[] = ['high', 'medium', 'low'];
     <canvas
       #canvas
       role="img"
+      [class.at-car]="atCar()"
       [attr.aria-label]="words.now()"
       [hidden]="!scene.destination() || !scene.canDraw()"
       [style.visibility]="scene.picture() === 'there' ? null : 'hidden'"
@@ -134,11 +135,24 @@ const levels: readonly Quality[] = ['high', 'medium', 'low'];
       container-type: inline-size;
     }
 
+    /* One finger belongs to the engine, and two enlarge the page as everywhere. At a car they bring the car closer. */
     canvas {
       position: absolute;
       inset: 0;
       width: 100%;
       height: 100%;
+      touch-action: pinch-zoom;
+    }
+
+    canvas.at-car {
+      touch-action: none;
+    }
+
+    /* The panel lies below the picture there, and a finger that goes up scrolls to it. */
+    @media (max-height: 32rem) and (max-width: 39.99rem) {
+      canvas.at-car {
+        touch-action: pan-y;
+      }
     }
 
     /* The 3D picture below shows the same, so the one melts into the other. */
@@ -262,12 +276,15 @@ export class ShowroomCanvas {
     ['gone', 'cannot-draw'].includes(this.screen.shows()),
   );
 
-  /** The car that such a picture shows. */
-  protected readonly still = computed(() => {
+  private readonly car = computed(() => {
     const place = this.scene.destination();
-    const atCar = place?.at === 'car' || place?.at === 'configure';
-    return atCar && this.standsIn() ? place.slug : null;
+    return place?.at === 'car' || place?.at === 'configure' ? place.slug : null;
   });
+
+  protected readonly atCar = computed(() => this.car() !== null);
+
+  /** The car that such a picture shows. */
+  protected readonly still = computed(() => (this.standsIn() ? this.car() : null));
 
   /** Whether the picture shows the hall from the street, or will: also while the opening waits there. */
   protected readonly beforeTheHall = computed(

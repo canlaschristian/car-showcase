@@ -29,7 +29,7 @@ test('a tour of all cars shows each in detail, and leaves no more on the graphic
     await way.click();
 
     await expect(page).toHaveURL(`/cars/${slug}`);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(name);
     await standsInDetail(page, { at: 'car', slug }, modelsAt(k + 1));
   }
   // After the last car there is no other: the link stays, for the keyboard, and names none.

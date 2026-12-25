@@ -41,7 +41,7 @@ const NOW: Record<Quality, string> = {
       aria-labelledby="settings-title"
       [class.at-a-car]="atACar()"
     >
-      <header>
+      <div class="head">
         <h2 id="settings-title" tabindex="-1">Settings</h2>
         <button
           type="button"
@@ -52,7 +52,7 @@ const NOW: Record<Quality, string> = {
         >
           <app-icon name="close" />
         </button>
-      </header>
+      </div>
 
       <app-switch
         class="part"

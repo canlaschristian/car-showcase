@@ -107,6 +107,10 @@ a:has(.theirs) .price {
   }
 }
 
+a:active {
+  background: var(--pressed);
+}
+
 @media (forced-colors: active) {
   [aria-current] {
     border-left: 3px solid Highlight;

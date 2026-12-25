@@ -96,7 +96,7 @@ describe('App', () => {
     });
 
     it('does not call the car missing in the tab while the cars are on their way', () => {
-      expect(TestBed.inject(Title).getTitle()).toBe('Longhall');
+      expect(TestBed.inject(Title).getTitle()).not.toContain('No such car');
 
       catalogueComes.complete();
     });

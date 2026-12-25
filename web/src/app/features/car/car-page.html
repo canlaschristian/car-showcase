@@ -1,34 +1,53 @@
-@if (car(); as car) {
-  @let card = car.card;
-  <!-- On an upright phone both lie on one ground, down to the edge of the screen. -->
-  <div class="sheet">
-    <article class="card" appCovers aria-labelledby="car-name">
-      <p class="car-year">{{ card.year }}{{ card.variant ? ' · ' + card.variant : '' }}</p>
-      <h1 id="car-name" class="car-name">
-        <span class="car-make">{{ card.make }}</span> {{ card.model }}
-      </h1>
-      @if (power(); as power) {
-        <p class="power">
-          <app-rolling-counter
-            [value]="power.number ?? 0"
-            [unit]="power.unit ?? ''"
-            [instant]="scene.moveStyle() === 'cut'"
-          />
-        </p>
-      }
-      <dl>
-        @for (figure of figures(); track figure.key) {
-          <div>
-            <dt>{{ figure.label }}</dt>
-            <dd>{{ figure | figure }}</dd>
-          </div>
-        }
-      </dl>
-      <a class="button main configure" [routerLink]="['/cars', card.slug, 'configure']"
-        >Configure</a
+@if (at.car(); as car) {
+  @let options = [path(), 'configure'];
+  <app-car-views />
+  <div class="panel" appCovers>
+    <nav class="tabs" [attr.aria-label]="car.card.make + ' ' + car.card.model">
+      <a
+        [href]="path()"
+        [attr.aria-current]="at.configures() ? null : 'page'"
+        (click)="goToTheCar($event)"
+        >The car</a
       >
-    </article>
+      <a
+        class="all"
+        [routerLink]="options"
+        queryParamsHandling="merge"
+        scroll="manual"
+        [attr.aria-current]="at.configures() ? 'page' : null"
+        >Options</a
+      >
+      @for (part of at.parts(); track part.code) {
+        <!-- They lie in one step of the history. The address names the part, but not the first one. -->
+        <a
+          class="part"
+          [routerLink]="options"
+          [queryParams]="{ part: $first ? null : part.code }"
+          queryParamsHandling="merge"
+          scroll="manual"
+          [replaceUrl]="at.configures()"
+          [attr.aria-current]="at.configures() && part.code === at.part() ? 'page' : null"
+          >{{ part.label
+          }}<span class="mark" [class.on]="part.changed">
+            @if (part.changed) {
+              <span class="for-screen-readers">, changed</span>
+            }
+          </span></a
+        >
+      }
+    </nav>
+    <div #inside class="inside">
+      @if (notice(); as notice) {
+        <p class="notice">{{ notice }}</p>
+      }
+      @if (at.configures()) {
+        <app-car-options />
+      } @else {
+        <app-car-story [car]="car" />
+      }
+    </div>
+    <app-car-foot />
   </div>
-} @else if (ready()) {
-  <app-not-found>This car is not in the showroom</app-not-found>
+} @else if (at.isMissing()) {
+  <app-not-found [without]="at.slug()">This car is not in the showroom</app-not-found>
 }

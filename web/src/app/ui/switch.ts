@@ -1,4 +1,4 @@
-import { Component, input, output } from '@angular/core';
+import { booleanAttribute, Component, input, output } from '@angular/core';
 
 /** A switch with its name and a line about it. What it switches decides whether it is on. */
 @Component({
@@ -7,6 +7,7 @@ import { Component, input, output } from '@angular/core';
     <button
       type="button"
       role="switch"
+      [class.boxed]="boxed()"
       [attr.aria-checked]="on()"
       [attr.aria-labelledby]="name() + '-label'"
       [attr.aria-describedby]="hint() ? name() + '-hint' : null"
@@ -36,6 +37,14 @@ import { Component, input, output } from '@angular/core';
       font: inherit;
       text-align: left;
       cursor: pointer;
+    }
+
+    /* Among the options of a car it stands beside others, and has a frame as they do. */
+    .boxed {
+      padding: 0 0.625rem;
+      border: 1px solid var(--lines);
+      border-radius: 0.25rem;
+      font-size: var(--type-small);
     }
 
     .words {
@@ -92,6 +101,11 @@ import { Component, input, output } from '@angular/core';
 
     /* On, it stays orange, and only its ground grows lighter. */
     @media (hover: hover) {
+      .boxed:hover {
+        border-color: var(--text);
+        background: var(--raised);
+      }
+
       button:hover .track {
         border-color: var(--text);
         background: var(--raised);
@@ -101,6 +115,12 @@ import { Component, input, output } from '@angular/core';
         border-color: var(--accent);
         background: rgb(from var(--accent) r g b / 36%);
       }
+    }
+
+    .boxed:active,
+    button:active .track,
+    [aria-checked='true']:active .track {
+      background: var(--pressed);
     }
 
     @media (forced-colors: active) {
@@ -140,5 +160,6 @@ export class Switch {
   /** What it does now. */
   readonly hint = input<string>();
   readonly on = input.required<boolean>();
+  readonly boxed = input(false, { transform: booleanAttribute });
   readonly flip = output();
 }
