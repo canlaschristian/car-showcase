@@ -432,7 +432,9 @@ describe('listenToVisitor', () => {
       document.body.append(opener);
       // The browser of the unit tests cannot open a menu. In a real one, e2e/hall.spec.ts does.
       const find = vi.spyOn(document, 'querySelector');
-      find.mockImplementation((selector) => (selector === ':popover-open' ? opener : null));
+      find.mockImplementation((selector) =>
+        selector === '[popover]:not([popover=manual]):popover-open' ? opener : null,
+      );
 
       const down = key('ArrowDown', {}, opener);
       find.mockRestore();
@@ -443,6 +445,42 @@ describe('listenToVisitor', () => {
       expect(heard).toEqual(['step -1']);
       opener.remove();
     });
+
+    it('lead on from a panel at the side of the page, except those that scroll it', () => {
+      const { heading, close, remove } = openPanel();
+
+      const down = key('ArrowDown', {}, heading);
+      const up = key('ArrowUp', {}, heading);
+      key('ArrowRight', {}, heading);
+
+      expect([down.defaultPrevented, up.defaultPrevented]).toEqual([false, false]);
+      expect(heard).toEqual(['step 1']);
+      close();
+      remove();
+    });
+
+    it('all lead on as soon as that panel is closed, before the focus has left it', () => {
+      const { heading, close, remove } = openPanel();
+
+      close();
+      key('ArrowDown', {}, heading);
+
+      expect(heard).toEqual(['step -1']);
+      remove();
+    });
+
+    /** A panel at the side with a heading that has the focus. */
+    function openPanel() {
+      const panel = document.createElement('section');
+      panel.setAttribute('popover', 'manual');
+      let isOpen = true;
+      vi.spyOn(panel, 'matches').mockImplementation(
+        (selector) => selector === ':popover-open' && isOpen,
+      );
+      const heading = panel.appendChild(document.createElement('h2'));
+      document.body.append(panel);
+      return { heading, close: () => (isOpen = false), remove: () => panel.remove() };
+    }
 
     it('leave every other key alone', () => {
       const tab = key('Tab');

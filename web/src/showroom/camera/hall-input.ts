@@ -167,7 +167,7 @@ export function listenToVisitor(canvas: HTMLCanvasElement, visitor: Visitor): ()
     if (!direction || event.altKey || event.ctrlKey || event.metaKey) {
       return;
     }
-    if (typesInto(event.target) || menuIsOpen()) {
+    if (typesInto(event.target) || isTakenByWhatIsOpen(event)) {
       return;
     }
     // Only a step that the walk takes is kept from the page. Behind another page, the arrows scroll it.
@@ -220,9 +220,17 @@ function distance([one, other]: { x: number; y: number }[]): number {
   return Math.hypot(one.x - other.x, one.y - other.y);
 }
 
-/** A menu over the page has the keys, also while the focus is still on the button that opened it. */
-function menuIsOpen(): boolean {
-  return document.querySelector(':popover-open') !== null;
+/**
+ * A menu over the page has the keys, also while the focus is still on the button that opened it. A panel at its side,
+ * which stays open until somebody closes it, has only those that scroll it, and only while the focus is in it.
+ */
+function isTakenByWhatIsOpen({ key, target }: KeyboardEvent): boolean {
+  const scrolls = key === 'ArrowUp' || key === 'ArrowDown';
+  const around = target instanceof Element ? target.closest('[popover]') : null;
+  return (
+    document.querySelector('[popover]:not([popover=manual]):popover-open') !== null ||
+    (scrolls && around !== null && around.matches(':popover-open'))
+  );
 }
 
 /** In a text field or a list the arrow keys move the cursor or the choice. */

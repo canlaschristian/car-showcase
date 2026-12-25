@@ -6229,6 +6229,25 @@ describe('ThreeShowroom', () => {
       expect(painter.view?.looks).toEqual([0.276, 0, -0.961]);
     });
 
+    it('takes a step for a button of the page as well, and none while the visitor is elsewhere', () => {
+      engine.walkBy(1);
+      untilItRests();
+      const first = window.__showroom?.hallPosition;
+      engine.walkBy(1);
+      engine.walkBy(1);
+      engine.walkBy(-1);
+      untilItRests();
+
+      expect([first, window.__showroom?.hallPosition]).toEqual([1, 2]);
+
+      engine.goTo({ at: 'entrance' });
+      untilItRests();
+      engine.walkBy(1);
+      untilItRests();
+
+      expect(window.__showroom?.place).toEqual({ at: 'entrance' });
+    });
+
     it('finishes a glide while the canvas is hidden, so that the dial and the picture agree afterwards', () => {
       press('ArrowUp');
       clock.tick();

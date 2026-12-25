@@ -46,6 +46,10 @@ export class ScriptedShowroom implements ShowroomEngine {
     this.told.push('skip the opening');
   }
 
+  walkBy(step: 1 | -1): void {
+    this.told.push(`walk ${step}`);
+  }
+
   turnBy(right: number, up: number): void {
     this.told.push(`turn ${right} right, ${up} up`);
   }

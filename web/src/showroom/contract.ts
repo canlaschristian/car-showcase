@@ -160,6 +160,11 @@ export interface ShowroomEngine {
   /** Ends the opening at its last picture, at any moment. Without an opening it does nothing. */
   skipOpening(): void;
   /**
+   * Takes one step through the hall, for buttons beside the wheel, the finger and the arrow keys: on to the next car, or
+   * back to the one before. Anywhere else it does nothing.
+   */
+  walkBy(step: 1 | -1): void;
+  /**
    * Turns the car at which the camera stands, for buttons beside the drag, in degrees: positive to the right, as a
    * finger that goes to the right turns it, and up, so that the camera looks from higher. It glides there, or is there
    * at once for a visitor who asked for less motion. Anywhere else it does nothing.

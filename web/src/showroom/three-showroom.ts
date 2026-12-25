@@ -884,6 +884,10 @@ export class ThreeShowroom implements ShowroomEngine {
     this.followPlace();
   }
 
+  walkBy(step: 1 | -1): void {
+    this.walk((walk) => walk.step(step));
+  }
+
   turnBy(right: number, up: number): void {
     this.turnCar(right, up, this.moveStyle === 'fly' ? 'glide' : 'at once');
   }
