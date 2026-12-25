@@ -2,6 +2,9 @@ import AxeBuilder from '@axe-core/playwright';
 import { BrowserContext, expect, Locator, Page, test as base } from '@playwright/test';
 import type { Catalogue, Option } from './catalogue';
 
+/** What blurCheaply writes into the page once it has replaced its line. */
+type Blurred = { blurredCheaply?: boolean };
+
 /**
  * Blurs the pictures of light with 16 samples for each point, where Three.js takes 256. The hall makes seven of these
  * pictures before it arrives, and six after each landing. A graphics card needs a few milliseconds for one, and the
@@ -12,10 +15,15 @@ export async function blurCheaply(context: BrowserContext): Promise<void> {
   await context.addInitScript(() => {
     const { shaderSource } = WebGL2RenderingContext.prototype;
     WebGL2RenderingContext.prototype.shaderSource = function (shader, source) {
-      shaderSource.call(this, shader, source.replace('#define GGX_SAMPLES 256u', '#define GGX_SAMPLES 16u'));
+      const cheap = source.replace('#define GGX_SAMPLES 256u', '#define GGX_SAMPLES 16u');
+      if (cheap !== source) (window as Blurred).blurredCheaply = true;
+      shaderSource.call(this, shader, cheap);
     };
   });
 }
+
+/** Whether blurCheaply has found its line. Only the shader that blurs has it, so the hall has to be there first. */
+export const blursCheaply = (page: Page) => page.evaluate(() => !!(window as Blurred).blurredCheaply);
 
 /** Playwright's own test, with a page that draws the hall sooner. A test that opens a second window does it there. */
 export const test = base.extend({

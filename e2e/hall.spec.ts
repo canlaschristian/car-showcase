@@ -3,6 +3,7 @@ import { cars, coloursOf, modelsAt, onLow, standardOf } from './catalogue';
 import {
   arrival,
   atRest,
+  blursCheaply,
   contrastOver,
   errorsOf,
   hallAtRest,
@@ -312,4 +313,14 @@ test.describe('the hall', () => {
     expect((await arrival(page)).place).toEqual({ at: 'hall', position: 0 });
     await expect(page.getByRole('alert')).toHaveCount(0);
   });
+});
+
+// blurCheaply replaces a line of a shader of Three.js. If a new version has another line there, every test over the
+// hall gets slow, or runs out of time, and none of them says why. So this one does.
+test('the pictures of light get the cheap blur of these tests', async ({ page }) => {
+  await withOnly(page, [first]);
+  await page.goto('/hall?quality=low');
+  await arrival(page);
+
+  expect(await blursCheaply(page), 'blurCheaply (showroom.ts) finds its line in no shader of Three.js').toBe(true);
 });
