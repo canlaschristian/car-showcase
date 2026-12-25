@@ -39,6 +39,7 @@ import {
   BayCar,
   Destination,
   EngineEvents,
+  MARKS,
   OptionEffect,
   Quality,
   ShowroomEngine,
@@ -417,6 +418,8 @@ export class ThreeShowroom implements ShowroomEngine {
   /** The pictures drawn so far, and those of them that showed the hall. Before it comes, the scene is empty. */
   private frames = 0;
   private hallFrames = 0;
+  /** The moments of the loading that have come. */
+  private readonly marked = new Set<keyof typeof MARKS>();
   /** How long the last frame took that did not follow a rest, in ms. */
   private lastFrameMs = 0;
   /** How many of the next frames still belong to the start of a move. */
@@ -526,6 +529,7 @@ export class ThreeShowroom implements ShowroomEngine {
     const parking = this.nearestFirst(cars).map((car) => this.park(car));
     await Promise.all([this.fetching, ...parking.map(({ shown }) => shown)]);
     if (this.stage) {
+      this.mark('files');
       await this.sendAll(this.stage);
     }
     await Promise.all(parking.map(({ done }) => done));
@@ -2428,6 +2432,7 @@ export class ThreeShowroom implements ShowroomEngine {
     this.frames++;
     if (this.stage) {
       this.hallFrames++;
+      this.mark('shown');
     }
   }
 
@@ -2435,6 +2440,14 @@ export class ThreeShowroom implements ShowroomEngine {
   private exposure(): number {
     const ofTheHall = this.stage?.hall.exposureFor(this.camera.position) ?? 1;
     return ofTheHall * this.carLight.exposure;
+  }
+
+  /** Marks a moment of the loading for whoever measures it, only the first time that it comes. */
+  private mark(moment: keyof typeof MARKS): void {
+    if (!this.marked.has(moment)) {
+      this.marked.add(moment);
+      performance.mark(MARKS[moment]);
+    }
   }
 
   private report(kind: EngineEvents['problem']['kind'], detail: string): void {

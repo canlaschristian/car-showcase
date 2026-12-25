@@ -22,7 +22,15 @@ import {
   Vector3,
 } from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { BayCar, CarView, Destination, EngineEvents, OptionEffect, Quality } from './contract';
+import {
+  BayCar,
+  CarView,
+  Destination,
+  EngineEvents,
+  MARKS,
+  OptionEffect,
+  Quality,
+} from './contract';
 import { Work } from './render/chores';
 import { DrawingSize } from './render/drawing-size';
 import { HandClock } from './render/hand-clock.testing';
@@ -1121,6 +1129,32 @@ describe('ThreeShowroom', () => {
       deliver(madeUpHall());
       await work();
       expect(heard).toEqual(['arrived hall 0']);
+    });
+
+    it('marks once on the clock of the browser when its files are here and when it is shown', async () => {
+      performance.clearMarks();
+      const marked = () =>
+        [MARKS.files, MARKS.shown].map((name) => performance.getEntriesByName(name).length);
+      canvasIs(1280, 720);
+      clock.tick();
+      canvasIs(0, 0);
+      const seen = [marked()];
+
+      await load([]);
+      seen.push(marked());
+      canvasIs(1280, 720);
+      clock.tick();
+      seen.push(marked());
+      await load([]);
+      clock.tick();
+      seen.push(marked());
+
+      expect(seen).toEqual([
+        [0, 0],
+        [1, 0],
+        [1, 1],
+        [1, 1],
+      ]);
     });
 
     it('says how much of its file and of its pictures of light has come, for the loading screen', async () => {

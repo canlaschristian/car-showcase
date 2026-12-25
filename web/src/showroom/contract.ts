@@ -119,6 +119,13 @@ export interface EngineEvents {
   };
 }
 
+/**
+ * Two moments of the loading that the engine marks on the browser's clock (`performance.mark`), once in a visit:
+ * "files" when everything has come that the first picture needs, and "shown" when that picture is on the canvas.
+ * Whoever measures finds them there under these names.
+ */
+export const MARKS = { files: 'longhall files', shown: 'longhall shown' } as const;
+
 export interface ShowroomEngine {
   /** Called again with the same cars, it fetches only what is missing. */
   load(cars: readonly BayCar[]): Promise<void>;

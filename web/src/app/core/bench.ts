@@ -10,7 +10,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
-import { Quality } from '../../showroom/contract';
+import { MARKS, Quality } from '../../showroom/contract';
 import { CatalogueStore } from '../data/catalogue-store';
 import { PAGE_COMMIT } from '../data/page-commit';
 import { SceneStore } from '../data/scene-store';
@@ -53,6 +53,22 @@ function firstWords(): readonly string[] {
     `First words after ${(words.startTime / 1000).toFixed(1)} s, ` +
       `with ${(loaded / 1e6).toFixed(2)} MB loaded until then`,
   ];
+}
+
+/**
+ * When the 3D picture showed for the first time, and how much of that the browser needed after the last file, to get
+ * everything ready for the graphics card. Empty where a visit began without it.
+ */
+function hallShown(): readonly string[] {
+  const [files, shown] = [MARKS.files, MARKS.shown].map(
+    (name) => performance.getEntriesByName(name)[0]?.startTime,
+  );
+  const seconds = (ms: number) => (ms / 1000).toFixed(2);
+  return files === undefined || shown === undefined
+    ? []
+    : [
+        `Hall shown after ${seconds(shown)} s, ${seconds(shown - files)} s after the last file it needs`,
+      ];
 }
 
 const LEVELS: readonly { code: Quality; name: string }[] = [
@@ -202,6 +218,7 @@ export class Bench {
           (this.scene.moveStyle() === 'cut' ? ', with less motion' : ''),
         ...this.device(),
         ...firstWords(),
+        ...hallShown(),
       ]),
     );
   }
