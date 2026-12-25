@@ -55,6 +55,7 @@ import { Chores, Work } from './render/chores';
 import { pixelRatioFor } from './render/drawing-size';
 import { browserClock, FrameClock, FrameLoop } from './render/frame-loop';
 import { FrameMeter } from './render/frame-meter';
+import { PICTURES_BEFORE_TIME_COUNTS, Pace } from './render/pace';
 import { Light, Painter, webglPainter } from './render/painter';
 import { createStageKit, StageKit } from './render/stage-kit';
 import { levelBelow, StepDown } from './render/step-down';
@@ -111,12 +112,6 @@ const ZOOM_NOTCHES = 10;
  * two thirds of the way, and it never jumps.
  */
 const COVER_MS = 120;
-/**
- * So many pictures of the hall pass before the time of a new light wall counts, or that of the opening: the first one,
- * and the next, which learns how long the first was on the screen. The first can hold the browser for a while. Counted,
- * that time would light the wall, or open the gate, before anybody sees it.
- */
-const PICTURES_BEFORE_TIME_COUNTS = 2;
 /** Closer than this, in CSS pixels, the picture is where the panel wants it. */
 const COVER_NEAR_PX = 0.5;
 /**
@@ -124,18 +119,6 @@ const COVER_NEAR_PX = 0.5;
  * the loading screen, where nothing moves.
  */
 const PIECES = { shown: 1, loading: 8 };
-/**
- * A frame that comes later than this, in ms, moves things on for no longer: the camera, the gate and the light walls go
- * on from where the visitor saw them last, instead of jumping. Only a single one, amid frames in time: on a computer
- * that needs longer for every picture, a move would never end.
- */
-const LATE_FRAME_MS = 100;
-/**
- * The first frames of a move bring things on by one frame of a 60 Hz screen at most, in ms, whatever they took. With the
- * place the page changes too, and a phone needs about 0.1 s to build the new one: the camera would make a quarter of its
- * way in the picture after that. A computer that needs longer for every picture shows two more of them.
- */
-const FIRST_FRAMES = { count: 2, ms: 17 };
 /** When the browser has not brought the graphics card back after so long, in ms, it does not bring it back at all. */
 const CARD_BACK_WITHIN_MS = 10_000;
 
@@ -380,12 +363,9 @@ export class ThreeShowroom implements ShowroomEngine {
   /** The pictures drawn so far, and those of them that showed the hall. Before it comes, the scene is empty. */
   private frames = 0;
   private hallFrames = 0;
+  private readonly pace = new Pace();
   /** The moments of the loading that have come. */
   private readonly marked = new Set<keyof typeof MARKS>();
-  /** How long the last frame took that did not follow a rest, in ms. */
-  private lastFrameMs = 0;
-  /** How many of the next frames still belong to the start of a move. */
-  private firstFrames = 0;
   private readonly problems = new Problems((problem) => this.events.emit('problem', problem));
   private disposed = false;
 
@@ -753,7 +733,7 @@ export class ThreeShowroom implements ShowroomEngine {
     this.place = destination;
     this.arrived = false;
     this.wallsByHand = null;
-    this.firstFrames = FIRST_FRAMES.count;
+    this.pace.setOff();
     this.events.emit('departed', destination);
     this.stopWalking();
 
@@ -1938,7 +1918,7 @@ export class ThreeShowroom implements ShowroomEngine {
       }
     }
     this.steady = false;
-    const movesMs = this.stepOf(elapsedMs);
+    const movesMs = this.pace.stepOf(elapsedMs);
     const works = this.chores.waiting > 0;
     // First, so that work for a camera that stands begins after the picture where it came to rest. Behind the loading
     // screen nobody sees the camera move, and the work for the first picture waits for nothing.
@@ -2028,19 +2008,6 @@ export class ThreeShowroom implements ShowroomEngine {
   private isQuiet(): boolean {
     const { bays, chores, garage } = this;
     return chores.waiting === 0 && garage.coming === 0 && bays.stand(bays.cars);
-  }
-
-  /** How far a frame that took so long moves things on, in ms: a late one less far, so that nothing jumps. */
-  private stepOf(elapsedMs: number): number {
-    // The first frame after a rest only starts the clock.
-    if (elapsedMs === 0) {
-      return 0;
-    }
-    const setsOff = this.firstFrames > 0;
-    const mostMs = setsOff ? FIRST_FRAMES.ms : Math.max(LATE_FRAME_MS, this.lastFrameMs);
-    this.firstFrames -= setsOff ? 1 : 0;
-    this.lastFrameMs = elapsedMs;
-    return Math.min(elapsedMs, mostMs);
   }
 
   /**
