@@ -52,7 +52,7 @@ Some files are made by a program. Make them again after such a change:
 Two more checks look at what is online, and GitHub runs them every Monday ([weekly.yml](.github/workflows/weekly.yml), [runbook](docs/runbook.md#when-the-weekly-check-writes-an-e-mail)). None of them wakes the database:
 
 - `node web/tools/check-links.mjs --outside` asks the pages of others that a visitor can reach from the README, the case study, the page and the cars' figures. With names of files behind it, it asks those of these files. Without `--outside` it looks only at the links inside the repository and at the pages of the site, as `npm test` does.
-- `npx playwright test --config live.config.ts --project chromium` in `e2e/` opens the live hall, a car and the pages to read (`live.ts`).
+- `npx playwright test --config live.config.ts --project chromium` in `e2e/` opens the live hall, a car and the pages to read (`live.ts`), and fails when the hall's files take longer than 16 s on a slow line.
 
 GitHub runs all tests of the table on every push, the browser tests on four machines at once, and on two more in Safari's engine, which every browser on an iPhone uses. Each builds the page itself, and the job `same-page` fails unless all six built the same one, because the first one's goes online. Look at the result each time (`gh run list --limit 3`), also when only text has changed: a test that fails by chance shows up there.
 

@@ -750,7 +750,7 @@ GitHub signs in to Azure without a stored password (OIDC), and the API signs in 
 | Agreement between parts | Node scripts in CI | Same prices on both sides, client matches the API, every effect target exists in the car files, file budgets |
 | Whole site | Playwright, in Chromium and since milestone 10 also in Safari's engine | Main journeys, keyboard only, with the API blocked, without WebGL 2, a picture that the graphics card drops, the accessibility of every page (axe), and what the page weighs |
 | Links | A Node script | Every link inside the repository leads to a file or a heading, on every push. Links to other sites are asked once a week, because one that is down for an hour must not stop a deploy |
-| The site online, once a week | Playwright in both engines, without waking the database | The hall, a car and the pages to read open, with no error in the browser and no call of the API |
+| The site online, once a week | Playwright in both engines, without waking the database | The hall, a car and the pages to read open, with no error in the browser and no call of the API. On a slow line the files of the hall come within [their limit](#36-performance-budget) |
 
 **The 3D part is tested through its state, not through screenshots.** Every build exposes `window.__showroom` with the current place, view, quality and material colours, and tests wait until those match. It can only be read. There is no separate build for tests, because the build that the browser tests use is the one that goes online. CI machines have no graphics card, so Chromium needs `--use-gl=angle --use-angle=swiftshader-webgl --enable-unsafe-swiftshader`, a small window and the Low level. Pictures are compared by eye on a real machine.
 
@@ -1013,6 +1013,8 @@ export async function buildLevel(doc, level, encoder) {
 | App code, compressed | ≤ 0.5 MB | | | 0.35 MB (milestone 10) |
 
 **Whole page.** First view (hall, five `far` cars, code, fonts) ≤ 4.5 MB: the hall's own limit grew from 0.3 to 0.8 MB in milestone 4. After visiting every car ≤ 26 MB. The heaviest view: ≤ 260 draw calls and ≤ 500,000 triangles on High, ≤ 200 and ≤ 400,000 on Medium on a device that is touched. A computer keeps the `hero` models on Medium ([section 2.4](#24-the-3d-engine)), so the limits of High hold for it there. Measured with all five cars in milestone 10: 2.68 MB for the first view and 10.31 MB after every car on High. Since the models travel packed (25 December 2026) it is 2.15 MB and 8.23 MB. The most draw calls are 143, on the street, and the most triangles 497,032, in the hall with three detailed cars. With `lite` they are 320,949.
+
+**On a slow line**, 1.6 Mbit/s and 150 ms, every file of the hall's first picture is there after 16 s. That is what today's 2.16 MB need, and a third more. The weekly check measures it on the live site ([how the limit came about](docs/performance.md#files)).
 
 **Frame rate, with bloom and reflections on unless the level says otherwise**
 
