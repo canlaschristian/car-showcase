@@ -51,7 +51,7 @@ Copy these into `CLAUDE.md` in milestone 1.
 2. **Opens it.** The four leaves of the glass gate swing open, and the camera glides in. Then the light walls behind the cars light up, one bay after the other, each in the colour of its car's paint, with the model names in huge type.
 3. **Travels the hall.** Steel frames every 10 m, white-limed brick, a concrete floor in pools of light, cars on alternating sides in front of their light walls. Scrolling, dragging or the arrow keys move the camera, and in the doorway a line says so until the first step. A dial along the bottom shows which car is ahead. A click on a car, on its light wall or on its name goes there.
 4. **Stops at a car.** The walls of the other cars fade down. A card shows the maker, the power counting up, three figures and *Configure*. Going on to the next car, its wall lights up as the camera arrives.
-5. **Configures it.** The picture shifts to make room for a panel: paint, finish, rims, calipers, headlights, tail lights, accent light and light wall, each option with its name and what it costs, then the specifications and a summary: base price, every chosen option with its price, and the total. View buttons (three-quarter, front, side, rear, top) and *Previous / Next car* are always at hand.
+5. **Configures it.** The picture shifts to make room for a panel: paint, finish, rims, calipers, headlights, tail lights, the light around the car and the light wall, each option with its name and what it costs, then the specifications and a summary: base price, every chosen option with its price, and the total. View buttons (three-quarter, front, side, rear, top) and *Previous / Next car* are always at hand.
 6. **Shares it.** *Save* returns a short link that reopens the same car, options and view.
 
 ### 1.2 Scope
@@ -351,7 +351,7 @@ Draw a frame only when something changed: a running animation, a moving camera, 
 - The first address is shown at once, without a flight: a shared link starts at its car, a returning visitor in the hall.
 - In the hall the camera stays in the middle. At position 0 it stands in the doorway and looks along the hall, so that all five names are in the picture. At position 1 it stands 12 m before the first car and turns 16° towards it. At position 2 it does the same for the second car, and so on. Car and name are then in the picture; on an upright phone, the car is. When the visitor stops scrolling between two positions, the camera glides on to a whole one, at least one further in the direction of the movement: one notch of the wheel or one short swipe is one car, also when the swipes follow quickly. While a finger still rests on the picture, nothing glides.
 - In the hall all light walls are open: lit. When the camera leaves for a car, the walls of the others close: they fade down. At the next car the wall opens as the camera arrives. The wall of the visitor's car steps back into a pool of light on the way there, and comes forward again on the way back.
-- A view is stored as five numbers: the angle around the car, the angle up, the distance, the height it looks at, and the lens. An angle of 0° looks straight at the light wall. Positive angles turn towards the car's nose, on both sides of the hall.
+- A view is stored as six numbers: the angle around the car, the angle up, the distance, the height it looks at, the lens, and for a view of the wheels how far the front axle lies from the middle of the car. An angle of 0° looks straight at the light wall. Positive angles turn towards the car's nose, on both sides of the hall.
 - Between two views of one car the camera moves **around** it by blending these numbers. A straight line would cut through the bodywork.
 - Between two cars it backs off to the middle of the hall, travels, and turns in.
 - Free turning goes 100° to either side and from 3° to 80° up, but the camera never rises above 5 m: the higher it looks, the closer it comes. In a check of 197,000 positions without that limit, one in eight was outside the roof. With it, none touched the roof, a wall or a car.
@@ -394,12 +394,13 @@ export interface OptionEffect {
 
 /** One row of CameraPresets. */
 export interface CarView {
-  code: string;            // 'three-quarter' | 'front' | 'side' | 'rear' | 'top'
+  code: string;            // 'three-quarter' | 'front' | 'side' | 'rear' | 'top' | 'detail'
   azimuthDeg: number;      // 0 looks straight at the light wall, positive turns towards the car's nose
   elevationDeg: number;
   distanceM: number;
   targetHeightM: number;
   fovDeg: number;
+  alongM: number;          // the front axle, from the middle of the car towards its nose; 0 in a view of the whole car
 }
 
 export interface BayCar { anchor: string; slug: string; assetFolder: string; wallText: string; effects: readonly OptionEffect[] }
@@ -546,8 +547,9 @@ public sealed record CarDto(CarCardDto Card, IReadOnlyList<SpecDto> Specs, IRead
     IReadOnlyList<OptionGroupDto> OptionGroups);
 public sealed record SpecDto(string Key, string Label, decimal? Number, string? Text, string? Unit, string SourceUrl);
 public sealed record CarViewDto(string Code, string Label, decimal AzimuthDeg, decimal ElevationDeg, decimal DistanceM,
-    decimal TargetHeightM, decimal FovDeg);
-public sealed record OptionGroupDto(string Code, string Label, OptionControl Control, IReadOnlyList<OptionDto> Options);
+    decimal TargetHeightM, decimal FovDeg, decimal AlongM);
+public sealed record OptionGroupDto(string Code, string Label, OptionControl Control, OptionPart Part,
+    IReadOnlyList<string> ShownIn, string? HiddenHint, IReadOnlyList<OptionDto> Options);
 public sealed record OptionDto(string Code, string Label, string? SwatchHex, decimal Price, bool IsDefault,
     IReadOnlyList<OptionEffectDto> Effects);
 public sealed record OptionEffectDto(TargetKind TargetKind, string TargetName, EffectAction Action, string? Property,
@@ -576,7 +578,7 @@ public sealed record BuildLineDto(string GroupCode, string OptionCode, string La
 
 - Validation is built in: `builder.Services.AddValidation()`. Keep the request types in the API project, because the generator only looks there.
 - Set `NumberHandling = JsonNumberHandling.Strict`. Otherwise the [OpenAPI document describes numbers with a text pattern](https://learn.microsoft.com/en-us/aspnet/core/release-notes/aspnetcore-10.0) instead of `integer`, and the generated TypeScript types become awkward.
-- `OptionControl`, `TargetKind` and `EffectAction` are enums, and JSON holds them as `swatch`, `material` or `model-swap`: `new JsonStringEnumConverter(JsonNamingPolicy.KebabCaseLower)`. With plain strings, TypeScript refuses the generated type where `contract.ts` expects its own (tested on 17 December 2026). With enums it compiles, and shows when the two sides differ.
+- `OptionControl`, `OptionPart`, `TargetKind` and `EffectAction` are enums, and JSON holds them as `swatch`, `wheels`, `material` or `model-swap`: `new JsonStringEnumConverter(JsonNamingPolicy.KebabCaseLower)`. With plain strings, TypeScript refuses the generated type where `contract.ts` expects its own (tested on 17 December 2026). With enums it compiles, and shows when the two sides differ.
 - The build writes the OpenAPI file, `ng-openapi-gen` turns it into TypeScript types and a client, and CI fails when the committed client is out of date.
 - Errors use the standard `ProblemDetails` format.
 - `dotnet run -- --migrate` applies migrations and seed data, then exits. The same command runs on your machine, in CI and in a deploy.
@@ -609,14 +611,16 @@ erDiagram
 | `Bays` | `Id` | Anchor name in `hall.glb`, order | Two bays with the same anchor or place |
 | `Cars` | `Id`, unique `Slug` | Names, year, wall text, blurb, base price, bay, asset folder, published or not | Two cars in one bay |
 | `CarSpecs` | `CarId, SpecKey` | Label, number or text, unit, source link | A spec with both or neither, or without a source |
-| `CameraPresets` | `CarId, Code` | Angle, height, distance, lens | Values outside a sensible range |
-| `OptionGroups` | `Id`, unique `Code` | Paint, finish, rims and so on, and which control shows them | An unknown control |
+| `CameraPresets` | `CarId, Code` | Angle, height, distance, lens, how far the front axle lies from the middle | Values outside a sensible range |
+| `OptionGroups` | `Id`, unique `Code` | Paint, finish, rims and so on, which control shows them and in which part of the panel, which views show them, and where they are when a view hides them | An unknown control or part, or a group that no view shows |
 | `Options` | `Id`, unique `Code` | Label, swatch colour | A colour that is not a hex value |
 | `OptionEffects` | `Id` | The rows of [section 2.6](#26-from-a-database-row-to-a-change-on-the-car) | A value that does not fit the action, or a colour that is not a hex value |
 | `CarOptions` | `CarId, OptionId` | Price, default, order | Two defaults in one group for one car |
 | `AssetCredits` | `Id` | Title, author, source, licence, changes made | A licence that is not on the allowed list |
 | `Builds` | `Id` (GUID from the browser) | Share code, car, view, total price, date | A view that this car does not have |
 | `BuildOptions` | `BuildId, OptionGroupId` | Chosen option and its price on that day | Two choices in one group, or an option this car does not offer |
+
+`OptionGroups.ShownIn` holds the codes of the views as a JSON list in one column, not as rows of their own. An entry is only a code, the page always takes the whole list, and no foreign key could point from it to a view, because a view belongs to a car and a group to none. So the seed files are checked when they are read: every car in the showroom has to have each of these views.
 
 [Appendix A](#appendix-a-tested-database-schema) has the full script that was tested. EF Core migrations create the real one. These mappings are easy to miss. Without the delete rules SQL Server refuses to create `Builds`:
 
@@ -661,8 +665,20 @@ m.Entity<OptionEffect>().HasIndex(x => new { x.OptionId, x.TargetKind, x.TargetN
 | `caliper` (swatch) | `caliper-black`, default; `caliper-red` | 0; 350 | `Caliper_Paint` colour `#1A1B1E`; `#C8102E` |
 | `headlights` (toggle) | `headlights-on`, default; `headlights-off` | 0 | `Headlight_Glow` intensity 300; 0 |
 | `taillights` (toggle) | `taillights-on`, default; `taillights-off` | 0 | `Taillight_Glow` intensity 0.5; 0 |
-| `accent` (swatch) | `accent-white`, default; `accent-amber`; `accent-blue` | 0; 120; 120 | `Accent_Glow` colour `#FFFFFF`; `#FFB066`; `#6FB7FF` |
+| `accent` (swatch) | `accent-white`, default; `accent-amber`; `accent-blue` | 0 | `Accent_Glow` colour `#FFFFFF`; `#FFB066`; `#6FB7FF` |
 | `wall` (segmented) | `wall-match`, default; `wall-white`; `wall-stripes` | 0 | `Light_Wall` number `mode` 0; 1; 2 |
+
+Where each group stands in the panel, and which views show it. The first of its views is the one that the page offers when another one hides it.
+
+| Group | Part | Views that show it | Where it is in the others |
+|---|---|---|---|
+| `paint`, `finish` | `paint` | All six | |
+| `rims` | `wheels` | `three-quarter`, `front`, `side`, `rear`, `detail` | at the sides |
+| `caliper` | `wheels` | `detail` | behind the rims |
+| `headlights` | `light` | `three-quarter`, `front` | at the front |
+| `taillights` | `light` | `rear` | at the back |
+| `accent` | `light` | All six | |
+| `wall` | `light` | `three-quarter`, `front`, `side`, `rear`, `detail` | behind the car |
 
 `CameraPresets`, the same for every car. They were chosen by eye, with the light at a car ([ADR 21](docs/adr/0021-the-light-at-a-car.md)).
 
@@ -673,6 +689,9 @@ m.Entity<OptionEffect>().HasIndex(x => new { x.OptionId, x.TargetKind, x.TargetN
 | `side` | 0° | 3° | 6.6 m | 0.95 m | 36° |
 | `rear` | −50° | 5° | 6.2 m | 0.85 m | 36° |
 | `top` | 0° | 80° | 4.6 m | 0.40 m | 55° |
+| `detail` | 12° | 3° | 6.0 m | 0.60 m | 26° |
+
+`detail` is a close view of the wheels. Where the picture is too narrow for both, the camera looks at the front one, so this row also holds how far the front axle lies from the middle of the car. The wheels of `hero.glb` say it: 1.14 m at the Porsche, 1.28 m at the BMW, 1.21 m at the Mazda, 1.33 m at the Audi and 1.24 m at the Lancia. The page leaves the view out until the engine can show it (`NOT_SHOWN_YET` in `catalogue-store.ts`).
 
 ### 2.9 Hosting and delivery
 
@@ -845,7 +864,7 @@ You need only these Blender skills: move around, select, rename, hide, separate 
 4. **Split and rename** to match section 3.3. If paint or wheels cannot be separated within 2 hours, take a substitute car.
 5. **Reduce the textures.** Cars like these arrive with 18 to 46 pictures of up to 4096 pixels. Keep at most 12: tyres, rims, lamps, interior, plate. Paint, glass, trim and chrome get plain values, because a colour picture on `Body_Paint` would tint every paint. One exception: if the door gaps exist only in the paint's normal map (a picture that fakes fine surface detail), keep that map and hand it to the app's paint material.
 6. **Cover** badges, brand lettering and the number plate where you can: delete a loose badge, give a flat one the paint's material, paint over lettering in the texture.
-7. **Export**, then run the pipeline and look at the car from all five views.
+7. **Export**, then run the pipeline and look at the car from all its views.
 
 **Claude can do much of steps 2 to 6** through Blender's Python. Either ask for a script and run it yourself, or connect Claude to Blender through an MCP server. [Blender Lab has an official one](https://www.blender.org/lab/mcp-server/) (Blender 5.1 or later). Such a server runs code inside Blender, so save first, work on a copy, and keep it on your own machine.
 
@@ -1533,7 +1552,7 @@ Written in [docs/case-study.md](docs/case-study.md). This was its outline, with 
 
 Run on SQL Server 2022 on 16 December 2026. EF Core migrations are the source of truth once milestone 2 is done. Use this script to compare.
 
-The rules for `OptionEffects` were corrected on 17 December 2026. A check refuses only what is false, and `NumberValue >= 0` without a number is neither true nor false. So an `intensity` without a number got in.
+The rules for `OptionEffects` were corrected on 17 December 2026. A check refuses only what is false, and `NumberValue >= 0` without a number is neither true nor false. So an `intensity` without a number got in. On 25 December 2026 `OptionGroups` got `Part`, `ShownIn` and `HiddenHint`, and `CameraPresets` got `AlongM`.
 
 <details>
 <summary>Show the script</summary>
@@ -1580,16 +1599,17 @@ CREATE TABLE dbo.CarSpecs (
 
 CREATE TABLE dbo.CameraPresets (
   CarId         int               NOT NULL CONSTRAINT FK_CameraPresets_Cars REFERENCES dbo.Cars(Id) ON DELETE CASCADE,
-  Code          varchar(20)       NOT NULL,                                          -- three-quarter | front | side | rear | top
+  Code          varchar(20)       NOT NULL,                                          -- three-quarter | front | side | rear | top | detail
   Label         nvarchar(30)      NOT NULL,
   AzimuthDeg    decimal(6,2)      NOT NULL,
   ElevationDeg  decimal(5,2)      NOT NULL,
   DistanceM     decimal(5,2)      NOT NULL,
   TargetHeightM decimal(4,2)      NOT NULL,
   FovDeg        decimal(4,1)      NOT NULL,
+  AlongM        decimal(4,2)      NOT NULL CONSTRAINT DF_CameraPresets_AlongM DEFAULT 0, -- the front axle, for a view of the wheels
   SortOrder     tinyint           NOT NULL,
   CONSTRAINT PK_CameraPresets PRIMARY KEY (CarId, Code),
-  CONSTRAINT CK_CameraPresets_Range CHECK (ElevationDeg BETWEEN 0 AND 89 AND DistanceM BETWEEN 1 AND 15 AND FovDeg BETWEEN 15 AND 75)
+  CONSTRAINT CK_CameraPresets_Range CHECK (ElevationDeg BETWEEN 0 AND 89 AND DistanceM BETWEEN 1 AND 15 AND FovDeg BETWEEN 15 AND 75 AND AlongM BETWEEN 0 AND 3)
 );
 
 CREATE TABLE dbo.OptionGroups (
@@ -1597,6 +1617,9 @@ CREATE TABLE dbo.OptionGroups (
   Code          varchar(30)       NOT NULL CONSTRAINT UQ_OptionGroups_Code UNIQUE,
   Label         nvarchar(40)      NOT NULL,
   Control       varchar(12)       NOT NULL CONSTRAINT CK_OptionGroups_Control CHECK (Control IN ('swatch','segmented','toggle')),
+  Part          varchar(10)       NOT NULL CONSTRAINT CK_OptionGroups_Part CHECK (Part IN ('paint','wheels','light')),
+  ShownIn       varchar(200)      NOT NULL CONSTRAINT CK_OptionGroups_ShownIn CHECK (ISJSON(ShownIn) = 1 AND ShownIn LIKE '[[]"%"]'), -- ["three-quarter","front"]
+  HiddenHint    nvarchar(40)      NULL,                                              -- e.g. behind the rims
   SortOrder     tinyint           NOT NULL
 );
 

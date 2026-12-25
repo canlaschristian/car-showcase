@@ -38,6 +38,7 @@ describe('the states of the camera rig', () => {
       distanceM: 7,
       targetHeightM: 1.1,
       fovDeg: 42,
+      alongM: 0,
     };
 
     expect(stateAt({ at: 'entrance' })).toBe('entrance');

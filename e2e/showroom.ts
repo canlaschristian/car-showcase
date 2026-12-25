@@ -1,5 +1,9 @@
 import AxeBuilder from '@axe-core/playwright';
 import { BrowserContext, expect, Locator, Page, test as base } from '@playwright/test';
+import type { Catalogue, Option } from './catalogue';
+
+/** What blurCheaply writes into the page once it has replaced its line. */
+type Blurred = { blurredCheaply?: boolean };
 
 /**
  * Blurs the pictures of light with 16 samples for each point, where Three.js takes 256. The hall makes seven of these
@@ -11,10 +15,15 @@ export async function blurCheaply(context: BrowserContext): Promise<void> {
   await context.addInitScript(() => {
     const { shaderSource } = WebGL2RenderingContext.prototype;
     WebGL2RenderingContext.prototype.shaderSource = function (shader, source) {
-      shaderSource.call(this, shader, source.replace('#define GGX_SAMPLES 256u', '#define GGX_SAMPLES 16u'));
+      const cheap = source.replace('#define GGX_SAMPLES 256u', '#define GGX_SAMPLES 16u');
+      if (cheap !== source) (window as Blurred).blurredCheaply = true;
+      shaderSource.call(this, shader, cheap);
     };
   });
 }
+
+/** Whether blurCheaply has found its line. Only the shader that blurs has it, so the hall has to be there first. */
+export const blursCheaply = (page: Page) => page.evaluate(() => !!(window as Blurred).blurredCheaply);
 
 /** Playwright's own test, with a page that draws the hall sooner. A test that opens a second window does it there. */
 export const test = base.extend({
@@ -23,21 +32,6 @@ export const test = base.extend({
     await use(context);
   },
 });
-
-/** The five cars from the doors to the end of the hall, and the folders of their files, as the seed files name them. */
-export const cars = [
-  { slug: 'porsche-911-turbo-1975', name: 'Porsche 911 Turbo', files: 'porsche-911-turbo-1975/v2' },
-  { slug: 'bmw-m3-1986', name: 'BMW M3', files: 'bmw-m3-1986/v1' },
-  { slug: 'mazda-rx7-1992', name: 'Mazda RX-7', files: 'mazda-rx7-1992/v1' },
-  { slug: 'audi-r8-2015', name: 'Audi R8', files: 'audi-r8-2015/v1' },
-  { slug: 'lancia-delta-integrale-1993', name: 'Lancia Delta HF Integrale', files: 'lancia-delta-integrale-1993/v1' },
-];
-
-/** The parts of the catalogue file that name the cars. */
-interface Catalogue {
-  showroom: { bays: { car: { slug: string } }[] };
-  cars: { card: { slug: string } }[];
-}
 
 /** Opens a showroom with only these cars, as if the seed files of the others said that they are not published. */
 export async function withOnly(page: Page, shown: { slug: string }[]): Promise<void> {
@@ -57,26 +51,20 @@ export const dial = (page: Page) => page.getByRole('navigation', { name: 'Cars i
 /** What a screen reader reads out when something has changed that no heading says. */
 export const spoken = (page: Page) => page.locator('main > .for-screen-readers[aria-live]');
 
-/** The standard options of the Porsche, as the configurator writes them into the address. */
-export const standard =
-  'paint-signal-red.finish-gloss.rims-original.caliper-black.headlights-on.taillights-on.accent-white.wall-match';
-
-/** "paint-lagoon-blue" belongs to the group "paint". */
-const groupOf = (code: string) => code.slice(0, code.indexOf('-'));
-/** The standard options with these in place of their group's, in the order of the address. */
-export const withOptions = (...codes: string[]) =>
-  standard
-    .split('.')
-    .map((code) => codes.find((other) => groupOf(other) === groupOf(code)) ?? code)
-    .join('.');
-/** The standard options of the BMW. The cars differ only in the paint that they come in. */
-export const standardOfTheBmw = withOptions('paint-paper-white');
-
-/** The radio button of an option, by its name without its price: "Lagoon blue" is "Lagoon blue + $650". */
-export const radio = (page: Page, name: string) =>
-  page.getByRole('radio', { name: new RegExp(`^${name}( \\+ \\$[\\d,]+)?$`) });
+/** The options of a group, such as the paints. */
+export const choices = (page: Page, { label }: { label: string }) =>
+  page.getByRole('group', { name: label, exact: true });
+/** The radio button of an option, in its own group: the accent light can be white, and the light wall too. */
+export const radio = (page: Page, { group, name }: Option) =>
+  choices(page, group).getByRole('radio', { name, exact: true });
 /** What a mouse clicks to choose an option: the label around its radio button, which only a screen reader sees. */
-export const option = (page: Page, name: string) => page.locator('label', { has: radio(page, name) });
+export const option = (page: Page, { group, name }: Option) =>
+  choices(page, group).locator('label', { has: page.getByRole('radio', { name, exact: true }) });
+/** The switch of a group that is only on or off, such as the headlights. */
+export const toggle = (page: Page, { label }: { label: string }) => page.getByRole('switch', { name: label });
+/** The button that shows a car from one of its views. */
+export const viewButton = (page: Page, { label }: { label: string }) =>
+  page.getByRole('group', { name: 'Views' }).getByRole('button', { name: label, exact: true });
 /** The total, which a screen reader reads out each time it changes. */
 export const total = (page: Page) => page.locator('[aria-live="polite"]', { hasText: 'Total' });
 
@@ -170,6 +158,8 @@ export interface ShowroomState {
   gate: number | null;
   /** The height of the picture in degrees. */
   lens: number;
+  /** How far the camera opens: 8 outside, 2 in the hall, 1 at a car. */
+  exposure: number;
   /**
    * The part of the canvas that the camera keeps free of the car, in pixels from its right and from its bottom edge:
    * what the panels of the page cover, at most 60% of each side.
@@ -190,9 +180,9 @@ export interface ShowroomState {
    */
   colors: Record<string, Record<string, string>>;
   /**
-   * The light wall behind each car: how its name came out, how brightly it glows from 0 to 1, its colour, where its
-   * name stands (its size, 1 as it was drawn, and how far it moved along the wall) and how much of the name the
-   * picture shows where no panel covers it, from 0 to 1.
+   * The light wall behind each car: how its name came out, how brightly it glows from 0 to 1, how far it has stepped
+   * back behind its car from 0 to 1, its colour, where its name stands (its size, 1 as it was drawn, and how far it
+   * moved along the wall) and how much of the name the picture shows where no panel covers it, from 0 to 1.
    */
   walls: {
     bay: string;
@@ -200,6 +190,7 @@ export interface ShowroomState {
     nameShare: number;
     typeface: string;
     open: number;
+    behind: number;
     color: string;
     name: { scale: number; offsetM: number };
     nameSeen: number | null;
@@ -228,25 +219,11 @@ export async function standsAt(page: Page, place: object): Promise<void> {
 }
 
 /**
- * The model files in the picture once everything has come: the detailed models of the car where the visitor stands and
- * of its neighbours, and the light ones of the others.
- *
- * @param position 1 is the first car. In the doorway the visitor stands before that one too.
+ * Waits until the camera stands at a place like this one, and until these models have come (modelsAt in catalogue.ts).
+ * Readying the detailed ones without a graphics card keeps the page busy for seconds, and what the API answers
+ * meanwhile shows only after that.
  */
-export const modelsAt = (position: number, detailed: 'hero' | 'lite' = 'lite', shown = cars) =>
-  [
-    'hall/v3/hall.glb',
-    ...shown.map(({ files }, k) => `${files}/${Math.abs(k + 1 - position) <= 1 ? detailed : 'far'}.glb`),
-  ].sort();
-/** Those in the doorway and at the first car on Low. */
-export const onLow = modelsAt(1);
-
-/**
- * Waits until the camera stands at a place like this one, and until all detailed models have come on Low. Readying
- * them without a graphics card keeps the page busy for seconds, and what the API answers meanwhile shows only after
- * that.
- */
-export async function standsInDetail(page: Page, place: object, models = onLow): Promise<void> {
+export async function standsInDetail(page: Page, place: object, models: string[]): Promise<void> {
   await standsAt(page, place);
   await expect.poll(async () => (await showroom(page))?.models).toEqual(models);
 }

@@ -26,6 +26,7 @@ const side: CarView = {
   distanceM: 7,
   targetHeightM: 1,
   fovDeg: 42,
+  alongM: 0,
 };
 
 describe('carPose', () => {

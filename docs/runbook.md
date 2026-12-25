@@ -60,6 +60,10 @@ gh workflow run weekly.yml
 
 The second line starts a run at once, which is also a good last step after a change at Cloudflare.
 
+## When Dependabot opens pull requests
+
+Once a month Dependabot looks for newer versions of the npm packages, the NuGet packages and GitHub's actions, and opens at most four pull requests ([dependabot.yml](../.github/dependabot.yml)). GitHub runs every test on each of them, and merging one deploys it, like every change. But no test sees the picture: a new Three.js, which comes together with `postprocessing`, needs pictures from before and after ([section 2.1 of the plan](../PLAN.md#21-the-whole-system)).
+
 ## Look into the database online
 
 1. Open the firewall for your computer:
@@ -125,13 +129,14 @@ EXECUTE AS USER = 'deploy_like';
 GO
 '@ | Out-File -Encoding utf8 $rights/1-as-the-deploy.sql
 dotnet ef migrations script AddCatalogue TheNewOne --project api/src/Showroom.Api --output $rights/2-the-migration.sql
+(Get-Content -Raw $rights/2-the-migration.sql) -replace ';\r?\n\r?\n', ";`r`nGO`r`n" | Out-File -Encoding utf8 $rights/2-the-migration.sql
 sqlcmd -S localhost -E -C -Q "CREATE DATABASE Longhall_Rights"
 $env:ConnectionStrings__Showroom = 'Server=localhost;Database=Longhall_Rights;Integrated Security=true;TrustServerCertificate=true;Encrypt=false'
 dotnet run --project $live/api/src/Showroom.Api --no-launch-profile -- --migrate
 sqlcmd -S localhost -E -C -d Longhall_Rights -b -I -i "$rights/1-as-the-deploy.sql,$rights/2-the-migration.sql"
 ```
 
-The last line names each right that is missing, for example "CREATE TABLE permission denied". Without such a line the rights are enough. Then delete the copy `Longhall_Rights` as in step 3, and the folder `$rights`.
+The last line names each right that is missing, for example "CREATE TABLE permission denied". Without such a line the rights are enough. The line with `GO` lets the script send one statement after the other, as the deploy does. `dotnet ef` sends them all at once, and then SQL Server refuses, for example, a check on a column that the same script only adds. Then delete the copy `Longhall_Rights` as in step 3, and the folder `$rights`.
 
 ## Compare two versions of the picture
 

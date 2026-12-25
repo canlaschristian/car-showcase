@@ -39,6 +39,12 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+      # It needs the TypeScript of the page, and this job ends long before the browser tests, so it costs no time here.
+      - name: Check the types of the browser tests
+        working-directory: e2e
+        run: |
+          npm ci
+          npm run types
 
   # The scripts that turn Blender's export into the files of the website, tested on a made-up car, and the check
   # of the finished models in git (section 3.7 of PLAN.md).

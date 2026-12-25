@@ -477,7 +477,8 @@
           "elevationDeg",
           "distanceM",
           "targetHeightM",
-          "fovDeg"
+          "fovDeg",
+          "alongM"
         ],
         "type": "object",
         "properties": {
@@ -504,6 +505,10 @@
             "format": "double"
           },
           "fovDeg": {
+            "type": "number",
+            "format": "double"
+          },
+          "alongM": {
             "type": "number",
             "format": "double"
           }
@@ -707,6 +712,9 @@
           "code",
           "label",
           "control",
+          "part",
+          "shownIn",
+          "hiddenHint",
           "options"
         ],
         "type": "object",
@@ -720,6 +728,21 @@
           "control": {
             "$ref": "#/components/schemas/OptionControl"
           },
+          "part": {
+            "$ref": "#/components/schemas/OptionPart"
+          },
+          "shownIn": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "hiddenHint": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "options": {
             "type": "array",
             "items": {
@@ -727,6 +750,13 @@
             }
           }
         }
+      },
+      "OptionPart": {
+        "enum": [
+          "paint",
+          "wheels",
+          "light"
+        ]
       },
       "ProblemDetails": {
         "type": "object",

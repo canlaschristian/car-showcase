@@ -11,6 +11,17 @@ public sealed class OptionGroup
 
     public required OptionControl Control { get; set; }
 
+    public required OptionPart Part { get; set; }
+
+    /// <summary>
+    /// The codes of the views in which one sees what the group changes, first the one that the page offers from any
+    /// other view. The column holds the list as JSON, for example <c>["rear"]</c>.
+    /// </summary>
+    public required IReadOnlyList<string> ShownIn { get; set; }
+
+    /// <summary>Where it is when a view hides it, for example <c>behind the rims</c>. Empty when every view shows it.</summary>
+    public string? HiddenHint { get; set; }
+
     public required byte SortOrder { get; set; }
 }
 
@@ -20,4 +31,12 @@ public enum OptionControl
     Swatch,
     Segmented,
     Toggle,
+}
+
+/// <summary>The part of the panel in which a group stands.</summary>
+public enum OptionPart
+{
+    Paint,
+    Wheels,
+    Light,
 }
