@@ -67,6 +67,18 @@ export function fitName(
 }
 
 /**
+ * The pen for a flat picture that the engine draws itself. The processor draws it: on the graphics card a browser first
+ * makes a program for each new kind of shape, and no frame comes in that time (docs/performance.md#tours).
+ */
+export function penFor(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
+  const pen = canvas.getContext('2d', { willReadFrequently: true });
+  if (!pen) {
+    throw new Error('This browser cannot draw on a canvas.');
+  }
+  return pen;
+}
+
+/**
  * Draws a light wall in the browser: the seams, the stripes and the name, each in a colour channel of its own.
  * The typeface comes first, or the canvas would draw the name in another one, and nothing would draw it again.
  */
@@ -78,10 +90,7 @@ export const drawWallPattern: DrawWall = async (name, { widthM, heightM }) => {
   const canvas = document.createElement('canvas');
   canvas.width = PIXELS_WIDE;
   canvas.height = Math.round((PIXELS_WIDE * heightM) / widthM);
-  const pen = canvas.getContext('2d');
-  if (!pen) {
-    throw new Error('This browser cannot draw on a canvas.');
-  }
+  const pen = penFor(canvas);
   const perM = canvas.width / widthM;
   pen.fillStyle = '#000';
   pen.fillRect(0, 0, canvas.width, canvas.height);

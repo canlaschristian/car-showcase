@@ -77,6 +77,25 @@ test.describe('the hall', () => {
     expect(wall.nameShare).toBeLessThanOrEqual(0.8);
   });
 
+  // On the graphics card the browser would make a program for each new kind of shape first, and no frame comes then.
+  test('lets the processor draw the names on the walls and the sign over the doors', async ({ page }) => {
+    await page.addInitScript(() => {
+      const { getContext } = HTMLCanvasElement.prototype;
+      const asked: unknown[] = Object.assign(window, { asked: [] }).asked;
+      HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, options?: unknown) {
+        if (kind === '2d') asked.push(options ?? 'nothing');
+        return getContext.call(this, kind, options);
+      } as typeof getContext;
+    });
+    await page.goto('/hall?quality=low');
+    await arrival(page);
+    await hallAtRest(page, onLow);
+
+    const asked = await page.evaluate(() => (window as unknown as { asked: unknown[] }).asked);
+
+    expect(asked).toEqual(Array(cars.length + 1).fill({ willReadFrequently: true }));
+  });
+
   test('takes the visitor to the first car with an arrow key, and stands still there', async ({
     page,
   }) => {
