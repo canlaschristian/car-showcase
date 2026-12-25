@@ -60,6 +60,10 @@ gh workflow run weekly.yml
 
 The second line starts a run at once, which is also a good last step after a change at Cloudflare.
 
+## When Dependabot opens pull requests
+
+Once a month Dependabot looks for newer versions of the npm packages, the NuGet packages and GitHub's actions, and opens at most four pull requests ([dependabot.yml](../.github/dependabot.yml)). GitHub runs every test on each of them, and merging one deploys it, like every change. But no test sees the picture: a new Three.js, which comes together with `postprocessing`, needs pictures from before and after ([section 2.1 of the plan](../PLAN.md#21-the-whole-system)).
+
 ## Look into the database online
 
 1. Open the firewall for your computer:
