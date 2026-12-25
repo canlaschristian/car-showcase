@@ -17,7 +17,7 @@ import {
 test.use({ viewport: { width: 640, height: 360 } });
 
 const openTheHall = (page: Page) => page.getByRole('link', { name: 'Open the hall' });
-const skip = (page: Page) => page.getByRole('button', { name: 'Skip' });
+const skip = (page: Page) => page.getByRole('button', { name: 'Skip the opening' });
 /** The name of the showroom at the top of the hall, which leads back to the street. */
 const wayOut = (page: Page) => page.getByRole('link', { name: 'Longhall, back to the street' });
 const state = async (page: Page) => (await showroom(page)) as ShowroomState;
@@ -87,7 +87,7 @@ test('with the keyboard alone the way in is told, and goes on from the doorway t
   await page.keyboard.press('Enter');
   await pass(1_000);
   await expect(theHall).toBeFocused();
-  await expect(spoken(page)).toHaveText('The gate opens. Escape or Skip goes straight in.');
+  await expect(spoken(page)).toHaveText('The gate opens. Escape or "Skip the opening" goes straight in.');
 
   await page.keyboard.press('Tab');
   await expect(skip(page)).toBeFocused();
@@ -99,9 +99,13 @@ test('with the keyboard alone the way in is told, and goes on from the doorway t
   // Without this the next Tab went to the last line of the page, past all cars.
   await expect(theHall).toBeFocused();
   await page.keyboard.press('Tab');
-  await expect(wayOut(page)).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(dial(page).getByRole('link', { name })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Walk in' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await pass(3_000);
+  // The button has become the way to the car, and has kept the focus.
+  const toTheCar = page.getByRole('link', { name: 'See the car' });
+  await expect(toTheCar).toBeFocused();
+  await expect(toTheCar).toContainText(name);
 });
 
 test('Skip works at any moment, with a click and with Escape', async ({ page }) => {

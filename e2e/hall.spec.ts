@@ -79,8 +79,10 @@ test.describe('the hall', () => {
   }) => {
     await page.goto('/hall?quality=low');
     await arrival(page);
-    // Behind an open menu an arrow does nothing, or the next one would lead to the second car.
+    // An open panel keeps the arrows that scroll it while the focus is in it, or the next one would lead to the second
+    // car.
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Settings' })).toBeFocused();
     await page.keyboard.press('ArrowUp');
     await page.keyboard.press('Escape');
 
@@ -164,6 +166,8 @@ test.describe('the hall', () => {
   test('says in the doorway how to walk, until the first step', async ({ page }) => {
     const place = async () => (await showroom(page))?.place;
     const line = page.getByText('Scroll, drag or press ← → to walk');
+    // A lower window has no room for it.
+    await page.setViewportSize({ width: 640, height: 520 });
     await page.goto('/hall?quality=low');
     await arrival(page);
     await expect(line).toBeInViewport({ ratio: 1 });
@@ -189,12 +193,12 @@ test.describe('the hall', () => {
     await expect(line).toHaveCount(0);
   });
 
-  test('that line touches nothing and can be read on every screen, also where a car stands in its light', async ({
+  test('that line and what stands below it touch nothing and can be read on every screen, also where a car shines', async ({
     page,
   }) => {
     await page.goto('/hall?quality=low');
     await arrival(page);
-    await page.addStyleTag({ content: 'app-hall .how-to-walk, kbd { color: transparent !important; border: 0 !important }' });
+    await page.addStyleTag({ content: 'app-hall .hint, kbd { color: transparent !important; border: 0 !important }' });
     const white = [236, 238, 241];
 
     // The first one is a phone at a zoom of 200%.
@@ -202,16 +206,23 @@ test.describe('the hall', () => {
       const size = `${width} × ${height}`;
       await page.setViewportSize({ width, height });
       await atRest(page);
-      const short = width < 768 || height <= 512;
       const parts = {
-        'the way out': 'app-hall .outside',
-        'the line about walking': '.how-to-walk',
-        'the name of the first car': 'app-dial .named span',
-        'the way to About': 'body footer [href="/about"]',
-        'the legal text': `body footer ${short ? '.short' : '.long'}`,
+        'the name of the showroom': '.wordmark',
+        'the way to the cars': '[popovertarget=cars]',
+        'the way to the settings': '.tools [popovertarget=settings]',
+        'the title of the card': 'app-nearest-car h2',
+        'its button': 'app-nearest-car .button',
+        'the dial': 'app-dial',
+        'the legal text': 'body footer p',
       };
-      expect(await misplaced(page, parts), size).toEqual([]);
-      expect(await contrastOver(page, page.locator('.how-to-walk'), white), size).toBeGreaterThan(4.5);
+      if (height <= 512) {
+        // A low window has no room for that line, and the page scrolls to the last one.
+        expect(await misplaced(page, parts, true), size).toEqual([]);
+        await expect(page.locator('app-hall .hint'), size).toBeHidden();
+        continue;
+      }
+      expect(await misplaced(page, { ...parts, 'the line about walking': 'app-hall .hint' }), size).toEqual([]);
+      expect(await contrastOver(page, page.locator('app-hall .hint'), white), size).toBeGreaterThan(4.5);
     }
   });
 
@@ -302,13 +313,14 @@ test.describe('the hall', () => {
   test('says when the 3D engine did not come, and fetches it again on a click', async ({
     page,
   }) => {
+    const programs = /\.js(\?|$)/;
     await page.goto('/credits');
-    await page.route('**/*.js', (route) => route.abort());
+    await page.route(programs, (route) => route.abort());
 
-    await page.getByRole('link', { name: 'Back to the hall' }).click();
+    await page.getByRole('link', { name: 'Longhall, to the hall' }).click();
     await expect(page.getByRole('alert')).toContainText('The hall did not load.');
 
-    await page.unroute('**/*.js');
+    await page.unroute(programs);
     await page.getByRole('button', { name: 'Try again' }).click();
 
     expect((await arrival(page)).place).toEqual({ at: 'hall', position: 0 });

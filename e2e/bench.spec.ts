@@ -35,7 +35,7 @@ test('the tour of ?bench leads from the street to every view and back, and shows
   // On a phone the name of a car on the dial lies behind the report, or a finger on "Copy" would lead to that car. In
   // so low a window the report fills the screen, however many lines it has.
   await page.setViewportSize({ width: 390, height: 400 });
-  const onTop = await page.locator('app-dial .named a').evaluate((name) => {
+  const onTop = await page.locator('app-dial a').first().evaluate((name) => {
     const { left, top, width, height } = name.getBoundingClientRect();
     return document.elementFromPoint(left + width / 2, top + height / 2)?.closest('app-bench, app-dial')?.localName;
   });

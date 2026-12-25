@@ -135,10 +135,11 @@ test.describe('the ?perf panel', () => {
 
     await page.getByRole('button', { name: 'Hall', exact: true }).click();
 
+    // The hall opens where the visitor has left it: at the car.
     await expect(page).toHaveURL('/hall');
     await expect
       .poll(async () => (await showroom(page))?.place)
-      .toEqual({ at: 'hall', position: 0 });
+      .toEqual({ at: 'hall', position: 1 });
   });
 
   test('goes out to the street', async ({ page }) => {

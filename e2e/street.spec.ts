@@ -109,7 +109,7 @@ test.describe('the still picture of the street', () => {
     await standsAt(page, { at: 'entrance' });
     await expect(still(page)).toHaveCount(0);
 
-    await page.getByRole('link', { name: 'About', exact: true }).click();
+    await page.getByRole('link', { name: 'How it works' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'How it works' })).toBeVisible();
     await page.goBack();
     await expect(page.getByRole('link', { name: 'Open the hall' })).toBeVisible();

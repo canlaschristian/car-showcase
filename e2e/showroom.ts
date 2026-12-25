@@ -45,8 +45,16 @@ export async function withOnly(page: Page, shown: { slug: string }[]): Promise<v
   });
 }
 
-/** The dial along the bottom of the hall, whose names and ticks lead to the cars. */
+/** The dial along the bottom of the hall, whose names lead to the cars. */
 export const dial = (page: Page) => page.getByRole('navigation', { name: 'Cars in the hall' });
+
+/** Opens a car from the list in the bar, which leads from every page to every car. */
+export async function openCar(page: Page, { name }: { name: string }): Promise<void> {
+  const list = page.locator('#cars');
+  await page.locator('[popovertarget=cars]').click();
+  await list.getByRole('link', { name }).click();
+  await expect(list).toBeHidden();
+}
 
 /** What a screen reader reads out when something has changed that no heading says. */
 export const spoken = (page: Page) => page.locator('main > .for-screen-readers[aria-live]');
@@ -86,15 +94,17 @@ export async function brokenRules(page: Page): Promise<string[]> {
  * Which of these parts of the page leave the window, and which lie on one another, in words.
  *
  * @param parts The name of each part, and what finds it.
+ * @param scrolls Whether the page may scroll down to them, as it does in a low window.
  */
-export const misplaced = (page: Page, parts: Record<string, string>): Promise<string[]> =>
-  page.evaluate((parts) => {
+export const misplaced = (page: Page, parts: Record<string, string>, scrolls = false): Promise<string[]> =>
+  page.evaluate(([parts, scrolls]) => {
+    const lowest = scrolls ? document.documentElement.scrollHeight : innerHeight;
     const boxes = Object.entries(parts).map(([name, selector]) => ({
       name,
       box: document.querySelector(selector)!.getBoundingClientRect(),
     }));
     const found = boxes
-      .filter(({ box }) => box.left < 0 || box.top < 0 || box.right > innerWidth || box.bottom > innerHeight)
+      .filter(({ box }) => box.left < 0 || box.top < 0 || box.right > innerWidth || box.bottom > lowest)
       .map(({ name }) => `${name} leaves the window`);
     for (const [k, one] of boxes.entries()) {
       for (const other of boxes.slice(k + 1)) {
@@ -107,7 +117,7 @@ export const misplaced = (page: Page, parts: Record<string, string>): Promise<st
       }
     }
     return found;
-  }, parts);
+  }, [parts, scrolls] as const);
 
 /**
  * How well a colour stands out from the brightest point behind a part of the page, as WCAG 2 works it out: 4.5 is

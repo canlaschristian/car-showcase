@@ -22,15 +22,15 @@ test('when a car has left, its bay stays empty, and the page counts only the car
     await standsAt(page, { at: 'hall', position: position + 1 });
     await expect(picture).toHaveAccessibleName(words);
   }
-  // The needle has reached the third bay, and with it the name of its car.
+  // The mark has reached the third bay, and with it the name of its car.
   const ofTheThird = dial(page).getByRole('link', { name: third.name });
   await expect(ofTheThird).toHaveAttribute('aria-current', 'true');
 
   await ofTheThird.click();
   await standsAt(page, { at: 'car', slug: third.slug });
   await page.getByRole('link', { name: 'Previous car' }).click();
-  await expect(spoken(page)).toHaveText(`${first.name}, car 1 of 2.`);
+  await expect(spoken(page)).toHaveText(`${first.name}, ${first.card.year}. Car 1 of 2.`);
   await page.getByRole('link', { name: 'Next car' }).click();
-  await expect(spoken(page)).toHaveText(`${third.name}, car 2 of 2.`);
+  await expect(spoken(page)).toHaveText(`${third.name}, ${third.card.year}. Car 2 of 2.`);
   expect((await showroom(page))?.problems).toEqual([]);
 });

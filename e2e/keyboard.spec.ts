@@ -9,7 +9,7 @@ import { spoken, standsAt, test, withOnly } from './showroom';
 test.use({ viewport: { width: 1366, height: 650 } });
 
 const heading = (page: Page, name: string) => page.getByRole('heading', { level: 1, name, exact: true });
-const about = (page: Page) => page.getByRole('contentinfo').getByRole('link', { name: 'About' });
+const about = (page: Page) => page.getByRole('contentinfo').getByRole('link', { name: 'How it works' });
 
 test('a link in the last line leads the keyboard to the heading of its page, and Tab goes on from there', async ({
   page,
@@ -23,7 +23,7 @@ test('a link in the last line leads the keyboard to the heading of its page, and
   await expect(heading(page, 'How it works')).toBeInViewport();
   await expect(heading(page, 'How it works')).toHaveCSS('outline-style', 'solid');
 
-  // The way back stands above the heading, and everything else below it, the paints of a car first.
+  // The bar stands above the heading, and everything else below it, the paints of a car first.
   await page.keyboard.press('Tab');
   await expect(page.getByRole('radio', { checked: true })).toBeFocused();
 });
