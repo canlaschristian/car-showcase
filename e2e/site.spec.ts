@@ -1,4 +1,5 @@
 import { expect, Page, test } from '@playwright/test';
+import { cars } from './catalogue';
 import { apiAddress, commit } from './playwright.config';
 
 const shortCommit = commit.slice(0, 7);
@@ -15,14 +16,13 @@ test.describe('the start page', () => {
     await expect(page.getByRole('main').getByRole('link')).toHaveText(['Open the hall', 'How it works']);
   });
 
-  test('says how many cars stand in the hall, and who made it', async ({ page, request }) => {
-    const { cars } = await (await request.get('/catalogue/catalogue.json')).json();
-    // The words have the number typed into them, so they change with it.
-    expect(cars).toHaveLength(5);
+  test('says how many cars stand in the hall, and who made it', async ({ page }) => {
+    // The words have the number typed into them (features/entrance/entrance.ts), so they change with it.
+    const number = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'][cars.length];
 
     await page.goto('/');
 
-    await expect(page.getByText('Five cars stand in a 3D hall.')).toBeVisible();
+    await expect(page.getByText(`${number} cars stand in a 3D hall.`)).toBeVisible();
     await expect(page.getByText('Made by Christian Canlas')).toBeVisible();
     await page.getByRole('link', { name: 'How it works' }).click();
     await expect(page).toHaveURL('/about');
@@ -133,7 +133,7 @@ test.describe('the Worker', () => {
   test('tells the browser with every page what the page may load, and that no other site may show it', async ({
     request,
   }) => {
-    for (const address of ['/', '/credits', '/cars/bmw-m3-1986/configure?v=side']) {
+    for (const address of ['/', '/credits', `/cars/${cars[0].slug}/configure?v=side`]) {
       const headers = (await request.get(address)).headers();
 
       expect(headers, address).toMatchObject({
@@ -174,10 +174,11 @@ test.describe('the Worker', () => {
     page.on('pageerror', (error) => errors.push(error.message));
     page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
 
-    const response = await page.goto('/cars/porsche-911-turbo-1975/configure');
+    const [{ slug, name }] = cars;
+    const response = await page.goto(`/cars/${slug}/configure`);
 
     expect(response?.status()).toBe(200);
-    await expect(page.getByRole('heading', { name: 'Porsche 911 Turbo' })).toBeVisible();
+    await expect(page.getByRole('heading', { name })).toBeVisible();
     expect(errors).toEqual([]);
   });
 
@@ -219,7 +220,7 @@ test.describe('the Worker', () => {
     request,
   }) => {
     await page.goto('/credits');
-    for (const address of ['/', '/b/7kq2m9xt', '/cars/bmw-m3-1986/configure?v=side']) {
+    for (const address of ['/', '/b/7kq2m9xt', `/cars/${cars[0].slug}/configure?v=side`]) {
       const html = await (await request.get(address)).text();
       const tags: Record<string, string> = await page.evaluate((html) => {
         const { head } = new DOMParser().parseFromString(html, 'text/html');

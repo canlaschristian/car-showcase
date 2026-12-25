@@ -1,5 +1,6 @@
 import { expect, Page } from '@playwright/test';
-import { cars, spoken, standsAt, test, withOnly } from './showroom';
+import { cars } from './catalogue';
+import { spoken, standsAt, test, withOnly } from './showroom';
 
 /**
  * The ways through the site with the keyboard alone: where the focus is after a change of page, and what a screen reader
@@ -46,42 +47,42 @@ for (const clicked of ['gets the focus', 'gets no focus, as in Safari'] as const
 test('from car to car the focus stays and the name is read out, and other pages begin at their heading', async ({
   page,
 }) => {
-  const [porsche, bmw, mazda] = cars;
-  await withOnly(page, [porsche, bmw, mazda]);
-  await page.goto(`/cars/${porsche.slug}?quality=low`);
-  await standsAt(page, { at: 'car', slug: porsche.slug });
+  const [first, second, third] = cars;
+  await withOnly(page, [first, second, third]);
+  await page.goto(`/cars/${first.slug}?quality=low`);
+  await standsAt(page, { at: 'car', slug: first.slug });
   await expect(spoken(page)).toHaveText('');
 
   const next = page.getByRole('link', { name: 'Next car' });
   await next.focus();
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(`/cars/${bmw.slug}`);
-  await expect(spoken(page)).toHaveText('BMW M3, car 2 of 3.');
+  await expect(page).toHaveURL(`/cars/${second.slug}`);
+  await expect(spoken(page)).toHaveText(`${second.name}, car 2 of 3.`);
   await expect(next).toBeFocused();
 
   await page.getByRole('link', { name: 'Configure', exact: true }).focus();
   await page.keyboard.press('Enter');
-  await expect(heading(page, 'Configure the BMW M3')).toBeFocused();
+  await expect(heading(page, `Configure the ${second.name}`)).toBeFocused();
   await expect(spoken(page)).toHaveText('');
 
   // The arrows lead on from the heading too, although it lies in the panel, whose options use them.
   await page.keyboard.press('ArrowLeft');
-  await expect(spoken(page)).toHaveText('Porsche 911 Turbo, car 1 of 3.');
-  await expect(heading(page, 'Configure the Porsche 911 Turbo')).toBeFocused();
+  await expect(spoken(page)).toHaveText(`${first.name}, car 1 of 3.`);
+  await expect(heading(page, `Configure the ${first.name}`)).toBeFocused();
   await page.keyboard.press('ArrowRight');
-  await expect(spoken(page)).toHaveText('BMW M3, car 2 of 3.');
+  await expect(spoken(page)).toHaveText(`${second.name}, car 2 of 3.`);
 
   await next.focus();
   await page.keyboard.press('Enter');
-  await expect(heading(page, 'Configure the Mazda RX-7')).toBeAttached();
-  await expect(spoken(page)).toHaveText('Mazda RX-7, car 3 of 3.');
+  await expect(heading(page, `Configure the ${third.name}`)).toBeAttached();
+  await expect(spoken(page)).toHaveText(`${third.name}, car 3 of 3.`);
   await expect(next).toBeFocused();
 
   // Escape goes up one level at a time, and Back returns.
   await page.keyboard.press('Escape');
-  await expect(heading(page, 'Mazda RX-7')).toBeFocused();
+  await expect(heading(page, third.name)).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(heading(page, 'The hall')).toBeFocused();
   await page.goBack();
-  await expect(heading(page, 'Mazda RX-7')).toBeFocused();
+  await expect(heading(page, third.name)).toBeFocused();
 });

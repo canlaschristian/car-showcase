@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test';
-import { arrival, brokenRules, cars, test, withOnly } from './showroom';
+import { cars } from './catalogue';
+import { arrival, brokenRules, test, withOnly } from './showroom';
 
 /**
  * Every page, by the rules of accessibility that axe can check, on a desktop and on a phone held upright. The
