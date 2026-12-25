@@ -214,11 +214,12 @@ web/                        Angular workspace
     ui/                     option tiles, switch, dial, icons, how prices and figures are written
   src/showroom/             the 3D engine: plain TypeScript, no Angular
     contract.ts             types, commands and events shared with Angular
+    three-showroom.ts       builds the parts below and holds the order of things: loading, each frame, a lost graphics card
     render/                 renderer, loop, bloom, quality levels, work in small pieces, a lost picture
-    stage/                  hall, its baked light and lamps, floor, light wall, bay light
+    stage/                  hall, its baked light and lamps, floor, light walls and the light that changes, bay light, the garage that parks the cars
     cars/                   loader, part index, detail levels
     effects/                one handler per action
-    camera/                 rig, states, views, paths
+    camera/                 the rig that moves it, its states, views, paths, lens and fade, input, what lies under the pointer
   public/models/            finished GLB files in versioned folders, kept in git
   public/_headers           what the page may load, and a one-year cache for models, pictures, typeface and program
   public/preview/           the pictures for link previews: the hall, and every car in each of its paints

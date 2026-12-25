@@ -21,6 +21,9 @@ export function mayFollow(from: RigState, to: RigState): boolean {
   return LEADS_TO[from].includes(to);
 }
 
+/** Whether the camera stands at a car, on its page or in the configurator: then a drag turns the car. */
+export const standsAtCar = (rig: RigState): boolean => rig === 'at-car' || rig === 'configuring';
+
 /** The state that the rig is in once it has arrived at a place. */
 export function stateAt(place: Destination): RigState {
   switch (place.at) {

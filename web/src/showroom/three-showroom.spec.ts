@@ -1830,6 +1830,24 @@ describe('ThreeShowroom', () => {
         expect([before, heard]).toEqual([[], ['complete hall 0']]);
       });
 
+      it('waits for the detailed car of the level that the visitor has just chosen', async () => {
+        engine.goTo({ at: 'hall', position: 1 });
+        await load([porsche]);
+        untilItRests();
+        holdTheDetailedOnes();
+
+        engine.setQuality('low');
+        engine.goTo({ at: 'hall', position: 0 }, 'cut');
+        untilItRests();
+        await work();
+        const before = { heard: [...heard], models: modelsAt('Bay_01') };
+        await deliver();
+        untilItRests();
+
+        expect(before).toEqual({ heard: ['complete hall 1'], models: ['stand-in/v1/hero.glb'] });
+        expect(heard).toEqual(['complete hall 1', 'complete hall 0']);
+      });
+
       it('needs no car on the street, through whose gate nobody sees a detail', async () => {
         holdTheDetailedOnes();
         engine.goTo({ at: 'entrance' });
@@ -3145,6 +3163,23 @@ describe('ThreeShowroom', () => {
       expect(asked.at(-1)).toBe(LITE);
       expect(modelsAt('Bay_01')).toEqual(['stand-in/v1/lite.glb']);
       expect(freed.sort()).toEqual(ALL_OF_A_CAR);
+    });
+
+    it('gives up the detailed model that is on its way when the level wants another one', async () => {
+      canvasIs(1280, 720);
+      fetchCar = (url, _progress, signal) =>
+        url === HERO
+          ? new Promise((_, fail) =>
+              signal?.addEventListener('abort', () => fail(new Error('given up'))),
+            )
+          : Promise.resolve(madeUpCar());
+      await load([porsche]);
+
+      engine.setQuality('low');
+      await work();
+
+      expect(modelsAt('Bay_01')).toEqual(['stand-in/v1/lite.glb']);
+      expect(window.__showroom?.problems).toEqual([]);
     });
 
     it('frees a detailed model that comes after the visitor has changed the level back', async () => {

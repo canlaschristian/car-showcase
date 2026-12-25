@@ -218,7 +218,6 @@ export function withSky(hall: Group): Group {
   return hall;
 }
 
-/** Takes one named thing out of a made-up hall, as if the file had been exported without it. */
 /**
  * The hall with its first two lamps as the two spotlights of the first bay, as hall.py writes them: lenses 12 cm
  * wide of 3000 W that shine down in a cone of 40°, in a light a little warmer than white.
@@ -259,6 +258,7 @@ export function withBayLamps(hall: Group): Group {
   return hall;
 }
 
+/** Takes named things out of a made-up hall, as if the file had been exported without them. */
 export function without(hall: Group, ...names: string[]): Group {
   for (const name of names) {
     hall.getObjectByName(name)?.removeFromParent();

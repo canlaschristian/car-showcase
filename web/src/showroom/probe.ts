@@ -1,5 +1,16 @@
+import { PerspectiveCamera, Vector3 } from 'three';
+import { CameraDirector } from './camera/camera-director';
+import { freeInPicture, Screen } from './camera/lens';
 import { RigState } from './camera/rig';
-import { CoveredArea, Destination, Quality } from './contract';
+import { CarModel } from './cars/car-model';
+import { CoveredArea, Destination, OptionEffect, Quality } from './contract';
+import { Problems } from './problems';
+import { CardKeeper } from './render/card-keeper';
+import { Chores } from './render/chores';
+import { Bays, StandingWall } from './stage/bay';
+import { Garage } from './stage/garage';
+import { LightWall } from './stage/light-wall';
+import { NAME_MIDDLE } from './stage/wall-pattern';
 
 /** What the engine tells the browser tests about itself (section 2.10 of PLAN.md). */
 export interface ShowroomState {
@@ -64,6 +75,18 @@ export interface ShowroomState {
   problems: string[];
 }
 
+/** The parts of the engine that know its state. */
+export interface Probed {
+  bays: Bays;
+  camera: CameraDirector;
+  /** The camera as it drew the last picture. */
+  eye: PerspectiveCamera;
+  card: CardKeeper;
+  garage: Garage;
+  chores: Chores;
+  problems: Problems;
+}
+
 declare global {
   interface Window {
     __showroom?: ShowroomState;
@@ -86,4 +109,121 @@ export function exposeState(read: () => ShowroomState): () => void {
   return () => {
     delete window.__showroom;
   };
+}
+
+/**
+ * Reads the state from the parts of the engine.
+ *
+ * @param hallFile The file of the hall that the engine loads.
+ * @param last The exposure of the last picture, and how many were drawn.
+ */
+export function stateOf(
+  { bays, camera, eye, card, garage, chores, problems }: Probed,
+  hallFile: string,
+  last: { exposure: number; frames: number },
+): ShowroomState {
+  const { hall } = bays;
+  const { canvasSize, coveredNow, screen } = camera.framing;
+  const picture = camera.standsAt && canvasSize ? { camera: eye, screen } : null;
+  return {
+    place: camera.place,
+    arrived: camera.arrived,
+    hallPosition: camera.hallPosition,
+    rig: camera.rig,
+    eye: camera.standsAt?.toArray().map((value) => rounded(value, 3)) ?? null,
+    gate: hall ? rounded(hall.gate.open, 2) : null,
+    lens: rounded(camera.lensDeg, 1),
+    exposure: rounded(last.exposure, 3),
+    covered: coveredNow,
+    quality: card.level,
+    frames: last.frames,
+    memory: card.painter.memory(),
+    models: [
+      ...(hall ? [hallFile] : []),
+      ...bays.parked.flatMap(({ shown }) => shown?.files ?? []),
+    ].sort(),
+    waiting: garage.coming + chores.waiting,
+    colors: Object.fromEntries(
+      bays.cars.flatMap((car) => {
+        const { shown } = bays.named(car.anchor);
+        return shown ? [[car.slug, colorsOf(shown, bays.effectsOf(car))]] : [];
+      }),
+    ),
+    // By their bay: the walls go up in the order in which their names are drawn.
+    walls: bays.walls
+      .map((standing) => wallOf(standing, picture))
+      .sort((one, other) => one.bay.localeCompare(other.bay)),
+    problems: problems.list,
+  };
+}
+
+/** A number with so many digits behind the point. */
+function rounded(value: number, digits: number): number {
+  const unit = 10 ** digits;
+  return Math.round(value * unit) / unit;
+}
+
+/** The colours that the options of a car give the materials of the model that its bay shows. */
+function colorsOf(model: CarModel, effects: readonly OptionEffect[]): Record<string, string> {
+  const named: Record<string, string> = {};
+  for (const { targetKind, targetName, action } of effects) {
+    const color =
+      targetKind === 'material' && action === 'color' ? model.colorOf(targetName) : null;
+    if (color) {
+      named[targetName] = color;
+    }
+  }
+  return named;
+}
+
+/**
+ * What a light wall shows.
+ *
+ * @param picture The last picture: its camera, and the canvas with what covers it. Empty before the first.
+ */
+function wallOf(
+  { anchor, wall, text }: StandingWall,
+  picture: { camera: PerspectiveCamera; screen: Screen } | null,
+): ShowroomState['walls'][number] {
+  return {
+    bay: anchor,
+    text,
+    ...wall.drawn,
+    open: rounded(wall.open, 2),
+    behind: rounded(wall.behind, 2),
+    color: `#${wall.color.getHexString()}`,
+    // "+ 0" turns the -0 that rounding can give into 0.
+    name: { scale: rounded(wall.name.scale, 3), offsetM: rounded(wall.name.offsetM, 3) + 0 },
+    nameSeen: picture && nameSeen(wall, picture.camera, picture.screen),
+  };
+}
+
+/**
+ * How much of the name on a wall a picture shows, from 0 to 1: of points spread over the box of its letters, the share
+ * that lies where no panel covers the canvas.
+ */
+function nameSeen(wall: LightWall, camera: PerspectiveCamera, screen: Screen): number {
+  const { matrixWorld, widthM, heightM, name } = wall.named();
+  const { scale, offsetM } = wall.name;
+  const free = freeInPicture(screen);
+  camera.updateMatrixWorld();
+  const ACROSS = 20;
+  const UP_THE_LETTERS = 4;
+  let seen = 0;
+  for (let i = 0; i <= ACROSS; i++) {
+    for (let j = 0; j <= UP_THE_LETTERS; j++) {
+      const point = new Vector3(
+        offsetM + (i / ACROSS - 0.5) * name.widthShare * widthM * scale,
+        heightM * (1 - NAME_MIDDLE) +
+          (j / UP_THE_LETTERS - 0.5) * name.heightShare * heightM * scale,
+        0,
+      ).applyMatrix4(matrixWorld);
+      const ahead = point.clone().applyMatrix4(camera.matrixWorldInverse).z < 0;
+      const { x, y } = point.project(camera);
+      if (ahead && x >= -1 && x <= free.right && y >= free.bottom && y <= free.top) {
+        seen++;
+      }
+    }
+  }
+  return rounded(seen / ((ACROSS + 1) * (UP_THE_LETTERS + 1)), 3);
 }
