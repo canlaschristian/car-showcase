@@ -11,6 +11,9 @@ export function folderOf(file: string): string {
   return file.slice(0, file.lastIndexOf('/') + 1);
 }
 
+/** The file of the light model in the folder of a car. */
+export const farOf = (folder: string) => `${folder}/far.glb`;
+
 /**
  * Fetches files below /models/, and counts them for the loading screen. One that does not come is reported, and the
  * answer is empty.

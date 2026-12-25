@@ -215,7 +215,7 @@ web/                        Angular workspace
   src/showroom/             the 3D engine: plain TypeScript, no Angular
     contract.ts             types, commands and events shared with Angular
     render/                 renderer, loop, bloom, quality levels, work in small pieces, a lost picture
-    stage/                  hall, its baked light and lamps, floor, light wall, bay light
+    stage/                  hall, its baked light and lamps, floor, light wall, bay light, the garage that parks the cars
     cars/                   loader, part index, detail levels
     effects/                one handler per action
     camera/                 rig, states, views, paths
