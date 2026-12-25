@@ -51,6 +51,7 @@ import {
 import { atOnce, Glides, Motion } from './effects/glides';
 import { handlerFor, Targets } from './effects/handlers';
 import { Emitter } from './events';
+import { Problems } from './problems';
 import { colorsOf, exposeState, rounded, ShowroomState, wallOf } from './probe';
 import { Chores, Work } from './render/chores';
 import { pixelRatioFor } from './render/drawing-size';
@@ -72,14 +73,14 @@ import { LampShadows } from './stage/lamp-shadows';
 import { LightPictures } from './stage/light-pictures';
 import { LightWall, sampleWall, wallSpec } from './stage/light-wall';
 import { loadGlb, LoadModel, LoadPicture, readPicture } from './stage/load-model';
+import { folderOf, ModelFiles } from './stage/model-files';
 import { AS_DRAWN, placeName } from './stage/name-place';
 import { DrawWall, drawWallPattern } from './stage/wall-pattern';
 
 /** The background of the page (section 2.3 of PLAN.md). */
 const NIGHT = '#07080A';
 
-/** Where the models are on the server. A file in there never changes, so browsers keep it for a year. */
-const MODELS = '/models/';
+/** The hall that the page loads. A file below /models/ never changes, so a new hall comes in a new folder. */
 const HALL_FILE = 'hall/v3/hall.glb';
 /**
  * Stands for the hall's pictures of light on the loading screen, until the file of the hall names them, where the page
@@ -218,12 +219,6 @@ function sameShot(one: Shot, other: Shot): boolean {
 /** The point of the light wall behind a car: Wall_Bay_01 belongs to the bay Bay_01 (section 3.3 of PLAN.md). */
 const wallPointOf = (bay: string) => bay.replace('Bay_', 'Wall_Bay_');
 
-/** A model that has come, and its file below /models/, for example "stand-in/v1/hero.glb". */
-interface Model {
-  file: string;
-  root: Object3D;
-}
-
 /** The hall, and the light that Blender baked for it: that of its lamps, and that of its light walls. */
 interface HallFiles {
   hall: Hall;
@@ -276,8 +271,7 @@ export class ThreeShowroom implements ShowroomEngine {
   private painter: Painter;
   private readonly loop: FrameLoop;
   private readonly deviceRatio: () => number;
-  private readonly loadModel: LoadModel;
-  private readonly loadPicture: LoadPicture;
+  private readonly files: ModelFiles;
   private readonly drawWall: DrawWall;
   private readonly drawSign: DrawSign;
   private readonly stopWatching: () => void;
@@ -442,13 +436,11 @@ export class ThreeShowroom implements ShowroomEngine {
   private lastFrameMs = 0;
   /** How many of the next frames still belong to the start of a move. */
   private firstFrames = 0;
-  private readonly problems: string[] = [];
-  /** What the hall lacks, and what the options looked for in vain. */
-  private readonly missing = new Set<string>();
+  private readonly problems = new Problems((problem) => this.events.emit('problem', problem));
   private disposed = false;
   /** Where the wheels of a detailed model get the rims of other cars. Nothing comes once the page has closed. */
   private readonly rims: RimSupply = {
-    fetch: async (file) => (this.disposed ? null : ((await this.fetchModel(file))?.root ?? null)),
+    fetch: async (file) => (this.disposed ? null : await this.files.model(file)),
     prepare: (rim) => this.getReady(rim, 'a rim'),
     changed: () => this.loop.invalidate(),
   };
@@ -469,8 +461,12 @@ export class ThreeShowroom implements ShowroomEngine {
       return pixelRatioFor(width, height, this.deviceRatio(), level) ** 2;
     });
     this.deviceRatio = parts.deviceRatio ?? (() => window.devicePixelRatio);
-    this.loadModel = parts.loadModel ?? loadGlb;
-    this.loadPicture = parts.loadPicture ?? readPicture;
+    this.files = new ModelFiles(
+      parts.loadModel ?? loadGlb,
+      parts.loadPicture ?? readPicture,
+      this.downloads,
+      this.problems,
+    );
     this.drawWall = parts.drawWall ?? drawWallPattern;
     this.drawSign = parts.drawSign ?? drawFrontSign;
     this.meter = parts.measure ? new FrameMeter() : null;
@@ -617,7 +613,7 @@ export class ThreeShowroom implements ShowroomEngine {
    */
   private async sendAll(stage: Stage): Promise<void> {
     const done = await this.chores.add(this.everything(stage), 'always').catch((cause: unknown) => {
-      this.flaw('the first picture', cause);
+      this.problems.flaw('the first picture', cause);
       return true;
     });
     if (done) {
@@ -649,7 +645,7 @@ export class ThreeShowroom implements ShowroomEngine {
   private beginEarly(): Promise<unknown> {
     return this.chores
       .add(this.doEarly(), 'always')
-      .catch((cause: unknown) => this.flaw('the first shaders', cause));
+      .catch((cause: unknown) => this.problems.flaw('the first shaders', cause));
   }
 
   /**
@@ -681,7 +677,7 @@ export class ThreeShowroom implements ShowroomEngine {
       yield* this.painter.getReady(this.scene, this.scene, this.camera);
     } catch (cause) {
       // It is shown all the same, and its first picture waits.
-      this.flaw('the first picture', cause);
+      this.problems.flaw('the first picture', cause);
     } finally {
       showLightModels(false);
     }
@@ -733,7 +729,7 @@ export class ThreeShowroom implements ShowroomEngine {
     const again = level !== 'low' || !this.lostOnLow;
     this.lostOnLow ||= level === 'low';
     if (again) {
-      this.report('context-lost', level);
+      this.problems.report('context-lost', level);
     } else {
       this.stopForGood(level);
     }
@@ -779,7 +775,7 @@ export class ThreeShowroom implements ShowroomEngine {
   private stopForGood(level: Quality, cause?: unknown): void {
     this.gone = true;
     this.loop.stop();
-    this.report('context-gone', cause ? `${level}: ${cause}` : level);
+    this.problems.report('context-gone', cause ? `${level}: ${cause}` : level);
   }
 
   /** The cars in the order of their way to the visitor. Each stands where it stands in the list. */
@@ -1015,14 +1011,14 @@ export class ThreeShowroom implements ShowroomEngine {
    * together.
    */
   private async fetchHall(): Promise<HallFiles | null> {
-    const file = this.fetchModel(HALL_FILE);
+    const file = this.files.model(HALL_FILE);
     const named = this.hallFiles.filter((name) => name !== HALL_FILE && name !== LIGHT_TO_COME);
-    const early = new Map(named.map((picture) => [picture, this.fetchPicture(picture)]));
-    const model = await file;
-    if (!model) {
+    const early = new Map(named.map((picture) => [picture, this.files.picture(picture)]));
+    const root = await file;
+    if (!root) {
       return null;
     }
-    const hall = new Hall(model.root, (name) => this.reportMissing(name));
+    const hall = new Hall(root, (name) => this.problems.lacks(name));
     const pictures = [hall.baked, hall.wallsLight].map((light) =>
       light ? folderOf(HALL_FILE) + light.picture : null,
     );
@@ -1032,7 +1028,7 @@ export class ThreeShowroom implements ShowroomEngine {
     }
     const [lamps, wallsLight] = await Promise.all(
       pictures.map((picture) =>
-        picture && !this.disposed ? (early.get(picture) ?? this.fetchPicture(picture)) : null,
+        picture && !this.disposed ? (early.get(picture) ?? this.files.picture(picture)) : null,
       ),
     );
     return { hall, lamps, wallsLight };
@@ -1105,7 +1101,7 @@ export class ThreeShowroom implements ShowroomEngine {
     }
     const spec = signSpec(point);
     const pattern = await this.drawSign(SIGN_TEXT, spec).catch((cause: unknown) => {
-      this.flaw('the sign', cause);
+      this.problems.flaw('the sign', cause);
       return null;
     });
     if (!pattern) {
@@ -1326,7 +1322,7 @@ export class ThreeShowroom implements ShowroomEngine {
     const work = this.painter.compile(shapes, this.scene, this.camera);
     await this.chores
       .add(work, 'always')
-      .catch((cause: unknown) => this.flaw(`the shaders of ${what}`, cause));
+      .catch((cause: unknown) => this.problems.flaw(`the shaders of ${what}`, cause));
   }
 
   /**
@@ -1339,7 +1335,7 @@ export class ThreeShowroom implements ShowroomEngine {
       const work = this.painter.getReady(model, this.scene, this.camera);
       await this.chores
         .add(work, 'always', signal)
-        .catch((cause: unknown) => this.flaw(`the first picture of ${what}`, cause));
+        .catch((cause: unknown) => this.problems.flaw(`the first picture of ${what}`, cause));
     }
   }
 
@@ -1358,7 +1354,7 @@ export class ThreeShowroom implements ShowroomEngine {
     }
     const spec = wallSpec(point);
     const pattern = await this.drawWall(car.wallText, spec).catch((cause: unknown) => {
-      this.flaw(`the light wall of ${car.slug}`, cause);
+      this.problems.flaw(`the light wall of ${car.slug}`, cause);
       return null;
     });
     const asked = this.cars.find((other) => other.anchor === car.anchor);
@@ -1479,20 +1475,8 @@ export class ThreeShowroom implements ShowroomEngine {
 
   /** Changes a model as the options of its car say. The light wall and the accent light stand in the bay. */
   private dress(model: CarModel, effects: readonly OptionEffect[], motion: Motion): void {
-    model.dress(effects, motion, (target, place) => this.reportMissing(target, place));
+    model.dress(effects, motion, (target, place) => this.problems.lacks(target, place));
     model.light(this.carLight);
-  }
-
-  /**
-   * Reports once what the hall lacks, however often somebody asks for it, and what an option looks for in vain, once
-   * for each place. The rest still works.
-   */
-  private reportMissing(target: string, place = ''): void {
-    const detail = place ? `${target} in ${place}` : target;
-    if (!this.missing.has(detail)) {
-      this.missing.add(detail);
-      this.report('missing-target', detail);
-    }
   }
 
   /** Changes the accent light around a car as the options of the car say. */
@@ -1503,7 +1487,7 @@ export class ThreeShowroom implements ShowroomEngine {
         effect.targetName === 'Accent_Glow' &&
         !handlerFor(effect.action).apply(effect, targets, motion)
       ) {
-        this.reportMissing(settingOf(effect), 'the hall');
+        this.problems.lacks(settingOf(effect), 'the hall');
       }
     }
   }
@@ -1516,7 +1500,7 @@ export class ThreeShowroom implements ShowroomEngine {
         effect.targetKind === 'wall' &&
         !handlerFor(effect.action).apply(effect, targets, motion)
       ) {
-        this.reportMissing(settingOf(effect), 'the hall');
+        this.problems.lacks(settingOf(effect), 'the hall');
       }
     }
   }
@@ -1633,37 +1617,8 @@ export class ThreeShowroom implements ShowroomEngine {
 
   /** Fetches a model of a car and dresses it in the paint of the app. One that does not come is reported. */
   private async fetchCar(file: string, signal?: AbortSignal): Promise<CarModel | null> {
-    const model = await this.fetchModel(file, signal);
-    return model && new CarModel(file, model.root, this.rims);
-  }
-
-  /** Fetches a model. One that does not come is reported, unless it was given up, and the answer is empty. */
-  private async fetchModel(file: string, signal?: AbortSignal): Promise<Model | null> {
-    try {
-      const root = await this.loadModel(
-        MODELS + file,
-        (loaded, total) => this.downloads.count(file, loaded, total),
-        signal,
-      );
-      return { file, root };
-    } catch (cause) {
-      if (!signal?.aborted) {
-        this.report('model-failed', `${file}: ${cause}`);
-      }
-      return null;
-    }
-  }
-
-  /** Fetches a picture below /models/, which the loading screen counts as it counts a model. */
-  private async fetchPicture(file: string): Promise<Texture | null> {
-    try {
-      return await this.loadPicture(MODELS + file, (loaded, total) =>
-        this.downloads.count(file, loaded, total),
-      );
-    } catch (cause) {
-      this.report('model-failed', `${file}: ${cause}`);
-      return null;
-    }
+    const root = await this.files.model(file, signal);
+    return root && new CarModel(file, root, this.rims);
   }
 
   /** Lets a model mirror the picture of its bay, or that of the hall until the bay has one. */
@@ -2499,16 +2454,6 @@ export class ThreeShowroom implements ShowroomEngine {
     }
   }
 
-  /** Something without which the picture still stands went wrong. Only the report hears of it. */
-  private flaw(what: string, cause: unknown): void {
-    this.report('flaw', `${what}: ${cause}`);
-  }
-
-  private report(kind: EngineEvents['problem']['kind'], detail: string): void {
-    this.problems.push(`${kind}: ${detail}`);
-    this.events.emit('problem', { kind, detail });
-  }
-
   /**
    * What a car brings to its bay besides itself, worked out once, when its first model has come: the soft shadow under
    * it, the shadows of the bay's lamps, and the bay's picture of light, which every later car in the bay mirrors too.
@@ -2585,7 +2530,7 @@ export class ThreeShowroom implements ShowroomEngine {
       walls: [...this.walls]
         .sort(([one], [other]) => one.localeCompare(other))
         .map(([bay, wall]) => wallOf(bay, wall, picture)),
-      problems: this.problems,
+      problems: this.problems.list,
     };
   }
 }
@@ -2600,8 +2545,3 @@ const lower = (one: Quality, other: Quality): Quality =>
 /** Whether the first thing that this device points with is a finger. A test browser may not know the question. */
 const usesFinger = () =>
   typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-
-/** The folder of a file below /models/, for the files that lie next to it. */
-function folderOf(file: string): string {
-  return file.slice(0, file.lastIndexOf('/') + 1);
-}
