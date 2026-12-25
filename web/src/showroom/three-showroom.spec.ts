@@ -77,6 +77,8 @@ class CountingPainter implements Painter {
     nameScales: number[];
     /** How brightly each of them glowed in it, from 0 to 1, to a tenth. */
     glows: number[];
+    /** How far each of them had stepped back behind its car, from 0 to 1. */
+    behind: number[];
     /** All that each of them showed in it, exactly. */
     walls: number[][];
   }[] = [];
@@ -172,6 +174,7 @@ class CountingPainter implements Painter {
       glows: walls.map(
         (wall) => Math.round((wall.material.uniforms['open'].value as number) * 10) / 10,
       ),
+      behind: walls.map((wall) => wall.material.uniforms['behind'].value as number),
       walls: walls.map(shownBy),
     };
     for (const shown of lamps.children) {
@@ -968,6 +971,7 @@ describe('ThreeShowroom', () => {
         eye: [0, 1.9, -16],
         gate: 1,
         lens: 38,
+        exposure: 2,
         covered: { right: 0, bottom: 0 },
         quality: 'high',
         frames: painter.painted,
@@ -1239,9 +1243,9 @@ describe('ThreeShowroom', () => {
       }
       return [...found.values()];
     };
-    /** What a car mirrors once the picture of its bay is made: that picture, which is not freed. */
-    const ABOVE_BAY_01 = { from: [3.5, 1.6, -18], freed: false, strength: 1 };
-    const ABOVE_BAY_02 = { from: [-3.5, 1.6, -28], freed: false, strength: 1 };
+    /** What a car mirrors in the hall once the picture of its bay is made: that picture, which is not freed. */
+    const ABOVE_BAY_01 = { from: [3.5, 1.6, -18], freed: false, strength: 0.5 };
+    const ABOVE_BAY_02 = { from: [-3.5, 1.6, -28], freed: false, strength: 0.5 };
     /** The paint of the bodywork of the model of a file, in the last picture. */
     const paintOf = (file: string) =>
       (
@@ -1324,12 +1328,16 @@ describe('ThreeShowroom', () => {
         expect(window.__showroom!.arrived).toBe(false);
         expect(modelsAt('Bay_02')).toEqual(['bmw/v1/far.glb']);
         expect(painter.lights.length).toBe(before);
-        expect(mirroredAt('Bay_02').map(({ from }) => from)).toEqual([painter.lights[0].from]);
-        expect(mirroredAt('Bay_01')).toEqual([ABOVE_BAY_01]);
+        const from = (anchor: string) => mirroredAt(anchor).map(({ from }) => from);
+        expect([from('Bay_01'), from('Bay_02')]).toEqual([
+          [ABOVE_BAY_01.from],
+          [painter.lights[0].from],
+        ]);
         untilItRests();
 
-        expect(mirroredAt('Bay_01')).toEqual([ABOVE_BAY_01]);
-        expect(mirroredAt('Bay_02')).toEqual([ABOVE_BAY_02]);
+        // At a car the light on the cars is twice as strong, because the camera has closed down by a stop.
+        expect(mirroredAt('Bay_01')).toEqual([{ ...ABOVE_BAY_01, strength: 1 }]);
+        expect(mirroredAt('Bay_02')).toEqual([{ ...ABOVE_BAY_02, strength: 1 }]);
       });
 
       it('switches the spotlights of the bay off while that picture is made, and on again', async () => {
@@ -1560,7 +1568,7 @@ describe('ThreeShowroom', () => {
         // It is shown while the camera still moves: then nobody notices (section 2.4 of PLAN.md). It mirrors the
         // picture of its own bay, which its light model mirrored.
         expect(flying).toEqual({ shown: ['bmw/v1/hero.glb'], made: before, arrived: false });
-        expect(mirroredAt('Bay_02')).toEqual([ABOVE_BAY_02]);
+        expect(mirroredAt('Bay_02')).toEqual([{ ...ABOVE_BAY_02, strength: 1 }]);
       });
 
       it('casts none in a bay without such lamps', async () => {
@@ -2254,6 +2262,7 @@ describe('ThreeShowroom', () => {
             nameShare: 0.6,
             typeface: 'Mona Sans Wide',
             open: 0,
+            behind: 0,
             color: '#ffffff',
             name: { scale: 1, offsetM: 0 },
             nameSeen: 1,
@@ -3405,13 +3414,12 @@ describe('ThreeShowroom', () => {
       engine.goTo(atBmw(), 'cut');
       const shown = frames();
 
-      // In the hall the camera opens up 2 stops.
       expect(new Set(shown.map(({ from }) => from.join(' '))).size).toBe(2);
       const cut = shown.findIndex(({ from }) => from.join(' ') === BMW_SIDE.join(' '));
-      expect(shown[cut - 1].exposure).toBeLessThan(0.1 * 2);
-      expect(shown[cut].exposure).toBeLessThan(0.15 * 2);
+      expect(shown[cut - 1].exposure).toBeLessThan(0.1);
+      expect(shown[cut].exposure).toBeLessThan(0.15);
       expect(shown.find(({ arrived }) => arrived)?.ms).toBe(304);
-      expect(shown.at(-1)?.exposure).toBe(2);
+      expect(shown.at(-1)?.exposure).toBe(1);
       expect(heard).toEqual(['arrived car']);
     });
 
@@ -3759,6 +3767,128 @@ describe('ThreeShowroom', () => {
       expect(openAtArrival).toBeLessThan(0.3);
     });
 
+    it('closes the camera down by one stop on the way to a car, and opens it again on the way back', () => {
+      engine.goTo({ at: 'hall', position: 1 });
+      untilItRests();
+      engine.goTo(atPorsche());
+      const there = frames().map(({ exposure }) => exposure);
+      engine.goTo(atBmw());
+      const onwards = frames().map(({ exposure }) => exposure);
+      engine.goTo({ at: 'hall', position: 2 });
+      const back = frames().map(({ exposure }) => exposure);
+
+      expect([there.at(-1), back.at(-1)]).toEqual([1, 2]);
+      // Little by little, and never the other way.
+      expect(Math.max(...steps(there), ...steps(back))).toBeLessThan(0.1);
+      expect(there).toEqual([...there].sort((one, other) => other - one));
+      expect(back).toEqual([...back].sort((one, other) => one - other));
+      expect(new Set(onwards)).toEqual(new Set([1]));
+    });
+
+    it('lights a car half as strongly in the hall as at a car, so that it looks the same in both', () => {
+      /** How strongly each material of the cars mirrors the hall, times the exposure: what the screen shows. */
+      const onTheScreen = () => {
+        const seen = new Set<number>();
+        for (const name of ['stand-in/v1/far.glb', 'stand-in/v1/hero.glb']) {
+          painter.scene!.traverse((thing) => {
+            if (thing.name !== name) return;
+            thing.traverse((part) => {
+              if (part instanceof Mesh && part.material instanceof MeshStandardMaterial) {
+                expect(part.material.envMap).not.toBeNull();
+                seen.add(Math.round(part.material.envMapIntensity * painter.exposure! * 1e6) / 1e6);
+              }
+            });
+          });
+        }
+        return [...seen];
+      };
+      engine.goTo({ at: 'hall', position: 1 });
+      untilItRests();
+      const inTheHall = onTheScreen();
+      engine.goTo(atPorsche());
+      clock.tick(16);
+      clock.tick(100);
+      const onTheWay = onTheScreen();
+      untilItRests();
+
+      expect([inTheHall, onTheWay, onTheScreen()]).toEqual([[1], [1], [1]]);
+      // The steel, the shades and the glass of the hall lie in the light that Blender worked out, everywhere.
+      expect(painter.view!.lightStrength).toBe(1);
+    });
+
+    it('dims the headlights in the hall, also when an option switches them on there', async () => {
+      const headlight = new MeshStandardMaterial({ name: 'Headlight_Glow' });
+      fetchCar = () => {
+        const car = madeUpCar();
+        car.add(new Mesh(new BoxGeometry(), headlight));
+        return Promise.resolve(car);
+      };
+      const lancia: BayCar = {
+        ...porsche,
+        anchor: 'Bay_03',
+        slug: 'lancia-delta-integrale-1993',
+        assetFolder: 'lancia/v1',
+      };
+      engine.goTo({ at: 'hall', position: 1 });
+      await load([porsche, bmw, lancia]);
+      untilItRests();
+
+      engine.applyEffects(lancia.slug, [
+        {
+          targetKind: 'light',
+          targetName: 'Headlight_Glow',
+          action: 'intensity',
+          property: null,
+          color: null,
+          number: 300,
+          assetPath: null,
+        },
+      ]);
+      untilItRests();
+      const inTheHall = [headlight.emissiveIntensity, headlight.emissive.r];
+      engine.goTo({ at: 'car', slug: lancia.slug, view: side });
+      untilItRests();
+
+      expect(inTheHall).toEqual([300, 0.125]);
+      expect([headlight.emissiveIntensity, headlight.emissive.r]).toEqual([300, 1]);
+    });
+
+    it('lets the wall step back behind its car, and makes the pictures of light with it so', () => {
+      const behind = () => window.__showroom!.walls.map(({ behind }) => behind);
+      engine.goTo({ at: 'hall', position: 1 });
+      untilItRests();
+      const inTheHall = behind();
+      engine.goTo(atPorsche());
+      untilItRests();
+      const atTheCar = behind();
+      const pictures = painter.lights.filter(({ freed }) => !freed);
+      engine.goTo({ at: 'hall', position: 1 });
+      untilItRests();
+
+      expect([inTheHall, atTheCar, behind()]).toEqual([
+        [0, 0],
+        [1, 0],
+        [0, 0],
+      ]);
+      // All but that of the street, which the walls hardly reach.
+      const ofTheHall = pictures.filter(({ from }) => from[2] < 0);
+      expect(ofTheHall.length).toBeGreaterThan(1);
+      expect(ofTheHall.every(({ behind }) => behind[0] === 1)).toBe(true);
+    });
+
+    it('takes the light at a car in the dark of a cut', () => {
+      engine.goTo({ at: 'hall', position: 1 });
+      untilItRests();
+      engine.goTo(atPorsche(), 'cut');
+      const shown = frames();
+
+      // The brightness of the fade goes down from 2, and comes up to 1.
+      const darkest = shown.findIndex(({ from }) => from.join(' ') !== '0 1.9 -6');
+      expect(shown[darkest - 1].exposure).toBeLessThan(0.3);
+      expect(Math.max(...shown.slice(darkest).map(({ exposure }) => exposure))).toBe(1);
+      expect(window.__showroom!.exposure).toBe(1);
+    });
+
     it('makes no picture of light while the camera flies, and makes one once it stands', () => {
       engine.goTo({ at: 'hall', position: 1 });
       untilItRests();
@@ -3864,7 +3994,7 @@ describe('ThreeShowroom', () => {
         const shown = frames();
 
         // Nothing to draw: the picture stays as bright as it is, and the camera where it stands.
-        expect(shown.every(({ exposure }) => exposure === 2)).toBe(true);
+        expect(shown.every(({ exposure }) => exposure === 1)).toBe(true);
         expect(shown.every(({ from }) => from.join(' ') === shown[0]?.from.join(' '))).toBe(true);
         expect(window.__showroom!.arrived).toBe(true);
       });
@@ -3880,16 +4010,23 @@ describe('ThreeShowroom', () => {
         expect(painter.view?.from).toEqual(round([3.5 - 7 * cos(4), 1.1 + 7 * sin(4), -18]));
       });
 
-      it('neither turns nor zooms at a car outside the configurator', () => {
+      it('turns and zooms on the page of a car too, and the configurator starts from there', () => {
         engine.goTo(atPorsche(side));
         untilItRests();
-        const before = painter.view;
+        const before = painter.view!;
 
-        drag([640, 360], [1280, 360]);
-        wheel(-500);
-        clock.tick();
+        drag([640, 360], [960, 360]);
+        wheel(-200);
+        untilItRests();
+        const turnedByHand = painter.view!;
+        engine.goTo(configuring(side));
+        const shown = frames();
 
-        expect(painter.view).toEqual(before);
+        expect(turnedByHand.from).not.toEqual(before.from);
+        expect(turnedByHand.lens).toBeLessThan(before.lens);
+        // No jump back: the first picture of the move lies near the last one before it.
+        expect(shown[0].at.distanceTo(new Vector3(...turnedByHand.from))).toBeLessThan(0.6);
+        expect(painter.view!.from).toEqual(before.from);
       });
     });
 
@@ -5024,10 +5161,10 @@ describe('ThreeShowroom', () => {
         engine.goTo(atPorsche(threeQuarter));
         untilItRests();
 
-        expect([inTheHall, hand('pointermove', bmwWall)]).toEqual(['pointer', '']);
+        expect([inTheHall, hand('pointermove', bmwWall)]).toEqual(['pointer', 'grab']);
       });
 
-      it('points only at another car while the camera stands at one, where a drag moves nothing', () => {
+      it('points only at another car while the camera stands at one, where a drag turns the car', () => {
         engine.goTo(atPorsche(threeQuarter));
         untilItRests();
 
@@ -5035,7 +5172,7 @@ describe('ThreeShowroom', () => {
           hand('pointermove', porscheCar),
           hand('pointermove', bmwCar),
           hand('pointermove', floor),
-        ]).toEqual(['', 'pointer', '']);
+        ]).toEqual(['grab', 'pointer', 'grab']);
       });
 
       it('opens and closes in the configurator, and points at no car', () => {
@@ -5046,6 +5183,17 @@ describe('ThreeShowroom', () => {
           hand('pointermove', bmwCar),
           hand('pointerdown', bmwCar),
           hand('pointerup', bmwCar),
+        ]).toEqual(['grab', 'grabbing', 'grab']);
+      });
+
+      it('closes at a car while a drag turns it', () => {
+        engine.goTo(atPorsche(threeQuarter));
+        untilItRests();
+
+        expect([
+          hand('pointermove', porscheCar),
+          hand('pointerdown', porscheCar),
+          hand('pointerup', porscheCar),
         ]).toEqual(['grab', 'grabbing', 'grab']);
       });
 
@@ -5140,6 +5288,11 @@ describe('ThreeShowroom', () => {
         engine.goTo(atPorsche(threeQuarter));
         untilItRests();
         click(new Vector3(-3.5, 0.6, -28));
+        // A drag that begins on the other car turns this one.
+        const { clientX, clientY } = onCanvas(new Vector3(-3.5, 0.6, -28));
+        mouse('pointerdown', { clientX, clientY });
+        mouse('pointermove', { clientX: clientX + 40, clientY });
+        mouse('pointerup', { clientX: clientX + 40, clientY });
         engine.goTo(configuring(threeQuarter));
         untilItRests();
         click(new Vector3(-3.5, 0.6, -28));

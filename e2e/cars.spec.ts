@@ -182,6 +182,41 @@ test('in the hall every light wall glows, and at a car only its own', async ({ p
   ]);
 });
 
+test('at a car the camera closes down and its light wall steps back, and in the hall both are as before', async ({
+  page,
+}) => {
+  const light = async () => {
+    const { exposure, walls = [] } = (await showroom(page)) ?? {};
+    return { exposure, behind: walls.map(({ behind }) => behind) };
+  };
+  await page.goto('/hall?quality=low');
+  await arrival(page);
+  await expect.poll(light).toEqual({ exposure: 2, behind: [0, 0, 0, 0, 0] });
+
+  await dial(page).getByRole('link', { name: 'BMW M3' }).click();
+  await standsAt(page, { at: 'car', slug: 'bmw-m3-1986' });
+  await expect.poll(light).toEqual({ exposure: 1, behind: [0, 1, 0, 0, 0] });
+
+  await page.keyboard.press('Escape');
+  await standsAt(page, { at: 'hall', position: 0 });
+  await expect.poll(light).toEqual({ exposure: 2, behind: [0, 0, 0, 0, 0] });
+});
+
+test('a drag turns a car on its own page too', async ({ page }) => {
+  await page.goto(`${porsche}?quality=low`);
+  await standsAt(page, { at: 'car', slug: 'porsche-911-turbo-1975' });
+  const eye = async () => (await showroom(page))?.eye ?? [];
+  const before = await eye();
+  // Left of the card with the figures.
+  await page.mouse.move(80, 150);
+  await page.mouse.down();
+  await page.mouse.move(200, 150, { steps: 4 });
+  await page.mouse.up();
+
+  await expect.poll(eye).not.toEqual(before);
+  await expect(page).toHaveURL(`${porsche}?quality=low`);
+});
+
 test.describe('on an upright phone', () => {
   // As much of an iPhone 14 as Brave leaves the page, upright.
   test.use({ viewport: { width: 390, height: 664 } });

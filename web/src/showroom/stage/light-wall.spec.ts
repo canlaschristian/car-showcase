@@ -73,6 +73,22 @@ describe('LightWall', () => {
     expect(wall.radiance).toBe(0.7);
   });
 
+  it('steps back behind its car: the shader mixes in the pool of light, and the hall gets 60% of its light', () => {
+    const wall = new LightWall(wallSpec(pointOnTheRight({ brightness: 0.7 })), pattern());
+    wall.fade('up');
+    wall.advance(1100);
+    const inTheHall = [wall.behind, wall.mesh.material.uniforms['behind'].value, wall.radiance];
+
+    wall.behind = 1;
+    const atTheCar = wall.radiance;
+    wall.behind = 0.5;
+
+    expect(inTheHall).toEqual([0, 0, 0.7]);
+    expect(atTheCar).toBeCloseTo(0.42, 10);
+    expect(wall.mesh.material.uniforms['behind'].value).toBe(0.5);
+    expect(wall.radiance).toBeCloseTo(0.56, 10);
+  });
+
   it('is dark until it fades up', () => {
     const wall = new LightWall(wallSpec(pointOnTheRight()), pattern());
 

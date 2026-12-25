@@ -14,6 +14,17 @@ const LAMPS: Readonly<Record<string, string>> = {
 };
 
 /**
+ * Lets a lamp glow with a share of what its option gives it. The share lies in its colour, so that the light of the
+ * option can glide on meanwhile. A lamp that no option has dressed yet stays as its file drew it.
+ */
+export function dimLamp(material: MeshStandardMaterial, share: number): void {
+  const colour = LAMPS[material.name];
+  if (colour && !material.emissiveMap) {
+    material.emissive.set(colour).multiplyScalar(share);
+  }
+}
+
+/**
  * Sets how brightly something glows: a lamp of the car, in its colour, or the accent light around it. 0 is dark.
  * Above 2 a lamp glows on the level High, through the bloom. A visitor sees it fade over 0.6 s.
  */

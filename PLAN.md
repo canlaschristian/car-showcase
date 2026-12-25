@@ -304,19 +304,19 @@ Feature components read stores and navigate. Components in `ui/` only have input
 | Light | Blender's Cycles bakes the light of the 78 lamps once, from their real watts and colours (`bake.py`), into `light.webp`. The walls, floor, ceiling, front and street show it through a plain material: no lamp is computed per pixel. Each group of parts has its own scale, `light_scale` |
 | Lamps | The glowing parts of all lamps, `Light_01` and on, are one mesh, each in the colour of its light. A lens is dark outside its beam, with the curve of a Cycles spotlight, and a diffuser glows only to the side it faces |
 | Floor | Matte concrete in its baked light, with the joints in its pictures. It mirrors nothing |
-| Light wall | A plane just in front of the brick behind each car (milestone 5). Its brightness grows with `open`, from 0 to full. Its texture is drawn once on a 2D canvas and holds only shapes: seams, stripes, model name. The colours are values in a small shader, so they fade without sending the texture again (6 ms a frame instead of 30 in the test). The name is measured and scaled to at most 80% of the width. So "INTEGRALE" gets a smaller size than "M3". Where a view of a car or a stop in the hall, the doorway too, shows only part of the wall, as on an upright phone, the name shrinks into that part and moves along the wall, down to 20% of its size (milestone 6). Its light on the floor, the brick and the boards is baked as a layer of its own, which the wall colours and fades |
-| Light on the car | A picture of the hall in its baked light (an environment map), seen from 1.6 m above the floor of the car's bay. In it, the bay's two spotlights are discs 45 cm wide of the same strength, because a lens 12 cm wide covers too few of its pixels to be counted right. Milestone 5 adds the light wall's colour, and rebuilds the picture a few times while the colour changes on a computer, once on a phone. Since milestone 9 a frame makes one such picture at most, and none while the camera flies. Steel, shades and glass mirror two pictures, the hall from `Probe_Hall` and the street from `Probe_Outside`: a face takes the picture of the box that its mirrored ray goes into first, fitted to that box, dimmed in the channels of the steel. Glass mirrors 4% where it is seen straight on and more at a glancing angle, as real glass does |
+| Light wall | A plane just in front of the brick behind each car (milestone 5). Its brightness grows with `open`, from 0 to full. Its texture is drawn once on a 2D canvas and holds only shapes: seams, stripes, model name. The colours are values in a small shader, so they fade without sending the texture again (6 ms a frame instead of 30 in the test). The name is measured and scaled to at most 80% of the width. So "INTEGRALE" gets a smaller size than "M3". Where a view of a car or a stop in the hall, the doorway too, shows only part of the wall, as on an upright phone, the name shrinks into that part and moves along the wall, down to 20% of its size (milestone 6). Its light on the floor, the brick and the boards is baked as a layer of its own, which the wall colours and fades. At its car the wall steps back into a pool of light low behind the car ([ADR 21](docs/adr/0021-the-light-at-a-car.md)) |
+| Light on the car | A picture of the hall in its baked light (an environment map), seen from 1.6 m above the floor of the car's bay. The car mirrors it at strength 1 at a car and at 0.5 in the hall, where the camera opens up by one stop more, so its paint looks the same in both ([ADR 21](docs/adr/0021-the-light-at-a-car.md)). In it, the bay's two spotlights are discs 45 cm wide of the same strength, because a lens 12 cm wide covers too few of its pixels to be counted right. Milestone 5 adds the light wall's colour, and rebuilds the picture a few times while the colour changes on a computer, once on a phone. Since milestone 9 a frame makes one such picture at most, and none while the camera flies. Steel, shades and glass mirror two pictures, the hall from `Probe_Hall` and the street from `Probe_Outside`: a face takes the picture of the box that its mirrored ray goes into first, fitted to that box, dimmed in the channels of the steel. Glass mirrors 4% where it is seen straight on and more at a glancing angle, as real glass does |
 | Car | The detailed cars are the one at the visitor's stop and, once the hall is quiet, its two neighbours (milestone 9, [ADR 19](docs/adr/0019-detailed-models-for-the-nearest-cars-prepared-in-pieces.md)). They use `hero`, or `lite` on phones. All others use `far`, which looks clean only from 10 m away. `hero` replaces `far` as soon as it is ready, best while the camera still moves, because then nobody notices |
 | Accent light | A thin glowing outline on the floor around the car, 4 cm wide and half a metre larger than the car. Made in code, material `Accent_Glow`, brightness 1: as bright as a white wall, which the exposure of 2 inside the hall doubles. At 2.6 the tone mapping turned amber and blue into pale tints of white |
 | Contact shadow | One soft dark texture under each car. From milestone 5, the browser also works out the light of the detailed car's two spotlights and its hanging lamp on the floor, so that the car casts their shadows there, and since milestone 6 the light of each car's own bay, so that every car casts them. Since milestone 9 it does so once for each car, with its light model and behind the loading screen, so that a detailed model brings no shadows to work out. No other real-time shadows |
-| Exposure, bloom and tone mapping | `postprocessing`, all in one pass. The exposure follows the camera: 8 outside and 2 inside, changing in stops from 6 m before the doors to the doorway. Bloom acts only above 2, so only lamps glow |
+| Exposure, bloom and tone mapping | `postprocessing`, all in one pass. The exposure follows the camera: 8 outside, 2 inside, changing in stops from 6 m before the doors to the doorway, and 1 at a car, changing in stops with the flight there. Bloom acts only above 2, so only lamps glow |
 
 **Settings that worked in the test:**
 
 ```ts
 const renderer = new WebGLRenderer({ canvas, antialias: false, stencil: false, depth: false, powerPreference: 'high-performance' });
 renderer.toneMapping = NoToneMapping;             // the last pass does it, so bloom sees the real brightness
-renderer.toneMappingExposure = exposure;          // 8 outside, 2 inside: the last pass multiplies by it, after bloom
+renderer.toneMappingExposure = exposure;          // 8 outside, 2 inside, 1 at a car: the last pass multiplies by it, after bloom
 
 const composer = new EffectComposer(renderer, { frameBufferType: HalfFloatType, multisampling: 4 });
 composer.addPass(new RenderPass(scene, camera));
@@ -345,12 +345,12 @@ Draw a frame only when something changed: a running animation, a moving camera, 
 | `Opening` | Skip | `Hall`, `Travelling` |
 | `Hall` | Scroll, drag, use the arrow keys or the dial, click a car or its light wall | `Travelling` |
 | `Travelling` | Choose a new destination. It starts from where the camera is now, so nothing jumps | `Entrance`, `Hall`, `AtCar`, `Configuring` |
-| `AtCar` | Open the configurator, move on | `Travelling` |
+| `AtCar` | Turn the car by dragging, zoom, click another car, open the configurator, move on | `Travelling` |
 | `Configuring` | Turn the car by dragging, zoom, use the view buttons | `Travelling` |
 
 - The first address is shown at once, without a flight: a shared link starts at its car, a returning visitor in the hall.
 - In the hall the camera stays in the middle. At position 0 it stands in the doorway and looks along the hall, so that all five names are in the picture. At position 1 it stands 12 m before the first car and turns 16° towards it. At position 2 it does the same for the second car, and so on. Car and name are then in the picture; on an upright phone, the car is. When the visitor stops scrolling between two positions, the camera glides on to a whole one, at least one further in the direction of the movement: one notch of the wheel or one short swipe is one car, also when the swipes follow quickly. While a finger still rests on the picture, nothing glides.
-- In the hall all light walls are open: lit. When the camera leaves for a car, the walls of the others close: they fade down. At the next car the wall opens as the camera arrives.
+- In the hall all light walls are open: lit. When the camera leaves for a car, the walls of the others close: they fade down. At the next car the wall opens as the camera arrives. The wall of the visitor's car steps back into a pool of light on the way there, and comes forward again on the way back.
 - A view is stored as five numbers: the angle around the car, the angle up, the distance, the height it looks at, and the lens. An angle of 0° looks straight at the light wall. Positive angles turn towards the car's nose, on both sides of the hall.
 - Between two views of one car the camera moves **around** it by blending these numbers. A straight line would cut through the bodywork.
 - Between two cars it backs off to the middle of the hall, travels, and turns in.
@@ -480,7 +480,7 @@ Each option has one or more rows in `OptionEffects`. A row names its target and 
 |---|---|---|---|
 | `color` | `ColorHex` | `paint-signal-red` → material `Body_Paint` → `#B5121B` | The colour glides over 0.6 s |
 | `number` | `Property` and number | `finish-matte` → material `Body_Paint` → `clearcoat` = 0 | The material setting changes |
-| `intensity` | number from 0 | `headlights-on` → light `Headlight_Glow` → 6 | The app sets the glow colour (white in front, red behind) and this strength. 0 is dark |
+| `intensity` | number from 0 | `headlights-on` → light `Headlight_Glow` → 300 | The app sets the glow colour (white in front, red behind) and this strength, of which a lamp in the hall gives an eighth. 0 is dark |
 | `model-swap` | `AssetPath` | `rims-mesh` → slot `Wheel_Slots` → `rims/mesh/v1/rim.glb` | The rim is loaded and placed on all four wheels, scaled to that car's rim size |
 | `visibility` | 0 or 1 | `wing-none` → node `Part_Rear_Wing` → 0 | The part is hidden. No option in the seed data uses this yet |
 | `texture` | `AssetPath` | `livery-dots` → material `Body_Paint` → `liveries/dots/v1.webp` | The texture is swapped. No option in the seed data uses this yet |
@@ -659,19 +659,19 @@ m.Entity<OptionEffect>().HasIndex(x => new { x.OptionId, x.TargetKind, x.TargetN
 | `rims` (segmented) | `rims-original`, default | 0 | `Wheel_Slots` model-swap `self` (the car's own rims) |
 | | `rims-mesh` | 1,800 | `Wheel_Slots` model-swap `rims/mesh/v1/rim.glb` (the BMW's wheel; the BMW itself offers `rims-turbo`, the Porsche's) |
 | `caliper` (swatch) | `caliper-black`, default; `caliper-red` | 0; 350 | `Caliper_Paint` colour `#1A1B1E`; `#C8102E` |
-| `headlights` (toggle) | `headlights-on`, default; `headlights-off` | 0 | `Headlight_Glow` intensity 6; 0 |
-| `taillights` (toggle) | `taillights-on`, default; `taillights-off` | 0 | `Taillight_Glow` intensity 1; 0 |
+| `headlights` (toggle) | `headlights-on`, default; `headlights-off` | 0 | `Headlight_Glow` intensity 300; 0 |
+| `taillights` (toggle) | `taillights-on`, default; `taillights-off` | 0 | `Taillight_Glow` intensity 0.5; 0 |
 | `accent` (swatch) | `accent-white`, default; `accent-amber`; `accent-blue` | 0; 120; 120 | `Accent_Glow` colour `#FFFFFF`; `#FFB066`; `#6FB7FF` |
 | `wall` (segmented) | `wall-match`, default; `wall-white`; `wall-stripes` | 0 | `Light_Wall` number `mode` 0; 1; 2 |
 
-`CameraPresets`, the same for every car to begin with. They looked right on the test car; tune them by eye.
+`CameraPresets`, the same for every car. They were chosen by eye, with the light at a car ([ADR 21](docs/adr/0021-the-light-at-a-car.md)).
 
 | Code | Around | Up | Distance | Looks at height | Lens |
 |---|---|---|---|---|---|
-| `three-quarter` | 34° | 5° | 7.4 m | 1.00 m | 42° |
-| `front` | 70° | 5° | 6.4 m | 0.85 m | 42° |
-| `side` | 0° | 4° | 7.0 m | 1.10 m | 42° |
-| `rear` | −60° | 7° | 6.8 m | 1.00 m | 42° |
+| `three-quarter` | 44° | 3.5° | 6.2 m | 0.92 m | 36° |
+| `front` | 62° | 3° | 6.0 m | 0.82 m | 36° |
+| `side` | 0° | 3° | 6.6 m | 0.95 m | 36° |
+| `rear` | −50° | 5° | 6.2 m | 0.85 m | 36° |
 | `top` | 0° | 80° | 4.6 m | 0.40 m | 55° |
 
 ### 2.9 Hosting and delivery

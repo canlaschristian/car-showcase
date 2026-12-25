@@ -19,10 +19,10 @@
     { "key": "weight", "label": "Weight", "number": 1340, "unit": "kg", "isHeadline": true, "sourceUrl": "https://auto-data.net/en/lancia-delta-i-831-facelift-1991-hf-integrale-evo-2.0-16v-215hp-4wd-5072" }
   ],
   "views": [
-    { "code": "three-quarter", "label": "Three-quarter", "azimuthDeg": 36, "elevationDeg": 5, "distanceM": 6.8, "targetHeightM": 0.95, "fovDeg": 42 },
-    { "code": "front", "label": "Front", "azimuthDeg": 66, "elevationDeg": 4, "distanceM": 6, "targetHeightM": 0.85, "fovDeg": 42 },
-    { "code": "side", "label": "Side", "azimuthDeg": 0, "elevationDeg": 4, "distanceM": 6.4, "targetHeightM": 1.05, "fovDeg": 42 },
-    { "code": "rear", "label": "Rear", "azimuthDeg": -60, "elevationDeg": 7, "distanceM": 6.3, "targetHeightM": 0.95, "fovDeg": 42 },
+    { "code": "three-quarter", "label": "Three-quarter", "azimuthDeg": 44, "elevationDeg": 3.5, "distanceM": 6.2, "targetHeightM": 0.92, "fovDeg": 36 },
+    { "code": "front", "label": "Front", "azimuthDeg": 62, "elevationDeg": 3, "distanceM": 6, "targetHeightM": 0.82, "fovDeg": 36 },
+    { "code": "side", "label": "Side", "azimuthDeg": 0, "elevationDeg": 3, "distanceM": 6.6, "targetHeightM": 0.95, "fovDeg": 36 },
+    { "code": "rear", "label": "Rear", "azimuthDeg": -50, "elevationDeg": 5, "distanceM": 6.2, "targetHeightM": 0.85, "fovDeg": 36 },
     { "code": "top", "label": "Top", "azimuthDeg": 0, "elevationDeg": 80, "distanceM": 4.4, "targetHeightM": 0.4, "fovDeg": 55 }
   ],
   "options": [

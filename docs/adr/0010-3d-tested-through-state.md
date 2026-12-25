@@ -19,5 +19,5 @@ Every build shows the engine's state as `window.__showroom`: where the visitor i
 ## Consequences
 
 - The tests are quick and do not fail by chance, and they say what is wrong: a missing file, a camera in the wrong place, memory that was not given back.
-- They do not see what the picture looks like. A wrong colour or a missing glow passes them. So the "Accepted when" lines of the plan ask for screenshots next to the video and for numbers from the `?perf` panel.
+- They do not see what the picture looks like. A wrong colour or a missing glow passes them. So the "Accepted when" lines of the plan ask for screenshots next to the video and for numbers from the `?perf` panel. Since version 1.0 there is a better reference than the video, the version that is online: `node e2e/compare-pictures.mjs` takes the same ten pictures from both on a real graphics card, on High and on Low, and shows a person where they differ. No picture is stored, and no test asks it, for the reasons above.
 - The state is public on the live site. Rule 9 applies to it: no secrets and no personal data.

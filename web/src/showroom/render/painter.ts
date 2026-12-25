@@ -221,6 +221,8 @@ export function webglPainter(canvas: HTMLCanvasElement): Painter {
         generateMipmaps: false,
         minFilter: LinearFilter,
         magFilter: LinearFilter,
+        // Without them the edge of a shadow is a saw from close by.
+        samples: 4,
       });
       const before = {
         target: renderer.getRenderTarget(),
