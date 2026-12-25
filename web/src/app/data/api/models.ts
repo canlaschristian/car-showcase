@@ -15,6 +15,7 @@ export type { OptionControl } from './models/option-control';
 export type { OptionDto } from './models/option-dto';
 export type { OptionEffectDto } from './models/option-effect-dto';
 export type { OptionGroupDto } from './models/option-group-dto';
+export type { OptionPart } from './models/option-part';
 export type { ProblemDetails } from './models/problem-details';
 export type { SaveBuildRequest } from './models/save-build-request';
 export type { ShowroomDto } from './models/showroom-dto';

@@ -24,5 +24,11 @@ public sealed class CameraPreset
     /// <summary>The lens: a larger angle shows more.</summary>
     public required decimal FovDeg { get; set; }
 
+    /// <summary>
+    /// For a view of the wheels: how far the front axle lies from the middle of the car, towards its nose. Where the
+    /// free picture is too narrow for both wheels, the camera looks at the front one. 0 in every other view.
+    /// </summary>
+    public decimal AlongM { get; set; }
+
     public required byte SortOrder { get; set; }
 }

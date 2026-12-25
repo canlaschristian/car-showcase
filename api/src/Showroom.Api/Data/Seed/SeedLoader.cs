@@ -52,6 +52,9 @@ public static class SeedLoader
                 Code = group.Code,
                 Label = group.Label,
                 Control = group.Control,
+                Part = group.Part,
+                ShownIn = group.ShownIn,
+                HiddenHint = group.HiddenHint,
                 SortOrder = OrderOf(place),
             }),
             x => x.Code);
@@ -129,6 +132,7 @@ public static class SeedLoader
                 DistanceM = view.DistanceM,
                 TargetHeightM = view.TargetHeightM,
                 FovDeg = view.FovDeg,
+                AlongM = view.AlongM,
                 SortOrder = OrderOf(place),
             })),
             x => (x.CarId, x.Code));

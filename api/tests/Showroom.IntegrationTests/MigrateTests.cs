@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Showroom.Api.Data;
 using Showroom.Tests;
 
@@ -28,6 +30,30 @@ public sealed class MigrateTests(SqlServer server) : IAsyncDisposable
         (await SlugsAsync()).Count.ShouldBe(5);
 
         Task<List<string>> SlugsAsync() => db.Cars.OrderBy(x => x.Bay!.Sequence).Select(x => x.Slug).ToListAsync(cancel);
+    }
+
+    [Fact]
+    public async Task Tables_that_are_full_already_get_their_new_columns()
+    {
+        // As online, where a later version finds the rows of the version before.
+        var cancel = TestContext.Current.CancellationToken;
+        await using var db = TestDatabase.Open(connectionString);
+        await db.GetService<IMigrator>().MigrateAsync("AddBuilds", cancel);
+        await db.Database.ExecuteSqlRawAsync("""
+            INSERT OptionGroups (Code, Label, Control, SortOrder) VALUES ('accent', 'Accent light', 'swatch', 1), ('caliper', 'Brake calipers', 'swatch', 2);
+            INSERT Cars (Slug, Make, Model, ModelYear, WallText, Blurb, BasePrice, AssetFolder)
+            VALUES ('porsche-911-turbo-1975', 'Porsche', '911', 1975, '911 TURBO', 'Turbocharged.', 148000, 'porsche-911-turbo-1975/v2');
+            INSERT CameraPresets (CarId, Code, Label, AzimuthDeg, ElevationDeg, DistanceM, TargetHeightM, FovDeg, SortOrder)
+            SELECT Id, 'side', 'Side', 0, 4, 7, 1.1, 42, 1 FROM Cars;
+            """, cancel);
+
+        Migrate("Development", connectionString).ShouldBe(0);
+
+        var groups = await db.OptionGroups.AsNoTracking().ToDictionaryAsync(x => x.Code, cancel);
+        (groups["accent"].Part, groups["accent"].HiddenHint).ShouldBe((OptionPart.Light, null));
+        (groups["caliper"].Part, groups["caliper"].HiddenHint).ShouldBe((OptionPart.Wheels, "behind the rims"));
+        groups["caliper"].ShownIn.ShouldBe(["detail"]);
+        (await db.CameraPresets.Where(x => x.AlongM != 0).Select(x => x.Code).Distinct().ToListAsync(cancel)).ShouldBe(["detail"]);
     }
 
     [Fact]

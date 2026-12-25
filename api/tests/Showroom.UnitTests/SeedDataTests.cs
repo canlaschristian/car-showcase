@@ -47,6 +47,17 @@ public class SeedDataTests
     }
 
     [Theory]
+    [MemberData(nameof(Groups))]
+    public void A_group_that_a_view_hides_says_where_it_is(string code)
+    {
+        // Otherwise the words on the picture, such as "Red calipers: behind the rims", would end in the middle.
+        var group = Files.OptionGroups.Single(group => group.Code == code);
+        var hiding = Files.Cars.SelectMany(car => car.Views).Select(view => view.Code).Except(group.ShownIn);
+
+        (group.HiddenHint is not null).ShouldBe(hiding.Any());
+    }
+
+    [Theory]
     [MemberData(nameof(Cars))]
     public void A_car_has_exactly_one_default_in_every_group(string slug)
     {
@@ -82,6 +93,13 @@ public class SeedDataTests
     public void A_car_has_all_six_views_in_the_order_of_their_keys(string slug)
     {
         Car(slug).Views.Select(view => view.Code).ShouldBe(["three-quarter", "front", "side", "rear", "top", "detail"]);
+    }
+
+    [Theory]
+    [MemberData(nameof(Cars))]
+    public void Only_the_view_of_the_wheels_says_where_the_front_axle_is(string slug)
+    {
+        Car(slug).Views.Where(view => view.AlongM != 0).Select(view => view.Code).ShouldBe(["detail"]);
     }
 
     [Theory]

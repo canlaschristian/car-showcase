@@ -27,6 +27,9 @@ const paint: OptionGroupDto = {
   code: 'paint',
   label: 'Paint',
   control: 'swatch',
+  part: 'paint',
+  shownIn: ['three-quarter', 'front', 'side', 'rear', 'top', 'detail'],
+  hiddenHint: null,
   options: [
     {
       code: 'paint-signal-red',
@@ -62,6 +65,7 @@ export const VIEWS: CarViewDto[] = [
   distanceM: distanceM as number,
   targetHeightM: targetHeightM as number,
   fovDeg: fovDeg as number,
+  alongM: 0,
 }));
 
 function car(slug: string, make: string, model: string, year: number, basePrice: number): CarDto {
