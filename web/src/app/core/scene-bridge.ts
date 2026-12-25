@@ -180,6 +180,7 @@ export class SceneBridge {
       this.scene.turned.set(turned);
       if (!this.hasLanded) {
         this.scene.lookedAround.set(true);
+        this.scene.ownTurns.update((turns) => turns + 1);
       }
       this.hasLanded = false;
     });

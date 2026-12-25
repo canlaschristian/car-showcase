@@ -148,6 +148,9 @@ export class SceneStore {
    */
   readonly lookedAround = signal(false);
 
+  /** How often the visitor has turned or zoomed a car themselves, by hand or with a button. A drag counts many times. */
+  readonly ownTurns = signal(0);
+
   /** Whether the buttons that turn a car are open beside its views. They stay so until the visitor closes them. */
   readonly padIsOpen = signal(false);
 

@@ -673,11 +673,13 @@ describe('SceneBridge', () => {
       engine.say('problem', { kind: 'context-lost', detail: 'high' });
       engine.say('arrived', place);
       engine.say('turned', { ...turned, byHand: true });
-      const arrived = scene.lookedAround();
+      const arrived = [scene.lookedAround(), scene.ownTurns()];
 
       engine.say('turned', { ...turned, zoom: 0.1, byHand: true });
+      engine.say('turned', { ...turned, zoom: 0.2, byHand: true });
 
-      expect([arrived, scene.lookedAround()]).toEqual([false, true]);
+      expect(arrived).toEqual([false, 0]);
+      expect([scene.lookedAround(), scene.ownTurns()]).toEqual([true, 2]);
     });
 
     it('knows of the first step in the hall, and takes no flight for one', () => {
