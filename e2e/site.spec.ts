@@ -37,6 +37,23 @@ test('the About page says what this is, and shows the commit that is live', asyn
   await expect(page.getByText(`Commit ${shortCommit}`)).toBeVisible();
 });
 
+test.describe('without JavaScript', () => {
+  test.use({ javaScriptEnabled: false });
+
+  test('every address says why the page is empty, and where to read how it was made', async ({ page }) => {
+    for (const address of ['/', '/cars/bmw-m3-1986']) {
+      await page.goto(address);
+
+      // Playwright finds nothing in there by its words or its role, because scripts are mostly on.
+      const words = page.locator('noscript p');
+      await expect(words).toBeVisible();
+      expect(await words.innerText()).toMatch(/^Longhall is a car showroom in 3D and needs JavaScript\. /);
+      const repository = 'https://github.com/canlaschristian/car-showcase';
+      await expect(words.locator('a')).toHaveAttribute('href', repository);
+    }
+  });
+});
+
 test.describe('a page whose program is gone, as the old one is that may still come right after a deploy', () => {
   const program = /\/main-[^/]*\.js$/;
 
