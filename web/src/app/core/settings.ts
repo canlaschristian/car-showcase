@@ -2,7 +2,6 @@ import { Component, computed, inject } from '@angular/core';
 import { Quality } from '../../showroom/contract';
 import { Preferences } from '../data/preferences';
 import { SceneStore } from '../data/scene-store';
-import { Icon } from '../ui/icon';
 import { Switch } from '../ui/switch';
 import { SidePanel } from './side-panel';
 
@@ -32,28 +31,9 @@ const NOW: Record<Quality, string> = {
  */
 @Component({
   selector: 'app-settings',
-  imports: [Icon, SidePanel, Switch],
+  imports: [SidePanel, Switch],
   template: `
-    <section
-      id="settings"
-      appSidePanel
-      #panel="appSidePanel"
-      aria-labelledby="settings-title"
-      [class.at-a-car]="atACar()"
-    >
-      <div class="head">
-        <h2 id="settings-title" tabindex="-1">Settings</h2>
-        <button
-          type="button"
-          class="button quiet icon"
-          aria-label="Close"
-          title="Close"
-          (click)="panel.close()"
-        >
-          <app-icon name="close" />
-        </button>
-      </div>
-
+    <app-side-panel id="settings" heading="Settings">
       <app-switch
         class="part"
         name="glide"
@@ -122,7 +102,7 @@ const NOW: Record<Quality, string> = {
           </div>
         </dl>
       </div>
-    </section>
+    </app-side-panel>
   `,
   styleUrl: './settings.scss',
 })
@@ -131,11 +111,6 @@ export class Settings {
   protected readonly preferences = inject(Preferences);
 
   protected readonly glides = computed(() => this.scene.moveStyle() === 'fly');
-  /** Then it lies over the panel of the car, and is as high as that one. */
-  protected readonly atACar = computed(() => {
-    const at = this.scene.destination()?.at;
-    return at === 'car' || at === 'configure';
-  });
 
   protected readonly level = computed(() => this.scene.chosenQuality() ?? 'auto');
   protected readonly offered = computed(() =>

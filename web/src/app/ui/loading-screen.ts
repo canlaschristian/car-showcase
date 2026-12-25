@@ -74,16 +74,17 @@ const megabytes = (bytes: number) => (bytes / 1e6).toFixed(1);
       width: 15%;
     }
 
-    /* Where there is room for the bar alone, the place that holds it takes the words away with --loading-words. */
+    /* Where there is room for the bar alone, the place that holds it takes the words away with --loading-words. On a
+       phone whose page somebody has made twice as large they take two lines. */
     p {
       display: var(--loading-words, flex);
+      flex-wrap: wrap;
       justify-content: space-between;
-      gap: 1rem;
+      gap: 0 1rem;
       margin: 0;
       color: var(--muted);
       font-size: var(--type-small);
       line-height: 1.25;
-      white-space: nowrap;
     }
   `,
 })

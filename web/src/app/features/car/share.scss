@@ -1,0 +1,163 @@
+p,
+h3,
+ul {
+  margin: 0;
+}
+
+.quiet {
+  color: var(--muted);
+}
+
+/* Each part stays whole, where the panel has two columns. */
+.long,
+.short,
+li,
+.kept {
+  break-inside: avoid;
+}
+
+.what {
+  margin-bottom: var(--s4);
+}
+
+.ways {
+  display: flex;
+  gap: var(--s2);
+}
+
+.ways .button {
+  flex: 1;
+  padding-inline: var(--s2);
+}
+
+/* One line that ends at the edge. The whole address is what a copy brings. */
+.address {
+  display: block;
+  margin-top: var(--s2);
+  padding: var(--s2) var(--s3);
+  overflow: hidden;
+  border: 1px solid var(--hair);
+  background: var(--night);
+  color: var(--muted);
+  font-size: var(--type-small);
+  text-decoration-line: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Two rows, as the words need them when a browser refuses to copy, so that nothing below moves. */
+.state {
+  --icon: 1.125rem;
+
+  display: flex;
+  min-height: 2.25rem;
+  align-items: flex-start;
+  gap: var(--s2);
+  margin-top: var(--s3);
+  font-size: var(--type-small);
+  line-height: 1.4;
+}
+
+/* As high as its longest words, from the wish for a link to the link. */
+/* The button is as wide as with the sign of the wait, and the words beside it stay where they are. */
+.short {
+  --icon: 1.125rem;
+
+  display: grid;
+  min-height: 4.75rem;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--s3);
+  margin-top: var(--s3);
+  padding-top: var(--s4);
+  border-top: 1px solid var(--hair);
+  font-size: var(--type-small);
+  line-height: 1.4;
+}
+
+.short .button {
+  min-width: 11rem;
+  padding-inline: var(--s3);
+}
+
+.short a {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.turns {
+  animation: turn 1.1s linear infinite;
+}
+
+@keyframes turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+.others {
+  margin-top: var(--s4);
+  padding-top: var(--s4);
+  border-top: 1px solid var(--hair);
+}
+
+h3 {
+  margin-bottom: var(--s2);
+  font-size: var(--type-body);
+  font-weight: 700;
+}
+
+ul {
+  display: grid;
+  gap: var(--s2);
+  padding: 0;
+  list-style: none;
+}
+
+li {
+  display: grid;
+  min-height: 2.75rem;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--s3);
+}
+
+img {
+  width: 4rem;
+  height: auto;
+  border-radius: 0.125rem;
+}
+
+li p {
+  display: grid;
+  line-height: 1.35;
+}
+
+li .quiet {
+  font-size: var(--type-small);
+}
+
+.kept {
+  margin-top: var(--s4);
+  padding-top: var(--s4);
+  border-top: 1px solid var(--hair);
+  font-size: var(--type-small);
+}
+
+/* The words stand below the button, where they would else need more rows than there is room for: on a narrow phone, and
+   in one of two columns. */
+@container (max-width: 21.5rem) or (min-width: 30rem) {
+  .short {
+    min-height: 7.25rem;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    justify-items: start;
+    gap: var(--s2);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .turns {
+    animation: none;
+  }
+}

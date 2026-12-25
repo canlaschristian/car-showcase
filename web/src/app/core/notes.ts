@@ -16,6 +16,7 @@ import { MARKS } from '../../showroom/contract';
 import { BuildStore } from '../data/build-store';
 import { CatalogueStore } from '../data/catalogue-store';
 import { Problem, SceneStore } from '../data/scene-store';
+import { ShortLinks } from '../data/short-links';
 import { Visits } from '../data/visits';
 import { CAR_OPTIONS, CurrentPage } from './current-page';
 import { UnexpectedErrors } from './unexpected-errors';
@@ -65,6 +66,7 @@ const OWN_COMPUTER = ['localhost', '127.0.0.1', '[::1]'];
 export class Notes {
   private readonly scene = inject(SceneStore);
   private readonly build = inject(BuildStore);
+  private readonly links = inject(ShortLinks);
   private readonly catalogue = inject(CatalogueStore);
   private readonly errors = inject(UnexpectedErrors);
   private readonly page = inject(CurrentPage).now;
@@ -153,7 +155,7 @@ export class Notes {
     const steps: readonly (readonly [Step, () => boolean])[] = [
       ['configure', () => this.page()?.kind === CAR_OPTIONS],
       ['chosen', this.build.hasChosen],
-      ['saved', this.build.hasSavedOne],
+      ['saved', this.links.hasMadeOne],
       ['shared', this.shared],
     ];
     for (const [kind, taken] of steps) {

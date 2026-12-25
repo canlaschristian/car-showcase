@@ -112,6 +112,13 @@ import { LoadingScreen } from '../../ui/loading-screen';
       padding-block: 0.75rem;
     }
 
+    /* On a phone whose page somebody has made twice as large the words under the bar take two lines. */
+    @media (max-width: 17rem) {
+      .way-in {
+        margin-bottom: 2.25rem;
+      }
+    }
+
     @media (min-width: 40rem) {
       h1 {
         max-width: none;

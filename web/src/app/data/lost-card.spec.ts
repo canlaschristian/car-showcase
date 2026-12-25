@@ -21,14 +21,23 @@ describe('LostCard', () => {
     expect(localStorage.length).toBe(0);
   });
 
-  it('forgets it when the visitor wants to begin anew', () => {
-    new LostCard().gaveUp();
+  it.each([
+    ['never', 0, 0],
+    ['once', 1, 1],
+    ['twice', 2, 1],
+    ['three times', 3, 1],
+  ])(
+    'lets the visitor try once more after it has given up %s, and forgets no more than that',
+    (_, losses, left) => {
+      for (let loss = 0; loss < losses; loss++) {
+        new LostCard().gaveUp();
+      }
 
-    new LostCard().forget();
+      new LostCard().onceMore();
 
-    expect(new LostCard().times()).toBe(0);
-    expect(sessionStorage.length).toBe(0);
-  });
+      expect(new LostCard().times()).toBe(left);
+    },
+  );
 
   it('counts from the start again when somebody has changed it by hand', () => {
     sessionStorage.setItem('longhall.lost-card', 'often');
@@ -43,13 +52,10 @@ describe('LostCard', () => {
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new Error('not allowed');
     });
-    vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
-      throw new Error('not allowed');
-    });
     const card = new LostCard();
 
     card.gaveUp();
-    card.forget();
+    card.onceMore();
 
     expect(card.times()).toBe(0);
   });

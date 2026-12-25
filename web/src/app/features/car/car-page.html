@@ -1,7 +1,7 @@
 @if (at.car(); as car) {
   @let options = [path(), 'configure'];
-  <app-car-views />
-  <div class="panel" appCovers>
+  <app-car-views appGivesWay />
+  <div class="panel" appCovers appGivesWay>
     <nav class="tabs" [attr.aria-label]="car.card.make + ' ' + car.card.model">
       <a
         [href]="path()"
@@ -48,6 +48,9 @@
     </div>
     <app-car-foot />
   </div>
+  @if (at.configures()) {
+    <app-share />
+  }
 } @else if (at.isMissing()) {
   <app-not-found [without]="at.slug()">This car is not in the showroom</app-not-found>
 }

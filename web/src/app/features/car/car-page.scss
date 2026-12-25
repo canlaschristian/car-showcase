@@ -1,3 +1,4 @@
+@use 'goes-on';
 @use 'layouts';
 
 :host {
@@ -88,9 +89,11 @@
 }
 
 .inside {
+  --below: var(--s4);
+
   min-height: 0;
   flex: 1;
-  padding: var(--s4) var(--s5);
+  padding: var(--s4) var(--s5) var(--below);
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -102,37 +105,7 @@
   scroll-padding-block: 0.5rem 2.25rem;
 }
 
-/* What does not fit fades out at the lower edge, as a sign that it goes on, until the visitor has scrolled to its end.
-   Where all of it fits, nothing scrolls, and the shade stays away. */
-.inside::after {
-  position: sticky;
-  bottom: 0;
-  display: block;
-  height: 1.75rem;
-  margin-top: -1.75rem;
-  background: linear-gradient(to top, var(--panel), transparent);
-  content: '';
-  opacity: 0;
-  pointer-events: none;
-}
-
-@supports (animation-timeline: scroll()) {
-  .inside::after {
-    animation: goes-on linear both;
-    animation-timeline: scroll(nearest);
-  }
-}
-
-@keyframes goes-on {
-  0%,
-  90% {
-    opacity: 1;
-  }
-
-  100% {
-    opacity: 0;
-  }
-}
+@include goes-on.shade('.inside');
 
 .notice {
   margin: 0 0 var(--s4);
@@ -148,7 +121,9 @@ app-car-foot {
 
 @include layouts.compact {
   .inside {
-    padding-block: 0.625rem;
+    --below: 0.625rem;
+
+    padding-top: 0.625rem;
   }
 
   .notice {
@@ -184,6 +159,8 @@ app-car-foot {
   }
 
   .inside {
+    --below: 0rem;
+
     padding: 0.625rem var(--s3) 0;
   }
 }
@@ -199,6 +176,8 @@ app-car-foot {
   }
 
   .inside {
+    --below: var(--s3);
+
     padding: var(--s3) var(--s5);
   }
 }

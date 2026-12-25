@@ -42,3 +42,11 @@ export function priceOf(car: CarDto, chosen: Readonly<Record<string, string>> = 
     car.card.basePrice,
   );
 }
+
+/** A choice as somebody would say it: "Red calipers", "Striped wall", and of a switch "Tail lights off". */
+export function wordsOf({ group, option }: Choice): string {
+  const { control, label, shortLabel } = group;
+  return control === 'toggle'
+    ? `${label} ${option.label.toLowerCase()}`
+    : `${option.label} ${(shortLabel ?? label).toLowerCase()}`;
+}

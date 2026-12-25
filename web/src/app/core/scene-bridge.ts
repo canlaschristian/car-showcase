@@ -12,7 +12,6 @@ import { BayCar, Destination, FileSizes, ShowroomEngine, Turn } from '../../show
 import { hallPositionOf } from '../data/bays';
 import { BuildStore } from '../data/build-store';
 import { CatalogueStore } from '../data/catalogue-store';
-import { effectsOf } from '../data/choices';
 import { LostCard } from '../data/lost-card';
 import { Preferences } from '../data/preferences';
 import { SceneStore } from '../data/scene-store';
@@ -62,17 +61,17 @@ export class SceneBridge {
   private readonly cars = computed<readonly BayCar[] | null>(() => {
     const triedText = this.scene.triedWallText();
     return this.catalogue.state() === 'ready'
-      ? this.catalogue.bays().map(({ anchor, car }) => {
-          const options = this.catalogue.find(car.slug);
-          return {
-            anchor,
-            slug: car.slug,
-            assetFolder: car.assetFolder,
-            wallText: triedText?.slug === car.slug ? triedText.text : car.wallText,
-            // Until somebody chooses, a car shows its default options.
-            effects: options ? effectsOf(options) : [],
-          };
-        })
+      ? this.catalogue.bays().map(({ anchor, car }) => ({
+          anchor,
+          slug: car.slug,
+          assetFolder: car.assetFolder,
+          wallText: triedText?.slug === car.slug ? triedText.text : car.wallText,
+          // As the visitor has left it on an earlier visit, or with its default options. What they choose from now on
+          // comes as a command of its own, so it does not hand over the cars again.
+          effects: untracked(() => this.build.choicesFor(car.slug)).flatMap(
+            ({ option }) => option.effects,
+          ),
+        }))
       : null;
   });
 

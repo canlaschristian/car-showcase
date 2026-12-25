@@ -1,4 +1,12 @@
-import { afterNextRender, computed, inject, Injectable, Injector, signal } from '@angular/core';
+import {
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  Injectable,
+  Injector,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { fromEvent, merge } from 'rxjs';
 import { hallPositionOf } from '../data/bays';
@@ -68,6 +76,14 @@ export class PageFocus {
         this.nextCar.set(now.slug);
       }
     });
+    effect(() => {
+      if (this.scene.picture() === 'gone') {
+        // With the 3D picture go the controls for it, such as a view or the settings, and the one that has the focus
+        // would drop it. They are still there now: they go when the canvas learns of it.
+        const { activeElement: had } = document;
+        afterNextRender(() => had && !had.isConnected && this.toHeading(), { injector });
+      }
+    });
   }
 
   /** Puts the focus on the heading of the page. Tab itself passes by a heading. */
@@ -116,7 +132,10 @@ export class PageFocus {
       return '';
     }
     if (stop === 0) {
-      return `You stand in the doorway. ${bays.length} cars, the first is the ${bays[0].car.make} ${bays[0].car.model}.`;
+      // Without a picture there is no doorway, and the message in its place speaks at this moment.
+      return this.scene.canDraw()
+        ? `You stand in the doorway. ${bays.length} cars, the first is the ${bays[0].car.make} ${bays[0].car.model}.`
+        : '';
     }
     const index = bays.findIndex((bay) => hallPositionOf(bay) === stop);
     return index < 0 ? 'An empty bay.' : this.nameOf(index);

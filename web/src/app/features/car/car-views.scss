@@ -13,6 +13,11 @@
   container-type: inline-size;
 }
 
+/* A panel lies over it. What still looks out would only seem to be there for somebody to press. */
+:host([inert]) {
+  visibility: hidden;
+}
+
 [role='group'] {
   display: flex;
   border: 1px solid var(--lines);

@@ -12,6 +12,7 @@ import { BuildRepository } from '../data/build-repository';
 import { BuildStore } from '../data/build-store';
 import { catalogue } from '../data/catalogue.testing';
 import { Catalogue, CatalogueRepository } from '../data/catalogue-repository';
+import { LostCard } from '../data/lost-card';
 import { Notes } from './notes';
 import { Reload } from './reload';
 import { EngineDidNotStart, START_ENGINE, StartEngine } from './showroom-engine';
@@ -238,7 +239,7 @@ describe('the notes about a visit', () => {
       const build = TestBed.inject(BuildStore);
       await go(CONFIGURATOR);
       build.choose('paint', 'paint-lagoon-blue');
-      build.save('side');
+      build.makeShortLink('side');
       TestBed.inject(Notes).linkShared();
       await app.whenStable();
     };
@@ -347,6 +348,28 @@ describe('the notes about a visit', () => {
       const detail = 'It did not start: Error: Error creating WebGL context.';
       expect(sent).toEqual([{ kind: 'failed', failure: 'engine', detail }]);
     });
+
+    it.each([
+      [
+        'once, and the browser gives no WebGL 2 since',
+        1,
+        'no WebGL 2 since the graphics card gave up',
+      ],
+      ['twice', 2, 'the graphics card gave up twice'],
+    ])(
+      'say why no engine starts after the graphics card has given up %s',
+      async (_, losses, why) => {
+        for (let loss = 0; loss < losses; loss++) {
+          new LostCard().gaveUp();
+        }
+
+        await open('/hall', () => Promise.resolve(null));
+        idle();
+
+        const detail = `It did not start: ${why}`;
+        expect(sent).toEqual([{ kind: 'failed', failure: 'engine', detail }]);
+      },
+    );
 
     it('wait for the first picture although a car did not come, because the hall goes on', async () => {
       await open('/hall');

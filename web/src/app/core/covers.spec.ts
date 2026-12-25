@@ -70,6 +70,12 @@ describe('Covers', () => {
     expect(covered()).toEqual({ top: 0, right: 0, bottom: 120 });
   });
 
+  it('says the same for words in the middle of a very wide window, which begin behind a third of it', async () => {
+    await start(box(480, 560, 320, 160), Page);
+
+    expect(covered()).toEqual({ top: 0, right: 0, bottom: 160 });
+  });
+
   it('says the same for a tall panel at the bottom of a phone, whose top is in the upper half', async () => {
     await start(box(16, 300, 1248, 400), Page);
 

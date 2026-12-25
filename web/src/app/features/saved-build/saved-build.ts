@@ -21,6 +21,7 @@ import { Opening } from '../../data/build-repository';
 import { BuildStore } from '../../data/build-store';
 import { CatalogueStore } from '../../data/catalogue-store';
 import { SceneStore } from '../../data/scene-store';
+import { ShortLinks } from '../../data/short-links';
 
 /**
  * The page of a short link, "/b/7kq2m9xt". It shows the hall while it asks the database for the saved build, which
@@ -59,6 +60,7 @@ import { SceneStore } from '../../data/scene-store';
 })
 export class SavedBuild {
   private readonly build = inject(BuildStore);
+  private readonly links = inject(ShortLinks);
   private readonly catalogue = inject(CatalogueStore);
   private readonly scene = inject(SceneStore);
   private readonly router = inject(Router);
@@ -70,7 +72,7 @@ export class SavedBuild {
   protected readonly tries = signal(0);
   private readonly question = computed(() => ({ code: this.code(), tries: this.tries() }));
   protected readonly opening = toSignal<Opening, Opening>(
-    toObservable(this.question).pipe(switchMap(({ code }) => this.build.find(code))),
+    toObservable(this.question).pipe(switchMap(({ code }) => this.links.find(code))),
     { initialValue: { state: 'asking' } },
   );
 

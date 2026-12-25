@@ -51,6 +51,11 @@ describe('SceneBridge', () => {
   };
   const told = (start: string) => engine.told.filter((command) => command.startsWith(start));
 
+  // The tests of all files share one browser, which keeps what another file has stored.
+  beforeEach(() => localStorage.clear());
+
+  afterEach(() => localStorage.clear());
+
   describe('commands', () => {
     it('sends the engine to the place of the address', () => {
       start();
@@ -125,6 +130,36 @@ describe('SceneBridge', () => {
         'bmw-m3-1986: Body_Paint #B5121B, Light_Wall #B5121B',
         'mazda-rx7-1992: Body_Paint #B5121B, Light_Wall #B5121B',
       ]);
+    });
+
+    it('hands over a car as the visitor has made it on an earlier visit', () => {
+      localStorage.setItem('longhall.cars', '{"bmw-m3-1986": "paint-lagoon-blue"}');
+      start();
+
+      bridge.attach(engine);
+      TestBed.tick();
+
+      expect(engine.loaded.map(({ effects }) => colours(effects))).toEqual([
+        'Body_Paint #B5121B, Light_Wall #B5121B',
+        'Body_Paint #0B4F8A, Light_Wall #0B4F8A',
+        'Body_Paint #B5121B, Light_Wall #B5121B',
+      ]);
+    });
+
+    it('hands over the cars once, however often the visitor chooses', async () => {
+      start();
+      bridge.attach(engine);
+      TestBed.tick();
+      await TestBed.inject(ApplicationRef).whenStable();
+      const build = TestBed.inject(BuildStore);
+
+      build.open('bmw-m3-1986', undefined);
+      build.choose('paint', 'paint-lagoon-blue');
+      TestBed.tick();
+      build.choose('paint', 'paint-signal-red');
+      TestBed.tick();
+
+      expect(told('load')).toHaveLength(1);
     });
 
     it('shows the choices of the car in the configurator, and each new one at once', async () => {

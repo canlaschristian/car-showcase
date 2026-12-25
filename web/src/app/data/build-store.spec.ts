@@ -1,15 +1,12 @@
 import { provideHttpClient } from '@angular/common/http';
-import {
-  HttpTestingController,
-  provideHttpClientTesting,
-  TestRequest,
-} from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { BuildDto, CarDto } from './api/models';
 import { BuildStore } from './build-store';
 import { CatalogueStore } from './catalogue-store';
 import { SEED_CARS, SEED_CATALOGUE } from './seed.testing';
+import { ShortLinks } from './short-links';
 
 const PORSCHE = 'porsche-911-turbo-1975';
 const BMW = 'bmw-m3-1986';
@@ -21,17 +18,27 @@ describe('BuildStore', () => {
   let build: BuildStore;
 
   beforeEach(async () => {
+    localStorage.clear();
+    await visit();
+  });
+
+  afterEach(() => {
+    http.verify();
+    localStorage.clear();
+  });
+
+  /** Opens the site, which knows only what this browser has kept, with these cars. */
+  const visit = async (cars = SEED_CATALOGUE.cars) => {
+    TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting()],
     });
     http = TestBed.inject(HttpTestingController);
     build = TestBed.inject(BuildStore);
     TestBed.tick();
-    http.expectOne('/catalogue/catalogue.json').flush(SEED_CATALOGUE);
+    http.expectOne('/catalogue/catalogue.json').flush({ ...SEED_CATALOGUE, cars });
     await TestBed.inject(ApplicationRef).whenStable();
-  });
-
-  afterEach(() => http.verify());
+  };
 
   /** The code of the option that the car shows in a group. */
   const shown = (group: string) =>
@@ -266,265 +273,132 @@ describe('BuildStore', () => {
     expect(build.price()).toBe(151_800);
   });
 
-  describe('saving', () => {
-    const second = 1000;
-    const problem = (status: number, headers: Record<string, string> = {}) => ({
-      status,
-      statusText: 'Error',
-      headers: { 'Content-Type': 'application/problem+json', ...headers },
+  describe('what the visitor has made of a car', () => {
+    const kept = (slug = PORSCHE) => build.linkFor(slug);
+
+    it('is there again on the next visit, on its page and in the hall', async () => {
+      build.open(PORSCHE, undefined);
+      build.choose('paint', 'paint-lagoon-blue');
+      build.choose('rims', 'rims-mesh');
+      const made = kept();
+
+      await visit();
+
+      expect(kept()).toBe(made);
+      expect(kept(BMW)).toContain('paint-paper-white');
+      expect(build.priceFor(PORSCHE)).toBe(150_450);
+      build.open(PORSCHE, undefined);
+      expect([shown('paint'), shown('rims')]).toEqual(['paint-lagoon-blue', 'rims-mesh']);
+      // They have not chosen anything on this visit yet.
+      expect(build.hasChosen()).toBe(false);
     });
-    const asleep = problem(503, { 'Retry-After': '10' });
 
-    /** The build that the page asks to save now. The test fails when there is none, or more than one. */
-    const request = () => http.expectOne(({ method }) => method === 'PUT');
-    const nothingSent = () => http.expectNone(({ method }) => method === 'PUT');
-    const idOf = ({ request: { url } }: TestRequest) => url.replace('/api/v1/builds/', '');
-    /** The database stores the build and answers with its link. */
-    const store = (sent: TestRequest, shareCode = '7kq2m9xt') => {
-      const { carSlug, viewCode, optionCodes } = sent.request.body;
-      const build: BuildDto = {
-        shareCode,
-        carSlug,
-        viewCode,
-        lines: (optionCodes as string[]).map((optionCode) => ({
-          groupCode: optionCode.slice(0, optionCode.indexOf('-')),
-          optionCode,
-          label: optionCode,
-          price: 0,
-        })),
-        basePrice: 148_000,
-        totalPrice: 148_650,
-        savedAtUtc: '2026-12-22T11:30:00Z',
-      };
-      sent.flush(build, { headers: { 'X-Api-Commit': '3ff66f4' } });
-      return build;
-    };
-    const state = () => build.saving()?.now.state;
+    it('gives way to a link, and is there again on the next visit', async () => {
+      build.open(PORSCHE, undefined);
+      build.choose('paint', 'paint-lagoon-blue');
+      build.open(PORSCHE, 'paint-night-black.rims-mesh');
+      const linked = [shown('paint'), shown('rims')];
 
-    beforeEach(() => {
-      vi.useFakeTimers();
+      await visit();
+
+      expect(linked).toEqual(['paint-night-black', 'rims-mesh']);
+      expect(kept()).toContain('paint-lagoon-blue.finish-gloss.rims-original');
+    });
+
+    it('is the car of a link from the first choice on', async () => {
+      build.open(PORSCHE, 'paint-night-black.rims-mesh');
+      build.choose('caliper', 'caliper-red');
+
+      await visit();
+
+      expect(kept()).toContain('paint-night-black.finish-gloss.rims-mesh.caliper-red');
+    });
+
+    it.each([
+      ['has gone back to it', () => build.reset()],
+      ['has chosen it again', () => build.choose('paint', 'paint-signal-red')],
+    ])('is the standard car once the visitor %s', async (_, back) => {
+      build.open(PORSCHE, undefined);
+      build.choose('paint', 'paint-lagoon-blue');
+
+      back();
+      await visit();
+
+      expect(kept()).toBe(DEFAULTS);
+      expect(localStorage.getItem('longhall.cars')).toBeNull();
+    });
+
+    it('is what it was before a way back to the standard car that the visitor takes back', async () => {
+      build.open(PORSCHE, undefined);
+      build.choose('paint', 'paint-lagoon-blue');
+      build.reset();
+      build.undoReset();
+      build.open(BMW, undefined);
+      build.choose('paint', 'paint-night-black');
+      // Somebody else has made this one.
+      build.open(BMW, 'paint-lagoon-blue');
+      build.reset();
+      build.undoReset();
+      const now = kept(BMW);
+
+      await visit();
+
+      expect(kept()).toContain('paint-lagoon-blue');
+      expect(now).toContain('paint-lagoon-blue');
+      expect(kept(BMW)).toContain('paint-night-black');
+    });
+
+    it('shows the standard option in place of one that has left the car since, and says nothing of a link', async () => {
+      build.open(PORSCHE, undefined);
+      build.choose('paint', 'paint-lagoon-blue');
+      build.choose('rims', 'rims-mesh');
+      const [porsche, ...others] = SEED_CARS;
+
+      await visit([
+        {
+          ...porsche,
+          optionGroups: porsche.optionGroups.map((group) => ({
+            ...group,
+            options: group.options.filter(({ code }) => code !== 'rims-mesh'),
+          })),
+        },
+        ...others,
+      ]);
+      build.open(PORSCHE, undefined);
+      const before = [shown('paint'), shown('rims'), unknown()];
+      build.choose('caliper', 'caliper-red');
+
+      expect(before).toEqual(['paint-lagoon-blue', 'rims-original', []]);
+      expect(unknown()).toEqual([]);
+    });
+  });
+
+  describe('the short link of what it shows', () => {
+    const made = () => http.expectOne(({ method }) => method === 'PUT').request.body;
+
+    it('is there for the car and the view for which the visitor has asked for one', () => {
       build.open(PORSCHE, 'paint-lagoon-blue');
-    });
-    afterEach(() => vi.useRealTimers());
+      const before = build.shortLinkIn('side');
 
-    it('sends one option of every group and the view, and no price', () => {
-      expect(build.saving()).toBeNull();
+      build.makeShortLink('side');
 
-      build.save('side');
-
-      const sent = request();
-      expect(sent.request.body).toEqual({
+      expect(before).toBeNull();
+      expect(made()).toEqual({
         carSlug: PORSCHE,
         optionCodes: DEFAULTS.replace('signal-red', 'lagoon-blue').split('.'),
         viewCode: 'side',
       });
-      expect(idOf(sent)).toMatch(/^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/);
-      expect(state()).toBe('asking');
-
-      const stored = store(sent);
-
-      expect(build.saving()?.now).toEqual({ state: 'saved', build: stored });
-      expect(build.changedSinceSave()).toBe(false);
+      expect(build.shortLinkIn('side')?.now).toEqual({ state: 'asking' });
+      expect(build.shortLinkIn('front')).toBeNull();
+      build.choose('rims', 'rims-mesh');
+      expect(build.shortLinkIn('side')).toBeNull();
     });
 
-    it('sends it once, however often the visitor presses the button', () => {
-      build.save('side');
-      build.save('side');
-      expect(build.hasSaved('side')).toBe(true);
-      store(request());
+    it('is none outside the pages of a car', () => {
+      build.makeShortLink('side');
 
-      build.save('side');
-
-      nothingSent();
-      expect(build.hasSaved('side')).toBe(true);
-      // Another view is another build, because the link opens in its view.
-      expect(build.hasSaved('front')).toBe(false);
-    });
-
-    it('knows that a build has been saved, also when the visitor has closed the words about it', () => {
-      build.save('side');
-      const before = build.hasSavedOne();
-
-      store(request());
-      build.closeSave();
-
-      expect([before, build.hasSavedOne()]).toEqual([false, true]);
-    });
-
-    it('goes on with the same build while the visitor changes the car', () => {
-      build.save('side');
-      const first = request();
-      first.flush({}, asleep);
-      build.choose('paint', 'paint-night-black');
-
-      vi.advanceTimersByTime(10 * second);
-
-      const again = request();
-      expect(idOf(again)).toBe(idOf(first));
-      expect(again.request.body).toEqual(first.request.body);
-      store(again);
-      expect(state()).toBe('saved');
-      expect(build.changedSinceSave()).toBe(true);
-      expect(build.hasSaved('side')).toBe(false);
-    });
-
-    it('gives a changed build an id of its own, and lets the one before go', () => {
-      build.save('side');
-      const first = request();
-      first.flush({}, asleep);
-      build.choose('paint', 'paint-night-black');
-
-      build.save('side');
-
-      const changed = request();
-      expect(idOf(changed)).not.toBe(idOf(first));
-      expect(changed.request.body.optionCodes[0]).toBe('paint-night-black');
-      vi.advanceTimersByTime(10 * second);
-      nothingSent();
-      store(changed);
-      expect(build.changedSinceSave()).toBe(false);
-    });
-
-    it('keeps the id of a build that nobody answered for, because the database may hold it', () => {
-      build.save('side');
-      const id = idOf(http.match(({ method }) => method === 'PUT')[0]);
-      vi.advanceTimersByTime(180 * second);
-      expect(state()).toBe('gave-up');
-      expect(build.hasSaved('side')).toBe(false);
-
-      build.save('side');
-
-      const again = request();
-      expect(idOf(again)).toBe(id);
-      store(again);
-    });
-
-    it('shows the link of a build that it has saved before, without asking again', () => {
-      build.save('side');
-      const blue = store(request(), 'aaaaaaaa');
-      build.choose('paint', 'paint-night-black');
-      build.save('side');
-      store(request(), 'bbbbbbbb');
-      build.choose('paint', 'paint-lagoon-blue');
-
-      build.save('side');
-
-      nothingSent();
-      expect(build.saving()?.now).toEqual({ state: 'saved', build: blue });
-    });
-
-    it('keeps the link with its car, also while the visitor is at another one', () => {
-      build.save('side');
-      const sent = request();
-      build.close();
-      build.open(BMW, undefined);
-      expect(build.saving()).toBeNull();
-      expect(build.hasSaved('side')).toBe(false);
-
-      store(sent);
-      build.open(PORSCHE, undefined);
-
-      expect(state()).toBe('saved');
-    });
-
-    it('goes on with the save of one car while the visitor saves another', () => {
-      build.save('side');
-      const porsche = request();
-      porsche.flush({}, asleep);
-      build.open(BMW, undefined);
-      build.save('front');
-      const bmw = store(request(), 'bbbbbbbb');
-
-      vi.advanceTimersByTime(10 * second);
-
-      const again = request();
-      expect(idOf(again)).toBe(idOf(porsche));
-      const blue = store(again, 'aaaaaaaa');
-      // Each car tells of its own save.
-      expect(build.saving()?.now).toEqual({ state: 'saved', build: bmw });
-      build.open(PORSCHE, undefined);
-      expect(build.saving()?.now).toEqual({ state: 'saved', build: blue });
-      build.closeSave();
-      expect(build.saving()).toBeNull();
-      build.open(BMW, undefined);
-      expect(build.saving()?.now).toEqual({ state: 'saved', build: bmw });
-    });
-
-    it('goes on when the visitor closes what it says, and says so again when the link is there', () => {
-      build.save('side');
-      const first = request();
-      first.flush({}, asleep);
-
-      build.closeSave();
-
-      expect(build.saving()).toBeNull();
-      vi.advanceTimersByTime(10 * second);
-      const again = request();
-      expect(idOf(again)).toBe(idOf(first));
-      // It is still on its way, which is nothing new.
-      again.flush({}, asleep);
-      expect(build.saving()).toBeNull();
-      vi.advanceTimersByTime(10 * second);
-      const stored = store(request());
-      expect(build.saving()?.now).toEqual({ state: 'saved', build: stored });
-    });
-
-    it('says why a save failed whose words the visitor had closed', () => {
-      build.save('side');
-      http.match(({ method }) => method === 'PUT');
-      build.closeSave();
-
-      vi.advanceTimersByTime(180 * second);
-
-      expect(state()).toBe('gave-up');
-    });
-
-    it('shows again what it said when the visitor presses the button, and sends the build only once', () => {
-      build.save('side');
-      request().flush({}, asleep);
-      build.closeSave();
-      // So the button has something to do.
-      expect(build.hasSaved('side')).toBe(false);
-
-      build.save('side');
-
-      nothingSent();
-      expect(state()).toBe('database-waking');
-      expect(build.hasSaved('side')).toBe(true);
-    });
-
-    it('speaks about another build of the car, also after the visitor closed the words about the first', () => {
-      build.save('side');
-      request().flush({}, asleep);
-      build.closeSave();
-      build.choose('paint', 'paint-night-black');
-
-      build.save('side');
-
-      expect(state()).toBe('asking');
-      store(request());
-      expect(state()).toBe('saved');
-    });
-
-    it('stays silent about a link that the visitor has closed', () => {
-      build.save('side');
-      store(request());
-
-      build.closeSave();
-
-      expect(build.saving()).toBeNull();
-      vi.advanceTimersByTime(60 * second);
-      nothingSent();
-      expect(build.saving()).toBeNull();
-    });
-
-    it('has nothing to save outside the configurator', () => {
-      build.close();
-
-      build.save('side');
-
-      nothingSent();
-      expect(build.saving()).toBeNull();
+      http.expectNone(({ method }) => method === 'PUT');
+      expect(build.shortLinkIn('side')).toBeNull();
     });
   });
 
@@ -631,33 +505,19 @@ describe('BuildStore', () => {
 
       expect(build.price()).toBe(92_000);
       expect(build.saved()).toBeNull();
-      // Saving that car leaves the saved one as it is.
-      build.save('side');
+      // A short link of that car leaves the saved one as it is.
+      build.makeShortLink('side');
       http.expectOne(({ method }) => method === 'PUT');
       build.open(PORSCHE, undefined);
       expect(build.price()).toBe(140_600);
     });
 
-    it('is not one that this visit has saved', () => {
-      build.openSaved(saved);
-      build.open(PORSCHE, undefined);
-
-      build.save(saved.viewCode);
-
-      expect(build.saving()?.now.state).toBe('saved');
-      expect(build.hasSavedOne()).toBe(false);
-    });
-
-    it('has a link already, which the button only shows', () => {
+    it('has its link already, which this visit has not made', () => {
       build.openSaved(saved);
       build.open(PORSCHE, codes);
-      expect(build.saving()).toBeNull();
 
-      build.save('side');
-
-      http.expectNone(({ method }) => method === 'PUT');
-      expect(build.saving()?.now).toEqual({ state: 'saved', build: saved });
-      expect(build.price()).toBe(140_600);
+      expect(build.shortLinkIn('side')?.now).toEqual({ state: 'saved', build: saved });
+      expect(TestBed.inject(ShortLinks).hasMadeOne()).toBe(false);
     });
 
     it('is another build at the prices of today, once the visitor has changed it and gone back', () => {
@@ -666,19 +526,20 @@ describe('BuildStore', () => {
       build.choose('paint', 'paint-night-black');
       build.choose('paint', 'paint-lagoon-blue');
       expect(build.price()).toBe(148_650);
+      expect(build.shortLinkIn('side')).toBeNull();
 
-      build.save('side');
+      build.makeShortLink('side');
 
       const { request } = http.expectOne(({ method }) => method === 'PUT');
       expect(request.body.optionCodes).toEqual(codes.split('.'));
-      expect(build.saving()?.now).toEqual({ state: 'asking' });
+      expect(build.shortLinkIn('side')?.now).toEqual({ state: 'asking' });
     });
 
-    it('has the prices of today once the visitor saves it anew, from another side', () => {
+    it('has the prices of today once the visitor asks for a link of their own, from another side', () => {
       build.openSaved(saved);
       build.open(PORSCHE, codes);
 
-      build.save('front');
+      build.makeShortLink('front');
 
       http.expectOne(({ method }) => method === 'PUT');
       expect(build.saved()).toBeNull();

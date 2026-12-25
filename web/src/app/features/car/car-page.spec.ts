@@ -17,6 +17,21 @@ describe('The page of a car', () => {
   let site: Site;
   const title = () => TestBed.inject(Title).getTitle();
 
+  // The browser keeps what a visitor makes, and each test is a visitor of its own.
+  beforeEach(() => localStorage.clear());
+
+  afterEach(() => localStorage.clear());
+
+  it('shows the car as the visitor has made it on an earlier visit', async () => {
+    localStorage.setItem('longhall.cars', '{"bmw-m3-1986": "paint-lagoon-blue"}');
+    site = await openTheSite(catalogue);
+
+    await site.go(`${BMW}/configure?v=side`);
+
+    expect(site.router.url).toBe(`${BMW}/configure?v=side&o=paint-lagoon-blue`);
+    expect(site.radio('Lagoon blue + $650')?.checked).toBe(true);
+  });
+
   describe('with a few cars', () => {
     beforeEach(async () => {
       site = await openTheSite(catalogue);

@@ -2,7 +2,7 @@ import { expect, Page } from '@playwright/test';
 import { showroom, standsAt, test } from './showroom';
 
 /** Windows of computers, a tablet and phones, upright and on their side. */
-const windows = [[1366, 650], [1920, 950], [768, 1024], [390, 664], [320, 568], [844, 390]] as const;
+const windows = [[1366, 650], [1920, 950], [2560, 1300], [768, 1024], [390, 664], [320, 568], [844, 390]] as const;
 
 /** The still picture of the street, which index.html shows until the 3D hall is there. */
 const still = (page: Page) => page.locator('.street-still');
