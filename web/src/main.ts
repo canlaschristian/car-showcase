@@ -21,7 +21,7 @@ bootstrapApplication(App, {
   providers: [
     provideBrowserGlobalErrorListeners(),
     { provide: ErrorHandler, useExisting: UnexpectedErrors },
-    // Without this line nothing is counted, and nobody hears of a failure (docs/runbook.md).
+    // Without this line the page tells the Worker nothing about a visit.
     provideAppInitializer(() => inject(Notes).start()),
     provideHttpClient(),
     provideRouter(

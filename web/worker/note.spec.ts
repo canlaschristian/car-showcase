@@ -299,8 +299,9 @@ describe('a note about a visit', () => {
   it('is all that Cloudflare stores: its own line of each call would hold the address of the visitor', () => {
     const settings = readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8');
 
+    // On, or off for whoever wants no counting (docs/runbook.md).
     expect(settings).toMatch(
-      /^ {2}"observability": \{ "logs": \{ "enabled": true, "invocation_logs": false \} \},$/m,
+      /^ {2}"observability": \{ "logs": \{ "enabled": (true|false), "invocation_logs": false \} \},$/m,
     );
   });
 });

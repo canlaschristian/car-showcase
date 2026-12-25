@@ -47,9 +47,9 @@ const OWN_COMPUTER = ['localhost', '127.0.0.1', '[::1]'];
  * of each kind that the visitor takes from there, and the first failure of each kind. A visit is one load of the page.
  * This listens to what the page knows anyway, so no page needs a line for it. Only main.ts starts it.
  *
- * The notes tell nobody apart, and the browser keeps nothing for them (ADR 22). Whoever asks not to be tracked is in no
- * count. What fails is told for them too: it says nothing about a person, and some browsers ask that for everybody, so
- * that nobody would ever hear of their failures.
+ * The notes do not say who it was, and the browser keeps nothing for them (ADR 22). Whoever asks not to be tracked is
+ * in no count. What fails is told for them too: it says nothing about a person, and some browsers ask this for
+ * everybody, so that nobody would hear of their failures otherwise.
  */
 @Injectable({ providedIn: 'root' })
 export class Notes {
