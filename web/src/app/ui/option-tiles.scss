@@ -1,7 +1,9 @@
 @use 'layouts';
 
+/* Its width says how narrow the letters in it have to be. */
 :host {
   display: block;
+  container-type: inline-size;
 }
 
 h2 {
@@ -120,10 +122,11 @@ label:has(.picture) {
   background: none;
 }
 
-/* The look above the name. All are equally wide, and what has no room goes to a second row. */
+/* The look above the name. All are equally wide. Five have room in one row on a phone of 320 px, and what has no room
+   goes to a second one. */
 .above {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(3.5rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(3.375rem, 1fr));
 }
 
 .above label {
@@ -258,6 +261,18 @@ label:not(:has(:checked)):active {
 @media (max-width: 21.99rem) {
   .has-brief {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Beside the picture of a phone on its side, and on the narrowest phones: each group keeps its one row. */
+@container (width < 21rem) {
+  .above .name,
+  .has-brief .name {
+    font-stretch: 78%;
+  }
+
+  .above .price {
+    font-stretch: 85%;
   }
 }
 

@@ -37,6 +37,11 @@ app-option-group:not(.half) {
   [role='group'] {
     row-gap: var(--s1);
   }
+
+  [role='group'] + [role='group'] {
+    margin-top: 0.4375rem;
+    padding-top: 0.4375rem;
+  }
 }
 
 @include layouts.roomy {

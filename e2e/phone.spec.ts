@@ -134,6 +134,37 @@ test.describe('without the hall', () => {
     expect(cut).toEqual([]);
   });
 
+  // A last paint alone in a second row would look like a group of its own. Each car has another fifth paint.
+  test('the paints of every car stand in one row, with whole words and prices below their colours', async ({ page }) => {
+    const wrong: string[] = [];
+    for (const { slug } of cars) {
+      await page.goto(`/cars/${slug}/configure`);
+      const paints = page.getByRole('radiogroup', { name: 'Paint' });
+      await expect(paints).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      for (const size of [...phones.values(), { width: 320, height: 568 }, onItsSide]) {
+        await page.setViewportSize(size);
+        const found = await paints.evaluate((group) => {
+          const all = (selector: string) => [...group.querySelectorAll(selector)];
+          const rows = new Set(all('label').map((tile) => Math.round(tile.getBoundingClientRect().top))).size;
+          const broken = all('.name').flatMap((name) => {
+            const text = name.firstChild as Text;
+            const range = document.createRange();
+            return [...text.data.matchAll(/\S+/g)].map(({ 0: word, index }) => {
+              range.setStart(text, index);
+              range.setEnd(text, index + word.length);
+              return range.getClientRects().length > 1 ? `${word} is broken` : '';
+            });
+          });
+          const wide = all('.price').map((price) => (price.scrollWidth > price.clientWidth ? `${price.textContent}` : ''));
+          return [rows > 1 ? `${rows} rows` : '', ...broken, ...wide].filter(Boolean);
+        });
+        wrong.push(...found.map((what) => `${what} of ${slug} at ${sizeOf(size)}`));
+      }
+    }
+    expect(wrong).toEqual([]);
+  });
+
   test('the words of the panel stay in it and never lie on one another, for a short name and a long one', async ({
     page,
   }) => {
