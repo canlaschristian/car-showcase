@@ -57,6 +57,19 @@ public class SeedDataTests
         (group.HiddenHint is not null).ShouldBe(hiding.Any());
     }
 
+    [Theory]
+    [MemberData(nameof(Groups))]
+    public void A_group_that_a_view_hides_offers_first_one_that_a_button_can_name(string code)
+    {
+        // The button says "Look closer" for the close view, and "See the rear" for another one. "See the three-quarter" is no English.
+        var group = Files.OptionGroups.Single(group => group.Code == code);
+
+        if (group.HiddenHint is not null)
+        {
+            group.ShownIn[0].ShouldBeOneOf("front", "side", "rear", "detail");
+        }
+    }
+
     [Fact]
     public void A_short_name_is_shorter_than_the_whole_one()
     {

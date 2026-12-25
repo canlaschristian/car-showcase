@@ -8,6 +8,7 @@
   left: 0;
   display: flex;
   justify-content: center;
+  gap: var(--s2);
   padding: 0 var(--s2);
   container-type: inline-size;
 }
@@ -19,12 +20,14 @@
 
 [role='group'] {
   display: flex;
+  /* With more space between the letters, as a reader may ask for it, the names take the room beside them first. */
+  min-width: 0;
   border: 1px solid var(--lines);
   border-radius: 0.25rem;
   background: var(--panel);
 }
 
-button {
+[role='group'] button {
   min-width: 2.75rem;
   min-height: 2.75rem;
   box-sizing: border-box;
@@ -40,7 +43,7 @@ button {
   cursor: pointer;
 }
 
-button + button {
+[role='group'] button + button {
   border-left: 1px solid var(--hair);
 }
 
@@ -49,19 +52,19 @@ button + button {
 }
 
 @media (hover: hover) {
-  button:hover {
+  [role='group'] button:hover {
     background: var(--raised);
   }
 }
 
-button:active {
+[role='group'] button:active {
   background: var(--pressed);
 }
 
 /* White is where the visitor is. */
-[aria-pressed='true'],
-[aria-pressed='true']:active,
-[aria-pressed='true']:hover {
+[role='group'] [aria-pressed='true'],
+[role='group'] [aria-pressed='true']:active,
+[role='group'] [aria-pressed='true']:hover {
   background: var(--text);
   color: var(--night);
 }
@@ -70,7 +73,111 @@ button:active {
   z-index: 1;
 }
 
-@container (width < 34rem) {
+/* As high as one row of views with its border, also where they need two. */
+.turn {
+  min-height: calc(2.75rem + 2px);
+  align-self: start;
+}
+
+.turn[aria-expanded='true'] {
+  border-color: var(--text);
+}
+
+/* Over the picture, on top of the row. What comes and goes here moves neither the row nor the car. */
+.above {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s2);
+}
+
+/* What does not show from here, and the way to it or back. As high as the row of views. */
+.line {
+  display: flex;
+  box-sizing: border-box;
+  max-width: 100%;
+  border: 1px solid var(--lines);
+  border-radius: 0.25rem;
+  background: var(--panel);
+  font-size: var(--type-small);
+  line-height: 1.35;
+  pointer-events: auto;
+}
+
+.line > span {
+  display: flex;
+  align-items: center;
+  padding: var(--s1) var(--s3);
+  border-right: 1px solid var(--hair);
+  text-wrap: balance;
+}
+
+.way {
+  flex: none;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font-size: inherit;
+}
+
+/*
+ * On top of the open buttons it would lie on the wheels that it speaks of, where the picture is small. There it goes up
+ * to the edge of the picture, to which ".above" reaches only then.
+ */
+.turn[aria-expanded='true'] ~ .above > .line {
+  margin-bottom: var(--to-the-edge, auto);
+}
+
+/* A notice (showroom-canvas.ts) or the line about a shared car (shared-car-line.ts) has that place already. */
+:host-context(body:has(app-showroom-canvas .notice)),
+:host-context(body:has(app-shared-car-line.shows)) {
+  --to-the-edge: 0;
+}
+
+/* As in the hall. */
+.hint {
+  margin: 0;
+  padding: 0.375rem var(--s3);
+  background: rgb(from var(--night) r g b / 78%);
+  font-size: var(--type-small);
+  line-height: 1.5;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.with-mouse {
+  display: none;
+}
+
+@media (hover: hover) {
+  .with-mouse {
+    display: inline;
+  }
+
+  .with-finger {
+    display: none;
+  }
+}
+
+/* It comes when the camera has landed. */
+@media (prefers-reduced-motion: no-preference) {
+  .hint {
+    transition: opacity 0.6s;
+  }
+
+  @starting-style {
+    .hint {
+      opacity: 0;
+    }
+  }
+}
+
+@container (width < 40rem) {
   .whole {
     position: absolute;
     width: 1px;
@@ -83,8 +190,19 @@ button:active {
     display: inline;
   }
 
-  button {
+  [role='group'] button {
     padding: 0 var(--s3);
+  }
+
+  /* Its sign says enough. */
+  .turn {
+    width: 2.75rem;
+    flex: none;
+    padding: 0;
+  }
+
+  .word {
+    display: none;
   }
 }
 
@@ -94,23 +212,43 @@ button:active {
     flex: 1;
   }
 
-  button {
-    min-width: 0;
+  [role='group'] button {
     flex: 1 1 auto;
-    padding: 0 0.25rem;
+    padding: 0 0.125rem;
     font-size: var(--type-small);
+  }
+}
+
+/* Too narrow for six fingertips and the button beside them. Each is still as wide as WCAG 2.5.8 asks for. */
+@container (width < 20rem) {
+  [role='group'] button {
+    min-width: 1.5rem;
   }
 }
 
 @include layouts.sheet {
   :host {
+    --below: calc(var(--last) + var(--sheet) + 0.5rem);
+
     right: 0;
-    bottom: calc(var(--last) + var(--sheet) + 0.5rem);
+    bottom: var(--below);
+  }
+
+  /* So low that a hint stays clear of the wheels. */
+  .above {
+    padding-bottom: var(--s1);
   }
 
   /* The tab of the wheels leads there. */
   .close {
     display: none;
+  }
+
+  /* The five others have room for a fingertip each, down to the smallest phone. */
+  @container (width >= 18rem) {
+    [role='group'] button {
+      min-width: 2.75rem;
+    }
   }
 }
 
@@ -120,22 +258,44 @@ button:active {
   }
 }
 
-@include layouts.low {
-  :host {
-    position: relative;
-    right: auto;
-    bottom: auto;
-    margin-top: max(9rem, 100dvh - var(--bar) - 3.75rem);
-    padding-block: var(--s2);
+@include layouts.phone {
+  .above {
+    top: calc(100% - 100dvh + var(--bar) + var(--below));
   }
 }
 
+@include layouts.low {
+  :host {
+    --above: max(9rem, 100dvh - var(--bar) - 3.75rem);
+
+    position: relative;
+    right: auto;
+    bottom: auto;
+    margin-top: var(--above);
+    padding-block: var(--s2);
+  }
+
+  .above {
+    top: calc(-1 * var(--above));
+    padding-bottom: 0;
+  }
+}
+
+/* So low that a line on top of the views would lie on the car, also without the buttons. */
 @include layouts.low-beside {
   :host {
     position: fixed;
     right: var(--panel-width);
     bottom: 0;
     margin: 0;
+  }
+
+  .above {
+    top: calc(100% - 100dvh + var(--bar));
+  }
+
+  .line {
+    margin-bottom: var(--to-the-edge, auto);
   }
 }
 
@@ -144,10 +304,23 @@ button:active {
   [role='group'] {
     flex-wrap: wrap;
   }
+
+  .line {
+    flex-direction: column;
+  }
+
+  .line > span {
+    border: 0;
+    border-bottom: 1px solid var(--hair);
+  }
+
+  .way {
+    white-space: normal;
+  }
 }
 
 @media (forced-colors: active) {
-  [aria-pressed='true'] {
+  [role='group'] [aria-pressed='true'] {
     background: Highlight;
     color: HighlightText;
     forced-color-adjust: none;

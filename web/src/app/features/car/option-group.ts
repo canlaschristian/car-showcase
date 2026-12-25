@@ -5,6 +5,7 @@ import { OptionTiles } from '../../ui/option-tiles';
 import { priceText } from '../../ui/price-pipe';
 import { Switch } from '../../ui/switch';
 import { lookOf } from './option-look';
+import { OutOfSight } from './out-of-sight';
 
 /**
  * A group of the car's options with the control that the database asks for: a switch for what is on or off, and tiles
@@ -44,6 +45,7 @@ import { lookOf } from './option-look';
 })
 export class OptionGroup {
   private readonly build = inject(BuildStore);
+  private readonly outOfSight = inject(OutOfSight);
 
   readonly group = input.required<OptionGroupDto>();
   /** Whether its heading shows also where the panel has little height. */
@@ -77,5 +79,6 @@ export class OptionGroup {
 
   protected choose(option: string): void {
     this.build.choose(this.group().code, option);
+    this.outOfSight.tell(option);
   }
 }

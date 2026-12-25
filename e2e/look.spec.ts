@@ -14,6 +14,7 @@ import {
   test,
   toggle,
   viewButton,
+  withoutModels,
 } from './showroom';
 
 /**
@@ -22,7 +23,7 @@ import {
  * without a graphics card too.
  */
 test.beforeEach(async ({ page }) => {
-  await page.route('**/models/**', (route) => route.abort());
+  await withoutModels(page);
   await saves(page, 'saved');
 });
 
@@ -52,9 +53,27 @@ async function open(page: Page, address: string): Promise<void> {
   await page.evaluate(() => document.fonts.ready);
 }
 
+const turnButton = (page: Page) => page.getByRole('button', { name: 'Turn and zoom', exact: true });
+/**
+ * All that can lie on the picture of a car: the buttons that turn it, and with its options the line about a choice that
+ * does not show. On other pages it does nothing.
+ */
+async function fillThePicture(page: Page, address: string): Promise<void> {
+  if (!address.startsWith(car)) return;
+  await turnButton(page).click();
+  if (address.startsWith(`${car}/configure`)) {
+    // On an upright phone they have a tab of their own, which shows the car as it stands.
+    const light = tab(page, 'Light');
+    if (await light.isVisible()) await light.click();
+    await toggle(page, groupOf(first, 'taillights')).click();
+    await expect(page.locator('app-car-views .line')).toBeVisible();
+  }
+}
+
 /** Opens a page with all that it can show: the options with "Share" over them, and in it the short link. */
 async function openWhole(page: Page, address: string): Promise<void> {
   await open(page, address);
+  await fillThePicture(page, address);
   if (address.endsWith('/configure')) {
     await makeShortLink(page);
     await expect(shortLink(page)).toBeVisible();
@@ -344,6 +363,81 @@ test.describe('the places', () => {
     }
   });
 
+  test('what lies on the picture of a car covers neither its views nor the car, on every screen', async ({ page }) => {
+    await page.setViewportSize(phone);
+    await open(page, `${car}/configure`);
+    await fillThePicture(page, `${car}/configure`);
+    const phones = [[320, 568], [390, 664], [430, 932], [568, 320], [667, 331], [750, 331]];
+    for (const [width, height] of [
+      ...phones,
+      ...[[768, 954], [1024, 700], [1366, 650], [1920, 1080]],
+      ...[[180, 320], [240, 426], [320, 256], [640, 360], [683, 384]], // enlarged
+    ]) {
+      const size = `${width} × ${height}`;
+      await page.setViewportSize({ width, height });
+      const parts = {
+        bar: 'app-top-bar header',
+        line: 'app-car-views .line',
+        'buttons that turn it': 'app-turn-pad [role=group]',
+        views: 'app-car-views [aria-label=Views]',
+        'button beside them': 'app-car-views .turn',
+        panel: '.panel',
+      };
+      expect(await misplaced(page, parts, true), size).toEqual([]);
+      // On a phone the car stands between them, where a line on top of the buttons would hide it.
+      const [line, buttons] = await Promise.all(
+        [parts.line, parts['buttons that turn it']].map((part) => page.locator(part).boundingBox()),
+      );
+      if (width >= 320 && width < 768) expect(buttons!.y - line!.y - line!.height, size).toBeGreaterThan(30);
+      // The button beside the views takes some of their room. On a phone each stays as wide as the tip of a finger, and
+      // everywhere as wide as WCAG 2.5.8 asks for.
+      const views = await page
+        .locator(`${parts.views} button`)
+        .evaluateAll((all) => all.map((view) => view.getBoundingClientRect().width).filter((wide) => wide > 0));
+      const least = phones.some((phone) => `${phone}` === `${[width, height]}`) ? 43.5 : 24;
+      expect(Math.min(...views), size).toBeGreaterThanOrEqual(least);
+    }
+  });
+
+  // Where the picture is small the line goes up to its edge, and the place there can be taken.
+  test('the line about a choice that does not show lies on nothing that stands there already', async ({ page }) => {
+    const found: string[] = [];
+    const look = async (name: string, selector: string) => {
+      await expect(page.locator(selector)).toBeVisible();
+      await fillThePicture(page, `${car}/configure`);
+      for (const [width, height] of [[390, 664], [320, 568], [568, 320], [750, 331], [683, 384], [1366, 650]]) {
+        await page.setViewportSize({ width, height });
+        const parts = {
+          [name]: selector,
+          'the loading bar': 'app-loading-screen',
+          'the line': 'app-car-views .line',
+          'the buttons that turn it': 'app-turn-pad [role=group]',
+          'the views': 'app-car-views [aria-label=Views]',
+        };
+        const wrong = await misplaced(page, parts, true);
+        found.push(...wrong.map((words) => `${width} × ${height}: ${words}`));
+      }
+      await page.setViewportSize(phone);
+    };
+
+    await page.route('**/models/**', () => undefined);
+    await page.setViewportSize(phone);
+    await open(page, `${car}/configure`);
+    await look('the bar on top', 'app-top-bar header');
+
+    await open(page, madeForYou);
+    await page.getByRole('link', { name: 'Look around the hall meanwhile' }).click();
+    await page.locator('[popovertarget=cars]').click();
+    await page.locator(`#cars a[href^="${car}"]`).click();
+    await look('the line about a shared car', 'app-shared-car-line .box');
+
+    await page.route(`**/models/${first.slug}/**`, (route) => route.abort());
+    await open(page, `${car}/configure`);
+    await look('the notice', 'app-showroom-canvas .notice');
+
+    expect(found).toEqual([]);
+  });
+
   test('the page of a car needs no scrolling, also in a low window', async ({ page }) => {
     await page.setViewportSize({ width: 1366, height: 600 });
     await open(page, car);
@@ -523,8 +617,10 @@ test.describe('the places', () => {
   test('the panel of a car never scrolls sideways, also with the text spacing that a reader may ask for', async ({
     page,
   }) => {
-    for (const address of [car, `${car}/configure`]) {
+    // On a phone the options show one tab at a time, and the switches are in the last one.
+    for (const address of [car, `${car}/configure`, `${car}/configure?part=light`]) {
       await open(page, address);
+      await fillThePicture(page, address);
       for (const spacing of ['as it is', 'with more space']) {
         if (spacing !== 'as it is') {
           await page.addStyleTag({
@@ -532,18 +628,25 @@ test.describe('the places', () => {
               line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important }`,
           });
         }
-        for (const width of [320, 390, 768, 800, 824, 1024, 1366]) {
-          await page.setViewportSize({ width, height: width < 768 ? 664 : 954 });
+        for (const [width, height] of [
+          ...[[320, 664], [390, 664], [750, 331], [768, 954], [800, 954], [824, 954], [1024, 954], [1366, 954]],
+        ]) {
+          await page.setViewportSize({ width, height });
           const wrong = await page.evaluate(() => {
             const list = document.querySelector('.panel .inside')!;
             const found = list.scrollWidth > list.clientWidth ? ['the options scroll sideways'] : [];
             for (const name of ['.panel .tabs', '.panel .inside', 'app-car-foot', 'app-car-views']) {
               const frame = document.querySelector(name)!;
               const { left, right } = frame.getBoundingClientRect();
-              for (const part of frame.querySelectorAll('label, button, a, dt, dd, p, h1')) {
+              for (const part of frame.querySelectorAll('label, button, a, dt, dd, p, h1, .line')) {
                 const box = part.getBoundingClientRect();
+                const words = part.textContent!.replace(/\s+/g, ' ').trim();
                 if (box.width > 1 && (box.left < left - 0.5 || box.right > right + 0.5)) {
-                  found.push(`"${part.textContent!.replace(/\s+/g, ' ').trim()}" leaves ${name}`);
+                  found.push(`"${words}" leaves ${name}`);
+                }
+                // The mark of a switch would lie over the name of the one beside it, and take its clicks.
+                if (part.matches('button') && part.scrollWidth > part.clientWidth) {
+                  found.push(`what is in "${words}" leaves it`);
                 }
               }
             }
@@ -644,13 +747,15 @@ test.describe('the places', () => {
     const beside: string[] = [];
     for (const address of [...pages, '/garage']) {
       await open(page, address);
+      await fillThePicture(page, address);
       for (const viewport of [{ width: 240, height: 426 }, { width: 195, height: 332 }, { width: 180, height: 320 }]) {
         await page.setViewportSize(viewport);
         const words = await page.evaluate(() =>
           [...document.querySelectorAll<HTMLElement>('button, a, label, input, h1, h2, p, dt, dd')]
             .filter((part) => {
               const { width, left, right } = part.getBoundingClientRect();
-              return width > 1 && (left < -0.5 || right > innerWidth + 0.5);
+              const isTooFull = part.matches('button') && part.clientWidth > 1 && part.scrollWidth > part.clientWidth;
+              return width > 1 && (left < -0.5 || right > innerWidth + 0.5 || isTooFull);
             })
             .map((part) => part.ariaLabel ?? part.innerText.replace(/\s+/g, ' ').slice(0, 30)),
         );
@@ -661,40 +766,40 @@ test.describe('the places', () => {
   });
 
   // On a slow line it stands there for a while.
-  test('the loading bar with its words touches nothing and leaves no window, also below a notice', async ({ page }) => {
-    // One car cannot come, and the hall and the others are on their way for ever.
-    await page.route('**/models/**', () => undefined);
-    await page.route(`**/models/${first.slug}/**`, (route) => route.abort());
-    const loading = { 'The loading bar': 'app-loading-screen' };
-    const around: Record<string, Record<string, string>> = {
-      // No car is fetched there before the hall has come.
-      '/': { 'the button': 'app-entrance a.button', 'the line about the maker': 'app-entrance .maker' },
-      '/hall': {
-        'the bar on top': 'app-top-bar header',
-        'the notice': 'app-showroom-canvas .notice',
-        'the card': 'app-nearest-car article',
-      },
-      [`/cars/${first.slug}`]: {
-        'the bar on top': 'app-top-bar header',
-        'the notice': 'app-showroom-canvas .notice',
-        'the row of views': '[aria-label=Views]',
-        'the panel': '.panel',
-      },
-    };
+  test('the loading bar with its words touches nothing and leaves no window, also with a notice', async ({ page }) => {
     const found: string[] = [];
-    for (const [address, parts] of Object.entries(around)) {
+    const look = async (address: string, parts: Record<string, string>) => {
       await open(page, address);
       await expect(page.locator('app-loading-screen p')).toContainText(' MB');
       await expect(page.getByRole('alert')).toHaveCount('the notice' in parts ? 1 : 0);
       for (const [width, height] of [
-        ...[[390, 664], [320, 568], [568, 320], [400, 300]],
+        ...[[1366, 650], [390, 664], [320, 568], [568, 320], [400, 300]],
         ...[[240, 426], [195, 332], [180, 320]], // at a zoom of 200%
       ]) {
         await page.setViewportSize({ width, height });
-        const wrong = await misplaced(page, { ...loading, ...parts }, height <= 512);
+        const wrong = await misplaced(page, { 'the loading bar': 'app-loading-screen', ...parts }, height <= 512);
         found.push(...wrong.map((words) => `${address} at ${width} × ${height}: ${words}`));
       }
-    }
+    };
+    const inTheHall = { 'the bar on top': 'app-top-bar header', 'the card': 'app-nearest-car article' };
+    const atACar = {
+      'the bar on top': 'app-top-bar header',
+      'the row of views': '[aria-label=Views]',
+      'the panel': '.panel',
+    };
+
+    // The hall and the cars are on their way for ever.
+    await page.route('**/models/**', () => undefined);
+    await look('/', { 'the button': 'app-entrance a.button', 'the line about the maker': 'app-entrance .maker' });
+    await look('/hall', inTheHall);
+    await look(car, atACar);
+
+    // One of them cannot come.
+    await page.route(`**/models/${first.slug}/**`, (route) => route.abort());
+    const notice = { 'the notice': 'app-showroom-canvas .notice' };
+    await look('/hall', { ...inTheHall, ...notice });
+    await look(car, { ...atACar, ...notice });
+
     expect(found).toEqual([]);
   });
 
@@ -901,6 +1006,8 @@ test.describe('the signs', () => {
       'a source': page.locator('.sources a').first(),
       'All options': page.getByRole('link', { name: 'All options' }),
       'another view': viewButton(page, first.views[1]),
+      Turn: turnButton(page),
+      'a button that turns the car': page.getByRole('button', { name: 'Turn left', exact: true }),
       Credits: inFooter(page, 'Credits'),
     }),
     // With other rims, so that "Reset" is there.
@@ -914,6 +1021,7 @@ test.describe('the signs', () => {
       'a finish': option(page, anotherOf(first, 'finish')),
       'the other rims': option(page, standardOf(first, 'rims')),
       'a switch that is on': toggle(page, groupOf(first, 'headlights')),
+      'the way to what does not show': page.getByRole('button', { name: 'See the rear' }),
       Reset: page.getByRole('button', { name: 'Reset' }),
       Share: share(page),
       'the other tab': tab(page, 'The car'),
@@ -1121,9 +1229,11 @@ test.describe('the signs', () => {
             `${element.tagName}.${element.className} "${element.textContent!.replace(/\s+/g, ' ').trim().slice(0, 30)}"`;
           const isThere = (color: string) => color !== ground && !/^rgba\(.*, 0\)$| \/ 0\)$/.test(color);
 
-          // Every control has an edge that differs from the ground, or it is a word with a line under it.
-          const controls = `.button:not(.quiet), .segments, app-option-tiles label, .boxed, [role="switch"] .track,
-            [aria-label="Views"], #settings, #share, #cars`;
+          // Every control has an edge that differs from the ground, or it is a word with a line under it. What stands
+          // joined in a row has one around all of it.
+          const controls = `.button:not(.quiet, app-car-views .above *), .segments, app-option-tiles label, .boxed,
+            [role="switch"] .track, [aria-label="Views"], app-turn-pad [role="group"], app-car-views .line,
+            #settings, #share, #cars`;
           for (const control of document.querySelectorAll(controls)) {
             if (!control.checkVisibility()) continue;
             const { borderTopWidth, borderTopColor } = getComputedStyle(control);
@@ -1203,7 +1313,7 @@ test.describe('the signs', () => {
   test('on a touch screen a tap leaves no sign of a mouse behind', async ({ browser }) => {
     const context = await browser.newContext({ viewport: phone, hasTouch: true, isMobile: true });
     const page = await context.newPage();
-    await page.route('**/models/**', (route) => route.abort());
+    await withoutModels(page);
     await saves(page, 'saved');
 
     let tapped = 0;

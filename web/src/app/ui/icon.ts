@@ -15,6 +15,14 @@ const LINES = {
     'M5.25 17a2.75 2.75 0 1 0 5.5 0a2.75 2.75 0 1 0-5.5 0',
   ],
   about: ['M3.5 12a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0-17 0', 'M12 11v5.5M12 7.6v.1'],
+  // The way round a car. The circle is the floor under it as seen from above, so the arrow lies on the side that is near.
+  turn: ['M3.5 12c0-2.2 3.8-4 8.5-4s8.5 1.8 8.5 4-3.8 4-8.5 4', 'm14.5 13-3 3 3 3'],
+  'turn-left': ['M3 12a9 9 0 1 1 9 9 9.75 9.75 0 0 1-6.74-2.74L3 16', 'M3 21v-5h5'],
+  'turn-right': ['M21 12a9 9 0 1 0-9 9c2.52 0 4.93-1 6.74-2.74L21 16', 'M21 21v-5h-5'],
+  higher: ['M12 19V5M6 11l6-6 6 6'],
+  lower: ['M12 5v14M6 13l6 6 6-6'],
+  closer: ['M12 5v14M5 12h14'],
+  farther: ['M5 12h14'],
   share: ['M12 14.5V3.5M7.5 7.5 12 3.5l4.5 4M5 12v7.5h14V12'],
   copy: [
     'M10 8.5h8a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5h-8a1.5 1.5 0 0 1-1.5-1.5v-8a1.5 1.5 0 0 1 1.5-1.5',

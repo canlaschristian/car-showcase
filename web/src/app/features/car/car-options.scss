@@ -4,15 +4,22 @@
   display: block;
 }
 
-/* A switch takes half of the width, and two of them stand side by side. */
+/*
+ * A switch takes half of the width, and two of them stand side by side. On a small phone whose page is enlarged the half
+ * is too narrow for its name and its mark, and then each has a row of its own.
+ */
 [role='group'] {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--s3) 0.375rem;
 }
 
-app-option-group:not(.half) {
-  grid-column: 1 / -1;
+app-option-group {
+  flex: 1 0 100%;
+}
+
+.half {
+  flex: 1 0 calc(50% - 0.1875rem);
 }
 
 [role='group'] + [role='group'] {

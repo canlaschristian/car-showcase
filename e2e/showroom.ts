@@ -121,6 +121,14 @@ export async function brokenRules(page: Page): Promise<string[]> {
 }
 
 /**
+ * Keeps the models away, for a test that needs no hall. At a car they stay on their way for ever: where the hall did not
+ * load, nothing turns the car.
+ */
+export async function withoutModels(page: Page): Promise<void> {
+  await page.route('**/models/**', (route) => (page.url().includes('/cars/') ? undefined : route.abort()));
+}
+
+/**
  * Which of these parts of the page leave the window, and which lie on one another, in words.
  *
  * @param parts The name of each part, and what finds it.

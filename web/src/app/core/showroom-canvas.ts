@@ -186,10 +186,8 @@ const levels: readonly Quality[] = ['high', 'medium', 'low'];
       position: relative;
     }
 
-    /* On a still picture it has a ground, and it stands above the car, as a notice does, or below one. */
+    /* On a still picture it has a ground, and it stands above the car, as a notice does. */
     app-loading-screen.on-picture {
-      /* The line about a shared car goes below it (shared-car-line.scss). */
-      anchor-name: --picture-loading;
       grid-area: 1 / 1 / 2 / 2;
       position: absolute;
       top: var(--s3);
@@ -201,16 +199,20 @@ const levels: readonly Quality[] = ['high', 'medium', 'low'];
       background: rgb(from var(--panel) r g b / 85%);
     }
 
-    /* An older browser does not know where the notice ends. There it stands in the middle, as without a picture. */
-    .notice ~ app-loading-screen.on-picture {
-      top: auto;
-    }
+    /*
+     * Where something else speaks from the picture it is only a line along the upper edge: a notice, the line about a
+     * shared car (shared-car-line.ts) or the one about a choice that does not show (features/car/car-views.ts).
+     */
+    .notice ~ app-loading-screen.on-picture,
+    :host-context(body:has(app-shared-car-line.shows)) app-loading-screen.on-picture,
+    :host-context(body:has(app-car-views .line)) app-loading-screen.on-picture {
+      --loading-words: none;
 
-    @supports (top: anchor(--picture-notice bottom, 0px)) {
-      app-loading-screen.on-picture,
-      .notice ~ app-loading-screen.on-picture {
-        top: max(var(--s3), anchor(--picture-notice bottom, 0px) + var(--below-notice, var(--s2)));
-      }
+      top: 0;
+      width: 100%;
+      padding: 0;
+      border: 0;
+      background: none;
     }
 
     /*
@@ -222,18 +224,10 @@ const levels: readonly Quality[] = ['high', 'medium', 'low'];
         grid-template-rows: max(7.75rem, 100% - 14rem);
       }
 
-      /* Below a notice there is room for the bar, but not for its words, nor for a ground on a still picture. */
-      :host(.above-the-dial) .notice ~ app-loading-screen,
-      .notice ~ app-loading-screen.on-picture {
-        --loading-words: none;
-        --below-notice: var(--s1);
-
-        padding: 0;
-        border: 0;
-        background: none;
-      }
-
+      /* Below a notice there is room for the bar, but not for its words. */
       :host(.above-the-dial) .notice ~ app-loading-screen {
+        --loading-words: none;
+
         align-self: end;
         margin-bottom: 0.25rem;
       }

@@ -120,6 +120,21 @@ describe('TurnedCar', () => {
     expect(turned.ends(1)).toEqual(['lower', 'closer']);
   });
 
+  it('counts the last bit before a limit as its end, because a step of a button would show nothing there', () => {
+    // The three-quarter view of every car stands only half a degree above the lowest.
+    const turned = new TurnedCar(SLUG, { ...side, elevationDeg: 3.5 }, null);
+    const low = turned.ends(1);
+    turned.turn(99.2 - side.azimuthDeg, 0, 'at once');
+    turned.zoomIn(0.99, 'at once');
+    const far = turned.ends(1);
+    turned.turn(-2, 2, 'at once');
+    turned.zoomIn(-0.9, 'at once');
+
+    expect(low).toEqual(['lower', 'farther']);
+    expect(far).toEqual(['left', 'lower', 'closer']);
+    expect(turned.ends(1)).toEqual([]);
+  });
+
   it('stands as the visitor had left it, when the page brings that back', () => {
     const turned = new TurnedCar(SLUG, side, { azimuthDeg: -31, elevationDeg: 22, zoom: 0.4 });
 

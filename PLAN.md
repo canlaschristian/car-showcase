@@ -50,8 +50,8 @@ Copy these into `CLAUDE.md` in milestone 1.
 1. **Arrives outside, at blue hour.** An old brick workshop, turned into a showroom, stands across a forecourt. Its lamps are on, and the lit hall shows through its glass gate. One headline, one sentence that says what is special here, and one button: *Open the hall*. A line under it names the maker and leads to the page *How it works*.
 2. **Opens it.** The four leaves of the glass gate swing open, and the camera glides in. Then the light walls behind the cars light up, one bay after the other, each in the colour of its car's paint, with the model names in huge type.
 3. **Travels the hall.** Steel frames every 10 m, white-limed brick, a concrete floor in pools of light, cars on alternating sides in front of their light walls. Scrolling, dragging or the arrow keys move the camera, and in the doorway a line says so until the first step. A dial along the bottom names the cars, and the words above it tell about the nearest one and lead to it. A click on a car, on its light wall or on its name goes there.
-4. **Stops at a car.** The walls of the other cars fade down. The picture shifts to make room for a panel, which tells about the car: a short story, three large figures, its paints to try, then its other figures and where they come from. A bar on top names the car and leads to the next one, whose wall lights up as the camera arrives.
-5. **Configures it.** A second tab of the same panel holds all options: paint, finish, rims, calipers, headlights, tail lights, the light around the car and the light wall, each a tile with its name and what it costs. The foot of the panel always shows the total, what makes it up, and the way back to the standard car. View buttons (three-quarter, front, side, rear, top, and a close one of the wheels) lie on the picture.
+4. **Stops at a car.** The walls of the other cars fade down. The picture shifts to make room for a panel, which tells about the car: a short story, three large figures, its paints to try, then its other figures and where they come from. A bar on top names the car and leads to the next one, whose wall lights up as the camera arrives. A drag, the wheel or two fingers turn the car and bring it closer, and six buttons beside the views do the same for whoever cannot do that. A hint on the picture says so until the visitor has looked around.
+5. **Configures it.** A second tab of the same panel holds all options: paint, finish, rims, calipers, headlights, tail lights, the light around the car and the light wall, each a tile with its name and what it costs. The foot of the panel always shows the total, what makes it up, and the way back to the standard car. View buttons (three-quarter, front, side, rear, top, and a close one of the wheels) lie on the picture. No choice moves the camera. When one does not show from where the visitor looks, a line on the picture says where it is, such as *Red calipers: behind the rims.*, with a button that leads there and then back.
 6. **Shares it.** *Share* gives a link at once that opens the same car, options and view. Whoever wants a short one, which keeps the price of the day, asks for it. The browser keeps the cars as the visitor has made them, without an account.
 
 ### 1.2 Scope
@@ -274,7 +274,7 @@ The canvas sits in the app shell, outside the router outlet, so it survives ever
 - **The two pages of a car are one page** with two tabs (`features/car/car-page.ts`). `core/same-page.ts` keeps it while only the tab or the car changes, so the panel does not flicker and the view stays.
 - **A tab that needs another view gets it.** Whoever opens *Wheels* on a phone sees them from close by, because only that view shows the calipers. The next tab leads back to the car exactly as the visitor had turned it.
 - **What opens lies where the options lie:** *Settings* and *Share* (`core/side-panel.ts`). So the car beside them stays in view and can be turned. What they cover cannot be reached meanwhile.
-- **Every part of the page that lies on the picture says so** (`core/covers.ts`), and the camera brings the car into the middle of what is free.
+- **Every part of the page that lies on the picture says so** (`core/covers.ts`), and the camera brings the car into the middle of what is free. Only what comes and goes above the views does not, or the car would move each time: the buttons that turn it, the hint, and the line about a choice that does not show.
 
 **State: three stores.** Each is an injectable class with signals.
 
@@ -303,7 +303,7 @@ Feature components read stores and navigate. Components in `ui/` only have input
 
 - **On an upright phone** the panel lies along the bottom, always equally high, and the car has the rest. Each part of the options has a tab of its own there, *Paint*, *Wheels* and *Light*, and fits without scrolling on most phones. A finger on the picture turns the car, and the page does not scroll along. On an upright tablet all options stand there at once, in two columns.
 - **On a phone on its side** the panel stands beside the car, and the page scrolls past both. Nothing is pinned over the text there, so the same page works at a zoom of 200% and more. The shapes of the window are in one file, `web/src/styles/_layouts.scss`.
-- **For whoever does not see the picture**, it has words that follow the visitor (`core/picture-words.ts`): the place, and at a car its view and every option that it shows.
+- **For whoever does not see the picture**, it has words that follow the visitor (`core/picture-words.ts`): the place, and at a car its view, or from where the visitor sees it once they have turned it, and every option that it shows.
 - **With the keyboard or a screen reader** each kind of page begins at its heading, which gets the focus when the page opens (`core/page-focus.ts`): a screen reader reads it out, and Tab goes on from there. The first page keeps what the browser does with it. From car to car the focus stays on the link, and a line that only a screen reader reads names the car: "BMW M3, car 2 of 5." The same line tells that the gate opens, and then that the visitor stands in the doorway. The ring around the heading shows only for whoever has used the keyboard last. The page sees to that itself, because Safari would draw it after every tap.
 - **Without WebGL 2** each car shows a still picture beside the same panel, with its prices, options and specifications. It follows the paint, and the page says that it follows only that. The street and the hall show their own still pictures. The same pictures stand in when the engine cannot start or the graphics card has given up, with a button that tries the 3D picture again. `e2e/take-stills.mjs` takes them in the app itself.
 - **When a page has a mistake** that keeps it from being drawn, it says "Something went wrong", with a button that loads it again and a link to the hall (`core/unexpected-errors.ts`). A catalogue file that lacks something counts as one that did not come. So nothing loads for ever.
@@ -358,8 +358,8 @@ Draw a frame only when something changed: a running animation, a moving camera, 
 | `Opening` | Skip | `Hall`, `Travelling` |
 | `Hall` | Scroll, drag, use the arrow keys or the dial, click a car or its light wall | `Travelling` |
 | `Travelling` | Choose a new destination. It starts from where the camera is now, so nothing jumps | `Entrance`, `Hall`, `AtCar`, `Configuring` |
-| `AtCar` | Turn the car by dragging, zoom, click another car, open the configurator, move on | `Travelling` |
-| `Configuring` | Turn the car by dragging, zoom, use the view buttons | `Travelling` |
+| `AtCar` | Turn the car by dragging or with its buttons, zoom, click another car, open the configurator, move on | `Travelling` |
+| `Configuring` | Turn the car by dragging or with its buttons, zoom, use the view buttons | `Travelling` |
 
 - The first address is shown at once, without a flight: a shared link starts at its car, a returning visitor in the hall.
 - In the hall the camera stays in the middle. At position 0 it stands in the doorway and looks along the hall, so that all five names are in the picture. At position 1 it stands 12 m before the first car and turns 16° towards it. At position 2 it does the same for the second car, and so on. Car and name are then in the picture; on an upright phone, the car is. When the visitor stops scrolling between two positions, the camera glides on to a whole one, at least one further in the direction of the movement: one notch of the wheel or one short swipe is one car, also when the swipes follow quickly. While a finger still rests on the picture, nothing glides.
@@ -368,6 +368,8 @@ Draw a frame only when something changed: a running animation, a moving camera, 
 - Between two views of one car the camera moves **around** it by blending these numbers. A straight line would cut through the bodywork.
 - Between two cars it backs off to the middle of the hall, travels, and turns in.
 - Free turning goes 100° to either side and from 3° to 80° up, but the camera never rises above 5 m: the higher it looks, the closer it comes. In a check of 197,000 positions without that limit, one in eight was outside the roof. With it, none touched the roof, a wall or a car.
+- What a drag, the wheel and two fingers do, six buttons do too (`ui/turn-pad.ts`), because not everybody can drag (WCAG 2.1.1 and 2.5.7). *Turn* beside the views opens them on the picture, and they stay there until it closes them. A press is one step: 15° around the car, 15° up or down, or a fifth of the zoom. A button that is held goes on evenly, three steps a second. While one of them has the focus, the arrow keys turn the car too, and + and - zoom. Everywhere else the arrow keys lead to the next car. In the last degree before a limit a button has nothing to do any more: the three-quarter view stands only half a degree above the lowest, and nobody would see that step. When the visitor pauses, a screen reader says from where the car is seen now, such as "From the front corner, from above, close." (`core/seen-from.ts`).
+- A choice never moves the camera, because whoever compares two options needs a picture that stands still. A line on the picture speaks up instead when the view does not show what the visitor has chosen (`features/car/out-of-sight.ts`). Its words and the view behind its button are rows ([section 2.8](#28-database)). The press is a detour, like the tab of a part on a phone: the address keeps the visitor's own view. From there the same button leads back to exactly where they stood, with the car turned as before. It waits for that while they compare what they see there, and goes when they press a view, turn the car or go on to another part, page or car. Once somebody has turned the car, the stored view nearest to where they look from decides what they see. The close view of the wheels counts only for whoever stands in it and has turned the car by less than 10°: from further round, a spoke can hide the brake.
 - When the car does not fit, for example on an upright phone, the lens widens and the camera stays where it is. Moving back would put it outside the hall. Zooming changes the lens too, from the lens of the view down to 20°, and where the view is as close as that already, down to 60% of its lens.
 - `camera.setViewOffset` shifts the picture, so that the car sits in the middle of the space that the bar, the panel and the views leave free. What they cover counts up to 60% of the width and 75% of the height (`camera/lens.ts`): beyond that the car would be a dot.
 
@@ -703,17 +705,17 @@ The finishes, the other rims and the red calipers cost about the same share of t
 | `rims-mesh`, at the BMW `rims-turbo` | 1,800 | 1,100 | 800 | 2,100 | 1,050 |
 | `caliper-red` | 350 | 220 | 150 | 400 | 210 |
 
-Where each group stands in the panel, and which views show it. The first of its views is the one that the page offers when another one hides it. Three groups and one view have a short name for small screens and for the words about a choice: `caliper` is *Calipers*, `accent` is *Outline*, `wall` is *Wall*, and `three-quarter` is *¾*.
+Where each group stands in the panel, and which views show it. The first of its views is the one that the page offers when another one hides it, on a button that names it: *Look closer* for `detail`, or *See the rear*. So it is never `three-quarter`, which makes no English there. Three groups and one view have a short name for small screens and for the words about a choice: `caliper` is *Calipers*, `accent` is *Outline*, `wall` is *Wall*, and `three-quarter` is *¾*.
 
 | Group | Part | Views that show it | Where it is in the others |
 |---|---|---|---|
 | `paint`, `finish` | `paint` | All six | |
-| `rims` | `wheels` | `three-quarter`, `front`, `side`, `rear`, `detail` | at the sides |
+| `rims` | `wheels` | `side`, `three-quarter`, `front`, `rear`, `detail` | at the sides |
 | `caliper` | `wheels` | `detail` | behind the rims |
-| `headlights` | `light` | `three-quarter`, `front` | at the front |
+| `headlights` | `light` | `front`, `three-quarter` | at the front |
 | `taillights` | `light` | `rear` | at the back |
 | `accent` | `light` | All six | |
-| `wall` | `light` | `three-quarter`, `front`, `side`, `rear`, `detail` | behind the car |
+| `wall` | `light` | `side`, `three-quarter`, `front`, `rear`, `detail` | behind the car |
 
 `CameraPresets`, the same for every car. They were chosen by eye, with the light at a car ([ADR 21](docs/adr/0021-the-light-at-a-car.md)).
 

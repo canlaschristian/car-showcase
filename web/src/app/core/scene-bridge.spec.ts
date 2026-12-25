@@ -324,6 +324,34 @@ describe('SceneBridge', () => {
       expect([early, told('walk')]).toEqual([[], ['walk 1', 'walk 1', 'walk -1']]);
     });
 
+    it('turns and zooms the car by every step of a button, also when two come at once', () => {
+      start();
+      scene.turns.next({ way: 'left', share: 1 });
+      bridge.attach(engine);
+      TestBed.tick();
+      const all = () => engine.told.filter((command) => /^(turn|zoom) /.test(command));
+      const early = all();
+
+      for (const way of ['left', 'right', 'higher', 'lower', 'closer', 'farther'] as const) {
+        scene.turns.next({ way, share: 1 });
+      }
+      // A button that is held goes on in pieces.
+      scene.turns.next({ way: 'right', share: 0.2 });
+      bridge.detach();
+      scene.turns.next({ way: 'left', share: 1 });
+
+      expect(early).toEqual([]);
+      expect(all()).toEqual([
+        'turn -15 right, 0 up',
+        'turn 15 right, 0 up',
+        'turn 0 right, 15 up',
+        'turn 0 right, -15 up',
+        'zoom 2',
+        'zoom -2',
+        'turn 3 right, 0 up',
+      ]);
+    });
+
     it('skips the opening each time the visitor asks for it', () => {
       start();
       bridge.attach(engine);
@@ -687,6 +715,29 @@ describe('SceneBridge', () => {
       heard.push(byHand());
 
       expect(heard).toEqual([undefined, false, true, undefined]);
+    });
+
+    it('knows when the visitor has turned or zoomed a car, and takes no arrival for that', () => {
+      const place: Destination = { at: 'car', slug: 'bmw-m3-1986', view: side };
+      const turned = { azimuthDeg: 20, elevationDeg: 5, zoom: 0, ends: [] };
+      engine.say('arrived', { at: 'hall', position: 2 });
+      engine.say('departed', place);
+      engine.say('arrived', place);
+      engine.say('turned', { ...turned, byHand: false });
+      // The way back to a car that was turned before, and the return of a picture that the graphics card had dropped.
+      engine.say('departed', place);
+      engine.say('arrived', place);
+      engine.say('turned', { ...turned, byHand: true });
+      engine.say('problem', { kind: 'context-lost', detail: 'high' });
+      engine.say('arrived', place);
+      engine.say('turned', { ...turned, byHand: true });
+      const arrived = [scene.lookedAround(), scene.ownTurns()];
+
+      engine.say('turned', { ...turned, zoom: 0.1, byHand: true });
+      engine.say('turned', { ...turned, zoom: 0.2, byHand: true });
+
+      expect(arrived).toEqual([false, 0]);
+      expect([scene.lookedAround(), scene.ownTurns()]).toEqual([true, 2]);
     });
 
     it('knows of the first step in the hall, and takes no flight for one', () => {
