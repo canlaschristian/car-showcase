@@ -4,6 +4,7 @@ import { Bench } from './core/bench';
 import { PageFocus } from './core/page-focus';
 import { PerfPanel } from './core/perf-panel';
 import { Reload } from './core/reload';
+import { SeenFocus } from './core/seen-focus';
 import { Settings } from './core/settings';
 import { SharedCarLine } from './core/shared-car-line';
 import { ShowroomCanvas } from './core/showroom-canvas';
@@ -42,7 +43,7 @@ import { SceneStore } from './data/scene-store';
     <app-showroom-canvas />
     <main [appGivesWay]="frame() === 'reads'">
       @if (catalogue.state() === 'failed') {
-        <p role="alert">
+        <p role="alert" class="no-cars">
           The cars did not load.
           <button type="button" class="button" (click)="catalogue.reload()">Try again</button>
         </p>
@@ -135,4 +136,9 @@ export class App {
     const at = this.scene.destination()?.at;
     return at === 'entrance' ? 'street' : at === 'hall' ? 'hall' : 'car';
   });
+
+  constructor() {
+    // It works by itself, from the first page on.
+    inject(SeenFocus);
+  }
 }

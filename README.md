@@ -66,6 +66,7 @@ So a new paint is an entry in [a seed file](api/src/Showroom.Api/Data/Seed/optio
 | First view, with the hall and all five cars | 2.2 MB |
 | Every car seen in full detail | 8.2 MB, and 5.7 MB on a phone |
 | Lighthouse, on seven pages | 100 for accessibility, best practices and SEO |
+| Words over the 3D picture | A contrast of at least 4.5:1, whatever the picture shows, in twelve sizes of windows |
 
 [docs/performance.md](docs/performance.md) says how each number was measured. No laptop has been measured yet.
 

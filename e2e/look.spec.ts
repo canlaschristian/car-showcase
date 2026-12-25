@@ -2,7 +2,6 @@ import { expect, Locator, Page } from '@playwright/test';
 import { anotherOf, cars, codesOf, extraOf, groupOf, money, optionsOf, standardOf, totalOf } from './catalogue';
 import {
   asleep,
-  contrastOver,
   makeShortLink,
   misplaced,
   option,
@@ -314,24 +313,16 @@ test.describe('the places', () => {
     await expect(page.getByRole('heading', { name: 'Measured, not guessed' })).toBeVisible();
   });
 
-  // The hall has light walls and lit windows in the colours of the cars, so the picture gets darker towards its end.
-  test('the words on the picture of "How it works" can be read in every window', async ({ page }) => {
-    await open(page, '/about');
-    await page.addStyleTag({
-      content: `
-        .band :is(h1, p) { width: fit-content }
-        .band * { color: transparent !important; text-decoration-color: transparent !important }`,
-    });
-    for (const [width, height] of [
-      ...[[195, 332], [320, 568], [390, 664], [430, 932]], // phones held upright, the first zoomed in
-      ...[[568, 320], [844, 390]], // and on their side
-      ...[[768, 1024], [1024, 700], [1366, 400], [1366, 768], [1920, 1080], [2560, 1300]],
-    ]) {
-      await page.setViewportSize({ width, height });
-      for (const words of ['h1', 'p']) {
-        const contrast = await contrastOver(page, page.locator(`.band ${words}`), [236, 238, 241]);
-        expect(contrast, `${words} at ${width} × ${height}`).toBeGreaterThan(4.5);
-      }
+  test('that the cars did not load stands above a page to read, in line with its heading', async ({ page }) => {
+    await page.route('**/catalogue/catalogue.json', (route) => route.fulfill({ status: 500, body: '' }));
+    for (const address of ['/about', '/about/rows', '/credits']) {
+      await page.goto(address);
+      const words = page.getByRole('alert');
+      await expect(words).toContainText('The cars did not load.');
+      const [above, heading] = [(await words.boundingBox())!, (await page.locator('h1').boundingBox())!];
+      // The large letters of a title begin a little further left.
+      expect(Math.abs(above.x - heading.x), address).toBeLessThan(6);
+      expect(heading.y - above.y - above.height, address).toBeGreaterThan(16);
     }
   });
 
@@ -888,23 +879,6 @@ test.describe('the places', () => {
       expect(y + high, size).toBeLessThan(height);
       expect((await footer.getByRole('link').boundingBox())!.height, size).toBeGreaterThanOrEqual(24);
       expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight), size).toBe(0);
-    }
-  });
-
-  // The lamps over the cars light the floor behind it. No point of the floor there is brighter than this colour.
-  test('the last line stands out from the floor of the hall also where that is brightest', async ({ page }) => {
-    await open(page, '/hall');
-    await page.addStyleTag({
-      content: `
-        app-showroom-canvas { display: none !important }
-        body { background: rgb(140, 118, 92) !important }
-        footer * { color: transparent !important; text-decoration-color: transparent !important }`,
-    });
-    for (const [width, height] of [[390, 664], [320, 568], [430, 932], [768, 954], [1366, 650], [1920, 950]]) {
-      await page.setViewportSize({ width, height });
-      // A fifth of what lies behind them shines through the letters, which makes them brighter than this.
-      const contrast = await contrastOver(page, page.locator('footer p'), [189, 190, 193]);
-      expect(contrast, `${width} × ${height}`).toBeGreaterThan(4.5);
     }
   });
 });

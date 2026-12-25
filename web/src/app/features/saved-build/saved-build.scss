@@ -1,13 +1,18 @@
 @use 'layouts';
 
-/* In the middle of the hall, which is darker than elsewhere: nobody has come for it. */
+/* In the middle of the hall, which is darker than elsewhere: nobody has come for it. The last line needs it darker still. */
 :host(.waits) {
   flex: 1;
   display: grid;
   box-sizing: border-box;
   place-content: center;
   padding: var(--s4);
-  background: rgb(from var(--night) r g b / 45%);
+  background: linear-gradient(
+    to top,
+    rgb(from var(--night) r g b / 82%),
+    rgb(from var(--night) r g b / 74%) 1.75rem,
+    rgb(from var(--night) r g b / 45%) 6rem
+  );
 }
 
 section {

@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
-import { BrowserContext, expect, Locator, Page, test as base } from '@playwright/test';
+import { BrowserContext, expect, Page, test as base } from '@playwright/test';
 import type { Car, Catalogue, Option } from './catalogue';
+import { paleWords } from './contrast';
 
 /** What blurCheaply writes into the page once it has replaced its line. */
 type Blurred = { blurredCheaply?: boolean };
@@ -108,15 +109,29 @@ export const sharedCar = (page: Page) => page.locator('app-shared-car-line');
  */
 const STRAY_SPACE = /"[^"]*\s[,.:;!?](?=\s|")[^"]*"/;
 
-/** The rules of accessibility that the page breaks now, of all those that axe can check, and names with a stray space. */
+/** The line about a switch lies in its button and describes it. axe asks whether it belongs to the name (ui/switch.ts). */
+const isDecided = (rule: string, { html }: { html: string }) =>
+  rule === 'label-content-name-mismatch' && html.includes('role="switch"');
+
+/**
+ * The rules of accessibility that the page breaks now: of all those that axe can check, also where axe itself cannot
+ * decide, names with a stray space, and words that are too pale.
+ */
 export async function brokenRules(page: Page): Promise<string[]> {
-  const { violations } = await new AxeBuilder({ page })
+  const { violations, incomplete } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
     .analyze();
+  const places = (nodes: { target: unknown[] }[]) => nodes.map(({ target }) => target.join(' '));
+  const unsure = incomplete.map(({ id, nodes }) => ({ id, nodes: nodes.filter((node) => !isDecided(id, node)) }));
+  const isAboutColour = ({ id }: { id: string }) => id === 'color-contrast';
   const controls = (await page.locator('body').ariaSnapshot()).split('\n');
   return [
-    ...violations.map(({ id, nodes }) => `${id}: ${nodes.map(({ target }) => target.join(' ')).join(', ')}`),
+    ...violations.map(({ id, nodes }) => `${id}: ${places(nodes).join(', ')}`),
+    ...unsure
+      .filter((rule) => !isAboutColour(rule) && rule.nodes.length > 0)
+      .map(({ id, nodes }) => `axe cannot decide ${id}: ${places(nodes).join(', ')}`),
     ...controls.filter((line) => STRAY_SPACE.test(line)).map((line) => `a stray space in ${line.trim()}`),
+    ...(await paleWords(page, unsure.filter(isAboutColour).flatMap(({ nodes }) => places(nodes)))),
   ];
 }
 
@@ -178,45 +193,6 @@ export async function wordsTouchInTheHall(page: Page): Promise<string[]> {
     found.push(...wrong.map((words) => `${words} at ${width} × ${height}`));
   }
   return found;
-}
-
-/**
- * How well a colour stands out from the brightest point behind a part of the page, as WCAG 2 works it out: 4.5 is
- * enough for small text. The test makes the words there transparent first.
- */
-export async function contrastOver(page: Page, words: Locator, colour: readonly number[]): Promise<number> {
-  // Only the whole pixels inside the box. Safari's engine rounds a cut down to whole pixels, and where a box begins in
-  // the second half of one, that takes in a row of the picture above the ground that the words lie on.
-  const { x, y, width, height } = (await words.boundingBox())!;
-  const [left, top] = [Math.ceil(x), Math.ceil(y)];
-  const clip = { x: left, y: top, width: Math.floor(x + width) - left, height: Math.floor(y + height) - top };
-  const picture = await page.screenshot({ clip });
-  // The page itself may load no picture from an address like this one.
-  const reader = await page.context().newPage();
-  const contrast = await reader.evaluate(
-    async ([source, colour]) => {
-      const image = new Image();
-      image.src = source;
-      await image.decode();
-      const canvas = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height });
-      const draw = canvas.getContext('2d')!;
-      draw.drawImage(image, 0, 0);
-      const points = draw.getImageData(0, 0, image.width, image.height).data;
-      const light = (colour: ArrayLike<number>) =>
-        [0.2126, 0.7152, 0.0722].reduce((sum, share, k) => {
-          const value = colour[k] / 255;
-          return sum + share * (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
-        }, 0.05);
-      let brightest = 0;
-      for (let k = 0; k < points.length; k += 4) {
-        brightest = Math.max(brightest, light(points.subarray(k, k + 3)));
-      }
-      return light(colour) / brightest;
-    },
-    [`data:image/png;base64,${picture.toString('base64')}`, colour] as const,
-  );
-  await reader.close();
-  return contrast;
 }
 
 /** What the 3D engine tells about itself as window.__showroom (section 2.10 of PLAN.md). */

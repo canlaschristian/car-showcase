@@ -196,7 +196,7 @@ const levels: readonly Quality[] = ['high', 'medium', 'low'];
       padding: var(--s2) var(--s3);
       border: 1px solid var(--lines);
       border-radius: 0.25rem;
-      background: rgb(from var(--panel) r g b / 85%);
+      background: rgb(from var(--panel) r g b / 90%);
     }
 
     /*
@@ -260,7 +260,7 @@ const levels: readonly Quality[] = ['high', 'medium', 'low'];
       padding: 0.5rem 1rem;
       border: 1px solid var(--lines);
       border-radius: 0.25rem;
-      background: rgb(from var(--panel) r g b / 85%);
+      background: rgb(from var(--panel) r g b / 90%);
       font-size: 0.875rem;
     }
 

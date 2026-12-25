@@ -59,6 +59,33 @@ for (const address of ['/about', '/credits', '/cars/nothing', '/nothing']) {
   });
 }
 
+test('a notice over the picture and the list of cars break no rule of accessibility', async ({ page }) => {
+  const [here, missing] = cars;
+  await withOnly(page, [here, missing]);
+  await page.route(`**/models/${missing.files}/**`, (route) => route.abort());
+  await page.goto('/hall?quality=low');
+  await arrival(page);
+  await expect(page.getByRole('alert')).toContainText(`The ${missing.name} did not load completely.`);
+  for (const size of [page.viewportSize()!, phone]) {
+    await page.setViewportSize(size);
+    expect(await brokenRules(page)).toEqual([]);
+
+    await page.getByRole('button', { name: 'All cars' }).click();
+    await expect(page.getByRole('link', { name: missing.name }).first()).toBeVisible();
+    expect(await brokenRules(page)).toEqual([]);
+    await page.keyboard.press('Escape');
+  }
+});
+
+test('the pages break no rule of accessibility when the cars do not come', async ({ page }) => {
+  await page.route('**/catalogue/catalogue.json', (route) => route.fulfill({ status: 500, body: '' }));
+  for (const address of ['/', '/hall', '/about/rows']) {
+    await page.goto(`${address}?quality=low`);
+    await expect(page.getByRole('alert')).toContainText('The cars did not load.');
+    expect(await brokenRules(page), address).toEqual([]);
+  }
+});
+
 test('the page breaks no rule of accessibility while the hall loads, and when it does not come', async ({ page }) => {
   let answer: () => void = () => undefined;
   const late = new Promise<void>((resolve) => (answer = resolve));
