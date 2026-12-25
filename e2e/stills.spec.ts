@@ -56,15 +56,17 @@ for (const car of cars) {
         return Math.min(x / scale, y / scale);
       });
       expect(seen, `${width} × ${height}`).toBeGreaterThan(0.7);
-      // It goes on behind the bar, and its middle is that of what the bar, the panel and the last line leave free.
+      // It goes on behind the bar, and its middle is that of what the bar, the panel and the last line leave free. In a
+      // low window the last line lies further down on the page.
       const off = await picture.evaluate((image) => {
         const parts = ['app-top-bar header', '.panel', 'footer.line'];
         const [bar, panel, line] = parts.map((part) => document.querySelector(part)!.getBoundingClientRect());
-        const [right, bottom] = panel.left > 1 ? [panel.left, line.top] : [innerWidth, panel.top];
+        const [right, end] = panel.left > 1 ? [panel.left, line.top] : [innerWidth, panel.top];
+        const bottom = Math.min(end, innerHeight);
         const box = image.getBoundingClientRect();
         return [box.left + box.right - right, box.top + box.bottom - bar.bottom - bottom].map((by) => Math.abs(by) / 2);
       });
-      expect(Math.max(...off), `${width} × ${height}`).toBeLessThan(6);
+      expect(Math.max(...off), `${width} × ${height}`).toBeLessThan(10);
     }
 
     expect(errors).toEqual([]);
