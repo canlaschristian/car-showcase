@@ -270,11 +270,6 @@ export class Hall {
       // Then the light walls glow, and only what mirrors the hall shows their colour.
       this.missing('walls_map');
     }
-    this.exposure = exposureOf(file.userData);
-    if (!this.exposure) {
-      // Then the camera opens up as far outside as inside, and the street stays almost black.
-      this.missing('exposure');
-    }
     for (const name of BAKED_PARTS) {
       if (!hasShape(file.getObjectByName(name))) {
         this.missing(name);
@@ -309,6 +304,11 @@ export class Hall {
       last: this.cameraPoint('Cam_Hall_End'),
     };
     this.outside = this.outsidePoint();
+    this.exposure = exposureOf(file.userData, this.root.worldToLocal(this.outside.at.clone()).z);
+    if (!this.exposure) {
+      // Then the camera opens up as far outside as inside, and the street stays almost black.
+      this.missing('exposure');
+    }
     this.bays = this.numbered('Bay').map((point) => {
       const at = point.getWorldPosition(new Vector3());
       return { anchor: point.name, at, side: at.x >= this.camera.doors.x ? 1 : -1 };

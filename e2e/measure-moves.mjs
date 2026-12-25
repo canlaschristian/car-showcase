@@ -66,11 +66,11 @@ const LATE_MOVES = [
   { name: "hall to the Lancia", click: ["app-hall-dial a", "Lancia"] },
   { name: "Lancia to the Mazda", click: ["app-hall-dial a", "Mazda"] },
 ];
-/** With the time after the click in which every frame counts. The opening takes 7 s. */
+/** With the time after the click in which every frame counts. The opening takes 8 s. */
 const OPENING_MOVES = [
-  { name: "the opening", click: ["app-entrance a.button"], countMs: 7200 },
+  { name: "the opening", click: ["app-entrance a.button"], countMs: 8200 },
   { name: "back to the street", click: ["app-hall a.outside"], countMs: 600 },
-  { name: "the opening again", click: ["app-entrance a.button"], countMs: 7200 },
+  { name: "the opening again", click: ["app-entrance a.button"], countMs: 8200 },
   { name: "back to the street again", click: ["app-hall a.outside"], countMs: 600 },
 ];
 const MOVES = opening ? OPENING_MOVES : late ? LATE_MOVES : ALL_MOVES;

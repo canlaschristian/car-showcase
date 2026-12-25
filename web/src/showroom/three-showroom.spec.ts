@@ -4587,7 +4587,8 @@ describe('ThreeShowroom', () => {
         onTheStreet();
         openTheHall();
 
-        for (let picture = 0; picture < 12; picture++) {
+        // The first picture begins the count, and two more come later than on a quick computer.
+        for (let picture = 0; picture < 1 + OPENING.glide.to / 500 + 2; picture++) {
           clock.tick(500);
         }
 
@@ -4630,6 +4631,27 @@ describe('ThreeShowroom', () => {
         ]);
         untilItRests();
         expect(clock.waiting).toBe(0);
+      });
+
+      it('closes the camera down on its whole way in, so that the lit front never sweeps past at its brightest', () => {
+        onTheStreet();
+        openTheHall();
+        const way: { z: number; exposure: number }[] = [];
+
+        for (let ms = 0; ms < OPENING.glide.to; ms += 20) {
+          clock.tick(20);
+          way.push({ z: painter.view!.from[2], exposure: painter.exposure! });
+        }
+
+        expect(way[0]).toEqual({ z: 24, exposure: 8 });
+        way.slice(1).forEach(({ exposure }, k) => {
+          expect(exposure).toBeLessThanOrEqual(way[k].exposure);
+        });
+        // A third of the way before the doors it stands as in the hall.
+        const at = (z: number) => way.find((step) => step.z <= z)!.exposure;
+        expect(at(16)).toBeLessThan(5);
+        expect(at(12)).toBeLessThan(3);
+        expect(at(8)).toBe(2);
       });
 
       it('never goes back, never jumps, and comes through the middle of the open gate', () => {

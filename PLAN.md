@@ -286,7 +286,7 @@ Feature components read stores and navigate. Components in `ui/` only have input
 | Lines | `#5F6873` | Control borders, 3.3:1 on Panel |
 | Accent | `#FF7A3D` | What is chosen, main button, dial needle, last digit of the counter. 7.7:1 with Night |
 | Typeface | [Mona Sans](https://fontsource.org/fonts/mona-sans) variable, free (OFL) | One file holds all widths and weights: wide and heavy for a car's name, its power and the total, normal for the rest |
-| Motion | Next car 1 to 1.2 s, view about 0.8 s, paint 0.6 s, light wall 1.1 s, opening 7 s | Every camera move starts fast and lands softly. Only the long glide of the opening gathers speed first, for 0.8 s. No cuts, unless the visitor asks for reduced motion, and no frame drawn twice on the desktop |
+| Motion | Next car 1 to 1.2 s, view about 0.8 s, paint 0.6 s, light wall 1.1 s, opening 8 s | Every camera move starts fast and lands softly. Only the long glide of the opening gathers speed first, for 0.8 s. No cuts, unless the visitor asks for reduced motion, and no frame drawn twice on the desktop |
 
 **More ways to see the page** (from milestone 10 on):
 
@@ -310,7 +310,7 @@ Feature components read stores and navigate. Components in `ui/` only have input
 | Car | The detailed cars are the one at the visitor's stop and, once the hall is quiet, its two neighbours (milestone 9, [ADR 19](docs/adr/0019-detailed-models-for-the-nearest-cars-prepared-in-pieces.md)). They use `hero`, or `lite` on phones. All others use `far`, which looks clean only from 10 m away. `hero` replaces `far` as soon as it is ready, best while the camera still moves, because then nobody notices |
 | Accent light | A thin glowing outline on the floor around the car, 4 cm wide and half a metre larger than the car. Made in code, material `Accent_Glow`, brightness 1: as bright as a white wall, which the exposure of 2 inside the hall doubles. At 2.6 the tone mapping turned amber and blue into pale tints of white |
 | Contact shadow | One soft dark texture under each car. From milestone 5, the browser also works out the light of the detailed car's two spotlights and its hanging lamp on the floor, so that the car casts their shadows there, and since milestone 6 the light of each car's own bay, so that every car casts them. Since milestone 9 it does so once for each car, with its light model and behind the loading screen, so that a detailed model brings no shadows to work out. No other real-time shadows |
-| Exposure, bloom and tone mapping | `postprocessing`, all in one pass. The exposure follows the camera: 8 outside, 2 inside, changing in stops from 6 m before the doors to the doorway, and 1 at a car, changing in stops with the flight there. Bloom acts only above 2, so only lamps glow |
+| Exposure, bloom and tone mapping | `postprocessing`, all in one pass. The exposure follows the camera: 8 outside, 2 inside, changing in stops on the way in from the street until 10 m before the doors, and 1 at a car, changing in stops with the flight there. Bloom acts only above 2, so only lamps glow |
 
 **Settings that worked in the test:**
 

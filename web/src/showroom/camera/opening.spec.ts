@@ -57,8 +57,8 @@ describe('Opening', () => {
     ]);
   });
 
-  it('takes 7 seconds in all for five cars', () => {
-    expect(OPENING.walls.from + 4 * OPENING.walls.every + WALL_MS).toBe(7000);
+  it('takes 8 seconds in all for five cars', () => {
+    expect(OPENING.walls.from + 4 * OPENING.walls.every + WALL_MS).toBe(8000);
   });
 
   it('stays at its end', () => {
