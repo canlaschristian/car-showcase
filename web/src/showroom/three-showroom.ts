@@ -27,16 +27,16 @@ import {
   Screen,
 } from './camera/lens';
 import { Opening } from './camera/opening';
-import { blendOrbits, LIMITS, Orbit, orbitOf, orbitShot, turned } from './camera/orbit';
+import { blendOrbits, LIMITS, Orbit, orbitOf, orbitShot } from './camera/orbit';
 import { mayFollow, RigState, stateAt } from './camera/rig';
 import { blendShots, looking, quaternionOf, Shot, UP } from './camera/shot';
 import { StreetView } from './camera/street-view';
+import { TurnedCar } from './camera/turned-car';
 import { usePaint } from './cars/paint';
 import { PartIndex } from './cars/part-index';
 import { OWN_RIMS, RimSupply, WheelSlots } from './cars/wheel-slots';
 import {
   BayCar,
-  CarView,
   Destination,
   EngineEvents,
   OptionEffect,
@@ -184,16 +184,16 @@ interface Bay {
   place: CarPlace;
 }
 
-/** At a car, the view that the page asked for, not yet turned by the visitor. Empty for every other place. */
-function carViewOf(place: Destination | null) {
+/** At a car, the view that the page asked for, turned as it says. Empty for every other place. */
+function carOf(place: Destination | null): TurnedCar | null {
   return place?.at === 'car' || place?.at === 'configure'
-    ? {
-        slug: place.slug,
-        view: place.view,
-        azimuthDeg: place.view.azimuthDeg,
-        elevationDeg: place.view.elevationDeg,
-      }
+    ? new TurnedCar(place.slug, place.view, place.turned ?? null)
     : null;
+}
+
+/** Whether the nose of a car points to the right for a camera that looks straight at its light wall: 1, else -1. */
+function noseToTheRight({ out, nose }: CarPlace): 1 | -1 {
+  return out.clone().cross(nose).dot(UP) < 0 ? -1 : 1;
 }
 
 /** Whether two shots show the same picture, to a millimetre and a hundredth of a degree. */
@@ -310,11 +310,8 @@ export class ThreeShowroom implements ShowroomEngine {
   private needle = { from: 0, to: 0 };
   /** During a move around a car: its slug, and the views as numbers that the move goes from and to. */
   private around: { slug: string; from: Orbit; to: Orbit } | null = null;
-  /** At a car: the view that the page asked for, as the visitor has turned it. Empty elsewhere. */
-  private atCar: { slug: string; view: CarView; azimuthDeg: number; elevationDeg: number } | null =
-    null;
-  /** How far the visitor has zoomed in, from 0 for the lens of the view to 1 for the narrowest. */
-  private zoom = 0;
+  /** At a car: the view that the page asked for, as the visitor has turned and zoomed it. Empty elsewhere. */
+  private atCar: TurnedCar | null = null;
   /** The space that the panel takes, as the page says, and as the picture shows it while it follows. */
   private covered = { wanted: { right: 0, bottom: 0 }, shown: { right: 0, bottom: 0 } };
   /** Whether the visitor holds the canvas: while they drag, the picture follows them, and heavy work waits. */
@@ -481,8 +478,10 @@ export class ThreeShowroom implements ShowroomEngine {
       step: (direction) => this.walk((walk) => walk.step(direction)),
       turning: () => this.standsAtCar() || this.rig === 'entrance',
       turn: (right, down) =>
-        this.rig === 'entrance' ? this.dragAround(right, down) : this.turn(right, down),
-      zoom: (by) => this.zoomBy(by),
+        this.rig === 'entrance'
+          ? this.dragAround(right, down)
+          : this.turnCar(right * TURN_DEG.across, down * TURN_DEG.down, 'at once'),
+      zoom: (by) => this.zoomCar(by, 'at once'),
       click: (x, y) => this.pick(x, y),
       hold: (holding) => {
         this.holding = holding;
@@ -735,6 +734,14 @@ export class ThreeShowroom implements ShowroomEngine {
     }
     this.lightWalls(false);
     this.loop.invalidate();
+  }
+
+  turnBy(right: number, up: number): void {
+    this.turnCar(right, up, this.moveStyle === 'fly' ? 'glide' : 'at once');
+  }
+
+  zoomBy(notches: number): void {
+    this.zoomCar(notches, this.moveStyle === 'fly' ? 'glide' : 'at once');
   }
 
   setMoveStyle(how: 'fly' | 'cut'): void {
@@ -1562,6 +1569,7 @@ export class ThreeShowroom implements ShowroomEngine {
     this.enter(stateAt(this.place));
     this.lightWalls(true, opened);
     this.events.emit('arrived', this.place);
+    this.tellTurned();
   }
 
   /** Changes the state of the camera rig, as far as the table of section 2.4 of PLAN.md allows. */
@@ -1627,15 +1635,14 @@ export class ThreeShowroom implements ShowroomEngine {
   }
 
   /**
-   * Puts the camera at a place at once, as a visitor finds it there: not turned and not zoomed. The gate is closed for
+   * Puts the camera at a place at once, as a visitor finds it there. The gate is closed for
    * whoever stands on the street, and open for everybody inside. Before the hall is there, nobody knows where it ends:
    * the camera goes there when the hall comes.
    */
   private putCamera(place: Destination | null): void {
     this.course = null;
     this.around = null;
-    this.zoom = 0;
-    this.atCar = carViewOf(place);
+    this.atCar = carOf(place);
     const stage = this.stage;
     if (place?.at === 'hall') {
       stage?.walk.landAt(place.position);
@@ -1736,7 +1743,7 @@ export class ThreeShowroom implements ShowroomEngine {
    * way around it, and along the hall otherwise. A move along the hall that is under way goes over into the new one.
    */
   private flyTo(place: Destination, stage: Stage): void {
-    const car = place.at === 'car' || place.at === 'configure' ? place : null;
+    const car = carOf(place);
     const now = this.orbitNow(stage);
     const bay = car && this.bayOf(car.slug, stage);
     const end = this.shotOf(place, stage);
@@ -1744,7 +1751,7 @@ export class ThreeShowroom implements ShowroomEngine {
     let course: Course;
     if (car && bay && now?.slug === car.slug) {
       const from = { ...now.orbit, lensDeg: this.shot!.lensDeg };
-      const to = this.fitted(orbitOf(car.view), bay);
+      const to = this.carOrbit(car, bay);
       this.around = { slug: car.slug, from, to };
       course = fly(aroundTheCar(bay.place, from, to), this.course);
     } else {
@@ -1753,10 +1760,7 @@ export class ThreeShowroom implements ShowroomEngine {
     }
     // At a car the lens arrives at the fit of the car as the panel is then, which may come after the move began.
     this.course =
-      car && bay
-        ? towardsLens(course, end.lensDeg, () => this.fitted(orbitOf(car.view), bay).lensDeg)
-        : course;
-    this.zoom = 0;
+      car && bay ? towardsLens(course, end.lensDeg, () => this.carOrbit(car, bay).lensDeg) : course;
     this.atCar = null;
     this.needle = { from: this.hallPosition, to: this.positionOf(place, stage) };
     this.carLight.headFor(this.bayNameOf(place));
@@ -1771,17 +1775,17 @@ export class ThreeShowroom implements ShowroomEngine {
       return { slug, orbit: blendOrbits(from, to, this.course.progress) };
     }
     const bay = this.atCar && this.bayOf(this.atCar.slug, stage);
-    return this.atCar && bay ? { slug: this.atCar.slug, orbit: this.carOrbit(bay) } : null;
+    return this.atCar && bay
+      ? { slug: this.atCar.slug, orbit: this.carOrbit(this.atCar, bay) }
+      : null;
   }
 
-  /** The view at the car where the camera stands, as the visitor turned and zoomed it, with a lens that fits. */
-  private carOrbit(bay: Bay): Orbit {
-    // The limits of turning are kept by turn(): a view of the database is shown as it is.
-    const { view, azimuthDeg, elevationDeg } = this.atCar!;
-    const orbit = this.fitted({ ...orbitOf(view), azimuthDeg, elevationDeg }, bay);
+  /** A view of a car, as the visitor turned and zoomed it, with a lens that fits. */
+  private carOrbit(car: TurnedCar, bay: Bay): Orbit {
+    const orbit = this.fitted(car.orbit, bay);
     return {
       ...orbit,
-      lensDeg: MathUtils.lerp(orbit.lensDeg, LIMITS.narrowestLensDeg, this.zoom),
+      lensDeg: MathUtils.lerp(orbit.lensDeg, LIMITS.narrowestLensDeg, car.zoom),
     };
   }
 
@@ -1802,11 +1806,10 @@ export class ThreeShowroom implements ShowroomEngine {
     if (place?.at === 'entrance') {
       return stage.street.shot(this.screen(this.covered.shown));
     }
-    if (place?.at === 'car' || place?.at === 'configure') {
-      const bay = this.bayOf(place.slug, stage);
-      if (bay) {
-        return orbitShot(bay.place, this.fitted(orbitOf(place.view), bay));
-      }
+    const car = carOf(place);
+    const bay = car && this.bayOf(car.slug, stage);
+    if (car && bay) {
+      return orbitShot(bay.place, this.carOrbit(car, bay));
     }
     const position = place?.at === 'hall' ? stage.path.clamp(place.position) : this.hallPosition;
     return this.hallShot(position, stage);
@@ -1868,8 +1871,8 @@ export class ThreeShowroom implements ShowroomEngine {
       return;
     }
     const bay = this.atCar && this.stage ? this.bayOf(this.atCar.slug, this.stage) : null;
-    if (bay) {
-      this.show(orbitShot(bay.place, this.carOrbit(bay)));
+    if (this.atCar && bay) {
+      this.show(orbitShot(bay.place, this.carOrbit(this.atCar, bay)));
       this.loop.invalidate();
     } else if (this.place?.at === 'entrance' && this.stage) {
       this.show(this.shotOf(this.place, this.stage));
@@ -1970,28 +1973,62 @@ export class ThreeShowroom implements ShowroomEngine {
     return this.rig === 'at-car' || this.rig === 'configuring';
   }
 
+  /** The car that a visitor can turn, where the camera stands at one. */
+  private turnable(): { car: TurnedCar; bay: Bay } | null {
+    const car = this.standsAtCar() ? this.atCar : null;
+    const bay = car && this.stage ? this.bayOf(car.slug, this.stage) : null;
+    return car && bay ? { car, bay } : null;
+  }
+
   /**
-   * Turns the camera around the car where it stands, within the limits of section 2.4 of PLAN.md, so that
-   * the car turns with the finger: the camera goes to its left when the finger goes right, as in a map, and higher
-   * when the finger goes down.
+   * Turns the camera around the car where it stands, so that the car turns with the finger: the camera goes to its
+   * left when the finger goes right, as in a map, and higher when the finger goes down. All in degrees.
    */
-  private turn(right: number, down: number): void {
-    const bay = this.atCar && this.stage ? this.bayOf(this.atCar.slug, this.stage) : null;
-    if (!this.standsAtCar() || !bay || !this.atCar) {
-      return;
+  private turnCar(right: number, up: number, how: 'at once' | 'glide'): void {
+    const at = this.turnable();
+    if (at) {
+      // Always the same way round, as seen from above, wherever the camera is.
+      at.car.turn(-noseToTheRight(at.bay.place) * right, up, how);
+      this.showTurned(how);
     }
-    // Always the same way round, as seen from above, wherever the camera is. A positive angle turns towards the
-    // nose: for a car on the right of the hall that is to the camera's right, and for one on the left to its left.
-    const { out, nose } = bay.place;
-    const noseToTheRight = Math.sign(out.clone().cross(nose).dot(UP)) || 1;
-    const { azimuthDeg, elevationDeg } = turned(
-      orbitOf(this.atCar.view),
-      this.atCar.azimuthDeg - noseToTheRight * right * TURN_DEG.across,
-      this.atCar.elevationDeg + down * TURN_DEG.down,
-    );
-    this.atCar = { ...this.atCar, azimuthDeg, elevationDeg };
-    this.show(orbitShot(bay.place, this.carOrbit(bay)));
-    this.loop.invalidate();
+  }
+
+  /** Zooms at a car: from the lens of the view down to 20° (section 2.4 of PLAN.md). */
+  private zoomCar(notches: number, how: 'at once' | 'glide'): void {
+    const at = this.turnable();
+    if (at) {
+      at.car.zoomIn(notches / ZOOM_NOTCHES, how);
+      this.showTurned(how);
+    }
+  }
+
+  /** Shows the car as the visitor has turned it, now or in the next frames, and tells the page. */
+  private showTurned(how: 'at once' | 'glide'): void {
+    if (how === 'glide') {
+      this.endFlying ??= this.loop.keepRunning();
+    } else {
+      this.reshowCar();
+    }
+    this.tellTurned();
+  }
+
+  /** Points the camera at the car where it stands, as the visitor has turned it. */
+  private reshowCar(): void {
+    const at = this.turnable();
+    if (at) {
+      this.show(orbitShot(at.bay.place, this.carOrbit(at.car, at.bay)));
+      this.loop.invalidate();
+    }
+  }
+
+  /** Tells the page from where the car is seen, or will be when a glide ends. */
+  private tellTurned(): void {
+    const at = this.turnable();
+    if (at) {
+      const { goal, byHand } = at.car;
+      const ends = at.car.ends(noseToTheRight(at.bay.place));
+      this.events.emit('turned', { ...goal, byHand, ends });
+    }
   }
 
   /** On the street the camera goes a little with the mouse, unless the visitor asked for less motion. */
@@ -2016,17 +2053,6 @@ export class ThreeShowroom implements ShowroomEngine {
       this.stage.street.lookBy(-2 * right, 2 * down);
       this.endFlying ??= this.loop.keepRunning();
     }
-  }
-
-  /** Zooms at a car: from the lens of the view down to 20° (section 2.4 of PLAN.md). */
-  private zoomBy(notches: number): void {
-    const bay = this.atCar && this.stage ? this.bayOf(this.atCar.slug, this.stage) : null;
-    if (!this.standsAtCar() || !bay) {
-      return;
-    }
-    this.zoom = MathUtils.clamp(this.zoom + notches / ZOOM_NOTCHES, 0, 1);
-    this.show(orbitShot(bay.place, this.carOrbit(bay)));
-    this.loop.invalidate();
   }
 
   /**
@@ -2184,12 +2210,16 @@ export class ThreeShowroom implements ShowroomEngine {
     if (stage && this.opens() && this.hallFrames >= PICTURES_BEFORE_TIME_COUNTS) {
       this.openOn(elapsedMs, stage);
     }
+    const turns = !this.course && !this.veil && !!this.atCar?.advance(elapsedMs);
+    if (turns) {
+      this.reshowCar();
+    }
     const looks = this.rig === 'entrance' && !!stage?.street.advance(elapsedMs);
     if (looks) {
       this.reshow();
     }
     const following = this.followPanel(elapsedMs);
-    if (!this.course && !this.veil && !this.opens() && !looks && !following) {
+    if (!this.course && !this.veil && !this.opens() && !turns && !looks && !following) {
       this.endFlying?.();
       this.endFlying = null;
     }
@@ -2203,7 +2233,7 @@ export class ThreeShowroom implements ShowroomEngine {
   private landed(opened: Opening | null = null): void {
     this.course = null;
     this.around = null;
-    this.atCar = carViewOf(this.place);
+    this.atCar = carOf(this.place);
     if (this.place?.at === 'hall') {
       this.stage?.walk.cutTo(this.place.position);
     }

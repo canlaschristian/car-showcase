@@ -41,6 +41,14 @@ export class NullShowroom implements ShowroomEngine {
     // There is no opening to skip.
   }
 
+  turnBy(): void {
+    // There is no car to turn.
+  }
+
+  zoomBy(): void {
+    // There is no lens to zoom.
+  }
+
   applyEffects(): void {
     // There is no car to change.
   }

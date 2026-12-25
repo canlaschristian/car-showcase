@@ -4028,6 +4028,110 @@ describe('ThreeShowroom', () => {
         expect(shown[0].at.distanceTo(new Vector3(...turnedByHand.from))).toBeLessThan(0.6);
         expect(painter.view!.from).toEqual(before.from);
       });
+
+      it('turns as a drag does when a button asks for it, and glides there', () => {
+        drag([640, 360], [640 + 1280 / 12, 360]);
+        clock.tick();
+        const dragged = painter.view?.from;
+        engine.goTo(configuring(side), 'cut');
+        untilItRests();
+
+        engine.turnBy(15, 0);
+        const shown = frames();
+
+        expect(painter.view?.from).toEqual(dragged);
+        // Fifteen degrees at 7 m are 1.8 m, and no picture is more than a fifth of that away from the one before.
+        const along = shown.map(({ at }) => at.z);
+        expect(Math.max(...steps(along))).toBeLessThan(0.4);
+        expect(clock.waiting).toBe(0);
+      });
+
+      it('zooms by buttons too, in the notches of the wheel', () => {
+        engine.zoomBy(5);
+        untilItRests();
+        const closer = painter.view?.lens;
+        engine.zoomBy(-20);
+        untilItRests();
+
+        expect([closer, painter.view?.lens]).toEqual([31, 42]);
+      });
+
+      it('turns at once for a visitor who asked for less motion', () => {
+        engine.setMoveStyle('cut');
+        engine.turnBy(15, 10);
+        const shown = frames();
+
+        expect(new Set(shown.map(({ from }) => from.join(' '))).size).toBe(1);
+        expect(painter.view?.from).toEqual(
+          round([3.5 - 7 * cos(14) * cos(15), 1.1 + 7 * sin(14), -18 - 7 * cos(14) * sin(15)]),
+        );
+      });
+
+      it('turns nothing where the camera stands at no car, or is on its way', () => {
+        engine.goTo(configuring(threeQuarter));
+        clock.tick();
+        clock.tick();
+        engine.turnBy(15, 0);
+        engine.zoomBy(3);
+        untilItRests();
+        const onTheWay = { ...painter.view! };
+        engine.goTo(configuring(threeQuarter), 'cut');
+        untilItRests();
+        const asStored = { ...painter.view! };
+        engine.goTo({ at: 'hall', position: 1 });
+        untilItRests();
+        const inTheHall = { ...painter.view! };
+        engine.turnBy(15, 0);
+        engine.zoomBy(3);
+        untilItRests();
+
+        expect(onTheWay).toEqual(asStored);
+        expect(painter.view).toEqual(inTheHall);
+      });
+
+      it('tells from where the car is seen: on arrival, and with every turn', () => {
+        listen(
+          'turned',
+          ({ azimuthDeg, elevationDeg, zoom, byHand, ends }) =>
+            `${azimuthDeg} ${elevationDeg} ${zoom} ${byHand ? 'by hand' : 'as stored'}: ${ends.join(' ')}`,
+        );
+        engine.goTo(configuring(side), 'cut');
+        untilItRests();
+        engine.turnBy(15, 0);
+        engine.zoomBy(10);
+        untilItRests();
+        drag([640, 360], [640, 720]);
+        wheel(500);
+        untilItRests();
+
+        expect(heard).toEqual([
+          'turned 0 4 0 as stored: farther',
+          'turned -15 4 0 by hand: farther',
+          'turned -15 4 1 by hand: closer',
+          'turned -15 49 1 by hand: closer',
+          'turned -15 49 0.5 by hand: ',
+        ]);
+      });
+
+      it('leads back to exactly the place where the visitor had turned the car', () => {
+        drag([640, 360], [760, 300]);
+        wheel(-200);
+        untilItRests();
+        const left = { ...painter.view! };
+        const turned = { azimuthDeg: -16.875, elevationDeg: 3, zoom: 0.2 };
+        engine.goTo(configuring(threeQuarter));
+        untilItRests();
+
+        engine.goTo({ at: 'configure', slug: porsche.slug, view: side, turned });
+        const shown = frames();
+
+        expect(painter.view).toEqual(left);
+        expect(shown.length).toBeGreaterThan(10);
+        // From there a drag goes on, and the next car stands as its view says.
+        engine.turnBy(15, 0);
+        untilItRests();
+        expect(painter.view?.from).not.toEqual(left.from);
+      });
     });
 
     /** Where the last picture shows a point of the hall on the canvas. */
