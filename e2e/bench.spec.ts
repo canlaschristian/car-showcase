@@ -24,7 +24,8 @@ test('the tour of ?bench leads from the street to every view and back, and shows
   await expect(report).toBeVisible({ timeout: 300_000 });
   const text = (await report.textContent())!;
   for (const part of ['Street', 'Opening', car.card.wallText, 'Hall', 'All']) {
-    const row = text.split('\n').find((line) => line.startsWith(`${part} `));
+    // Another line about the hall says when it showed, in words.
+    const row = text.split('\n').find((line) => new RegExp(`^${part} +\\d`).test(line));
     // The median, the slowest 5%, the worst frame, and how many were late.
     expect(row?.slice(part.length), part).toMatch(/^( +[\d.]+){3} +\d+$/);
   }
