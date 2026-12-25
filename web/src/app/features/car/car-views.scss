@@ -20,6 +20,8 @@
 
 [role='group'] {
   display: flex;
+  /* With more space between the letters, as a reader may ask for it, the names take the room beside them first. */
+  min-width: 0;
   border: 1px solid var(--lines);
   border-radius: 0.25rem;
   background: var(--panel);
@@ -212,15 +214,15 @@
 
   [role='group'] button {
     flex: 1 1 auto;
-    padding: 0 0.25rem;
+    padding: 0 0.125rem;
     font-size: var(--type-small);
   }
 }
 
-/* Too narrow for six fingertips and the button beside them. */
+/* Too narrow for six fingertips and the button beside them. Each is still as wide as WCAG 2.5.8 asks for. */
 @container (width < 20rem) {
   [role='group'] button {
-    min-width: 0;
+    min-width: 1.5rem;
   }
 }
 

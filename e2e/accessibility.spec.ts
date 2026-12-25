@@ -22,7 +22,7 @@ for (const [address, more] of [
     await page.goto(`${address}?${['quality=low', more].filter(Boolean).join('&')}`);
     await arrival(page);
     // In the doorway and at a car a line fades in, and half-way axe would find it too dark.
-    if (address !== '/') {
+    if (address === '/hall' || address.startsWith('/cars/')) {
       await expect(page.locator('app-hall .hint, app-car-views .hint')).toHaveCSS('opacity', '1');
     }
     expect(await brokenRules(page)).toEqual([]);

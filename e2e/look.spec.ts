@@ -367,9 +367,11 @@ test.describe('the places', () => {
     await page.setViewportSize(phone);
     await open(page, `${car}/configure`);
     await fillThePicture(page, `${car}/configure`);
+    const phones = [[320, 568], [390, 664], [430, 932], [568, 320], [667, 331], [750, 331]];
     for (const [width, height] of [
-      ...[[180, 320], [240, 426], [320, 256], [320, 568], [390, 664], [430, 932]],
-      ...[[568, 320], [667, 331], [750, 331], [683, 384], [768, 954], [1024, 700], [1366, 650], [1920, 1080]],
+      ...phones,
+      ...[[768, 954], [1024, 700], [1366, 650], [1920, 1080]],
+      ...[[180, 320], [240, 426], [320, 256], [640, 360], [683, 384]], // enlarged
     ]) {
       const size = `${width} × ${height}`;
       await page.setViewportSize({ width, height });
@@ -387,11 +389,13 @@ test.describe('the places', () => {
         [parts.line, parts['buttons that turn it']].map((part) => page.locator(part).boundingBox()),
       );
       if (width >= 320 && width < 768) expect(buttons!.y - line!.y - line!.height, size).toBeGreaterThan(30);
-      // The button beside the views takes some of their room, and each stays as wide as the tip of a finger.
+      // The button beside the views takes some of their room. On a phone each stays as wide as the tip of a finger, and
+      // everywhere as wide as WCAG 2.5.8 asks for.
       const views = await page
         .locator(`${parts.views} button`)
         .evaluateAll((all) => all.map((view) => view.getBoundingClientRect().width).filter((wide) => wide > 0));
-      if (width >= 320 && height >= 320) expect(Math.min(...views), size).toBeGreaterThanOrEqual(43.5);
+      const least = phones.some((phone) => `${phone}` === `${[width, height]}`) ? 43.5 : 24;
+      expect(Math.min(...views), size).toBeGreaterThanOrEqual(least);
     }
   });
 
@@ -622,8 +626,10 @@ test.describe('the places', () => {
               line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important }`,
           });
         }
-        for (const width of [320, 390, 768, 800, 824, 1024, 1366]) {
-          await page.setViewportSize({ width, height: width < 768 ? 664 : 954 });
+        for (const [width, height] of [
+          ...[[320, 664], [390, 664], [750, 331], [768, 954], [800, 954], [824, 954], [1024, 954], [1366, 954]],
+        ]) {
+          await page.setViewportSize({ width, height });
           const wrong = await page.evaluate(() => {
             const list = document.querySelector('.panel .inside')!;
             const found = list.scrollWidth > list.clientWidth ? ['the options scroll sideways'] : [];
