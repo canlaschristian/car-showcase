@@ -1,5 +1,6 @@
 import { expect, Locator, Page, Route } from '@playwright/test';
-import { contrastOver, misplaced, save, saved, test } from './showroom';
+import { anotherOf, cars, groupOf, money, optionsOf, standardOf } from './catalogue';
+import { choices, contrastOver, misplaced, option, save, saved, test, toggle, viewButton } from './showroom';
 
 /**
  * The rules of the page's look (section 2.3 of PLAN.md). They are checked in a browser, because only a browser works
@@ -11,7 +12,12 @@ test.beforeEach(async ({ page }) => {
   await saves(page, 'saved');
 });
 
-const car = '/cars/porsche-911-turbo-1975';
+const [first, second] = cars;
+const car = `/cars/${first.slug}`;
+/** The longest code of its options, for the longest words that the page can show. */
+const longestCode = first.optionGroups
+  .flatMap(({ options }) => options.map(({ code }) => code))
+  .reduce((one, other) => (other.length > one.length ? other : one));
 /** Its page waits for the build, because in these tests nobody answers. */
 const shortLink = '/b/7kq2m9xt';
 /** The street comes first: whoever has been in the hall starts there the next time. */
@@ -35,7 +41,7 @@ async function openWhole(page: Page, address: string): Promise<void> {
   await open(page, address);
   if (address.endsWith('/configure')) {
     await save(page).click();
-    await expect(saved(page)).toContainText('Saved on 3 November 2026 at $148,000.');
+    await expect(saved(page)).toContainText(`Saved on 3 November 2026 at ${money(first.card.basePrice)}.`);
   }
 }
 
@@ -45,6 +51,7 @@ async function openWhole(page: Page, address: string): Promise<void> {
  */
 async function saves(page: Page, answer: 'saved' | 'refused'): Promise<void> {
   const builds = '**/api/v1/builds/**';
+  const { slug, card, views } = first;
   await page.unroute(builds);
   await page.route(builds, async (route) => {
     if (route.request().method() !== 'PUT') {
@@ -56,11 +63,11 @@ async function saves(page: Page, answer: 'saved' | 'refused'): Promise<void> {
           headers: { 'X-Api-Commit': 'd5b1c86' },
           json: {
             shareCode: '7kq2m9xt',
-            carSlug: 'porsche-911-turbo-1975',
-            viewCode: 'three-quarter',
+            carSlug: slug,
+            viewCode: views[0].code,
             lines: [],
-            basePrice: 148_000,
-            totalPrice: 148_000,
+            basePrice: card.basePrice,
+            totalPrice: card.basePrice,
             savedAtUtc: '2026-11-03T11:30:00Z',
           },
         })
@@ -68,7 +75,7 @@ async function saves(page: Page, answer: 'saved' | 'refused'): Promise<void> {
           status: 400,
           contentType: 'application/problem+json',
           // The longest words that this line can show.
-          json: { errors: { optionCodes: ["The 911 Turbo does not offer the option 'paint-lagoon-blue'."] } },
+          json: { errors: { optionCodes: [`The ${card.model} does not offer the option '${longestCode}'.`] } },
         }));
   });
 }
@@ -179,9 +186,10 @@ test.describe('the type', () => {
       );
 
     // The number rolls for about a second.
+    const power = first.card.headline.find(({ key }) => key === 'power')!.number;
     await expect
       .poll(async () => (await wheels()).map(({ digit, inTheMiddle, cut }) => ({ digit, inTheMiddle, cut })))
-      .toEqual(['2', '6', '0'].map((digit) => ({ digit, inTheMiddle: true, cut: false })));
+      .toEqual([...`${power}`].map((digit) => ({ digit, inTheMiddle: true, cut: false })));
     // Wheels of one width, with the normal digits of the typeface: its digits of one width have a slashed nought.
     expect(new Set((await wheels()).map(({ width }) => width)).size).toBe(1);
     await expect(page.locator('app-rolling-counter')).toHaveCSS('font-variant-numeric', 'normal');
@@ -284,11 +292,11 @@ test.describe('the places', () => {
 
   test('"Configure" leaves the name of the car where it stands, in the same size', async ({ page }) => {
     await open(page, car);
-    const before = await place(page.getByRole('heading', { level: 1, name: 'Porsche 911 Turbo' }));
+    const before = await place(page.getByRole('heading', { level: 1, name: first.name }));
 
     await page.getByRole('link', { name: 'Configure' }).click();
 
-    const name = page.getByRole('heading', { level: 1, name: 'Configure the Porsche 911 Turbo' });
+    const name = page.getByRole('heading', { level: 1, name: `Configure the ${first.name}` });
     await expect(name).toBeVisible();
     expect(await place(name)).toEqual(before);
   });
@@ -339,7 +347,7 @@ test.describe('the places', () => {
       for (const [size, viewport] of Object.entries(sizes)) {
         await page.setViewportSize(viewport);
         await draw();
-        const paints = await page.getByRole('group', { name: /^Paint/ }).boundingBox();
+        const paints = await choices(page, groupOf(first, 'paint')).boundingBox();
         places[size] = { ...places[size], [words]: paints!.y };
       }
     };
@@ -434,7 +442,7 @@ test.describe('the places', () => {
       await page.setViewportSize(viewport);
       await open(page, `${car}/configure`);
       const places = async () => [
-        await page.getByRole('group', { name: /^Paint/ }).boundingBox(),
+        await choices(page, groupOf(first, 'paint')).boundingBox(),
         await save(page).boundingBox(),
       ];
       const before = await places();
@@ -622,13 +630,15 @@ test.describe('the places', () => {
     expect(beside).toEqual([]);
   });
 
-  // Five names need a wide window. In a narrower one only the car ahead has its name, and the others their ticks.
+  // The names of all cars need a wide window. In a narrower one only the car ahead has its name, and the others their
+  // ticks.
   test('the names on the dial never touch or leave the window, and each car can be reached', async ({ page }) => {
     const widths = [320, 344, 360, 390, 430, 568, 640, 768, 844, 1023, 1024, 1100, 1280, 1366, 1920];
-    for (const address of ['/hall', car, '/cars/mazda-rx7-1992', '/cars/lancia-delta-integrale-1993']) {
+    const inTheMiddle = cars[Math.floor(cars.length / 2)];
+    for (const address of ['/hall', ...[first, inTheMiddle, cars.at(-1)!].map(({ slug }) => `/cars/${slug}`)]) {
       await open(page, address);
       // The cars come with the catalogue file.
-      await expect(page.locator('app-dial a')).toHaveCount(5);
+      await expect(page.locator('app-dial a')).toHaveCount(cars.length);
       for (const width of widths) {
         await page.setViewportSize({ width, height: 700 });
         const { names, links, wrong } = await page.evaluate(() => {
@@ -666,8 +676,8 @@ test.describe('the places', () => {
         });
 
         expect(wrong, `${address} at ${width} px`).toEqual([]);
-        expect(links).toBe(5);
-        expect(names, `${address} at ${width} px`).toHaveLength(width < 1024 ? 1 : 5);
+        expect(links).toBe(cars.length);
+        expect(names, `${address} at ${width} px`).toHaveLength(width < 1024 ? 1 : cars.length);
       }
     }
   });
@@ -820,40 +830,40 @@ test.describe('the signs', () => {
     expect(stops.filter(({ whole }) => !whole)).toEqual([]);
   });
 
-  /** An option as the mouse finds it: the label around its radio button. */
-  const option = (page: Page, name: string) =>
-    page.locator('label', { has: page.getByRole('radio', { name: new RegExp(`^${name}( \\+ \\$[\\d,]+)?$`) }) });
-  const views = (page: Page) => page.getByRole('group', { name: 'Views' });
   const inFooter = (page: Page, name: string) => page.getByRole('contentinfo').getByRole('link', { name });
 
   /** What a click changes, by page. */
-  const reacts: Record<string, (page: Page) => Record<string, Locator>> = {
+  const reacts = (): Record<string, (page: Page) => Record<string, Locator>> => ({
     // First, because whoever has been in the hall starts there.
     '/': (page) => ({ 'Open the hall': page.getByRole('link', { name: 'Open the hall' }) }),
     '/hall': (page) => ({
       'the way out': page.getByRole('link', { name: 'Longhall, back to the street' }),
       Settings: page.getByRole('button', { name: 'Settings' }),
-      'a name on the dial': page.locator('app-dial').getByRole('link', { name: 'Audi R8' }),
+      'a name on the dial': page.locator('app-dial').getByRole('link', { name: cars.at(-1)!.name }),
     }),
     [car]: (page) => ({
       Configure: page.getByRole('link', { name: 'Configure' }),
-      'Next car': page.getByRole('link', { name: 'Next car BMW M3' }),
+      'Next car': page.getByRole('link', { name: `Next car ${second.name}` }),
       'Back to the hall': page.getByRole('link', { name: 'Back to the hall' }),
-      'a name on the dial': page.locator('app-dial').getByRole('link', { name: 'BMW M3' }),
+      'a name on the dial': page.locator('app-dial').getByRole('link', { name: second.name }),
       About: inFooter(page, 'About'),
       Credits: inFooter(page, 'Credits'),
     }),
-    // Lagoon blue, so that "Standard options" has something to do.
-    [`${car}/configure?o=paint-lagoon-blue`]: (page) => ({
-      'a colour': option(page, 'Paper white'),
-      'a dark colour': option(page, 'Night black'),
-      'a finish': option(page, 'Metallic'),
-      'a switch that is on': page.getByRole('switch', { name: 'Headlights' }),
+    // With other rims, so that "Standard options" has something to do.
+    [`${car}/configure?o=${anotherOf(first, 'rims').code}`]: (page) => ({
+      // Every colour, because the sign has to show on a dark one as well as on a light one.
+      ...Object.fromEntries(
+        optionsOf(first, 'paint')
+          .filter(({ isDefault }) => !isDefault)
+          .map((paint) => [paint.label, option(page, paint)]),
+      ),
+      'a finish': option(page, anotherOf(first, 'finish')),
+      'a switch that is on': toggle(page, groupOf(first, 'headlights')),
       'Standard options': page.getByRole('button', { name: 'Standard options' }),
-      'the source of the figures': page.getByRole('link', { name: 'auto-data.net' }),
+      'the source of the figures': page.getByRole('region', { name: 'Specifications' }).getByRole('link').first(),
       Save: save(page),
-      'a view': views(page).getByRole('button', { name: 'Front' }),
-      'the chosen view': views(page).getByRole('button', { name: 'Three-quarter' }),
+      'a view': viewButton(page, first.views[1]),
+      'the chosen view': viewButton(page, first.views[0]),
       'Next car': page.getByRole('link', { name: 'Next car' }),
       'Back to the car': page.getByRole('link', { name: 'Back to the car' }),
     }),
@@ -869,24 +879,24 @@ test.describe('the signs', () => {
     }),
     '/credits': (page) => ({
       'Back to the hall': page.getByRole('link', { name: 'Back to the hall' }),
-      'a source': page.getByRole('link', { name: 'sketchfab.com' }).first(),
+      'a source': page.getByRole('main').getByRole('listitem').getByRole('link').first(),
     }),
     '/garage': (page) => ({
       'a car': page.getByRole('main').getByRole('listitem').getByRole('link').first(),
       'Go to the hall': page.getByRole('link', { name: 'Go to the hall' }),
     }),
-  };
+  });
   /** What a click would leave as it is. */
-  const staysStill: Record<string, (page: Page) => Record<string, Locator>> = {
+  const staysStill = (): Record<string, (page: Page) => Record<string, Locator>> => ({
     [car]: (page) => ({ 'no car before the first': page.getByRole('link', { name: 'Previous car' }) }),
     [`${car}/configure`]: (page) => ({
-      'the chosen colour': option(page, 'Signal red'),
-      'the chosen finish': option(page, 'Gloss'),
+      'the chosen colour': option(page, standardOf(first, 'paint')),
+      'the chosen finish': option(page, standardOf(first, 'finish')),
       'Standard options': page.getByRole('button', { name: 'Standard options' }),
       'a build that is saved': save(page),
       'no car before the first': page.getByRole('link', { name: 'Previous car' }),
     }),
-  };
+  });
 
   /** How a control and its parts look, as far as a mouse can change it. */
   const look = (target: Locator) =>
@@ -911,11 +921,11 @@ test.describe('the signs', () => {
   }
 
   test('what a click changes shows that under the mouse, and nothing else does', async ({ page }) => {
-    for (const [address, controls] of Object.entries(reacts)) {
+    for (const [address, controls] of Object.entries(reacts())) {
       await openWhole(page, address);
       expect(await changing(page, controls(page)), address).toEqual(Object.keys(controls(page)));
     }
-    for (const [address, controls] of Object.entries(staysStill)) {
+    for (const [address, controls] of Object.entries(staysStill())) {
       await openWhole(page, address);
       expect(await changing(page, controls(page)), address).toEqual([]);
     }
@@ -977,10 +987,10 @@ test.describe('the signs', () => {
   test('what is chosen stays orange under the mouse', async ({ page }) => {
     await open(page, `${car}/configure`);
 
-    const view = views(page).getByRole('button', { name: 'Three-quarter' });
+    const view = viewButton(page, first.views[0]);
     await view.hover();
     await expect(view).toHaveCSS('border-color', orange);
-    const headlights = page.getByRole('switch', { name: 'Headlights' });
+    const headlights = toggle(page, groupOf(first, 'headlights'));
     await headlights.hover();
     await expect(headlights.locator('.track')).toHaveCSS('border-color', orange);
   });
@@ -1093,7 +1103,7 @@ test.describe('the signs', () => {
     await page.route('**/models/**', (route) => route.abort());
     await saves(page, 'saved');
 
-    for (const [address, controls] of Object.entries(reacts)) {
+    for (const [address, controls] of Object.entries(reacts())) {
       await openWhole(page, address);
       expect(await changing(page, controls(page)), address).toEqual([]);
     }

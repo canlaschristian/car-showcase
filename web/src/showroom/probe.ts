@@ -15,6 +15,8 @@ export interface ShowroomState {
   gate: number | null;
   /** The lens in degrees of the free part of the picture. */
   lens: number;
+  /** How far the camera opens up where it stands: 8 on the street, 2 in the hall, 1 at a car. */
+  exposure: number;
   /**
    * The part of the canvas that the camera keeps free of the car, in pixels from its right and from its bottom edge:
    * what the panels of the page cover, at most 60% of each side.
@@ -42,7 +44,8 @@ export interface ShowroomState {
   colors: Record<string, Record<string, string>>;
   /**
    * The light wall behind each car: its bay, its name, the share of the width that the name takes, the typeface
-   * that drew it ("substitute" when it did not come), how brightly it glows from 0 to 1, and its colour. Then where
+   * that drew it ("substitute" when it did not come), how brightly it glows from 0 to 1, how far it has stepped back
+   * behind its car, from 0 as in the hall to 1 as at the car, and its colour. Then where
    * its name stands: its size, 1 as it was drawn, and how far it moved from the middle of the wall, in metres. And
    * how much of the name the last picture showed in the part that no panel covers, from 0 to 1: empty before the
    * first picture.
@@ -53,6 +56,7 @@ export interface ShowroomState {
     nameShare: number;
     typeface: string;
     open: number;
+    behind: number;
     color: string;
     name: { scale: number; offsetM: number };
     nameSeen: number | null;

@@ -60,6 +60,10 @@ gh workflow run weekly.yml
 
 The second line starts a run at once, which is also a good last step after a change at Cloudflare.
 
+## When Dependabot opens pull requests
+
+Once a month Dependabot looks for newer versions of the npm packages, the NuGet packages and GitHub's actions, and opens at most four pull requests ([dependabot.yml](../.github/dependabot.yml)). GitHub runs every test on each of them, and merging one deploys it, like every change. But no test sees the picture: a new Three.js, which comes together with `postprocessing`, needs pictures from before and after ([section 2.1 of the plan](../PLAN.md#21-the-whole-system)).
+
 ## Look into the database online
 
 1. Open the firewall for your computer:
@@ -132,6 +136,16 @@ sqlcmd -S localhost -E -C -d Longhall_Rights -b -I -i "$rights/1-as-the-deploy.s
 ```
 
 The last line names each right that is missing, for example "CREATE TABLE permission denied". Without such a line the rights are enough. Then delete the copy `Longhall_Rights` as in step 3, and the folder `$rights`.
+
+## Compare two versions of the picture
+
+Before a change of the light, a model or Three.js goes online, look at what it does to the picture. With the page of the new version on port 4200 (`npm start --prefix web`):
+
+```powershell
+node e2e/compare-pictures.mjs $env:TEMP\longhall
+```
+
+It takes ten pictures from the live site and from the new version, on High and on Low, in about a minute, and puts each pair side by side with its difference. The table that it prints names the largest differences first: the same version twice gives 0.00 everywhere. A second and a third address behind the folder compare two other versions. It needs a graphics card, so GitHub does not run it.
 
 ## Change the secret between Worker and API
 

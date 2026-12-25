@@ -19,7 +19,7 @@ const CLICK_PX = 6;
 
 const KEYS: Record<string, 1 | -1> = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 };
 
-/** Who is moved: in the hall the walk, in the configurator the camera around the car. */
+/** Who is moved: in the hall the walk, at a car the camera around it. */
 export interface Visitor {
   /** Go this far at once along the hall. 1 is the way from one car to the next, and positive leads into the hall. */
   push(by: number): void;
@@ -29,7 +29,7 @@ export interface Visitor {
    * @returns Whether the walk took the step. A key that it did not take stays with the page, which may scroll.
    */
   step(direction: 1 | -1): boolean;
-  /** Whether a drag turns the car and the wheel zooms, as in the configurator, instead of moving along the hall. */
+  /** Whether a drag turns the car and the wheel zooms, as at a car, instead of moving along the hall. */
   turning(): boolean;
   /** A drag while turning, as a share of the canvas: positive to the right and down. */
   turn(right: number, down: number): void;
@@ -49,7 +49,7 @@ export interface Visitor {
 /**
  * Turns what the visitor does into moves: the wheel, a drag with the mouse or a finger, two fingers, a click and
  * the arrow keys. In the hall, scrolling down or to the right and pushing the picture up or to the left lead into the
- * hall, as on a page. In the configurator a drag turns the car, and the wheel or two fingers zoom.
+ * hall, as on a page. At a car a drag turns it, and the wheel or two fingers zoom.
  *
  * @returns A function that stops the listening.
  */

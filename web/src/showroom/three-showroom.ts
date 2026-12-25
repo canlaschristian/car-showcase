@@ -45,6 +45,7 @@ import {
 } from './contract';
 import { atOnce, Glides, Motion } from './effects/glides';
 import { handlerFor, Targets } from './effects/handlers';
+import { dimLamp } from './effects/intensity-handler';
 import { Emitter } from './events';
 import { exposeState, ShowroomState } from './probe';
 import { Chores, Work } from './render/chores';
@@ -57,6 +58,7 @@ import { levelBelow, StepDown } from './render/step-down';
 import { watchCard } from './render/watch-card';
 import { watchSize } from './render/watch-size';
 import { AccentLight } from './stage/accent-light';
+import { CarLight } from './stage/car-light';
 import { ContactShadows } from './stage/contact-shadow';
 import { planDetails } from './stage/detail-plan';
 import { freeModel } from './stage/free-model';
@@ -82,8 +84,8 @@ const HALL_FILE = 'hall/v3/hall.glb';
 const LIGHT_TO_COME = '/light of the hall';
 
 /**
- * How strongly the picture of the lit hall lights the cars and the steel: as bright as the light that Blender
- * worked out. With 2, a car would outshine the wall behind it.
+ * How strongly the picture of the lit hall lights the steel, the shades and the glass: as bright as the light that
+ * Blender worked out. The cars have a number of their own (stage/car-light.ts).
  */
 const LIGHT_STRENGTH = 1;
 
@@ -354,6 +356,10 @@ export class ThreeShowroom implements ShowroomEngine {
    * pictures that still pass before its time counts.
    */
   private readonly walls = new Map<string, { wall: LightWall; text: string; waits: number }>();
+  /** The light at a car: darker around it, and as bright on it as in the hall. */
+  private readonly carLight = new CarLight(() =>
+    [...this.walls].map(([anchor, { wall }]) => [anchor, wall] as const),
+  );
   /** The accent light on the floor around each car, by the name of its bay. */
   private readonly accents = new Map<string, AccentLight>();
   /** The sign over the gate. Empty until its typeface has come. */
@@ -473,7 +479,7 @@ export class ThreeShowroom implements ShowroomEngine {
     this.stopListening = listenToVisitor(canvas, {
       push: (by) => this.walk((walk) => walk.push(by)),
       step: (direction) => this.walk((walk) => walk.step(direction)),
-      turning: () => this.rig === 'configuring' || this.rig === 'entrance',
+      turning: () => this.standsAtCar() || this.rig === 'entrance',
       turn: (right, down) =>
         this.rig === 'entrance' ? this.dragAround(right, down) : this.turn(right, down),
       zoom: (by) => this.zoomBy(by),
@@ -1151,6 +1157,7 @@ export class ThreeShowroom implements ShowroomEngine {
       this.relight();
     } else {
       const wall = new LightWall(spec, pattern);
+      this.carLight.place(car.anchor, wall);
       this.dressWall(wall, effects, atOnce);
       point.add(wall.mesh);
       this.walls.set(car.anchor, {
@@ -1262,6 +1269,7 @@ export class ThreeShowroom implements ShowroomEngine {
         this.reportMissing(there ? settingOf(effect) : targetName, model.file);
       }
     }
+    this.lightCar(model);
   }
 
   /** Reports what an option looks for in vain, once for each place. The other options still work. */
@@ -1317,16 +1325,14 @@ export class ThreeShowroom implements ShowroomEngine {
    */
   private change(elapsedMs: number): void {
     this.glides.advance(elapsedMs);
-    for (const [bay, standing] of this.walls) {
-      const { wall } = standing;
+    for (const standing of this.walls.values()) {
       if (standing.waits > 0) {
         standing.waits--;
       } else {
-        wall.advance(elapsedMs);
+        standing.wall.advance(elapsedMs);
       }
-      // Its light on the floor, the brick and the boards follows its colour, its look and its fade.
-      this.stage?.hall.lightWall(wallPointOf(bay), wall.light, wall.radiance);
     }
+    this.lightByWalls();
     this.sinceRelit += elapsedMs;
     const still = !this.glides.moving && !this.wallsMoving();
     const every = this.kit.relightEveryMs;
@@ -1340,6 +1346,36 @@ export class ThreeShowroom implements ShowroomEngine {
       this.endChanging?.();
       this.endChanging = null;
     }
+  }
+
+  /** The light of each wall on the floor, the brick and the boards follows its colour, its look and its brightness. */
+  private lightByWalls(): void {
+    for (const [bay, { wall }] of this.walls) {
+      this.stage?.hall.lightWall(wallPointOf(bay), wall.light, wall.radiance);
+    }
+  }
+
+  /** Lights the cars, and the hall around them, for the place where the camera is (stage/car-light.ts). */
+  private lightForThePlace(): void {
+    for (const { far, detailed } of this.parked.values()) {
+      for (const model of [far, detailed]) {
+        if (model) {
+          this.lightCar(model);
+        }
+      }
+    }
+    this.lightByWalls();
+  }
+
+  private lightCar({ root }: CarModel): void {
+    root.traverse((part) => {
+      for (const material of part instanceof Mesh ? [part.material].flat() : []) {
+        if (material instanceof MeshStandardMaterial) {
+          material.envMapIntensity = this.carLight.onCars;
+          dimLamp(material, this.carLight.onLamps);
+        }
+      }
+    });
   }
 
   /**
@@ -1365,7 +1401,12 @@ export class ThreeShowroom implements ShowroomEngine {
         for (const which of stage.light.outOfDate(first, all)) {
           stage.light.renew(which);
           this.scene.environment = stage.light.ofTheHall;
-          this.lendTo(which);
+          for (const anchor of this.parked.keys()) {
+            // A bay that has no picture yet mirrors that of the hall.
+            if (anchor === which || !stage.light.ofBay(anchor)) {
+              this.lendTo(anchor);
+            }
+          }
           this.loop.invalidate();
           yield;
           // The graphics card needs longer for one than a quick screen gives a frame. With one in each frame, what is
@@ -1466,23 +1507,23 @@ export class ThreeShowroom implements ShowroomEngine {
   }
 
   /**
-   * Lets a model mirror the picture of its bay, as strongly as the scene lights: until the bay has a picture, it
-   * mirrors the scene's, that of the hall. A model shows the hall's picture and a bay's with the same shader, so a new
-   * picture only needs to be bound.
+   * Lets a model mirror the picture of its bay, or that of the hall until the bay has one. A model shows both with the
+   * same shader, so a new picture only needs to be bound.
    */
   private lend(model: CarModel, anchor: string): void {
-    const light = this.stage?.light.ofBay(anchor) ?? null;
+    const light = this.stage?.light;
     model.root.traverse((part) => {
       if (!(part instanceof Mesh)) {
         return;
       }
       for (const material of [part.material].flat()) {
         if (material instanceof MeshStandardMaterial) {
-          material.envMap = light;
-          material.envMapIntensity = LIGHT_STRENGTH;
+          // Never the scene's own, which lights the steel, at a strength that a material cannot change.
+          material.envMap = light?.ofBay(anchor) ?? light?.ofTheHall ?? null;
         }
       }
     });
+    this.lightCar(model);
   }
 
   /** Lets both models in a bay mirror its new picture. */
@@ -1607,6 +1648,8 @@ export class ThreeShowroom implements ShowroomEngine {
       stage.street.settle();
       this.show(this.shotOf(place, stage));
     }
+    this.carLight.cutTo(this.bayNameOf(place));
+    this.lightForThePlace();
     this.placeNames('at once');
   }
 
@@ -1716,6 +1759,7 @@ export class ThreeShowroom implements ShowroomEngine {
     this.zoom = 0;
     this.atCar = null;
     this.needle = { from: this.hallPosition, to: this.positionOf(place, stage) };
+    this.carLight.headFor(this.bayNameOf(place));
     this.endFlying ??= this.loop.keepRunning();
     this.placeNames('glide');
   }
@@ -1788,9 +1832,15 @@ export class ThreeShowroom implements ShowroomEngine {
     if (place.at === 'hall') {
       return path.clamp(place.position);
     }
-    const anchor = this.cars.find((car) => car.slug === place.slug)?.anchor;
+    const anchor = this.bayNameOf(place);
     const index = hall.bays.findIndex((bay) => bay.anchor === anchor);
     return index < 0 ? this.hallPosition : index + 1;
+  }
+
+  /** The name of the bay in front of a visitor who is at a car. Empty everywhere else, and for a car that is not here. */
+  private bayNameOf(place: Destination | null): string | null {
+    const slug = place?.at === 'car' || place?.at === 'configure' ? place.slug : null;
+    return this.cars.find((car) => car.slug === slug)?.anchor ?? null;
   }
 
   /** The bay of a car and where its car stands. Empty when the car or its points are not in the hall. */
@@ -1915,14 +1965,19 @@ export class ThreeShowroom implements ShowroomEngine {
     };
   }
 
+  /** Whether the camera stands at a car, on its page or in the configurator: then a drag turns the car. */
+  private standsAtCar(): boolean {
+    return this.rig === 'at-car' || this.rig === 'configuring';
+  }
+
   /**
-   * Turns the camera around the car in the configurator, within the limits of section 2.4 of PLAN.md, so that
+   * Turns the camera around the car where it stands, within the limits of section 2.4 of PLAN.md, so that
    * the car turns with the finger: the camera goes to its left when the finger goes right, as in a map, and higher
    * when the finger goes down.
    */
   private turn(right: number, down: number): void {
     const bay = this.atCar && this.stage ? this.bayOf(this.atCar.slug, this.stage) : null;
-    if (this.rig !== 'configuring' || !bay || !this.atCar) {
+    if (!this.standsAtCar() || !bay || !this.atCar) {
       return;
     }
     // Always the same way round, as seen from above, wherever the camera is. A positive angle turns towards the
@@ -1963,10 +2018,10 @@ export class ThreeShowroom implements ShowroomEngine {
     }
   }
 
-  /** Zooms in the configurator: from the lens of the view down to 20° (section 2.4 of PLAN.md). */
+  /** Zooms at a car: from the lens of the view down to 20° (section 2.4 of PLAN.md). */
   private zoomBy(notches: number): void {
     const bay = this.atCar && this.stage ? this.bayOf(this.atCar.slug, this.stage) : null;
-    if (this.rig !== 'configuring' || !bay) {
+    if (!this.standsAtCar() || !bay) {
       return;
     }
     this.zoom = MathUtils.clamp(this.zoom + notches / ZOOM_NOTCHES, 0, 1);
@@ -2046,7 +2101,7 @@ export class ThreeShowroom implements ShowroomEngine {
    * gate. Everywhere else there is only the arrow.
    */
   private handNow(): Hand {
-    const drags = this.rig === 'hall' || this.rig === 'configuring';
+    const drags = this.rig === 'hall' || this.standsAtCar();
     if (drags && this.holding) {
       return 'grabbing';
     }
@@ -2090,8 +2145,7 @@ export class ThreeShowroom implements ShowroomEngine {
     if (place?.at !== 'car' && place?.at !== 'configure') {
       return true;
     }
-    const own = this.cars.find((car) => car.slug === place.slug)?.anchor;
-    return anchor !== own ? false : arriving || this.arrived ? true : null;
+    return anchor !== this.bayNameOf(place) ? false : arriving || this.arrived ? true : null;
   }
 
   /** Moves the camera on: a move, a cut, the opening, a look around, and the picture that follows the panel. */
@@ -2116,6 +2170,10 @@ export class ThreeShowroom implements ShowroomEngine {
       course.advance(elapsedMs);
       this.show(course.shot);
       this.setNeedle(MathUtils.lerp(this.needle.from, this.needle.to, course.progress));
+      if (this.carLight.changes) {
+        this.carLight.advance(course.progress);
+        this.lightForThePlace();
+      }
       if (course.leftMs <= OPEN_BEFORE_ARRIVAL_MS) {
         this.lightWalls(true);
       }
@@ -2306,13 +2364,18 @@ export class ThreeShowroom implements ShowroomEngine {
       this.reshow();
     }
     applyLens(this.camera, this.shot?.lensDeg ?? this.hallLens(), this.screen(this.covered.shown));
-    const exposure = this.stage?.hall.exposureFor(this.camera.position) ?? 1;
-    this.painter.setExposure(exposure * this.brightness());
+    this.painter.setExposure(this.exposure() * this.brightness());
     this.painter.paint(this.scene, this.camera);
     this.frames++;
     if (this.stage) {
       this.hallFrames++;
     }
+  }
+
+  /** How far the camera opens up where it stands. */
+  private exposure(): number {
+    const ofTheHall = this.stage?.hall.exposureFor(this.camera.position) ?? 1;
+    return ofTheHall * this.carLight.exposure;
   }
 
   private report(kind: EngineEvents['problem']['kind'], detail: string): void {
@@ -2405,6 +2468,7 @@ export class ThreeShowroom implements ShowroomEngine {
         : null,
       gate: this.stage ? Math.round(this.stage.hall.gate.open * 100) / 100 : null,
       lens: Math.round((this.shot?.lensDeg ?? this.hallLens()) * 10) / 10,
+      exposure: Math.round(this.exposure() * 1000) / 1000,
       covered: this.coveredAsShown(),
       quality: this.level,
       frames: this.frames,
@@ -2420,6 +2484,7 @@ export class ThreeShowroom implements ShowroomEngine {
           text,
           ...wall.drawn,
           open: Math.round(wall.open * 100) / 100,
+          behind: Math.round(wall.behind * 100) / 100,
           color: `#${wall.color.getHexString()}`,
           // "+ 0" turns the -0 that rounding can give into 0.
           name: {

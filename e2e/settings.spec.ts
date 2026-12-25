@@ -1,14 +1,14 @@
 import { expect, Page } from '@playwright/test';
-import { test } from './showroom';
+import { cars, viewOf } from './catalogue';
+import { test, viewButton } from './showroom';
 
 /** The menu "Settings" in the footer. It needs no hall, so the models are kept away, and the tests are quick. */
 test.beforeEach(({ page }) => page.route('**/models/**', (route) => route.abort()));
 
-const configurator = '/cars/porsche-911-turbo-1975/configure?v=side';
+const [car] = cars;
+const configurator = `/cars/${car.slug}/configure?v=side`;
 const settings = (page: Page) => page.getByRole('button', { name: 'Settings', exact: true });
 const menu = (page: Page) => page.getByRole('dialog', { name: 'Settings' });
-const view = (page: Page, name: string) =>
-  page.getByRole('group', { name: 'Views' }).getByRole('button', { name, exact: true });
 
 test('Escape closes the menu first, and leads back to the car only after that', async ({ page }) => {
   await page.goto(configurator);
@@ -23,7 +23,7 @@ test('Escape closes the menu first, and leads back to the car only after that', 
   await expect(page).toHaveURL(/\/configure\?v=side/);
 
   await page.keyboard.press('Escape');
-  await expect(page).toHaveURL('/cars/porsche-911-turbo-1975');
+  await expect(page).toHaveURL(`/cars/${car.slug}`);
 });
 
 test('the menu works by keyboard, and closes on a click beside it', async ({ page }) => {
@@ -44,6 +44,7 @@ test('the menu works by keyboard, and closes on a click beside it', async ({ pag
 });
 
 test('the number keys can be switched off, and stay off on the next visit', async ({ page }) => {
+  const [side, fourth] = [viewButton(page, viewOf(car, 'side')), viewButton(page, car.views[3])];
   await page.goto(configurator);
   await settings(page).click();
   await menu(page).getByRole('switch', { name: 'Keys 1 to 5 choose the view' }).click();
@@ -51,15 +52,15 @@ test('the number keys can be switched off, and stay off on the next visit', asyn
 
   await page.keyboard.press('4');
   await page.reload();
-  await expect(view(page, 'Side')).toHaveAttribute('aria-pressed', 'true');
+  await expect(side).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('4');
-  await expect(view(page, 'Side')).toHaveAttribute('aria-pressed', 'true');
+  await expect(side).toHaveAttribute('aria-pressed', 'true');
 
   await settings(page).click();
   await menu(page).getByRole('switch', { name: 'Keys 1 to 5 choose the view' }).click();
   await menu(page).getByRole('button', { name: 'Close' }).click();
   await page.keyboard.press('4');
-  await expect(view(page, 'Rear')).toHaveAttribute('aria-pressed', 'true');
+  await expect(fourth).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('nothing leaves the menu or the window, also with the text spacing that a reader may ask for', async ({

@@ -1,4 +1,5 @@
 import { expect, Page } from '@playwright/test';
+import { cars, onLow } from './catalogue';
 import {
   dial,
   errorsOf,
@@ -20,12 +21,15 @@ const skip = (page: Page) => page.getByRole('button', { name: 'Skip' });
 /** The name of the showroom at the top of the hall, which leads back to the street. */
 const wayOut = (page: Page) => page.getByRole('link', { name: 'Longhall, back to the street' });
 const state = async (page: Page) => (await showroom(page)) as ShowroomState;
+/** How brightly each light wall glows. */
+const allDark = cars.map(() => 0);
+const allLit = cars.map(() => 1);
 
 /** Opens the street with a clock that the test can stop, once everything has loaded. */
 async function onTheStreet(page: Page): Promise<(ms: number) => Promise<void>> {
   await page.clock.install();
   await page.goto('/?quality=low');
-  await standsInDetail(page, { at: 'entrance' });
+  await standsInDetail(page, { at: 'entrance' }, onLow);
   return stopTheClock(page);
 }
 
@@ -38,7 +42,7 @@ test('the gate folds back, the camera glides in, the dial appears, and the walls
   expect(outside).toMatchObject({ rig: 'entrance', gate: 0 });
   // The camera stands 30 m before the gate, and the light walls are dark.
   expect(outside.eye?.[2]).toBe(30);
-  expect(outside.walls.map(({ open }) => open)).toEqual([0, 0, 0, 0, 0]);
+  expect(outside.walls.map(({ open }) => open)).toEqual(allDark);
 
   await openTheHall(page).click();
   await pass(1_000);
@@ -68,9 +72,9 @@ test('the gate folds back, the camera glides in, the dial appears, and the walls
   const glow = (await state(page)).walls.map(({ open }) => open);
   expect(glow[0]).toBeGreaterThan(0.2);
   expect(glow).toEqual([...glow].sort((a, b) => b - a));
-  expect(glow[4]).toBe(0);
+  expect(glow.at(-1)).toBe(0);
   await pass(2_200);
-  expect((await state(page)).walls.map(({ open }) => open)).toEqual([1, 1, 1, 1, 1]);
+  expect((await state(page)).walls.map(({ open }) => open)).toEqual(allLit);
   expect((await state(page)).problems).toEqual([]);
   expect(errors).toEqual([]);
 });
@@ -89,14 +93,15 @@ test('with the keyboard alone the way in is told, and goes on from the doorway t
   await expect(skip(page)).toBeFocused();
   await page.keyboard.press('Enter');
   await pass(500);
-  await expect(spoken(page)).toHaveText('You stand in the doorway. 5 cars, the first is the Porsche 911 Turbo.');
+  const [{ name }] = cars;
+  await expect(spoken(page)).toHaveText(`You stand in the doorway. ${cars.length} cars, the first is the ${name}.`);
   await expect(skip(page)).toHaveCount(0);
-  // Without this the next Tab went to the last line of the page, past all five cars.
+  // Without this the next Tab went to the last line of the page, past all cars.
   await expect(theHall).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(wayOut(page)).toBeFocused();
   await page.keyboard.press('Tab');
-  await expect(dial(page).getByRole('link', { name: 'Porsche 911 Turbo' })).toBeFocused();
+  await expect(dial(page).getByRole('link', { name })).toBeFocused();
 });
 
 test('Skip works at any moment, with a click and with Escape', async ({ page }) => {
@@ -116,7 +121,7 @@ test('Skip works at any moment, with a click and with Escape', async ({ page }) 
 
     const stands = await state(page);
     expect(stands, `after ${ms} ms`).toMatchObject({ rig: 'hall', arrived: true, gate: 1, eye: [0, 1.9, 0] });
-    expect(stands.walls.map(({ open }) => open)).toEqual([1, 1, 1, 1, 1]);
+    expect(stands.walls.map(({ open }) => open)).toEqual(allLit);
     await expect(skip(page)).toHaveCount(0);
     await expect(dial(page)).toBeVisible();
 
@@ -148,7 +153,7 @@ test('the opening waits while the visitor looks at another browser tab, and goes
   expect(await state(page)).toMatchObject({ rig: 'opening', eye, gate });
   await pass(6_500);
   expect(await state(page)).toMatchObject({ rig: 'hall', arrived: true, gate: 1 });
-  expect((await state(page)).walls.map(({ open }) => open)).toEqual([1, 1, 1, 1, 1]);
+  expect((await state(page)).walls.map(({ open }) => open)).toEqual(allLit);
   expect(errors).toEqual([]);
 });
 
@@ -189,7 +194,7 @@ test('a visitor who opens the hall before the engine has come sees the opening o
   await pass(5_200);
   const stands = await state(page);
   expect(stands).toMatchObject({ rig: 'hall', arrived: true, eye: [0, 1.9, 0] });
-  expect(stands.walls.map(({ open }) => open)).toEqual([1, 1, 1, 1, 1]);
+  expect(stands.walls.map(({ open }) => open)).toEqual(allLit);
   await expect(skip(page)).toHaveCount(0);
   await expect(dial(page)).toBeVisible();
   expect(errors).toEqual([]);
