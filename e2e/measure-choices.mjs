@@ -37,8 +37,8 @@ const CHOICES = [
   ["taillights", "Tail lights"],
   ["accent", "Amber"],
   ["accent", "White"],
-  ["wall", "Stripes"],
-  ["wall", "Match the paint"],
+  ["wall", "Striped"],
+  ["wall", "Matching"],
 ];
 
 /** Notes every frame of the screen: its time, the engine's count of drawn pictures, the paint and the models. */

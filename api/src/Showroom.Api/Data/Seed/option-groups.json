@@ -170,7 +170,7 @@
     "part": "light", "shownIn": ["three-quarter", "front", "side", "rear", "detail"], "hiddenHint": "behind the car",
     "options": [
       {
-        "code": "wall-match", "label": "Match the paint",
+        "code": "wall-match", "label": "Matching",
         "effects": [
           { "targetKind": "wall", "targetName": "Light_Wall", "action": "number", "property": "mode", "number": 0 }
         ]
@@ -182,7 +182,7 @@
         ]
       },
       {
-        "code": "wall-stripes", "label": "Stripes",
+        "code": "wall-stripes", "label": "Striped",
         "effects": [
           { "targetKind": "wall", "targetName": "Light_Wall", "action": "number", "property": "mode", "number": 2 }
         ]
