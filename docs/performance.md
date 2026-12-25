@@ -204,7 +204,18 @@ Lighthouse 13.6 from the developer tools of Edge 159, first on the built page wi
 | 2026-12-24 | `fe7f599`, live site | The same twelve | 100 | 100 | 100 |
 | 2026-12-24 | `f5cf07d`, live site | The same twelve, and the About page in both ways | 100 | 100 | 100 |
 
-Lighthouse sees only what a program can see. What a screen reader says, and whether the words can be read over the 3D picture, a person has to try.
+Lighthouse sees only what a program can see. What a screen reader says, a person has to try.
+
+## Words over the picture
+
+Words need a contrast of 4.5:1 with what lies behind them, and large ones 3:1 ([WCAG 1.4.3](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum)). Lighthouse and axe work that out from the styles, so they cannot say anything about words over the 3D picture, and leave them out without a mark. The browser tests look at the pixels instead (`e2e/contrast.ts`): they take the letters away, make the 3D picture white and then black, and compare every pixel behind the letters with their colour. So a word also stands out from a wall that is only a new row in the database. `contrast.spec.ts` does it on seven pages in twelve windows, from 195 × 332 to 2560 × 1300, and every test that asks axe does it too, for the words that axe could not decide.
+
+That found one line. The last line of the page lay on the floor of the hall, without a ground of its own, and there a white car or the light around it can be brighter than its letters. Since then the picture gets dark towards its lower edge. The lowest contrast of that line on the real picture, over all five cars in white before a white wall, in their six views, in four windows from 1024 × 700 to 2560 × 1080, on High and on Low:
+
+| Date | Commit | Lowest contrast | Pictures below 4.5:1 |
+|---|---|---|---|
+| 2026-12-26 | `02897c9` | 1.99:1, the BMW's wheels in the widest window | 78 of 240 |
+| 2026-12-26 | The next one, with the shade | 7.96:1, at the same place | None |
 
 ## Frames
 

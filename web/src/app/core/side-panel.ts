@@ -21,7 +21,8 @@ import { CurrentPage } from './current-page';
 /** Two boxes that share less than this, in CSS pixels, only touch. */
 const TOUCHES = 4;
 
-const covers = (one: DOMRect, other: DOMRect) =>
+/** Whether one box lies over a part of another. */
+export const covers = (one: DOMRect, other: DOMRect) =>
   Math.min(one.right, other.right) - Math.max(one.left, other.left) > TOUCHES &&
   Math.min(one.bottom, other.bottom) - Math.max(one.top, other.top) > TOUCHES;
 

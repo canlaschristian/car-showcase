@@ -251,6 +251,12 @@ a:not([aria-disabled='true']):active {
   }
 }
 
+/* The radio button of a tile is smaller than the tile, and the ring lies around that. Only for the keyboard, as in the
+   panel of a car (styles/_panel.scss). */
+:root:has(.reads :focus-visible) {
+  scroll-padding-bottom: 2.25rem;
+}
+
 /* Over the hall a finger moves the picture or a list, and never pulls the whole page along. */
 :root:has(.over-hall) {
   overscroll-behavior: none;

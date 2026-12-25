@@ -10,7 +10,12 @@ test.use({
 // Only Chromium has a switch for that.
 test.beforeEach(async ({ page, browserName }) => {
   if (browserName !== 'chromium') {
-    await page.addInitScript(() => (HTMLCanvasElement.prototype.getContext = () => null));
+    await page.addInitScript(() => {
+      const { getContext } = HTMLCanvasElement.prototype;
+      HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string) {
+        return kind === '2d' ? getContext.call(this, kind) : null;
+      } as typeof getContext;
+    });
   }
 });
 
@@ -20,9 +25,11 @@ test.beforeEach(async ({ page, browserName }) => {
  */
 async function refuseTheCanvas(page: Page): Promise<void> {
   await page.addInitScript(() => {
+    const { getContext } = HTMLCanvasElement.prototype;
     // It stays, whichever script comes first: in other browsers the one above takes 3D away from every canvas.
     Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-      value(this: HTMLCanvasElement) {
+      value(this: HTMLCanvasElement, kind: string) {
+        if (kind === '2d') return getContext.call(this, kind);
         return this.isConnected ? null : { getExtension: () => null };
       },
       writable: false,
