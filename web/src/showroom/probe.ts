@@ -1,5 +1,10 @@
+import { PerspectiveCamera, Vector3 } from 'three';
+import { freeInPicture, Screen } from './camera/lens';
 import { RigState } from './camera/rig';
-import { CoveredArea, Destination, Quality } from './contract';
+import { CarModel } from './cars/car-model';
+import { CoveredArea, Destination, OptionEffect, Quality } from './contract';
+import { LightWall } from './stage/light-wall';
+import { NAME_MIDDLE } from './stage/wall-pattern';
 
 /** What the engine tells the browser tests about itself (section 2.10 of PLAN.md). */
 export interface ShowroomState {
@@ -86,4 +91,79 @@ export function exposeState(read: () => ShowroomState): () => void {
   return () => {
     delete window.__showroom;
   };
+}
+
+/** A number with so many digits behind the point. */
+export function rounded(value: number, digits: number): number {
+  const unit = 10 ** digits;
+  return Math.round(value * unit) / unit;
+}
+
+/** The colours that the options of a car give the materials of the model that its bay shows. */
+export function colorsOf(
+  model: CarModel,
+  effects: readonly OptionEffect[],
+): Record<string, string> {
+  const named: Record<string, string> = {};
+  for (const { targetKind, targetName, action } of effects) {
+    const color =
+      targetKind === 'material' && action === 'color' ? model.colorOf(targetName) : null;
+    if (color) {
+      named[targetName] = color;
+    }
+  }
+  return named;
+}
+
+/**
+ * What the light wall of a bay shows.
+ *
+ * @param picture The last picture: its camera, and the canvas with what covers it. Empty before the first.
+ */
+export function wallOf(
+  bay: string,
+  { wall, text }: { wall: LightWall; text: string },
+  picture: { camera: PerspectiveCamera; screen: Screen } | null,
+): ShowroomState['walls'][number] {
+  return {
+    bay,
+    text,
+    ...wall.drawn,
+    open: rounded(wall.open, 2),
+    behind: rounded(wall.behind, 2),
+    color: `#${wall.color.getHexString()}`,
+    // "+ 0" turns the -0 that rounding can give into 0.
+    name: { scale: rounded(wall.name.scale, 3), offsetM: rounded(wall.name.offsetM, 3) + 0 },
+    nameSeen: picture && nameSeen(wall, picture.camera, picture.screen),
+  };
+}
+
+/**
+ * How much of the name on a wall a picture shows, from 0 to 1: of points spread over the box of its letters, the share
+ * that lies where no panel covers the canvas.
+ */
+function nameSeen(wall: LightWall, camera: PerspectiveCamera, screen: Screen): number {
+  const { matrixWorld, widthM, heightM, name } = wall.named();
+  const { scale, offsetM } = wall.name;
+  const free = freeInPicture(screen);
+  camera.updateMatrixWorld();
+  const ACROSS = 20;
+  const UP_THE_LETTERS = 4;
+  let seen = 0;
+  for (let i = 0; i <= ACROSS; i++) {
+    for (let j = 0; j <= UP_THE_LETTERS; j++) {
+      const point = new Vector3(
+        offsetM + (i / ACROSS - 0.5) * name.widthShare * widthM * scale,
+        heightM * (1 - NAME_MIDDLE) +
+          (j / UP_THE_LETTERS - 0.5) * name.heightShare * heightM * scale,
+        0,
+      ).applyMatrix4(matrixWorld);
+      const ahead = point.clone().applyMatrix4(camera.matrixWorldInverse).z < 0;
+      const { x, y } = point.project(camera);
+      if (ahead && x >= -1 && x <= free.right && y >= free.bottom && y <= free.top) {
+        seen++;
+      }
+    }
+  }
+  return rounded(seen / ((ACROSS + 1) * (UP_THE_LETTERS + 1)), 3);
 }

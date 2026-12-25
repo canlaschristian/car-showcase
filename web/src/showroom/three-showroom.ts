@@ -20,7 +20,6 @@ import {
   coveredPart,
   eachEdge,
   freeAspect,
-  freeInPicture,
   freePicture,
   isSameArea,
   lensToFit,
@@ -52,7 +51,7 @@ import {
 import { atOnce, Glides, Motion } from './effects/glides';
 import { handlerFor, Targets } from './effects/handlers';
 import { Emitter } from './events';
-import { exposeState, ShowroomState } from './probe';
+import { colorsOf, exposeState, rounded, ShowroomState, wallOf } from './probe';
 import { Chores, Work } from './render/chores';
 import { pixelRatioFor } from './render/drawing-size';
 import { browserClock, FrameClock, FrameLoop } from './render/frame-loop';
@@ -74,7 +73,7 @@ import { LightPictures } from './stage/light-pictures';
 import { LightWall, sampleWall, wallSpec } from './stage/light-wall';
 import { loadGlb, LoadModel, LoadPicture, readPicture } from './stage/load-model';
 import { AS_DRAWN, placeName } from './stage/name-place';
-import { DrawWall, drawWallPattern, NAME_MIDDLE } from './stage/wall-pattern';
+import { DrawWall, drawWallPattern } from './stage/wall-pattern';
 
 /** The background of the page (section 2.3 of PLAN.md). */
 const NIGHT = '#07080A';
@@ -2072,39 +2071,6 @@ export class ThreeShowroom implements ShowroomEngine {
     return () => shot;
   }
 
-  /**
-   * How much of the name on a wall the last picture showed, from 0 to 1: of points spread over the box of its letters,
-   * the share that lies where no panel covers the canvas. Empty before the camera has a place.
-   */
-  private nameSeen(wall: LightWall): number | null {
-    if (!this.shot || !this.canvasSize) {
-      return null;
-    }
-    const { matrixWorld, widthM, heightM, name } = wall.named();
-    const { scale, offsetM } = wall.name;
-    const free = freeInPicture(this.screen(this.covered.shown));
-    this.camera.updateMatrixWorld();
-    const ACROSS = 20;
-    const UP_THE_LETTERS = 4;
-    let seen = 0;
-    for (let i = 0; i <= ACROSS; i++) {
-      for (let j = 0; j <= UP_THE_LETTERS; j++) {
-        const point = new Vector3(
-          offsetM + (i / ACROSS - 0.5) * name.widthShare * widthM * scale,
-          heightM * (1 - NAME_MIDDLE) +
-            (j / UP_THE_LETTERS - 0.5) * name.heightShare * heightM * scale,
-          0,
-        ).applyMatrix4(matrixWorld);
-        const ahead = point.clone().applyMatrix4(this.camera.matrixWorldInverse).z < 0;
-        const { x, y } = point.project(this.camera);
-        if (ahead && x >= -1 && x <= free.right && y >= free.bottom && y <= free.top) {
-          seen++;
-        }
-      }
-    }
-    return Math.round((seen / ((ACROSS + 1) * (UP_THE_LETTERS + 1))) * 1000) / 1000;
-  }
-
   /** The part of the canvas that the picture keeps free of the car now, in whole pixels. */
   private coveredAsShown(): CoveredArea {
     const now = coveredPart(this.screen(this.covered.shown));
@@ -2582,72 +2548,43 @@ export class ThreeShowroom implements ShowroomEngine {
     this.loop.invalidate();
   }
 
-  /** The model files in the picture: of each car the one that is shown. */
-  private models(): string[] {
-    const cars = [...this.parked.values()].flatMap(
-      ({ far, detailed }) => (detailed ?? far)?.files ?? [],
-    );
-    return [...(this.stage ? [HALL_FILE] : []), ...cars].sort();
-  }
-
-  /** The colours that the options of each car give the materials of the model that its bay shows. */
-  private colors(): Record<string, Record<string, string>> {
-    const colors: Record<string, Record<string, string>> = {};
-    for (const car of this.cars) {
-      const { far, detailed } = this.parked.get(car.anchor) ?? { far: null, detailed: null };
-      const shown = detailed ?? far;
-      if (!shown) {
-        continue;
-      }
-      const named: Record<string, string> = {};
-      for (const { targetKind, targetName, action } of this.chosen.get(car.slug) ?? car.effects) {
-        const color =
-          targetKind === 'material' && action === 'color' ? shown.colorOf(targetName) : null;
-        if (color) {
-          named[targetName] = color;
-        }
-      }
-      colors[car.slug] = named;
-    }
-    return colors;
-  }
-
   private state(): ShowroomState {
+    const { shot, camera } = this;
+    const shown = [...this.parked].flatMap(([anchor, { far, detailed }]) => {
+      const model = detailed ?? far;
+      return model ? [{ anchor, model }] : [];
+    });
+    const screen = this.screen(this.covered.shown);
+    const picture = shot && this.canvasSize ? { camera, screen } : null;
     return {
       place: this.place,
       arrived: this.arrived,
       hallPosition: this.hallPosition,
       rig: this.rig,
-      eye: this.shot
-        ? this.shot.at.toArray().map((value) => Math.round(value * 1000) / 1000)
-        : null,
-      gate: this.stage ? Math.round(this.stage.hall.gate.open * 100) / 100 : null,
-      lens: Math.round((this.shot?.lensDeg ?? this.hallLens()) * 10) / 10,
-      exposure: Math.round(this.exposure() * 1000) / 1000,
+      eye: shot ? shot.at.toArray().map((value) => rounded(value, 3)) : null,
+      gate: this.stage ? rounded(this.stage.hall.gate.open, 2) : null,
+      lens: rounded(shot?.lensDeg ?? this.hallLens(), 1),
+      exposure: rounded(this.exposure(), 3),
       covered: this.coveredAsShown(),
       quality: this.level,
       frames: this.frames,
       memory: this.painter.memory(),
-      models: this.models(),
+      models: [
+        ...(this.stage ? [HALL_FILE] : []),
+        ...shown.flatMap(({ model }) => model.files),
+      ].sort(),
       waiting: this.coming.size + this.chores.waiting,
-      colors: this.colors(),
+      colors: Object.fromEntries(
+        this.cars.flatMap((car) => {
+          const model = shown.find(({ anchor }) => anchor === car.anchor)?.model;
+          const effects = this.chosen.get(car.slug) ?? car.effects;
+          return model ? [[car.slug, colorsOf(model, effects)]] : [];
+        }),
+      ),
       // By their bay: the walls go up in the order in which their names are drawn.
-      walls: [...this.walls.entries()]
+      walls: [...this.walls]
         .sort(([one], [other]) => one.localeCompare(other))
-        .map(([bay, { wall, text }]) => ({
-          bay,
-          text,
-          ...wall.drawn,
-          open: Math.round(wall.open * 100) / 100,
-          behind: Math.round(wall.behind * 100) / 100,
-          color: `#${wall.color.getHexString()}`,
-          // "+ 0" turns the -0 that rounding can give into 0.
-          name: {
-            scale: Math.round(wall.name.scale * 1000) / 1000,
-            offsetM: Math.round(wall.name.offsetM * 1000) / 1000 + 0,
-          },
-          nameSeen: this.nameSeen(wall),
-        })),
+        .map(([bay, wall]) => wallOf(bay, wall, picture)),
       problems: this.problems,
     };
   }
