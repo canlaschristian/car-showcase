@@ -27,13 +27,9 @@
           scroll="manual"
           [replaceUrl]="at.configures()"
           [attr.aria-current]="at.configures() && part.code === at.part() ? 'page' : null"
-          >{{ part.label
-          }}<span class="mark" [class.on]="part.changed">
-            @if (part.changed) {
-              <span class="for-screen-readers">, changed</span>
-            }
-          </span></a
-        >
+          [attr.aria-label]="part.changed ? part.label + ', changed' : null"
+          >{{ part.label }}<span class="mark" [class.on]="part.changed"></span
+        ></a>
       }
     </nav>
     <div #inside class="inside">

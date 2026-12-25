@@ -44,6 +44,9 @@ describe('OwnCars', () => {
       ['bmw-m3-1986', 'paint-night-black'],
     ]);
     expect([...nextVisit().choices()]).toEqual([['bmw-m3-1986', 'paint-night-black']]);
+
+    cars.keepChoices('bmw-m3-1986', null);
+    expect(localStorage).toHaveLength(0);
   });
 
   it('leaves alone what another tab has kept meanwhile', () => {

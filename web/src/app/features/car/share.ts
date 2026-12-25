@@ -69,7 +69,7 @@ const SAYS_COPIED = 2500;
               <app-copy-words [done]="copied() === short.address">Copy short link</app-copy-words>
             } @else {
               @if (waits()) {
-                <app-icon class="turns" name="wait" />
+                <app-icon name="wait" />
               }
               {{ now()?.state === 'gave-up' ? 'Try again' : 'Make a short link' }}
             }

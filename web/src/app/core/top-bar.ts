@@ -49,7 +49,14 @@ import { WayUp } from './way-up';
                 <app-icon name="left" />
               </a>
             }
-            <button type="button" class="button quiet which" popovertarget="cars">
+            <button
+              type="button"
+              class="button quiet which"
+              popovertarget="cars"
+              [attr.aria-label]="
+                here && here.name + ', ' + ways.place() + ' of ' + ways.cars().length + '. All cars'
+              "
+            >
               @if (here) {
                 <span class="names">
                   <span
@@ -60,8 +67,7 @@ import { WayUp } from './way-up';
                   @for (car of ways.cars(); track car.slug) {
                     <span class="room" [attr.data-name]="car.name"></span>
                   }</span
-                >&ngsp; <small>{{ ways.place() }} of {{ ways.cars().length }}</small
-                ><span class="for-screen-readers">. All cars</span>
+                >&ngsp; <small>{{ ways.place() }} of {{ ways.cars().length }}</small>
               } @else {
                 All cars
               }

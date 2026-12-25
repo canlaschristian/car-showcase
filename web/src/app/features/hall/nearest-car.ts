@@ -39,8 +39,12 @@ const called = ({ make, model, year }: CarCardDto) => `the ${make} ${model} of $
           <h2>{{ car.make }} {{ car.model }}</h2>
           <p>{{ figures() }} · from {{ car.basePrice | price }}</p>
         </div>
-        <a #way class="button main" [routerLink]="['/cars', car.slug]"
-          >See the car<span class="for-screen-readers">: {{ car.make }} {{ car.model }}</span></a
+        <a
+          #way
+          class="button main"
+          [routerLink]="['/cars', car.slug]"
+          [attr.aria-label]="'See the car: ' + car.make + ' ' + car.model"
+          >See the car</a
         >
       </article>
     } @else if (onTheWay()) {

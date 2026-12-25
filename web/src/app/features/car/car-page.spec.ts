@@ -618,7 +618,9 @@ describe('The page of a car', () => {
   describe('the parts of its options, which have a tab each on a phone', () => {
     const [porsche] = SEED_CARS;
     const at = `${PORSCHE}/configure`;
-    const parts = () => site.all('.tabs .part').map((tab) => words(tab));
+    /** What a screen reader says for the tab of each part. */
+    const parts = () =>
+      site.all('.tabs .part').map((tab) => tab.getAttribute('aria-label') ?? words(tab));
     const open = () =>
       site.all('.tabs .part[aria-current=page], app-car-options .open').map((part) => {
         return part.getAttribute('aria-label') ?? words(part);
@@ -675,6 +677,11 @@ describe('The page of a car', () => {
       await site.go(`${at}?o=rims-mesh`);
 
       expect(parts()).toEqual(['Paint', 'Wheels, changed', 'Light']);
+      expect(site.all('.tabs .part').map((tab) => words(tab))).toEqual([
+        'Paint',
+        'Wheels',
+        'Light',
+      ]);
     });
 
     it('bring the camera to what cannot be seen from its view, and back to that view', async () => {
