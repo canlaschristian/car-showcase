@@ -41,6 +41,7 @@ public class OpenApiTests
         Words("TargetKind").ShouldBe(["material", "node", "light", "wall", "slot"]);
         Words("EffectAction").ShouldBe(["color", "texture", "visibility", "intensity", "model-swap", "number"]);
         Words("OptionControl").ShouldBe(["swatch", "segmented", "toggle"]);
+        Words("OptionPart").ShouldBe(["paint", "wheels", "light"]);
 
         IEnumerable<string> Words(string schema) => schemas[schema]!["enum"]!.AsArray().Select(value => value!.GetValue<string>());
     }

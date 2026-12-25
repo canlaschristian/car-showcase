@@ -1,6 +1,7 @@
 [
   {
     "code": "paint", "label": "Paint", "control": "swatch",
+    "part": "paint", "shownIn": ["three-quarter", "front", "side", "rear", "top", "detail"],
     "options": [
       {
         "code": "paint-signal-red", "label": "Signal red", "swatchHex": "#B5121B",
@@ -34,6 +35,7 @@
   },
   {
     "code": "finish", "label": "Finish", "control": "segmented",
+    "part": "paint", "shownIn": ["three-quarter", "front", "side", "rear", "top", "detail"],
     "options": [
       {
         "code": "finish-gloss", "label": "Gloss",
@@ -63,6 +65,7 @@
   },
   {
     "code": "rims", "label": "Rims", "control": "segmented",
+    "part": "wheels", "shownIn": ["three-quarter", "front", "side", "rear", "detail"], "hiddenHint": "at the sides",
     "options": [
       {
         "code": "rims-original", "label": "Original",
@@ -86,6 +89,7 @@
   },
   {
     "code": "caliper", "label": "Brake calipers", "control": "swatch",
+    "part": "wheels", "shownIn": ["detail"], "hiddenHint": "behind the rims",
     "options": [
       {
         "code": "caliper-black", "label": "Black", "swatchHex": "#1A1B1E",
@@ -103,6 +107,7 @@
   },
   {
     "code": "headlights", "label": "Headlights", "control": "toggle",
+    "part": "light", "shownIn": ["three-quarter", "front"], "hiddenHint": "at the front",
     "options": [
       {
         "code": "headlights-on", "label": "On",
@@ -120,6 +125,7 @@
   },
   {
     "code": "taillights", "label": "Tail lights", "control": "toggle",
+    "part": "light", "shownIn": ["rear"], "hiddenHint": "at the back",
     "options": [
       {
         "code": "taillights-on", "label": "On",
@@ -136,7 +142,8 @@
     ]
   },
   {
-    "code": "accent", "label": "Accent light", "control": "swatch",
+    "code": "accent", "label": "Light around the car", "control": "swatch",
+    "part": "light", "shownIn": ["three-quarter", "front", "side", "rear", "top", "detail"],
     "options": [
       {
         "code": "accent-white", "label": "White", "swatchHex": "#FFFFFF",
@@ -160,6 +167,7 @@
   },
   {
     "code": "wall", "label": "Light wall", "control": "segmented",
+    "part": "light", "shownIn": ["three-quarter", "front", "side", "rear", "detail"], "hiddenHint": "behind the car",
     "options": [
       {
         "code": "wall-match", "label": "Match the paint",

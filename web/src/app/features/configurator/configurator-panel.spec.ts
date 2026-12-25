@@ -90,7 +90,7 @@ describe('The panel of the configurator', () => {
       'app-swatch-group Brake calipers',
       'app-toggle Headlights',
       'app-toggle Tail lights',
-      'app-swatch-group Accent light',
+      'app-swatch-group Light around the car',
       'app-segmented-control Light wall',
     ]);
   });
@@ -132,7 +132,7 @@ describe('The panel of the configurator', () => {
       'Brake calipers Red + $350',
       'Headlights On included',
       'Tail lights On included',
-      'Accent light White included',
+      'Light around the car White included',
       'Light wall Match the paint included',
     ]);
     // The first price example of shared/price-cases.json, which the API gives as well.

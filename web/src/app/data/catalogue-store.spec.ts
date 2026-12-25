@@ -2,8 +2,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { CreditDto } from './api/models';
-import { catalogue } from './catalogue.testing';
+import { CarDto, CreditDto } from './api/models';
+import { catalogue, VIEWS } from './catalogue.testing';
 import { CatalogueStore } from './catalogue-store';
 
 const file = '/catalogue/catalogue.json';
@@ -37,6 +37,22 @@ describe('CatalogueStore', () => {
     await open();
 
     expect(store.state()).toBe('ready');
+    expect(store.cars()).toEqual([porsche, bmw, mazda]);
+  });
+
+  it('leaves out the view "Detail" of the file and of the API, which the engine cannot show yet', async () => {
+    const withDetail = (car: CarDto): CarDto => ({
+      ...car,
+      views: [...VIEWS, { ...VIEWS[0], code: 'detail', label: 'Detail' }],
+    });
+    http.expectOne(file).flush({ ...catalogue, cars: catalogue.cars.map(withDetail) });
+    await settled();
+    expect(store.cars()).toEqual([porsche, bmw, mazda]);
+
+    store.refresh('bmw-m3-1986').subscribe();
+    http
+      .expectOne('/api/v1/cars/bmw-m3-1986')
+      .flush(withDetail(bmw), { headers: { 'X-Api-Commit': '3ff66f4' } });
     expect(store.cars()).toEqual([porsche, bmw, mazda]);
   });
 

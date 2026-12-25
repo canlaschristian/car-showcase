@@ -23,7 +23,8 @@
     { "code": "front", "label": "Front", "azimuthDeg": 62, "elevationDeg": 3, "distanceM": 6, "targetHeightM": 0.82, "fovDeg": 36 },
     { "code": "side", "label": "Side", "azimuthDeg": 0, "elevationDeg": 3, "distanceM": 6.6, "targetHeightM": 0.95, "fovDeg": 36 },
     { "code": "rear", "label": "Rear", "azimuthDeg": -50, "elevationDeg": 5, "distanceM": 6.2, "targetHeightM": 0.85, "fovDeg": 36 },
-    { "code": "top", "label": "Top", "azimuthDeg": 0, "elevationDeg": 80, "distanceM": 4.6, "targetHeightM": 0.4, "fovDeg": 55 }
+    { "code": "top", "label": "Top", "azimuthDeg": 0, "elevationDeg": 80, "distanceM": 4.6, "targetHeightM": 0.4, "fovDeg": 55 },
+    { "code": "detail", "label": "Detail", "azimuthDeg": 12, "elevationDeg": 3, "distanceM": 6, "targetHeightM": 0.6, "fovDeg": 26, "alongM": 1.21 }
   ],
   "options": [
     { "code": "paint-signal-red", "price": 650 },
@@ -42,8 +43,8 @@
     { "code": "taillights-on", "price": 0, "isDefault": true },
     { "code": "taillights-off", "price": 0 },
     { "code": "accent-white", "price": 0, "isDefault": true },
-    { "code": "accent-amber", "price": 120 },
-    { "code": "accent-blue", "price": 120 },
+    { "code": "accent-amber", "price": 0 },
+    { "code": "accent-blue", "price": 0 },
     { "code": "wall-match", "price": 0, "isDefault": true },
     { "code": "wall-white", "price": 0 },
     { "code": "wall-stripes", "price": 0 }

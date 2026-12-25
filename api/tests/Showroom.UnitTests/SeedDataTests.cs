@@ -47,6 +47,17 @@ public class SeedDataTests
     }
 
     [Theory]
+    [MemberData(nameof(Groups))]
+    public void A_group_that_a_view_hides_says_where_it_is(string code)
+    {
+        // Otherwise the words on the picture, such as "Red calipers: behind the rims", would end in the middle.
+        var group = Files.OptionGroups.Single(group => group.Code == code);
+        var hiding = Files.Cars.SelectMany(car => car.Views).Select(view => view.Code).Except(group.ShownIn);
+
+        (group.HiddenHint is not null).ShouldBe(hiding.Any());
+    }
+
+    [Theory]
     [MemberData(nameof(Cars))]
     public void A_car_has_exactly_one_default_in_every_group(string slug)
     {
@@ -65,6 +76,14 @@ public class SeedDataTests
 
     [Theory]
     [MemberData(nameof(Cars))]
+    public void What_lights_the_hall_and_not_the_car_costs_nothing(string slug)
+    {
+        // The light around the car and the wall behind it stay here when somebody drives the car away.
+        Car(slug).Options.Where(option => GroupOf[option.Code] is "accent" or "wall" && option.Price != 0).Select(option => option.Code).ShouldBeEmpty();
+    }
+
+    [Theory]
+    [MemberData(nameof(Cars))]
     public void A_switch_offers_on_first_and_then_off_for_free(string slug)
     {
         // The page takes the first option for "on", and shows no price for the second one (toggle.ts).
@@ -79,9 +98,16 @@ public class SeedDataTests
 
     [Theory]
     [MemberData(nameof(Cars))]
-    public void A_car_has_all_five_views(string slug)
+    public void A_car_has_all_six_views_in_the_order_of_their_keys(string slug)
     {
-        Car(slug).Views.Select(view => view.Code).ShouldBe(["three-quarter", "front", "side", "rear", "top"], ignoreOrder: true);
+        Car(slug).Views.Select(view => view.Code).ShouldBe(["three-quarter", "front", "side", "rear", "top", "detail"]);
+    }
+
+    [Theory]
+    [MemberData(nameof(Cars))]
+    public void Only_the_view_of_the_wheels_says_where_the_front_axle_is(string slug)
+    {
+        Car(slug).Views.Where(view => view.AlongM != 0).Select(view => view.Code).ShouldBe(["detail"]);
     }
 
     [Theory]
