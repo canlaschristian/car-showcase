@@ -46,7 +46,7 @@ test('the menu works by keyboard, and closes on a click beside it', async ({ pag
 test('the number keys can be switched off, and stay off on the next visit', async ({ page }) => {
   await page.goto(configurator);
   await settings(page).click();
-  await menu(page).getByRole('switch', { name: 'Keys 1 to 5' }).click();
+  await menu(page).getByRole('switch', { name: 'Keys 1 to 5 choose the view' }).click();
   await menu(page).getByRole('button', { name: 'Close' }).click();
 
   await page.keyboard.press('4');
@@ -56,7 +56,7 @@ test('the number keys can be switched off, and stay off on the next visit', asyn
   await expect(view(page, 'Side')).toHaveAttribute('aria-pressed', 'true');
 
   await settings(page).click();
-  await menu(page).getByRole('switch', { name: 'Keys 1 to 5' }).click();
+  await menu(page).getByRole('switch', { name: 'Keys 1 to 5 choose the view' }).click();
   await menu(page).getByRole('button', { name: 'Close' }).click();
   await page.keyboard.press('4');
   await expect(view(page, 'Rear')).toHaveAttribute('aria-pressed', 'true');
@@ -77,6 +77,7 @@ test('nothing leaves the menu or the window, also with the text spacing that a r
         })
         .map((part) => part.textContent!.trim());
       if (menu.scrollWidth > menu.clientWidth) found.push('the menu scrolls sideways');
+      if (menu.querySelector('.track')!.getBoundingClientRect().width < 36) found.push('the switch is squeezed');
       if (left < 0 || top < 0 || right > innerWidth || bottom > innerHeight) found.push('the menu leaves the window');
       return found;
     });

@@ -14,7 +14,7 @@ const LEVELS: readonly (ControlOption & { code: Quality | 'auto' })[] = [
 ];
 
 const NUMBER_KEYS: readonly ControlOption[] = [
-  { code: 'on', label: 'Choose the view of a car', price: 0 },
+  { code: 'on', label: 'On', price: 0 },
   { code: 'off', label: 'Off', price: 0 },
 ];
 
@@ -56,7 +56,7 @@ const NUMBER_KEYS: readonly ControlOption[] = [
         A lower level is faster and saves battery.
       </p>
       <app-toggle
-        label="Keys 1 to 5"
+        label="Keys 1 to 5 choose the view"
         [options]="numberKeys"
         [chosen]="preferences.numberKeys() ? 'on' : 'off'"
         (choose)="preferences.switchNumberKeys($event === 'on')"
