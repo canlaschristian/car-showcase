@@ -7,7 +7,7 @@ import { BuildRepository } from '../data/build-repository';
 import { catalogue, withoutTheBmw } from '../data/catalogue.testing';
 import { CatalogueRepository } from '../data/catalogue-repository';
 import { SceneStore } from '../data/scene-store';
-import { START_ENGINE } from './showroom-engine';
+import { START_ENGINE, StartEngine } from './showroom-engine';
 
 describe('PageFocus', () => {
   let page: HTMLElement;
@@ -17,8 +17,12 @@ describe('PageFocus', () => {
   beforeEach(() => localStorage.clear());
   afterAll(() => localStorage.clear());
 
-  /** A page whose 3D engine never comes, so that only the test moves the visitor in the hall. */
-  const open = async (address: string, file = catalogue) => {
+  /** A page whose 3D engine never comes, so that only the test moves the visitor in the hall, or one with another engine. */
+  const open = async (
+    address: string,
+    file = catalogue,
+    startEngine: StartEngine = () => new Promise(() => undefined),
+  ) => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter(routes, withComponentInputBinding()),
@@ -27,7 +31,7 @@ describe('PageFocus', () => {
           useValue: { load: () => of(file), latest: () => NEVER },
         },
         { provide: BuildRepository, useValue: { open: () => NEVER } },
-        { provide: START_ENGINE, useValue: () => new Promise(() => undefined) },
+        { provide: START_ENGINE, useValue: startEngine },
       ],
     });
     const app = TestBed.createComponent(App);
@@ -190,6 +194,19 @@ describe('PageFocus', () => {
       'An empty bay.',
       'Mazda RX-7, 1992. Car 2 of 2.',
     ]);
+  });
+
+  it('names no doorway where there is no picture of one, only the cars that the visitor goes to', async () => {
+    await open('/hall', catalogue, () => Promise.resolve(null));
+    // The message in the place of the picture speaks now.
+    const heard = [says()];
+
+    for (const way of ['Walk on', 'Walk back']) {
+      await enter(page.querySelector<HTMLElement>(`app-dial [aria-label="${way}"]`));
+      heard.push(says());
+    }
+
+    expect(heard).toEqual(['', 'Porsche 911 Turbo, 1975. Car 1 of 3.', '']);
   });
 
   it('says nothing about the hall at a car, on the street and on the page of a short link', async () => {

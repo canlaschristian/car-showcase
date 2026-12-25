@@ -98,7 +98,10 @@ export class PageFocus {
       return '';
     }
     if (stop === 0) {
-      return `You stand in the doorway. ${bays.length} cars, the first is the ${bays[0].car.make} ${bays[0].car.model}.`;
+      // Without a picture there is no doorway, and the message in its place speaks at this moment.
+      return this.scene.canDraw()
+        ? `You stand in the doorway. ${bays.length} cars, the first is the ${bays[0].car.make} ${bays[0].car.model}.`
+        : '';
     }
     const index = bays.findIndex((bay) => hallPositionOf(bay) === stop);
     return index < 0 ? 'An empty bay.' : this.nameOf(index);

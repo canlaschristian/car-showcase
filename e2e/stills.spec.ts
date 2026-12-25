@@ -159,6 +159,11 @@ test('an engine that cannot start leaves the street its picture, and starts anew
   await loaded;
   await expect(page).toHaveURL(`/cars/${last.slug}`);
   await expect(words).toContainText('The 3D picture did not start.');
+
+  // Nobody has seen the hall yet, so the next visit begins on the street again.
+  await page.goto('/');
+  await expect(street(page)).toBeVisible();
+  await expect(page).toHaveURL('/');
 });
 
 test('a browser that refuses 3D after a graphics card that has given up keeps the photo and the button', async ({

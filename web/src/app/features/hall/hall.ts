@@ -59,10 +59,13 @@ export class Hall {
   private readonly focus = inject(PageFocus);
   private readonly skipButton = viewChild<ElementRef<HTMLButtonElement>>('skipButton');
 
-  /** Once the visitor stands in the hall, and until they have taken a step: a clock would take it from slow readers. */
-  protected readonly saysHowToWalk = computed(
-    () => this.scene.canDraw() && this.scene.arrived()?.at === 'hall' && !this.scene.walked(),
+  /** Without a 3D picture the page reports the same place, but nobody sees the hall. */
+  private readonly standsInTheHall = computed(
+    () => this.scene.canDraw() && this.scene.arrived()?.at === 'hall',
   );
+
+  /** Once the visitor stands in the hall, and until they have taken a step: a clock would take it from slow readers. */
+  protected readonly saysHowToWalk = computed(() => this.standsInTheHall() && !this.scene.walked());
 
   constructor() {
     // A visitor who comes back stands where they left the hall. The first time that is the doorway.
@@ -70,7 +73,7 @@ export class Hall {
     this.scene.destination.set({ at: 'hall', position });
     effect(() => {
       // Whoever leaves while the hall loads, or in the middle of the opening, sees it from the start the next time.
-      if (this.scene.arrived()?.at === 'hall') {
+      if (this.standsInTheHall()) {
         this.visits.inTheHall();
       }
     });
