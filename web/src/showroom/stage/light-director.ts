@@ -1,8 +1,8 @@
 import { Object3D, Scene } from 'three';
+import { CameraDirector } from '../camera/camera-director';
 import { Opening } from '../camera/opening';
-import { Shot } from '../camera/shot';
 import { CarModel, settingOf } from '../cars/car-model';
-import { BayCar, Destination, OptionEffect } from '../contract';
+import { BayCar, OptionEffect } from '../contract';
 import { atOnce, Glides, Motion } from '../effects/glides';
 import { handlerFor, Targets } from '../effects/handlers';
 import { Problems } from '../problems';
@@ -26,17 +26,8 @@ const LIGHT_STRENGTH = 1;
 
 /** What the light asks the rest of the engine for. */
 export interface LightHelp {
-  /** Where the visitor is, or is going. */
-  place(): Destination | null;
-  hasArrived(): boolean;
-  /** Whether the way in from the street is under way. */
-  isOpening(): boolean;
-  /** The position of the car that the visitor is at, heads for or comes near. Empty while they pass cars by. */
-  stop(): number | null;
-  /** The picture that the name on the wall of a bay fits, by the bay's name. Empty where it stands as drawn. */
-  namePictures(): (anchor: string) => Shot | null;
-  /** How wide the free part of the picture is for its height. */
-  freeAspect(): number;
+  /** What moves the camera. It tells the light where the visitor goes, and so is made after it. */
+  camera(): CameraDirector;
   /** Whether the graphics card has dropped everything, and is not back yet. */
   isAway(): boolean;
   makeLight: Painter['makeLight'];
@@ -201,18 +192,14 @@ export class LightDirector {
     if (this.byHand !== null) {
       return this.byHand;
     }
-    const place = this.help.place();
-    if (place?.at === 'entrance' || this.help.isOpening()) {
+    const { arrived, isOpening, place } = this.help.camera();
+    if (place?.at === 'entrance' || isOpening) {
       return false;
     }
     if (place?.at !== 'car' && place?.at !== 'configure') {
       return true;
     }
-    return anchor !== this.bays.anchorAt(place)
-      ? false
-      : arriving || this.help.hasArrived()
-        ? true
-        : null;
+    return anchor !== this.bays.anchorAt(place) ? false : arriving || arrived ? true : null;
   }
 
   /**
@@ -222,11 +209,12 @@ export class LightDirector {
    * In the hall it is every name, in the picture of the stop where the visitor stands or goes.
    */
   placeNames(how: 'glide' | 'at once'): void {
-    const fitIn = this.help.namePictures();
-    const free = this.help.freeAspect();
+    const camera = this.help.camera();
+    const fitIn = camera.namePictures();
+    const { freeAspect } = camera.framing;
     for (const { anchor, wall } of this.bays.walls) {
       const shot = fitIn(anchor);
-      wall.placeName(shot ? placeName(wall.named(), shot, free) : AS_DRAWN, how);
+      wall.placeName(shot ? placeName(wall.named(), shot, freeAspect) : AS_DRAWN, how);
     }
     if (this.wallsMoving()) {
       this.keepChanging();
@@ -362,7 +350,7 @@ export class LightDirector {
   private *renew(pictures: LightPictures): Work {
     try {
       do {
-        const stop = this.help.stop();
+        const stop = this.help.camera().nearStop;
         const first = stop === null ? null : (this.bays.hall?.bays.at(stop - 1)?.anchor ?? null);
         const all = this.isStill();
         for (const which of pictures.outOfDate(first, all)) {

@@ -218,7 +218,7 @@ web/                        Angular workspace
     stage/                  hall, its baked light and lamps, floor, light walls and the light that changes, bay light, the garage that parks the cars
     cars/                   loader, part index, detail levels
     effects/                one handler per action
-    camera/                 rig, states, views, paths
+    camera/                 the rig that moves it, its states, views, paths, lens and fade, input, what lies under the pointer
   public/models/            finished GLB files in versioned folders, kept in git
   public/_headers           what the page may load, and a one-year cache for models, pictures, typeface and program
   public/preview/           the pictures for link previews: the hall, and every car in each of its paints
