@@ -175,6 +175,14 @@ test.describe('without the hall', () => {
     const made = sharing(page).getByRole('listitem').filter({ hasText: totalOf(car, paint) });
     await made.getByRole('link', { name: car.name }).click();
     await expect(page).toHaveURL(build);
+
+    // Back shows the car as they had it before the link, and Forward the one of the link again.
+    await page.goBack();
+    await expect(page).toHaveURL(`${address}?v=side&o=${codesOf(car)}`);
+    await expect(radio(page, standardOf(car, 'paint'))).toBeChecked();
+    await page.goForward();
+    await expect(page).toHaveURL(build);
+    await expect(radio(page, paint)).toBeChecked();
   });
 
   // On a phone the panel hides the options, so many close it.
@@ -252,6 +260,8 @@ test.describe('without the hall', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('There is no car behind this link');
     await page.getByRole('link', { name: 'Go to the hall' }).click();
     await expect(page).toHaveURL('/hall');
+    // They have read it, so nothing says it once more.
+    await expect(sharedCar(page).getByRole('status')).toHaveText('');
   });
 
   test('without the API the page keeps trying, and its long link opens the same build', async ({ page, context }) => {

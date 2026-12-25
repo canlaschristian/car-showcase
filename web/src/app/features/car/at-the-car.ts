@@ -112,11 +112,24 @@ export class AtTheCar {
     return (parts.find(({ code }) => code === this.asked()) ?? parts[0])?.code;
   });
 
-  /** The view that the visitor wants, by its code: that of the address, or the last one of this visit to the cars. */
-  private readonly wanted = linkedSignal<Page | null, string | null>({
+  /**
+   * The view and the choices that the address asks for. Back and Forward to the car that is open already ask for nothing:
+   * what the visitor has made of it since then stays. Unless they bring another version of the car back that still counts,
+   * such as their own after the one of a link.
+   */
+  private readonly asks = linkedSignal<Page | null, { v: string | null; o: string | null }>({
     source: this.page,
-    computation: (page, before) =>
-      (page && isAsked(page, before?.source) ? page.query.get('v') : null) ?? before?.value ?? null,
+    computation: (page, before) => {
+      const [v, o] = ['v', 'o'].map((name) => page?.query.get(name) ?? null);
+      const isOpen = page?.again && page.slug === before?.source?.slug;
+      const bringsBack = () => o !== null && this.build.bringsBack(this.slug(), o);
+      return isOpen && !untracked(bringsBack) ? { v: null, o: null } : { v, o };
+    },
+  });
+  /** The view that the visitor wants, by its code: that of the address, or the last one of this visit to the cars. */
+  private readonly wanted = linkedSignal<{ v: string | null }, string | null>({
+    source: this.asks,
+    computation: ({ v }, before) => v ?? before?.value ?? null,
   });
   /** Their own view of this car: the first one when it does not have the one that they want. */
   private readonly own = computed(() => {
@@ -234,7 +247,7 @@ export class AtTheCar {
         return;
       }
       if (this.read !== page) {
-        const o = isAsked(page, this.read) ? page.query.get('o') : null;
+        const { o } = this.asks();
         this.read = page;
         untracked(() => this.build.open(this.slug(), o ?? undefined));
       }
@@ -351,13 +364,6 @@ export class AtTheCar {
       : (views.find((view) => seenIn(view) === most)?.code ?? null);
   }
 }
-
-/**
- * Whether an address asks for something, or only is what the browser has kept: Back and Forward to the car that is open
- * already bring an address from before, and what the visitor has made of the car since then counts more.
- */
-const isAsked = (page: Page, before: Page | null | undefined): boolean =>
-  !(page.again && page.slug === before?.slug);
 
 /** The place with the car as the database stores its view, and not as somebody has turned it. */
 const asStored = ({ at, slug, view }: AtACar): AtACar => ({ at, slug, view });

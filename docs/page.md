@@ -17,6 +17,8 @@ Standalone components, signals, no zone.js, Vitest: all defaults of Angular 22. 
 
 **The address decides where the visitor is** ([ADR 15](adr/0015-the-address-decides-where-the-visitor-is.md)). Buttons only navigate, and the picture follows. Another place adds an entry to the browser's history. A new view or option replaces the entry that is there, so one press on *Back* returns to the place before, however many paints the visitor has tried.
 
+*Back* and *Forward* can also bring an older address of the car that is open already. What the visitor has made of the car since then counts more, so such an address changes nothing. It counts when a link has brought another version of the same car meanwhile: then *Back* shows the visitor's own again, and *Forward* the one of the link (`bringsBack` in `data/build-store.ts`).
+
 | Address | Visitor sees |
 |---|---|
 | `/` | The street before the hall. Whoever has stood in the hall before starts in the hall: the browser remembers it (`longhall.been-in-the-hall`), and a private window shows the street again |
@@ -52,7 +54,7 @@ The shapes of a window, such as an upright phone or one on its side, are mixins 
 
 **A choice never moves the camera**, because whoever compares two options needs a picture that stands still. When the view does not show what was chosen, a line on the picture says where it is, such as *Red calipers: behind the rims.* (`features/car/out-of-sight.ts`). Its words and the view behind its button are rows ([the catalogue](catalogue.md#option-groups)). The press is a detour: the address keeps the visitor's own view, and the same button leads back to exactly where they stood. The same holds for a part's tab on a phone, which brings the first view that shows most of the part when the own view shows less.
 
-**The first options come from the catalogue file, and the prices of today from the API**, which the panel asks once when it opens. When no answer comes, everything still works from the file.
+**The first options come from the catalogue file, and the prices of today from the API**, which the panel asks once when it opens. When no answer comes, everything still works from the file. An answer without a field that the file has comes from an earlier version of the API, and does not count either.
 
 **What the browser keeps** (`data/own-cars.ts`):
 

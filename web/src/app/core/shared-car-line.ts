@@ -81,14 +81,22 @@ export class SharedCarLine {
     }
     return state === 'here' ? 'here' : isWaiting({ state }) ? 'coming' : 'failed';
   });
-  /** Until there is something new. */
-  private readonly isClosed = linkedSignal({
-    source: () => `${this.car.code()} ${this.kind()}`,
-    computation: () => false,
+  private readonly isOnItsPage = computed(() => this.page.now()?.kind === SHORT_LINK);
+  /**
+   * Until there is something new. Whoever has read on the page of the link that its car did not come does not need the
+   * line to say so once more.
+   */
+  private readonly isClosed = linkedSignal<{ news: string; isRead: boolean }, boolean>({
+    source: () => ({
+      news: `${this.car.code()} ${this.kind()}`,
+      isRead: this.isOnItsPage() && this.kind() === 'failed',
+    }),
+    computation: ({ news, isRead }, before) =>
+      isRead || (before?.source.news === news && before.value),
   });
   /** What the line tells. Nothing on the page of the link, which says it itself. */
   protected readonly news = computed(() =>
-    this.isClosed() || this.page.now()?.kind === SHORT_LINK ? null : this.kind(),
+    this.isClosed() || this.isOnItsPage() ? null : this.kind(),
   );
   protected readonly words = computed(() => {
     const news = this.news();

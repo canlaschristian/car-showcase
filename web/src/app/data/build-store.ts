@@ -46,6 +46,13 @@ export class BuildStore {
   private readonly asked = signal<ReadonlyMap<string, string>>(new Map());
   /** What they had made of each car when this visit began. */
   private readonly before = this.own.choices();
+  /**
+   * For each car that they have changed by hand: what they have made of it last, and the choices of every address that has
+   * been open since.
+   */
+  private readonly since = new Map(
+    [...this.before].map(([slug, codes]) => [slug, new Set([codes])]),
+  );
   private readonly current = signal<string | null>(null);
   /** What the cars showed that went back to their standard options, until the next choice for each of them. */
   private readonly resets = signal<ReadonlyMap<string, Before>>(new Map());
@@ -135,10 +142,21 @@ export class BuildStore {
    */
   open(slug: string, codes: string | undefined): void {
     this.current.set(slug);
-    const known = codes === this.asked().get(slug) || codes === this.linkFor(slug);
-    if (codes !== undefined && !known) {
+    if (codes === undefined) {
+      return;
+    }
+    if (codes !== this.asked().get(slug) && codes !== this.linkFor(slug)) {
       this.ask(slug, codes);
     }
+    this.since.get(slug)?.add(codes);
+  }
+
+  /**
+   * Whether the choices of an address that the browser has kept bring back another version of the car than it shows. One
+   * from before the last change by hand does not count: what the visitor has made of the car since then counts more.
+   */
+  bringsBack(slug: string, codes: string): boolean {
+    return codes !== this.linkFor(slug) && (this.since.get(slug)?.has(codes) ?? true);
   }
 
   /** Lets its car open with the choices and the prices of a saved build. */
@@ -187,6 +205,7 @@ export class BuildStore {
       this.ask(slug, before.codes);
     }
     this.own.keepChoices(slug, before.kept);
+    this.changedByHand(slug);
   }
 
   /** The short link of what the car shows, in this view. Empty until somebody has asked for one. */
@@ -254,6 +273,11 @@ export class BuildStore {
     const choices = this.choicesFor(slug);
     const isStandard = choices.every(({ option }) => option.isDefault);
     this.own.keepChoices(slug, isStandard ? null : linkOf(choices));
+    this.changedByHand(slug);
+  }
+
+  private changedByHand(slug: string): void {
+    this.since.set(slug, new Set([this.linkFor(slug)]));
   }
 
   /** From now on the car costs what it costs today: the visitor has changed it, or wants a link of their own. */

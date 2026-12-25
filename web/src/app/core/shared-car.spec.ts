@@ -150,6 +150,50 @@ describe('A car that somebody has made for the visitor', () => {
     expect(router.url).toBe('/hall');
   });
 
+  describe('and is one that the visitor has made their own of', () => {
+    const own = CODES.replace('lagoon-blue', 'night-black');
+    const theirs = `/cars/porsche-911-turbo-1975/configure?v=front&o=${own}`;
+    const step = async (where: 'back' | 'forward') => {
+      TestBed.inject(Location)[where]();
+      await settled();
+    };
+
+    /** They have made a black one, look at its front, and open the blue one from the line. */
+    beforeEach(async () => {
+      await lookAround();
+      await go('/cars/porsche-911-turbo-1975/configure?v=front');
+      TestBed.inject(BuildStore).choose('paint', 'paint-night-black');
+      await settled();
+      expect(router.url).toBe(theirs);
+
+      await answer({ state: 'here', build: saved });
+      await click('Open it');
+      expect(router.url).toBe(opened);
+    });
+
+    it('gives way to that one with Back, and is there again with Forward', async () => {
+      await step('back');
+
+      expect(router.url).toBe(theirs);
+      expect(TestBed.inject(BuildStore).link()).toBe(own);
+      expect(says()).toBe('');
+
+      await step('forward');
+      expect(router.url).toBe(opened);
+      expect(TestBed.inject(BuildStore).link()).toBe(CODES);
+    });
+
+    it('stays as they have changed it since, with Back too', async () => {
+      const changed = CODES.replace('caliper-black', 'caliper-red');
+      TestBed.inject(BuildStore).choose('caliper', 'caliper-red');
+      await settled();
+
+      await step('back');
+
+      expect(router.url).toBe(`/cars/porsche-911-turbo-1975/configure?v=side&o=${changed}`);
+    });
+  });
+
   it('opens at another car too, without the part of the options that is open there', async () => {
     await lookAround();
     await go('/cars/bmw-m3-1986/configure?quality=low&part=wheels');
@@ -244,6 +288,31 @@ describe('A car that somebody has made for the visitor', () => {
     expect([router.url, says()]).toEqual(['/b/7kq2m9xt', '']);
     expect(page.querySelector('main')?.textContent).toContain(why);
     expect(questions).toHaveLength(1);
+
+    // Whoever has read it there does not hear of it again.
+    await go('/hall');
+    expect(says()).toBe('');
+  });
+
+  it('does not say that it did not come to somebody who has read so on the page of the link', async () => {
+    await answer({ state: 'unknown' });
+    expect(page.querySelector('main')?.textContent).toContain('There is no car behind this link');
+
+    await go('/hall');
+    expect(says()).toBe('');
+    await go('/about');
+    expect(says()).toBe('');
+  });
+
+  it('says so when it did not come the second time either', async () => {
+    await answer({ state: 'gave-up' });
+    await click('Try again');
+    await go('/hall');
+    expect(says()).toBe(ON_ITS_WAY);
+
+    await answer({ state: 'gave-up' });
+
+    expect(says()).toBe(DID_NOT_COME);
   });
 
   it('gives way to the car of the next link', async () => {

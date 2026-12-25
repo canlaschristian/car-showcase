@@ -220,6 +220,17 @@ describe('The page of a car', () => {
         expect(site.place.now()).toMatchObject({ view: { code: 'front' } });
         expect(site.router.url).toBe(`${BMW}/configure?v=front&o=paint-lagoon-blue`);
       });
+
+      it('keeps the view that the visitor has chosen since, also when they have changed nothing else', async () => {
+        await site.go(`${BMW}/configure?v=side&o=paint-signal-red`);
+        await site.go(BMW);
+        await site.click(site.view('Front'));
+
+        TestBed.inject(Location).back();
+        await site.settled();
+
+        expect(site.router.url).toBe(`${BMW}/configure?v=front&o=paint-signal-red`);
+      });
     });
 
     describe('a link that asks for what the car does not have', () => {

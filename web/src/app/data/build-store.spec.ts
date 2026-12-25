@@ -314,6 +314,97 @@ describe('BuildStore', () => {
       expect(kept()).toContain('paint-night-black.finish-gloss.rims-mesh.caliper-red');
     });
 
+    describe('and an address that the browser has kept', () => {
+      /** The address of the car with these choices, as the page writes it. */
+      const addressOf = (...choices: string[]) =>
+        choices.reduce(
+          (codes, choice) =>
+            codes.replace(new RegExp(`${choice.split('-')[0]}-[^.]+`), () => choice),
+          DEFAULTS,
+        );
+      const BLUE = addressOf('paint-lagoon-blue');
+      const BLACK = addressOf('paint-night-black');
+      const WHITE = addressOf('paint-paper-white');
+      const openAt = (codes: string) => build.open(PORSCHE, codes);
+      const make = (paint: string) => {
+        build.open(PORSCHE, undefined);
+        build.choose('paint', paint);
+        openAt(build.link());
+      };
+
+      it('counts for as long as they have not changed the car by hand', () => {
+        openAt(BLUE);
+        openAt(BLACK);
+
+        expect(build.bringsBack(PORSCHE, BLUE)).toBe(true);
+        // It shows this one already.
+        expect(build.bringsBack(PORSCHE, BLACK)).toBe(false);
+      });
+
+      it('does not count when it is older than what they have made since', () => {
+        openAt(BLUE);
+        make('paint-night-black');
+        make('paint-paper-white');
+
+        expect([BLUE, BLACK, WHITE].map((codes) => build.bringsBack(PORSCHE, codes))).toEqual([
+          false,
+          false,
+          false,
+        ]);
+      });
+
+      it('brings back what they had made before a link, and then the car of the link', () => {
+        make('paint-night-black');
+        openAt(BLUE);
+        expect(build.bringsBack(PORSCHE, BLACK)).toBe(true);
+
+        openAt(BLACK);
+
+        expect(shown('paint')).toBe('paint-night-black');
+        expect(build.bringsBack(PORSCHE, BLUE)).toBe(true);
+      });
+
+      it('does not count any more once they have changed the car of the link', () => {
+        make('paint-night-black');
+        openAt(BLUE);
+        make('paint-paper-white');
+
+        expect(build.bringsBack(PORSCHE, BLACK)).toBe(false);
+        expect(build.bringsBack(PORSCHE, BLUE)).toBe(false);
+      });
+
+      it.each<[string, () => void]>([
+        ['gone back to the standard car', () => build.reset()],
+        [
+          'taken that back',
+          () => {
+            build.reset();
+            build.undoReset();
+          },
+        ],
+      ])('does not count when they have %s since', (_, change) => {
+        openAt(BLUE);
+        openAt(BLACK);
+
+        change();
+
+        expect([BLUE, DEFAULTS].map((codes) => build.bringsBack(PORSCHE, codes))).toEqual([
+          false,
+          false,
+        ]);
+      });
+
+      it('is measured by what they made on an earlier visit too', async () => {
+        make('paint-night-black');
+        await visit();
+
+        openAt(BLUE);
+
+        expect(build.bringsBack(PORSCHE, BLACK)).toBe(true);
+        expect(build.bringsBack(PORSCHE, WHITE)).toBe(false);
+      });
+    });
+
     it.each([
       ['has gone back to it', () => build.reset()],
       ['has chosen it again', () => build.choose('paint', 'paint-signal-red')],
