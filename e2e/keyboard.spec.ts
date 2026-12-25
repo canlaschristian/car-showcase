@@ -19,13 +19,13 @@ test('a link in the last line leads the keyboard to the heading of its page, and
   await about(page).focus();
   await page.keyboard.press('Enter');
 
-  await expect(heading(page, 'About')).toBeFocused();
-  await expect(heading(page, 'About')).toBeInViewport();
-  await expect(heading(page, 'About')).toHaveCSS('outline-style', 'solid');
+  await expect(heading(page, 'How it works')).toBeFocused();
+  await expect(heading(page, 'How it works')).toBeInViewport();
+  await expect(heading(page, 'How it works')).toHaveCSS('outline-style', 'solid');
 
-  // The way back stands above the heading, and everything else below it.
+  // The way back stands above the heading, and everything else below it, the paints of a car first.
   await page.keyboard.press('Tab');
-  await expect(page.locator('h1 ~ * a').first()).toBeFocused();
+  await expect(page.getByRole('radio', { checked: true })).toBeFocused();
 });
 
 // Safari gives a clicked link no focus, and draws a ring around what a program focuses then. GitHub's copy of its engine
@@ -39,8 +39,8 @@ for (const clicked of ['gets the focus', 'gets no focus, as in Safari'] as const
 
     await about(page).click();
 
-    await expect(heading(page, 'About')).toBeFocused();
-    await expect(heading(page, 'About')).toHaveCSS('outline-style', 'none');
+    await expect(heading(page, 'How it works')).toBeFocused();
+    await expect(heading(page, 'How it works')).toHaveCSS('outline-style', 'none');
   });
 }
 

@@ -1,6 +1,17 @@
 import { expect, Locator, Page, Route } from '@playwright/test';
 import { anotherOf, cars, groupOf, money, optionsOf, standardOf } from './catalogue';
-import { choices, contrastOver, misplaced, option, save, saved, test, toggle, viewButton } from './showroom';
+import {
+  choices,
+  contrastOver,
+  misplaced,
+  option,
+  paintByName,
+  save,
+  saved,
+  test,
+  toggle,
+  viewButton,
+} from './showroom';
 
 /**
  * The rules of the page's look (section 2.3 of PLAN.md). They are checked in a browser, because only a browser works
@@ -125,15 +136,15 @@ test.describe('the type', () => {
     await expect(page.locator('.total strong')).toHaveCSS('font-stretch', '125%');
   });
 
-  // A page without the hall has no picture, and its title takes that place. A page for something that does not exist
-  // shows the cars, so its title is smaller.
+  // A page without the hall has no picture, and its title takes that place. The title is smaller on the pages that have
+  // pictures: how the hall works, and what does not exist.
   test('is wide and large in the title of a page without the hall, which stays whole on a small phone', async ({
     page,
   }) => {
     const sizes = [{ ...laptop, least: 90 }, { ...phone, least: 44 }, { width: 320, height: 568, least: 36 }];
     for (const address of ['/about', '/credits', '/garage', '/cars/nothing']) {
       for (const { least: large, ...viewport } of sizes) {
-        const least = /garage|nothing/.test(address) ? 26 : large;
+        const least = /about|garage|nothing/.test(address) ? 26 : large;
         await page.setViewportSize(viewport);
         await open(page, address);
 
@@ -272,6 +283,74 @@ test.describe('the places', () => {
       await letTheCatalogueCome();
       await expect(page.getByRole('link', { name: 'Go to the hall' })).toBeVisible();
       expect((await title.boundingBox())!.y).toBe(early!.y);
+    }
+  });
+
+  // On the page "How it works" the paints come with the catalogue, and what a colour was before comes with a choice.
+  test('the paints of a car and their rows move nothing when they come, and when a visitor picks one', async ({
+    page,
+  }) => {
+    const moved: string[] = [];
+    const places = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll('main h2, .picture, .quiet, app-root > footer')].map((part) =>
+          Math.round(part.getBoundingClientRect().top + scrollY),
+        ),
+      );
+    for (const [width, height] of [
+      ...[[195, 332], [240, 426], [320, 568], [360, 640], [390, 664], [430, 932]], // phones held upright, two zoomed in
+      ...[[640, 360], [844, 390], [683, 384]], // on their side, and a laptop at a zoom of 200%
+      ...[[768, 954], [1024, 700], [1280, 650], [1366, 650], [1600, 800], [1920, 950]],
+    ]) {
+      await page.setViewportSize({ width, height });
+      const letTheCatalogueCome = await holdTheCatalogue(page);
+      await open(page, '/about');
+      const early = `${await places()}`;
+
+      await letTheCatalogueCome();
+      const paints = page.getByRole('radio');
+      await expect(paints).toHaveCount(optionsOf(first, 'paint').length);
+      if (`${await places()}` !== early) moved.push(`${width} × ${height}, when they come`);
+      for (const paint of optionsOf(first, 'paint').reverse()) {
+        await paintByName(page, paint).click();
+        if (`${await places()}` !== early) moved.push(`${width} × ${height}, ${paint.label}`);
+      }
+    }
+    expect(moved).toEqual([]);
+  });
+
+  test('the page "How it works" says above its picture when the cars do not come, and leaves their rows out', async ({
+    page,
+  }) => {
+    await page.route('**/catalogue/catalogue.json', (route) => route.fulfill({ status: 500, body: '' }));
+    await page.goto('/about');
+    const again = page.getByRole('button', { name: 'Try again' });
+    await expect(again).toBeInViewport({ ratio: 1 });
+
+    const { y, height } = (await again.boundingBox())!;
+    expect((await page.locator('.band').boundingBox())!.y).toBeGreaterThan(y + height);
+    await expect(page.locator('.picture')).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Measured, not guessed' })).toBeVisible();
+  });
+
+  // The hall has light walls and lit windows in the colours of the cars, so the picture gets darker towards its end.
+  test('the words on the picture of "How it works" can be read in every window', async ({ page }) => {
+    await open(page, '/about');
+    await page.addStyleTag({
+      content: `
+        .band :is(h1, p) { width: fit-content }
+        .band * { color: transparent !important; text-decoration-color: transparent !important }`,
+    });
+    for (const [width, height] of [
+      ...[[195, 332], [320, 568], [390, 664], [430, 932]], // phones held upright, the first zoomed in
+      ...[[568, 320], [844, 390]], // and on their side
+      ...[[768, 1024], [1024, 700], [1366, 400], [1366, 768], [1920, 1080], [2560, 1300]],
+    ]) {
+      await page.setViewportSize({ width, height });
+      for (const words of ['a', 'h1', 'p']) {
+        const contrast = await contrastOver(page, page.locator(`.band ${words}`), [236, 238, 241]);
+        expect(contrast, `${words} at ${width} × ${height}`).toBeGreaterThan(4.5);
+      }
     }
   });
 
@@ -874,8 +953,10 @@ test.describe('the signs', () => {
     }),
     '/about': (page) => ({
       'Back to the hall': page.getByRole('link', { name: 'Back to the hall' }),
+      'another paint': paintByName(page, anotherOf(first, 'paint')),
+      'the main button': page.getByRole('link', { name: 'Write to me on GitHub' }),
+      'the case study': page.getByRole('link', { name: 'Read the case study' }),
       'what inspired it': page.getByRole('link', { name: 'Bayline' }),
-      'the case study': page.getByRole('link', { name: 'case study' }),
     }),
     '/credits': (page) => ({
       'Back to the hall': page.getByRole('link', { name: 'Back to the hall' }),
@@ -888,6 +969,7 @@ test.describe('the signs', () => {
   });
   /** What a click would leave as it is. */
   const staysStill = (): Record<string, (page: Page) => Record<string, Locator>> => ({
+    '/about': (page) => ({ 'the paint of the car': paintByName(page, standardOf(first, 'paint')) }),
     [car]: (page) => ({ 'no car before the first': page.getByRole('link', { name: 'Previous car' }) }),
     [`${car}/configure`]: (page) => ({
       'the chosen colour': option(page, standardOf(first, 'paint')),
@@ -1059,7 +1141,7 @@ test.describe('the signs', () => {
             if (getComputedStyle(one).boxShadow.includes('255, 122, 61')) found.push(`${nameOf(one)} is orange`);
           }
           // A paint keeps its colour, or all of them would look alike.
-          for (const paint of document.querySelectorAll<HTMLElement>('.swatches .color')) {
+          for (const paint of document.querySelectorAll<HTMLElement>('.swatches .color, .dot')) {
             if (getComputedStyle(paint).backgroundColor !== paint.style.backgroundColor) {
               found.push(`${nameOf(paint)} lost its colour`);
             }

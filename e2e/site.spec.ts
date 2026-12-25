@@ -1,7 +1,7 @@
 import { expect, Page, test } from '@playwright/test';
-import { cars } from './catalogue';
+import { anotherOf, cars, Option, standardOf } from './catalogue';
 import { apiAddress, commit } from './playwright.config';
-import { contrastOver } from './showroom';
+import { contrastOver, paintByName } from './showroom';
 
 const shortCommit = commit.slice(0, 7);
 
@@ -50,12 +50,43 @@ test.describe('the start page', () => {
   });
 });
 
-test('the About page says what this is, and shows the commit that is live', async ({ page }) => {
-  await page.goto('/about');
+test.describe('the page "How it works"', () => {
+  test('says what this is, and shows the commit that is live', async ({ page }) => {
+    await page.goto('/about');
 
-  await expect(page).toHaveTitle('About · Longhall');
-  await expect(page.getByRole('main')).toContainText('non-commercial portfolio project');
-  await expect(page.getByText(`Commit ${shortCommit}`)).toBeVisible();
+    await expect(page).toHaveTitle('How it works · Longhall');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('How it works');
+    await expect(page.getByRole('main')).toContainText('non-commercial portfolio project');
+    await expect(page.getByText(`Commit ${shortCommit}`)).toBeVisible();
+  });
+
+  test('changes the picture of the car and the rows beside it with the paint, and loads no model', async ({ page }) => {
+    const [car] = cars;
+    const [standard, another] = [standardOf(car, 'paint'), anotherOf(car, 'paint')];
+    const models: string[] = [];
+    page.on('request', (request) => request.url().includes('/models/') && models.push(request.url()));
+    /** The rows of a paint: its code, a part and the colour of this part, with the one that it had before. */
+    const rowsOf = (paint: Option, before = paint) =>
+      paint.effects.flatMap(({ targetName, color }) => {
+        const was = before.effects.find((row) => row.targetName === targetName)?.color;
+        return [paint.code, targetName, was === color ? `${color}` : `${color} was ${was}`];
+      });
+    const showsTheCarIn = async ({ code, label }: Option) => {
+      const picture = page.getByRole('img', { name: `${car.name} in ${label}` });
+      await expect(picture).toHaveAttribute('src', new RegExp(`/${car.slug}-${code}\\.jpg$`));
+      // It shows once it has come.
+      await expect(picture).toHaveCSS('opacity', '1');
+    };
+
+    await page.goto('/about');
+    await showsTheCarIn(standard);
+    await expect(page.getByRole('cell')).toHaveText(rowsOf(standard));
+
+    await paintByName(page, another).click();
+    await showsTheCarIn(another);
+    await expect(page.getByRole('cell')).toHaveText(rowsOf(another, standard));
+    expect(models).toEqual([]);
+  });
 });
 
 test.describe('without JavaScript', () => {

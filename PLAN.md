@@ -5,7 +5,7 @@ Project plan and step-by-step build plan, written 17 December 2026.
 
 Longhall, at <https://longhall.dev>, is a dark hall you travel through in the browser. Five real cars stand in their own bays, each in front of a glowing wall with its name in huge letters. You stop at one, change its paint, wheels and lights, watch the price follow, and share the result with a link. Cars, options and prices come from an ASP.NET Core API with SQL Server.
 
-The look follows [Bayline](https://github.com/alagappan567/bayline-showcase), the site in the reference video. Its repository has no licence, so this project borrows ideas and techniques, never its code, text, name or pictures, and credits it on the About page. From milestone 4 on, the hall is your own design instead, made from scratch and chosen from generated designs: its room, floor, walls and front.
+The look follows [Bayline](https://github.com/alagappan567/bayline-showcase), the site in the reference video. Its repository has no licence, so this project borrows ideas and techniques, never its code, text, name or pictures, and credits it on the page *How it works*. From milestone 4 on, the hall is your own design instead, made from scratch and chosen from generated designs: its room, floor, walls and front.
 
 | Section | Read it for |
 |---|---|
@@ -47,7 +47,7 @@ Copy these into `CLAUDE.md` in milestone 1.
 
 ### 1.1 What a visitor does
 
-1. **Arrives outside, at blue hour.** An old brick workshop, turned into a showroom, stands across a forecourt. Its lamps are on, and the lit hall shows through its glass gate. One headline, one sentence that says what is special here, and one button: *Open the hall*. A line under it names the maker and leads to the About page.
+1. **Arrives outside, at blue hour.** An old brick workshop, turned into a showroom, stands across a forecourt. Its lamps are on, and the lit hall shows through its glass gate. One headline, one sentence that says what is special here, and one button: *Open the hall*. A line under it names the maker and leads to the page *How it works*.
 2. **Opens it.** The four leaves of the glass gate swing open, and the camera glides in. Then the light walls behind the cars light up, one bay after the other, each in the colour of its car's paint, with the model names in huge type.
 3. **Travels the hall.** Steel frames every 10 m, white-limed brick, a concrete floor in pools of light, cars on alternating sides in front of their light walls. Scrolling, dragging or the arrow keys move the camera, and in the doorway a line says so until the first step. A dial along the bottom shows which car is ahead. A click on a car, on its light wall or on its name goes there.
 4. **Stops at a car.** The walls of the other cars fade down. A card shows the maker, the power counting up, three figures and *Configure*. Going on to the next car, its wall lights up as the camera arrives.
@@ -260,7 +260,8 @@ Standalone components, signals, no zone.js, Vitest: all defaults of `ng new` in 
 | `/cars/:slug` | Stopped at a car in its three-quarter view, info card open |
 | `/cars/:slug/configure?v=side&o=paint-lagoon-blue.finish-gloss…` | Configurator with this view, or three-quarter without `v`. The link lists every choice, so a later change of defaults does not alter old links. *Previous* and *Next* open the neighbour's configurator in the same view |
 | `/b/:code` | Loads a saved build, opens the configurator and replaces the address with the long one. The panel shows the saved price until the visitor changes something |
-| `/credits`, `/about` | Plain pages |
+| `/about` | *How it works*: the rows of one paint beside a picture of the car in it, five numbers that were measured, three things that were hard, who made it, and what inspired it. It loads no model |
+| `/credits` | Who made the models, where they come from, their licences, and what was changed |
 | Anything else, or a car that is not published | What is missing, the cars that are there with their pictures, and a button to the hall |
 
 The canvas sits in the app shell, outside the router outlet, so it survives every page change.

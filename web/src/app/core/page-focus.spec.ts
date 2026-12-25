@@ -86,7 +86,7 @@ describe('PageFocus', () => {
 
     await enter(page.querySelector<HTMLElement>('footer a[href="/about"]'));
 
-    expect(focused()).toBe('h1 About');
+    expect(focused()).toBe('h1 How it works');
   });
 
   it('lets the ring show around the heading only for a visitor who has used the keyboard last', async () => {
@@ -95,7 +95,7 @@ describe('PageFocus', () => {
 
     document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
     await go('/about');
-    expect([focused(), ring()]).toEqual(['h1 About', 'none']);
+    expect([focused(), ring()]).toEqual(['h1 How it works', 'none']);
 
     document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await go('/credits');
@@ -103,7 +103,7 @@ describe('PageFocus', () => {
 
     document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
     await go('/about');
-    expect([focused(), ring()]).toEqual(['h1 About', 'none']);
+    expect([focused(), ring()]).toEqual(['h1 How it works', 'none']);
   });
 
   it('leaves the first page to the browser, which has just loaded it', async () => {

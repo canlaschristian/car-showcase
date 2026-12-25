@@ -20,7 +20,7 @@ A 3D car showroom in the browser: walk into an old brick workshop at blue hour, 
 - **Angular signals:** [three small stores](docs/adr/0017-signals-in-three-small-stores.md) hold the state, for example [what you build](web/src/app/data/build-store.ts). The address decides where you are, so *Back* and shared links work.
 - **ASP.NET Core API:** [a folder for each feature](api/src/Showroom.Api) and no layers between an endpoint and EF Core. A save that arrives twice is [stored once](api/src/Showroom.Api/Builds/BuildEndpoints.cs).
 - **SQL Server constraints:** the [tables](api/src/Showroom.Api/Data/ShowroomDb.cs) refuse what makes no sense, such as a rim in the paint group, two standard paints, or the loss of an option that a saved car uses.
-- **Tests:** more than 1,800 on [every push](.github/workflows/ci.yml), against a real SQL Server, in Chromium and in the engine of Safari. They ask the 3D scene for [its state](docs/adr/0010-3d-tested-through-state.md) instead of comparing pictures.
+- **Tests:** more than 2,000 on [every push](.github/workflows/ci.yml), against a real SQL Server, in Chromium and in the engine of Safari. They ask the 3D scene for [its state](docs/adr/0010-3d-tested-through-state.md) instead of comparing pictures.
 - **Deployment:** a merge into `main` [goes online by itself](.github/workflows/deploy.yml) once every test has passed. It costs $0 a month, and $12 a year for the domain.
 
 ```mermaid
