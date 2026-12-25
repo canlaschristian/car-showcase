@@ -349,14 +349,17 @@ export async function stopTheClock(page: Page): Promise<(ms: number) => Promise<
   };
 }
 
-/** Waits until the engine draws no more frames: everything has loaded and stands still. */
+/**
+ * Waits until everything has loaded and stands still: the engine draws no more frames, and nothing on the page fades in
+ * or out.
+ */
 export async function atRest(page: Page): Promise<void> {
   let last = -1;
   await expect
     .poll(
       async () => {
         const frames = (await showroom(page))?.frames ?? -1;
-        const resting = frames === last;
+        const resting = frames === last && !(await fades(page));
         last = frames;
         return resting;
       },
@@ -364,6 +367,14 @@ export async function atRest(page: Page): Promise<void> {
     )
     .toBe(true);
 }
+
+/** Whether something on the page still moves or fades. The sign for waiting turns for ever, so it does not count. */
+const fades = (page: Page) =>
+  page.evaluate(() =>
+    document
+      .getAnimations()
+      .some(({ playState, effect }) => playState === 'running' && effect?.getComputedTiming().endTime !== Infinity),
+  );
 
 /** Collects what goes wrong on a page, so that a test can expect nothing. */
 export function errorsOf(page: Page): string[] {
