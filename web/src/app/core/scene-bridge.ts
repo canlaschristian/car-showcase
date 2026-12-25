@@ -1,4 +1,12 @@
-import { computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
+import {
+  computed,
+  effect,
+  ErrorHandler,
+  inject,
+  Injectable,
+  signal,
+  untracked,
+} from '@angular/core';
 import { Router } from '@angular/router';
 import { BayCar, Destination, ShowroomEngine } from '../../showroom/contract';
 import { BuildStore } from '../data/build-store';
@@ -23,6 +31,7 @@ export class SceneBridge {
   private readonly catalogue = inject(CatalogueStore);
   private readonly scene = inject(SceneStore);
   private readonly router = inject(Router);
+  private readonly errors = inject(ErrorHandler);
   private readonly engine = signal<ShowroomEngine | null>(null);
   /** The place that the page asked for last, and the one before it. */
   private place: Destination | null = null;
@@ -83,7 +92,7 @@ export class SceneBridge {
       // After "Try again" the same call fetches only what is still missing.
       this.scene.attempts();
       if (engine && cars) {
-        untracked(() => void engine.load(cars));
+        untracked(() => void this.load(engine, cars));
       }
     });
     effect(() => {
@@ -171,6 +180,19 @@ export class SceneBridge {
   /** The engine is about to end, so it gets no command any more. */
   detach(): void {
     this.engine.set(null);
+  }
+
+  /**
+   * The engine reports a file that does not come, and goes on. After any other error the hall would never be there, so
+   * the page says that it did not load, instead of loading for ever.
+   */
+  private async load(engine: ShowroomEngine, cars: readonly BayCar[]): Promise<void> {
+    try {
+      await engine.load(cars);
+    } catch (error) {
+      this.errors.handleError(error);
+      this.scene.report({ kind: 'model-failed', detail: 'The engine broke off.' });
+    }
   }
 
   /**
