@@ -3,7 +3,6 @@ import {
   Color,
   MathUtils,
   Mesh,
-  MeshStandardMaterial,
   Object3D,
   PerspectiveCamera,
   Scene,
@@ -36,9 +35,8 @@ import { blendShots, looking, quaternionOf, Shot, UP } from './camera/shot';
 import { StreetView } from './camera/street-view';
 import { TurnedCar } from './camera/turned-car';
 import { closeTo } from './camera/wheels';
-import { usePaint } from './cars/paint';
-import { PartIndex } from './cars/part-index';
-import { OWN_RIMS, RimSupply, WheelSlots } from './cars/wheel-slots';
+import { CarModel, settingOf } from './cars/car-model';
+import { RimSupply } from './cars/wheel-slots';
 import {
   BayCar,
   CarView,
@@ -53,7 +51,6 @@ import {
 } from './contract';
 import { atOnce, Glides, Motion } from './effects/glides';
 import { handlerFor, Targets } from './effects/handlers';
-import { dimLamp } from './effects/intensity-handler';
 import { Emitter } from './events';
 import { exposeState, ShowroomState } from './probe';
 import { Chores, Work } from './render/chores';
@@ -70,7 +67,6 @@ import { CarLight } from './stage/car-light';
 import { ContactShadows } from './stage/contact-shadow';
 import { planDetails } from './stage/detail-plan';
 import { Downloads } from './stage/downloads';
-import { freeModel } from './stage/free-model';
 import { drawFrontSign, DrawSign, FrontSign, SIGN_TEXT, signSpec } from './stage/front-sign';
 import { Hall } from './stage/hall';
 import { LampShadows } from './stage/lamp-shadows';
@@ -229,17 +225,6 @@ interface Model {
   root: Object3D;
 }
 
-/** A model of a car, dressed in the paint of the app, with its parts by name. */
-interface CarModel extends Model {
-  /** The light model shows the car from afar, the detailed one close up (section 2.4 of PLAN.md). */
-  detailed: boolean;
-  parts: PartIndex;
-  /** The wheels of the detailed model, which put on the rims of other cars. The light model has none of its own. */
-  wheels: WheelSlots | null;
-  /** What its options change: its parts, and its wheels. */
-  targets: Targets;
-}
-
 /** The hall, and the light that Blender baked for it: that of its lamps, and that of its light walls. */
 interface HallFiles {
   hall: Hall;
@@ -259,10 +244,6 @@ interface BayModels {
   far: CarModel | null;
   detailed: CarModel | null;
 }
-
-/** What an effect changes, for a report: "Body_Paint.roughness", or "Body_Paint.texture". */
-const settingOf = ({ targetName, property, action }: OptionEffect) =>
-  `${targetName}.${property ?? action}`;
 
 /** The graphics card has dropped everything that it held for the page, and the engine waits for it. */
 interface Away {
@@ -997,7 +978,7 @@ export class ThreeShowroom implements ShowroomEngine {
     for (const { far, detailed } of this.parked.values()) {
       for (const model of [far, detailed]) {
         model?.root.removeFromParent();
-        if (model) this.freeCar(model);
+        model?.dispose();
       }
     }
     this.parked.clear();
@@ -1308,7 +1289,7 @@ export class ThreeShowroom implements ShowroomEngine {
     }
     far.root.visible = true;
     detailed.root.removeFromParent();
-    this.freeCar(detailed);
+    detailed.dispose();
     this.parked.set(anchor, { far, detailed: null });
     this.loop.invalidate();
   }
@@ -1423,7 +1404,7 @@ export class ThreeShowroom implements ShowroomEngine {
     const wanted = car && (model.detailed ? this.fileOf(car.assetFolder) : farOf(car.assetFolder));
     if (!bay || !car || model.file !== wanted) {
       // The bay is missing, the visitor has left, or the page or the level asks for another model meanwhile.
-      this.freeCar(model);
+      model.dispose();
       return;
     }
     const before = this.parked.get(anchor) ?? { far: null, detailed: null };
@@ -1436,7 +1417,7 @@ export class ThreeShowroom implements ShowroomEngine {
     for (const other of [before.far, before.detailed]) {
       if (other && other !== now.far && other !== now.detailed) {
         other.root.removeFromParent();
-        this.freeCar(other);
+        other.dispose();
       }
     }
 
@@ -1497,24 +1478,10 @@ export class ThreeShowroom implements ShowroomEngine {
     return accent;
   }
 
-  /**
-   * Changes a model as the options of its car say (section 2.6 of PLAN.md). What the detailed model lacks is
-   * reported: the light model may lack wheels and parts of its own, because it is one shape.
-   */
+  /** Changes a model as the options of its car say. The light wall and the accent light stand in the bay. */
   private dress(model: CarModel, effects: readonly OptionEffect[], motion: Motion): void {
-    for (const effect of effects) {
-      const { targetKind, targetName } = effect;
-      if (targetKind === 'wall' || targetName === 'Accent_Glow') {
-        // They stand in the bay and not in the model: dressWall and dressAccent change them.
-        continue;
-      }
-      const found = handlerFor(effect.action).apply(effect, model.targets, motion);
-      if (!found && model.detailed) {
-        const there = model.parts.has(targetKind, targetName);
-        this.reportMissing(there ? settingOf(effect) : targetName, model.file);
-      }
-    }
-    this.lightCar(model);
+    model.dress(effects, motion, (target, place) => this.reportMissing(target, place));
+    model.light(this.carLight);
   }
 
   /**
@@ -1607,23 +1574,10 @@ export class ThreeShowroom implements ShowroomEngine {
   private lightForThePlace(): void {
     for (const { far, detailed } of this.parked.values()) {
       for (const model of [far, detailed]) {
-        if (model) {
-          this.lightCar(model);
-        }
+        model?.light(this.carLight);
       }
     }
     this.lightByWalls();
-  }
-
-  private lightCar({ root }: CarModel): void {
-    root.traverse((part) => {
-      for (const material of part instanceof Mesh ? [part.material].flat() : []) {
-        if (material instanceof MeshStandardMaterial) {
-          material.envMapIntensity = this.carLight.onCars;
-          dimLamp(material, this.carLight.onLamps);
-        }
-      }
-    });
   }
 
   /**
@@ -1681,31 +1635,7 @@ export class ThreeShowroom implements ShowroomEngine {
   /** Fetches a model of a car and dresses it in the paint of the app. One that does not come is reported. */
   private async fetchCar(file: string, signal?: AbortSignal): Promise<CarModel | null> {
     const model = await this.fetchModel(file, signal);
-    if (!model) {
-      return null;
-    }
-    usePaint(model.root);
-    const detailed = !model.file.endsWith('/far.glb');
-    const parts = new PartIndex(model.root);
-    // Measured before any rim of another car is put on.
-    const wheels = detailed ? new WheelSlots(model.root, this.rims) : null;
-    return {
-      ...model,
-      detailed,
-      parts,
-      wheels,
-      targets: {
-        materials: (name) => parts.materials(name),
-        objects: (name) => parts.objects(name),
-        wheels,
-      },
-    };
-  }
-
-  /** Gives back what a model of a car holds on the graphics card, with the rims it wears, and those still coming. */
-  private freeCar(model: CarModel): void {
-    model.wheels?.dispose();
-    freeModel(model.root);
+    return model && new CarModel(file, model.root, this.rims);
   }
 
   /** Fetches a model. One that does not come is reported, unless it was given up, and the answer is empty. */
@@ -1737,24 +1667,12 @@ export class ThreeShowroom implements ShowroomEngine {
     }
   }
 
-  /**
-   * Lets a model mirror the picture of its bay, or that of the hall until the bay has one. A model shows both with the
-   * same shader, so a new picture only needs to be bound.
-   */
+  /** Lets a model mirror the picture of its bay, or that of the hall until the bay has one. */
   private lend(model: CarModel, anchor: string): void {
     const light = this.stage?.light;
-    model.root.traverse((part) => {
-      if (!(part instanceof Mesh)) {
-        return;
-      }
-      for (const material of [part.material].flat()) {
-        if (material instanceof MeshStandardMaterial) {
-          // Never the scene's own, which lights the steel, at a strength that a material cannot change.
-          material.envMap = light?.ofBay(anchor) ?? light?.ofTheHall ?? null;
-        }
-      }
-    });
-    this.lightCar(model);
+    // Never the scene's own, which lights the steel, at a strength that a material cannot change.
+    model.mirror(light?.ofBay(anchor) ?? light?.ofTheHall ?? null);
+    model.light(this.carLight);
   }
 
   /** Lets both models in a bay mirror its new picture. */
@@ -2666,11 +2584,9 @@ export class ThreeShowroom implements ShowroomEngine {
 
   /** The model files in the picture: of each car the one that is shown. */
   private models(): string[] {
-    const cars = [...this.parked.values()].flatMap(({ far, detailed }) => {
-      const shown = detailed ?? far;
-      const rims = shown?.wheels?.shown ?? OWN_RIMS;
-      return shown ? [shown.file, ...(rims === OWN_RIMS ? [] : [rims])] : [];
-    });
+    const cars = [...this.parked.values()].flatMap(
+      ({ far, detailed }) => (detailed ?? far)?.files ?? [],
+    );
     return [...(this.stage ? [HALL_FILE] : []), ...cars].sort();
   }
 
@@ -2685,13 +2601,10 @@ export class ThreeShowroom implements ShowroomEngine {
       }
       const named: Record<string, string> = {};
       for (const { targetKind, targetName, action } of this.chosen.get(car.slug) ?? car.effects) {
-        if (targetKind !== 'material' || action !== 'color') {
-          continue;
-        }
-        const [material] = shown.targets.materials(targetName);
-        const color = (material as { color?: unknown } | undefined)?.color;
-        if (color instanceof Color) {
-          named[targetName] = `#${color.getHexString()}`;
+        const color =
+          targetKind === 'material' && action === 'color' ? shown.colorOf(targetName) : null;
+        if (color) {
+          named[targetName] = color;
         }
       }
       colors[car.slug] = named;
