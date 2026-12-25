@@ -136,6 +136,34 @@ const levels: readonly Quality[] = ['high', 'medium', 'low'];
       container-type: inline-size;
     }
 
+    /*
+     * It lies behind the canvas, where nobody sees it. The graphics card needs a program of its own for each kind of
+     * gradient in a box with round corners and a border, as the paints on the tiles of the options are. While it makes
+     * them no picture comes. So it does that here, where the visitor waits for the hall anyway, and not at the first
+     * press on "Options", while the car turns (docs/performance.md). The first picture of the page goes before it.
+     */
+    :host::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      box-sizing: border-box;
+      width: 0.5rem;
+      height: 0.5rem;
+      border: 1px solid var(--night);
+      border-radius: 0.1875rem;
+      background:
+        radial-gradient(rgb(255 255 255 / 4%), transparent),
+        linear-gradient(rgb(from var(--night) r g b / 50%), rgb(from var(--night) r g b / 40%));
+      animation: come 0s 0.3s both;
+    }
+
+    @keyframes come {
+      from {
+        visibility: hidden;
+      }
+    }
+
     /* One finger belongs to the engine, and two enlarge the page as everywhere. At a car they bring the car closer. */
     canvas {
       position: absolute;

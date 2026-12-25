@@ -42,14 +42,9 @@ const megabytes = (bytes: number) => (bytes / 1e6).toFixed(1);
       }
     }
 
-    /* Its corners and its shadow are hardly seen. They let the graphics card prepare the shader for a rounded box with
-       a shadow while the hall loads. The chosen options of the configurator are such boxes, and the first one held the
-       way there for 83 ms (docs/performance.md). */
     .bar {
       height: 2px;
-      border-radius: 1px;
-      background: rgb(from var(--lines) r g b / 50%);
-      box-shadow: inset 0 -1px 0 rgb(from var(--lines) r g b / 50%);
+      background: rgb(from var(--lines) r g b / 60%);
     }
 
     .arrived {

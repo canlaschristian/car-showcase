@@ -1330,4 +1330,33 @@ test.describe('the signs', () => {
       expect(costly, address).toEqual([]);
     }
   });
+
+  // The same goes for each kind of gradient in a box with round corners and a border. The first press on "Options" held
+  // the picture for 167 ms, so the canvas has one of each behind it (docs/performance.md).
+  test('every kind of gradient on the tiles was drawn before, behind the picture', async ({ page }) => {
+    const kinds = () =>
+      page.evaluate(() => {
+        /** The kinds of gradient on it and on what it draws before and after itself, in a box as those of the tiles. */
+        const on = (element: Element) =>
+          [undefined, '::before', '::after'].flatMap((part) => {
+            const style = getComputedStyle(element, part);
+            const drawn = part === undefined || !['none', 'normal'].includes(style.content);
+            return drawn && parseFloat(style.borderTopLeftRadius) > 0 && parseFloat(style.borderTopWidth) > 0
+              ? (style.backgroundImage.match(/(linear|radial|conic)-gradient/g) ?? [])
+              : [];
+          });
+        const all = (selector: string) => [
+          ...new Set([...document.querySelectorAll(selector)].flatMap(on)),
+        ];
+        return { before: all('app-showroom-canvas').sort(), tiles: all('app-car-page *').sort() };
+      });
+
+    for (const { slug } of cars) {
+      await open(page, `/cars/${slug}/configure`);
+
+      const { before, tiles } = await kinds();
+      expect(tiles, slug).toEqual(['linear-gradient', 'radial-gradient']);
+      expect(before, slug).toEqual(tiles);
+    }
+  });
 });
