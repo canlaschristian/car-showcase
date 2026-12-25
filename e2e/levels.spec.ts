@@ -61,14 +61,16 @@ test.describe('on a touch screen', () => {
     await page.goto('/hall');
     await arrival(page);
     // The car of a phone, on Medium as on Low.
-    await expect.poll(async () => (await showroom(page))?.models).toEqual(modelsAt(1, 'lite', porsche));
+    await hallAtRest(page, modelsAt(1, 'lite', porsche));
 
-    // A step to and fro in the hall, over and over. Without a graphics card every picture of it takes too long. The
-    // page tells itself of a mouse wheel, because in Safari's engine Playwright gives a phone none.
+    // A little to and fro in the hall, over and over. Without a graphics card every picture of it takes too long. It is
+    // too little to lead to the car, so the camera comes to rest in between: some work waits for that, and until it is
+    // done no picture counts. The page tells itself of a mouse wheel, because in Safari's engine Playwright gives a
+    // phone none.
     let way = 1;
     const walk = async () => {
       way = -way;
-      await page.locator('canvas').dispatchEvent('wheel', { deltaY: 30 * way });
+      await page.locator('canvas').dispatchEvent('wheel', { deltaY: 15 * way });
       return levels();
     };
     await expect.poll(walk, { intervals: [250] }).toEqual(['medium', 'low']);

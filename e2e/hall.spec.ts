@@ -1,9 +1,12 @@
 import { expect } from '@playwright/test';
 import {
   arrival,
+  atRest,
   cars,
+  contrastOver,
   errorsOf,
   hallAtRest,
+  misplaced,
   modelsAt,
   onLow,
   recordFrames,
@@ -139,20 +142,76 @@ test.describe('the hall', () => {
     expect((await showroom(page))?.hallPosition).toBe(0);
   });
 
-  test('follows the mouse wheel over the picture, through the text that lies on top of it', async ({
+  test('goes one car on with every notch of the mouse wheel, through the text that lies on top of the picture', async ({
     page,
   }) => {
     await page.goto('/hall?quality=low');
     await arrival(page);
+    const place = async () => (await showroom(page))?.place;
 
     // The middle of the picture, where the page's title and text lie over the canvas.
     await page.mouse.move(320, 180);
-    await page.mouse.wheel(0, 300);
+    for (const position of [1, 2, 3]) {
+      await page.mouse.wheel(0, 100);
+      await expect.poll(place).toEqual({ at: 'hall', position });
+    }
 
-    // Three quarters of the way to the first car: the camera glides on to it.
-    await expect
-      .poll(async () => (await showroom(page))?.place)
-      .toEqual({ at: 'hall', position: 1 });
+    await page.mouse.wheel(0, -100);
+    await expect.poll(place).toEqual({ at: 'hall', position: 2 });
+  });
+
+  test('says in the doorway how to walk, until the first step', async ({ page }) => {
+    const place = async () => (await showroom(page))?.place;
+    const line = page.getByText('Scroll, drag or press ← → to walk');
+    await page.goto('/hall?quality=low');
+    await arrival(page);
+    await expect(line).toBeInViewport({ ratio: 1 });
+    // Safari's engine writes the name without the quotes.
+    await expect(line.locator('kbd').first()).toHaveCSS('font-family', /^"?Mona Sans Variable/);
+
+    // A hand that rests on a touchpad moves the camera a little, and it goes back: that is no step.
+    const eye = async () => (await showroom(page))?.eye;
+    const atTheDoors = await eye();
+    const frames = await recordFrames(page);
+    await page.mouse.move(320, 180);
+    await page.mouse.wheel(0, 8);
+    await expect.poll(async () => new Set((await frames()).map(({ eye }) => String(eye))).size).toBeGreaterThan(1);
+    await expect.poll(eye).toEqual(atTheDoors);
+    await expect(line).toBeInViewport({ ratio: 1 });
+
+    await page.keyboard.press('ArrowRight');
+    await expect(line).toHaveCount(0);
+    await expect.poll(place).toEqual({ at: 'hall', position: 1 });
+    // Whoever has walked knows how. Back in the doorway, the line does not come again.
+    await page.keyboard.press('ArrowLeft');
+    await expect.poll(place).toEqual({ at: 'hall', position: 0 });
+    await expect(line).toHaveCount(0);
+  });
+
+  test('that line touches nothing and can be read on every screen, also where a car stands in its light', async ({
+    page,
+  }) => {
+    await page.goto('/hall?quality=low');
+    await arrival(page);
+    await page.addStyleTag({ content: 'app-hall .how-to-walk, kbd { color: transparent !important; border: 0 !important }' });
+    const white = [236, 238, 241];
+
+    // The first one is a phone at a zoom of 200%.
+    for (const [width, height] of [[195, 332], [320, 568], [390, 664], [768, 954], [568, 320], [750, 331], [1366, 650]]) {
+      const size = `${width} × ${height}`;
+      await page.setViewportSize({ width, height });
+      await atRest(page);
+      const short = width < 768 || height <= 512;
+      const parts = {
+        'the way out': 'app-hall .outside',
+        'the line about walking': '.how-to-walk',
+        'the name of the first car': 'app-dial .named span',
+        'the way to About': 'body footer [href="/about"]',
+        'the legal text': `body footer ${short ? '.short' : '.long'}`,
+      };
+      expect(await misplaced(page, parts), size).toEqual([]);
+      expect(await contrastOver(page, page.locator('.how-to-walk'), white), size).toBeGreaterThan(4.5);
+    }
   });
 
   test('opens the page of a car that the visitor clicks in the picture', async ({ page }) => {
@@ -175,6 +234,21 @@ test.describe('the hall', () => {
     await expect(page).toHaveURL('/cars/porsche-911-turbo-1975');
   });
 
+  test('opens the page of a car also with a click on its light wall', async ({ page }) => {
+    await page.goto('/hall?quality=low');
+    await arrival(page);
+    const canvas = page.getByRole('img', { name: 'The hall from its doorway' });
+
+    // The red wall of the first car, on the right, is the largest thing in the picture from the doorway.
+    await page.mouse.move(320, 20);
+    await expect(canvas).toHaveCSS('cursor', 'grab');
+    await page.mouse.move(570, 100);
+    await expect(canvas).toHaveCSS('cursor', 'pointer');
+    await page.mouse.click(570, 100);
+
+    await expect(page).toHaveURL('/cars/porsche-911-turbo-1975');
+  });
+
   test('is not fetched for a page without the hall, which needs no 3D', async ({ page }) => {
     await page.goto('/credits');
     await page.waitForLoadState('networkidle');
@@ -186,7 +260,7 @@ test.describe('the hall', () => {
     page,
   }) => {
     // Only the Porsche's: it keeps its light model, the BMW beside it shows its detailed one, and one file fails.
-    const porscheHero = '**/models/porsche-911-turbo-1975/**/hero.glb';
+    const porscheHero = '**/models/porsche-911-turbo-1975/**/hero.glb*';
     await page.route(porscheHero, (route) => route.abort());
     // On High, which a computer that draws on its processor would soon leave.
     await page.goto('/hall?quality=high');

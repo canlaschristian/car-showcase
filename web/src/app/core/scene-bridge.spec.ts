@@ -476,6 +476,25 @@ describe('SceneBridge', () => {
       expect([scene.hallPosition(), scene.standingInHall()]).toEqual([2, 1]);
     });
 
+    it('knows of the first step in the hall, and takes no flight for one', () => {
+      engine.say('arrived', { at: 'hall', position: 0 });
+      engine.say('departed', { at: 'car', slug: 'bmw-m3-1986', view: side });
+      engine.say('hallPosition', 2);
+      engine.say('arrived', { at: 'car', slug: 'bmw-m3-1986', view: side });
+      engine.say('departed', { at: 'hall', position: 0 });
+      engine.say('hallPosition', 0);
+      engine.say('arrived', { at: 'hall', position: 0 });
+      const flown = scene.walked();
+
+      // A hand that rests on a touchpad moves the camera a little, and it goes back.
+      [0.02, 0.04, 0.02, 0].forEach((position) => engine.say('hallPosition', position));
+      const rested = scene.walked();
+
+      engine.say('hallPosition', 0.1);
+
+      expect([flown, rested, scene.walked()]).toEqual([false, false, true]);
+    });
+
     it('writes down the quality level', () => {
       engine.say('quality', { level: 'low', reason: 'start' });
 

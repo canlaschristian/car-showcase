@@ -7,6 +7,12 @@ import { effectsOf } from '../data/choices';
 import { SceneStore } from '../data/scene-store';
 
 /**
+ * So far, in positions, a movement in the hall is a step. A hand that rests on a touchpad moves the camera less, and the
+ * walk takes it back (camera/hall-walk.ts).
+ */
+const STEP = 0.1;
+
+/**
  * The only class that talks to the 3D engine. It turns state into commands, and the engine's events into state:
  * a click on a car in the picture, or on the gate, becomes the address where it leads (section 2.3 of PLAN.md), and
  * what the visitor chooses in the configurator becomes the look of the car.
@@ -139,6 +145,9 @@ export class SceneBridge {
       // Only a step in the hall moves the visitor's place there. In a flight the needle goes on alone.
       if (this.scene.arrived()?.at === 'hall') {
         this.scene.standingInHall.set(position);
+        if (position >= STEP) {
+          this.scene.walked.set(true);
+        }
       }
     });
     engine.on('quality', ({ level, reason }) => {

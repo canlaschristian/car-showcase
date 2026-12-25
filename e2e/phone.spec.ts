@@ -1,4 +1,4 @@
-import { expect, Locator, Page } from '@playwright/test';
+import { devices, expect, Locator, Page } from '@playwright/test';
 import {
   arrival,
   asleep,
@@ -20,6 +20,12 @@ test.use({ viewport: upright, isMobile: true, hasTouch: true });
 
 const car = '/cars/porsche-911-turbo-1975';
 const sizeOf = ({ width, height }: { width: number; height: number }) => `${width} × ${height}`;
+/** What a browser leaves the page on every phone that Playwright knows, held upright, from 340 px of width on. */
+const phones = new Map(
+  Object.values(devices)
+    .filter(({ isMobile, viewport: { width, height } }) => isMobile && width >= 340 && width < 500 && width < height)
+    .map(({ viewport }) => [sizeOf(viewport), viewport]),
+);
 
 /** Where an element lies in the window, in whole pixels. */
 const edges = (target: Locator) =>
@@ -211,6 +217,108 @@ test.describe('without the hall', () => {
     expect(await scrolled(page)).toEqual({ by: 0, most: 0 });
   });
 
+  // With its name and its price under each colour the list needs room.
+  test('upright, the way back, the views and the neighbouring cars share one row, and the options get the room', async ({
+    page,
+  }) => {
+    await page.goto(`${car}/configure`);
+    await expect(paints(page)).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    for (const size of [upright, { width: 375, height: 548 }, { width: 360, height: 640 }, { width: 344, height: 700 }]) {
+      await page.setViewportSize(size);
+      const controls = await page.locator('.controls :is(a, button)').evaluateAll((all) =>
+        all.map((each) => {
+          const { top, width, height } = each.getBoundingClientRect();
+          return { middle: Math.round(top + height / 2), width, height };
+        }),
+      );
+      expect(new Set(controls.map(({ middle }) => middle)).size, sizeOf(size)).toBe(1);
+      // One finger hits one of them, and not its neighbour.
+      expect(Math.min(...controls.map(({ width }) => width)), sizeOf(size)).toBeGreaterThanOrEqual(26);
+      expect(Math.min(...controls.map(({ height }) => height)), sizeOf(size)).toBeGreaterThanOrEqual(40);
+    }
+    await page.setViewportSize(upright);
+    const list = await edges(page.locator('.choices'));
+    expect(list.bottom - list.top).toBeGreaterThanOrEqual(230);
+  });
+
+  // A list that ends between two groups looks finished, and nobody looks for the rest of it.
+  test('on every phone the lower edge of the list cuts a group in two, so that one sees that it goes on', async ({
+    page,
+  }) => {
+    await page.goto(`${car}/configure`);
+    await expect(paints(page)).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const looksFinished: string[] = [];
+    for (const [name, size] of phones) {
+      await page.setViewportSize(size);
+      const cuts = await page.evaluate(() => {
+        const edge = document.querySelector('.choices')!.getBoundingClientRect().bottom;
+        const groups = document.querySelectorAll('.choices > :is(app-swatch-group, app-segmented-control, app-toggle)');
+        return [...groups].some((group) => {
+          const { top, bottom } = group.getBoundingClientRect();
+          return edge - top >= 12 && bottom - edge >= 8;
+        });
+      });
+      if (!cuts) looksFinished.push(name);
+    }
+    expect(looksFinished).toEqual([]);
+  });
+
+  // The card of a save lies over the picture, so a shade that hung on it would lie on the car.
+  test('upright, a shade lies over the end of the list, also while the card of a save is open', async ({ page }) => {
+    await page.route('**/api/v1/builds/*', (route) => route.fulfill(asleep));
+    /** How far the shade reaches up from the lower edge of the list, by the part of the panel that it hangs on. */
+    const shades = () =>
+      page.evaluate(() => {
+        const edge = document.querySelector('.choices')!.getBoundingClientRect().bottom;
+        return ['app-save-status', '.panel > footer'].flatMap((name) => {
+          const part = document.querySelector(name)!;
+          const { content, height } = getComputedStyle(part, '::before');
+          return content === 'none' ? [] : [{ height, isAtTheEdge: Math.abs(part.getBoundingClientRect().top - edge) < 1 }];
+        });
+      });
+    await page.goto(`${car}/configure`);
+    await expect(paints(page)).toBeVisible();
+    expect(await shades()).toEqual([{ height: '24px', isAtTheEdge: true }]);
+
+    await save(page).tap();
+    await expect(saved(page).getByRole('link')).toBeInViewport({ ratio: 1 });
+    expect(await shades()).toEqual([{ height: '24px', isAtTheEdge: true }]);
+
+    // Nothing is left to lie on.
+    await handle(page).tap();
+    await expect(paints(page)).toBeHidden();
+    expect(await shades()).toEqual([]);
+  });
+
+  test('upright, the line about the prices shows only while they are not those of today, and lies above the sheet', async ({
+    page,
+  }) => {
+    const news = page.locator('.news');
+    /** Only a screen reader finds a line of one pixel. */
+    const isSeen = async () => (await edges(news)).right - (await edges(news)).left > 1;
+    await page.goto(`${car}/configure`);
+    await expect(news).toHaveText(/^(These are the prices|Prices) of today/);
+    await page.evaluate(() => document.fonts.ready);
+    expect(await isSeen()).toBe(false);
+    const { top } = await edges(paints(page));
+
+    await page.route('**/api/v1/cars/*', (route) => route.abort());
+    await page.goto(`${car}/configure`);
+    await expect(news).toHaveText('Prices of the last update. Trying to reach the API.');
+    await page.evaluate(() => document.fonts.ready);
+    expect(await isSeen()).toBe(true);
+    expect((await edges(news)).bottom).toBeLessThanOrEqual((await edges(page.locator('app-sheet'))).top);
+    expect((await edges(paints(page))).top).toBe(top);
+
+    // The card of a save says the same about itself, and takes the place of the line.
+    await page.route('**/api/v1/builds/*', (route) => route.fulfill(asleep));
+    await save(page).tap();
+    await expect(saved(page).getByRole('link')).toBeInViewport({ ratio: 1 });
+    expect(await isSeen()).toBe(false);
+  });
+
   test('the card of a save stays above the sheet while a finger pulls it down and up again', async ({ page }) => {
     await page.route('**/api/v1/builds/*', (route) => route.fulfill(asleep));
     await page.goto(`${car}/configure`);
@@ -272,6 +380,20 @@ test.describe('in a window so low that the page can scroll', () => {
     await expect.poll(async () => (await showroom(page))?.eye).not.toEqual(eye);
     expect((await scrolled(page)).by).toBe(0);
   });
+});
+
+test('the hall says to swipe, until a finger has led on to the first car', async ({ page }) => {
+  const line = page.getByText('Swipe to walk through the hall');
+  await withOnly(page, cars.slice(0, 1));
+  await page.goto('/hall?quality=low');
+  await arrival(page);
+  await expect(line).toBeInViewport({ ratio: 1 });
+  await expect(page.getByText('Scroll, drag or press')).toBeHidden();
+
+  await swipe(page, [300, 400], [240, 400]);
+
+  await expect(line).toHaveCount(0);
+  await standsAt(page, { at: 'hall', position: 1 });
 });
 
 test('the folded sheet gives the car more room, and the camera takes it', async ({ page }) => {

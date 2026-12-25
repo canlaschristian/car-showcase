@@ -368,15 +368,72 @@ describe('BuildStore', () => {
       expect(build.saving()?.now).toEqual({ state: 'saved', build: bmw });
     });
 
-    it('stops when the visitor closes what it says', () => {
+    it('goes on when the visitor closes what it says, and says so again when the link is there', () => {
+      build.save('side');
+      const first = request();
+      first.flush({}, asleep);
+
+      build.closeSave();
+
+      expect(build.saving()).toBeNull();
+      vi.advanceTimersByTime(10 * second);
+      const again = request();
+      expect(idOf(again)).toBe(idOf(first));
+      // It is still on its way, which is nothing new.
+      again.flush({}, asleep);
+      expect(build.saving()).toBeNull();
+      vi.advanceTimersByTime(10 * second);
+      const stored = store(request());
+      expect(build.saving()?.now).toEqual({ state: 'saved', build: stored });
+    });
+
+    it('says why a save failed whose words the visitor had closed', () => {
+      build.save('side');
+      http.match(({ method }) => method === 'PUT');
+      build.closeSave();
+
+      vi.advanceTimersByTime(180 * second);
+
+      expect(state()).toBe('gave-up');
+    });
+
+    it('shows again what it said when the visitor presses the button, and sends the build only once', () => {
       build.save('side');
       request().flush({}, asleep);
+      build.closeSave();
+      // So the button has something to do.
+      expect(build.hasSaved('side')).toBe(false);
+
+      build.save('side');
+
+      nothingSent();
+      expect(state()).toBe('database-waking');
+      expect(build.hasSaved('side')).toBe(true);
+    });
+
+    it('speaks about another build of the car, also after the visitor closed the words about the first', () => {
+      build.save('side');
+      request().flush({}, asleep);
+      build.closeSave();
+      build.choose('paint', 'paint-night-black');
+
+      build.save('side');
+
+      expect(state()).toBe('asking');
+      store(request());
+      expect(state()).toBe('saved');
+    });
+
+    it('stays silent about a link that the visitor has closed', () => {
+      build.save('side');
+      store(request());
 
       build.closeSave();
 
       expect(build.saving()).toBeNull();
       vi.advanceTimersByTime(60 * second);
       nothingSent();
+      expect(build.saving()).toBeNull();
     });
 
     it('has nothing to save outside the configurator', () => {

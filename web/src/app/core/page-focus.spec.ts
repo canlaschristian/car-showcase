@@ -1,0 +1,183 @@
+import { TestBed } from '@angular/core/testing';
+import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
+import { NEVER, of } from 'rxjs';
+import { App } from '../app';
+import { routes } from '../app.routes';
+import { BuildRepository } from '../data/build-repository';
+import { catalogue } from '../data/catalogue.testing';
+import { CatalogueRepository } from '../data/catalogue-repository';
+import { SceneStore } from '../data/scene-store';
+import { START_ENGINE } from './showroom-engine';
+
+describe('PageFocus', () => {
+  let page: HTMLElement;
+  let scene: SceneStore;
+  let settled: () => Promise<unknown>;
+
+  beforeEach(() => localStorage.clear());
+  afterAll(() => localStorage.clear());
+
+  /** A page whose 3D engine never comes, so that only the test moves the visitor in the hall. */
+  const open = async (address: string) => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(routes, withComponentInputBinding()),
+        {
+          provide: CatalogueRepository,
+          useValue: { load: () => of(catalogue), latest: () => NEVER },
+        },
+        { provide: BuildRepository, useValue: { open: () => NEVER } },
+        { provide: START_ENGINE, useValue: () => new Promise(() => undefined) },
+      ],
+    });
+    const app = TestBed.createComponent(App);
+    page = app.nativeElement;
+    scene = TestBed.inject(SceneStore);
+    settled = async () => {
+      // The engine is a task that never ends, so the app never says by itself that it is done.
+      await new Promise((shown) => setTimeout(shown, 20));
+      app.detectChanges();
+    };
+    await go(address);
+  };
+  const go = async (address: string) => {
+    await TestBed.inject(Router).navigateByUrl(address);
+    await settled();
+  };
+  const words = (element: Element | null | undefined) =>
+    element?.textContent.replace(/\s+/g, ' ').trim();
+  /** What has the focus: its tag and its words. */
+  const focused = () => {
+    const { activeElement } = document;
+    return activeElement === document.body
+      ? 'nothing'
+      : `${activeElement?.tagName.toLowerCase()} ${words(activeElement)}`;
+  };
+  /** What a screen reader reads out, in the line for it that is always there. */
+  const says = () => words(page.querySelector('main > .for-screen-readers[aria-live]'));
+  /** What the keyboard does on a link. */
+  const enter = async (link: HTMLElement | null | undefined) => {
+    link?.focus();
+    link?.click();
+    await settled();
+  };
+
+  it.each([
+    ['/', '/hall', 'The hall'],
+    ['/hall', '/', 'Walk in, pick a car, make it yours.'],
+    ['/hall', '/cars/bmw-m3-1986', 'BMW M3'],
+    ['/cars/bmw-m3-1986', '/cars/bmw-m3-1986/configure', 'Configure the BMW M3'],
+    ['/cars/bmw-m3-1986/configure', '/cars/bmw-m3-1986', 'BMW M3'],
+    ['/cars/bmw-m3-1986', '/hall', 'The hall'],
+    ['/hall', '/credits', 'Credits'],
+    ['/credits', '/garage', 'There is nothing at this address.'],
+  ])('puts the focus from %s to %s on the new heading', async (from, to, heading) => {
+    await open(from);
+
+    await go(to);
+
+    expect(focused()).toBe(`h1 ${heading}`);
+    // Only the page puts it there: Tab passes by a heading.
+    expect(document.activeElement?.getAttribute('tabindex')).toBe('-1');
+  });
+
+  it('takes the focus along from a link in the last line, which lies far below the new page', async () => {
+    await open('/hall');
+
+    await enter(page.querySelector<HTMLElement>('footer a[href="/about"]'));
+
+    expect(focused()).toBe('h1 About');
+  });
+
+  it('lets the ring show around the heading only for a visitor who has used the keyboard last', async () => {
+    await open('/hall');
+    const ring = () => (document.activeElement as HTMLElement).style.outlineStyle;
+
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    await go('/about');
+    expect([focused(), ring()]).toEqual(['h1 About', 'none']);
+
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await go('/credits');
+    expect([focused(), ring()]).toEqual(['h1 Credits', '']);
+
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    await go('/about');
+    expect([focused(), ring()]).toEqual(['h1 About', 'none']);
+  });
+
+  it('leaves the first page to the browser, which has just loaded it', async () => {
+    await open('/hall');
+
+    expect(focused()).toBe('nothing');
+  });
+
+  it.each(['', '/configure'])(
+    'leaves the focus on the link to the next car at /cars/…%s, and says which car has come',
+    async (end) => {
+      await open(`/cars/porsche-911-turbo-1975${end}`);
+      const next = page.querySelector<HTMLElement>('a[rel=next]');
+      expect(says()).toBe('');
+
+      await enter(next);
+
+      expect(document.activeElement).toBe(next);
+      expect(says()).toBe('BMW M3, car 2 of 3.');
+
+      await enter(page.querySelector<HTMLElement>('a[rel=prev]'));
+
+      expect(says()).toBe('Porsche 911 Turbo, car 1 of 3.');
+    },
+  );
+
+  it('does not say twice what the heading says already, nor anything about another view or option', async () => {
+    await open('/cars/porsche-911-turbo-1975');
+    await go('/cars/bmw-m3-1986');
+    expect(says()).toBe('BMW M3, car 2 of 3.');
+
+    await go('/cars/bmw-m3-1986/configure');
+    expect(says()).toBe('');
+
+    await go('/cars/bmw-m3-1986/configure?v=side');
+    expect(says()).toBe('');
+    expect(focused()).toBe('h1 Configure the BMW M3');
+  });
+
+  it('says on the way in that the gate opens, and then where the visitor stands, until they walk on', async () => {
+    await open('/');
+    await enter(page.querySelector<HTMLElement>('main a.button'));
+    // The hall still loads, and the loading screen says so.
+    expect([scene.opening(), says()]).toEqual([true, '']);
+
+    scene.ready.set(true);
+    await settled();
+    expect(says()).toBe('The gate opens. Escape or Skip goes straight in.');
+
+    scene.opening.set(false);
+    scene.arrived.set({ at: 'hall', position: 0 });
+    await settled();
+    expect(says()).toBe('You stand in the doorway. 3 cars, the first is the Porsche 911 Turbo.');
+    expect(focused()).toBe('h1 The hall');
+
+    scene.hallPosition.set(1);
+    await settled();
+    expect(says()).toBe('');
+  });
+
+  it('says nothing about the hall at a car, on the street and on the page of a short link', async () => {
+    await open('/b/7kq2m9xt');
+    // That page shows the hall while it asks for the build, and says so itself.
+    scene.ready.set(true);
+    scene.arrived.set({ at: 'hall', position: 0 });
+    await settled();
+    expect(says()).toBe('');
+
+    await go('/cars/bmw-m3-1986');
+    expect(says()).toBe('');
+
+    await go('/');
+    scene.arrived.set({ at: 'entrance' });
+    await settled();
+    expect(says()).toBe('');
+  });
+});

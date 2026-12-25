@@ -47,8 +47,10 @@ export class BuildStore {
 
   /** The build of the short link that this visit opened last, until the visitor changes something about it. */
   private readonly opened = signal<BuildDto | null>(null);
-  /** The save of each car that the visitor has started last, until they close it. */
+  /** The save of each car that the visitor has started last, until they close the words about its end. */
   private readonly saves = signal<ReadonlyMap<string, Save>>(new Map());
+  /** The cars whose save goes on without a word, because the visitor closed what the page said about it. */
+  private readonly silent = signal<ReadonlySet<string>>(new Set());
   /** What each of them waits for. Another save of the same car ends it. */
   private readonly sending = new Map<string, Subscription>();
   /** The ids of the builds that this visit has sent. One build keeps its id, so the database holds it once. */
@@ -127,8 +129,11 @@ export class BuildStore {
   /** The choices for the address, "paint-lagoon-blue.finish-gloss…". Empty without a car. */
   readonly link = computed(() => linkOf(this.choices()));
 
-  /** The build of this car that the visitor has saved last. Empty before that, and once they have closed it. */
-  readonly saving = computed(() => this.saves().get(this.current() ?? '') ?? null);
+  /** What the page says about the last save of this car. Empty before that, and once the visitor has closed it. */
+  readonly saving = computed(() => {
+    const slug = this.current() ?? '';
+    return this.silent().has(slug) ? null : (this.saves().get(slug) ?? null);
+  });
 
   /** Whether the visitor has chosen another option since. */
   readonly changedSinceSave = computed(() => {
@@ -180,8 +185,8 @@ export class BuildStore {
   }
 
   /**
-   * Whether there is nothing to save, because what the car shows in this view is saved already, or on its way. The
-   * view counts, because the link opens in it.
+   * Whether there is nothing to save, because the page says that what the car shows in this view is saved already, or
+   * on its way. The view counts, because the link opens in it.
    */
   hasSaved(view: string): boolean {
     const save = this.saving();
@@ -194,17 +199,26 @@ export class BuildStore {
 
   /**
    * Saves what the car shows in this view, and tries again until the database is awake, whatever the visitor changes
-   * meanwhile. A build that this visit has sent before keeps its id, and one that is stored for sure is not sent.
+   * meanwhile. A build that this visit has sent before keeps its id, and one that is stored for sure is not sent. Nor
+   * is one that is on its way in silence: the page speaks about it again.
    */
   save(view: string): void {
     const slug = this.current();
-    if (!slug || !this.car() || this.hasSaved(view)) {
+    if (!slug || !this.car()) {
+      return;
+    }
+    this.speak(slug);
+    if (this.hasSaved(view)) {
       return;
     }
     const codes = this.link();
     const key = keyOf(slug, codes, view);
-    const tell = (now: Saving) =>
+    const tell = (now: Saving) => {
       this.saves.update((all) => new Map(all).set(slug, { codes, view, now }));
+      if (!isWaiting(now)) {
+        this.speak(slug);
+      }
+    };
     this.sending.get(slug)?.unsubscribe();
     const stored = this.stored.get(key);
     if (stored) {
@@ -227,11 +241,19 @@ export class BuildStore {
     );
   }
 
-  /** The visitor does not want to hear about the save of this car any more. */
+  /**
+   * The visitor has read what the page says about the save of this car. One that is on its way goes on all the same,
+   * and speaks again when it ends: with its link, or with the reason why there is none.
+   */
   closeSave(): void {
     const slug = this.current();
-    if (slug) {
-      this.sending.get(slug)?.unsubscribe();
+    const save = this.saving();
+    if (!slug || !save) {
+      return;
+    }
+    if (isWaiting(save.now)) {
+      this.silent.update((all) => new Set(all).add(slug));
+    } else {
       this.saves.update((all) => new Map([...all].filter(([car]) => car !== slug)));
     }
   }
@@ -250,6 +272,11 @@ export class BuildStore {
   /** The same for its address. */
   linkFor(slug: string): string {
     return linkOf(this.choicesFor(slug));
+  }
+
+  /** Ends the silence that a visitor asked for. */
+  private speak(slug: string): void {
+    this.silent.update((all) => new Set([...all].filter((car) => car !== slug)));
   }
 
   private ask(slug: string, codes: string): void {

@@ -1,14 +1,24 @@
-import { Component, computed, DestroyRef, effect, inject, untracked } from '@angular/core';
+import {
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  ElementRef,
+  inject,
+  untracked,
+  viewChild,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { HallDial } from '../../core/hall-dial';
 import { keyForThePage } from '../../core/keys';
+import { PageFocus } from '../../core/page-focus';
 import { SceneStore } from '../../data/scene-store';
 import { Visits } from '../../data/visits';
 
 /**
  * The page of the hall. The picture itself is the canvas behind every page, so this page asks for it and shows the
- * dial along its bottom, whose names lead to the cars, and the way back to the street. While the opening plays there is
- * only the way to skip it.
+ * dial along its bottom, whose names lead to the cars, and the way back to the street. A line says how to walk until
+ * the visitor has taken the first step. While the opening plays there is only the way to skip it.
  */
 @Component({
   selector: 'app-hall',
@@ -24,9 +34,21 @@ import { Visits } from '../../data/visits';
     >
       Longhall
     </a>
+    @if (saysHowToWalk()) {
+      <p class="how-to-walk">
+        <span class="with-mouse">Scroll, drag or press <kbd>←</kbd>&ngsp;<kbd>→</kbd> to walk</span>
+        <span class="with-finger">Swipe to walk through the hall</span>
+      </p>
+    }
     <app-hall-dial [class.later]="opens()" />
     @if (opens()) {
-      <button type="button" class="button skip" aria-keyshortcuts="Escape" (click)="skip()">
+      <button
+        #skipButton
+        type="button"
+        class="button skip"
+        aria-keyshortcuts="Escape"
+        (click)="skip()"
+      >
         Skip
       </button>
     }
@@ -66,11 +88,66 @@ import { Visits } from '../../data/visits';
       justify-self: end;
     }
 
+    /* On the floor of the hall, above the dial. */
+    .how-to-walk {
+      grid-area: 2 / 1;
+      place-self: end center;
+      margin: 0 0 4rem;
+      font-size: 0.875rem;
+      text-align: center;
+      text-wrap: balance;
+    }
+
+    /* On a phone on its side the first car stands there in its light. Beside its name the dial has room, because no
+       other car has one there. */
+    @media (max-width: 63.99rem) and (max-height: 32rem) and (orientation: landscape) {
+      .how-to-walk {
+        justify-self: end;
+        margin: 0 0 1.1875rem 9rem;
+      }
+    }
+
+    /* A phone at a zoom of 200% has no free floor, so there the line gets a ground of its own. */
+    @media (max-width: 21.99rem) and (max-height: 21.99rem) {
+      .how-to-walk {
+        padding: 0 0.375rem;
+        background: rgb(from var(--night) r g b / 78%);
+      }
+    }
+
+    kbd {
+      padding: 0 0.3125rem;
+      border: 1px solid rgb(from var(--text) r g b / 60%);
+      border-radius: 0.1875rem;
+      font: inherit;
+    }
+
+    .with-mouse {
+      display: none;
+    }
+
+    @media (hover: hover) {
+      .with-mouse {
+        display: inline;
+      }
+
+      .with-finger {
+        display: none;
+      }
+    }
+
     /* They come when the camera has landed, and fade in. When an opening begins they are gone at once. */
     @media (prefers-reduced-motion: no-preference) {
       .outside,
+      .how-to-walk,
       app-hall-dial {
         transition: opacity 0.6s;
+      }
+
+      @starting-style {
+        .how-to-walk {
+          opacity: 0;
+        }
       }
     }
 
@@ -84,10 +161,17 @@ import { Visits } from '../../data/visits';
 export class Hall {
   private readonly scene = inject(SceneStore);
   private readonly visits = inject(Visits);
+  private readonly focus = inject(PageFocus);
+  private readonly skipButton = viewChild<ElementRef<HTMLButtonElement>>('skipButton');
 
   /** Whether the opening plays, or waits for the hall. If the hall did not load, the dial still leads to every car. */
   protected readonly opens = computed(
     () => this.scene.opening() && (this.scene.ready() || !this.scene.failed()),
+  );
+
+  /** Once the visitor stands in the hall, and until they have taken a step: a clock would take it from slow readers. */
+  protected readonly saysHowToWalk = computed(
+    () => this.scene.arrived()?.at === 'hall' && !this.scene.walked(),
   );
 
   constructor() {
@@ -98,6 +182,13 @@ export class Hall {
       // Whoever leaves while the hall loads, or in the middle of the opening, sees it from the start the next time.
       if (this.scene.arrived()?.at === 'hall') {
         this.visits.inTheHall();
+      }
+    });
+    effect(() => {
+      // This runs before "Skip" goes from the page, and the focus would go with it.
+      const button = untracked(this.skipButton)?.nativeElement;
+      if (!this.opens() && button && button === document.activeElement) {
+        this.focus.toHeading();
       }
     });
     inject(DestroyRef).onDestroy(() => this.scene.destination.set(null));

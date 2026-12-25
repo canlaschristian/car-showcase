@@ -59,7 +59,7 @@ test('a detailed model that nobody needs any more is given up, and comes when th
   page,
 }) => {
   // The line is so slow that the detailed Mazda never comes.
-  const mazda = '**/models/mazda-rx7-1992/**/lite.glb';
+  const mazda = '**/models/mazda-rx7-1992/**/lite.glb*';
   await page.route(mazda, () => undefined);
   const givenUp: string[] = [];
   page.on('requestfailed', (request) => givenUp.push(new URL(request.url()).pathname));
@@ -71,7 +71,8 @@ test('a detailed model that nobody needs any more is given up, and comes when th
   await dial(page).getByRole('link', { name: 'Porsche 911 Turbo' }).click();
   await standsInDetail(page, { at: 'car', slug: 'porsche-911-turbo-1975' }, onLow);
 
-  expect(givenUp).toEqual(['/models/mazda-rx7-1992/v1/lite.glb']);
+  // A built page fetches the packed copy of it, the one of "npm start" the model itself.
+  expect(givenUp).toEqual([expect.stringMatching(/^\/models\/mazda-rx7-1992\/v1\/lite\.glb(\.gz)?$/)]);
   // Nobody missed it: nothing went wrong.
   expect((await showroom(page))?.problems).toEqual([]);
   await expect(page.getByRole('alert')).toHaveCount(0);

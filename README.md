@@ -48,7 +48,7 @@ No line of the program knows the paint *Lagoon blue*. It is an option with two e
 | `paint-lagoon-blue` | `wall` | `Light_Wall` | `color` | `#1E78D2` |
 
 1. The [API](api/src/Showroom.Api/Catalogue/CatalogueEndpoints.cs) sends both rows with the car, and what the paint costs there: $650 on the Porsche, nothing on the Mazda, which wears it as its own.
-2. The page draws a [swatch](web/src/app/ui/swatch-group.ts) for the option, in the colour that its row in `Options` holds.
+2. The page draws a [swatch](web/src/app/ui/swatch-group.ts) for the option, in the colour that its row in `Options` holds, with its name and its price under it.
 3. A click hands the two rows to the engine. It knows six kinds of change, and no option by name. The [handler for colours](web/src/showroom/effects/color-handler.ts) finds the material `Body_Paint` in the car's model, and paint and wall glide to their new colours in 0.6 s.
 4. *Save* sends only the codes of the options. The API [adds up the price](api/src/Showroom.Api/Pricing/PriceCalculator.cs) itself.
 
@@ -61,8 +61,8 @@ So a new paint is an entry in [a seed file](api/src/Showroom.Api/Data/Seed/optio
 | Desktop with a Radeon RX 9060 XT, 1920 × 1080, level High | 180 frames a second, as many as its screen shows. The slowest frame of a whole tour took 16.6 ms |
 | iPhone 14, level Medium | 55 to 58 frames a second. Its screen shows 60 |
 | First words on that iPhone over LTE | after 0.5 s |
-| First view, with the hall and all five cars | 2.7 MB |
-| Every car seen in full detail | 10.3 MB, and 7.2 MB on a phone |
+| First view, with the hall and all five cars | 2.2 MB |
+| Every car seen in full detail | 8.2 MB, and 5.7 MB on a phone |
 | Lighthouse, on seven pages | 100 for accessibility, best practices and SEO |
 
 [docs/performance.md](docs/performance.md) says how each number was measured. No laptop has been measured yet.

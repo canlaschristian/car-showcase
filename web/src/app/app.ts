@@ -1,10 +1,10 @@
 import { Component, computed, inject } from '@angular/core';
 import { RouterLink, RouterOutlet } from '@angular/router';
 import { Bench } from './core/bench';
+import { PageFocus } from './core/page-focus';
 import { PerfPanel } from './core/perf-panel';
 import { Settings } from './core/settings';
 import { ShowroomCanvas } from './core/showroom-canvas';
-import { BuildStore } from './data/build-store';
 import { CatalogueStore } from './data/catalogue-store';
 import { PAGE_COMMIT } from './data/page-commit';
 import { SceneStore } from './data/scene-store';
@@ -24,17 +24,25 @@ import { SceneStore } from './data/scene-store';
           <button type="button" class="button" (click)="catalogue.reload()">Try again</button>
         </p>
       }
-      <p class="for-screen-readers" aria-live="polite">{{ arrived() }}</p>
+      <p class="for-screen-readers" aria-live="polite">{{ focus.says() }}</p>
       <router-outlet />
     </main>
     <footer>
       <p class="long">
-        Longhall is a non-commercial portfolio project. It is not affiliated with or endorsed by any
-        car maker. Names only identify the cars. Prices are invented. Complaints: the
+        @if (!onTheStreet()) {
+          By Christian Canlas.
+        }
+        A non-commercial portfolio project, not affiliated with or endorsed by any car maker. Names
+        only identify the cars. Prices are invented. Complaints: the
         <a href="https://github.com/canlaschristian/car-showcase/issues">Issues page</a> on GitHub.
       </p>
       <!-- In its place where a small screen shows the hall. The whole text stands on the pages About and Credits. -->
-      <p class="short">Not affiliated with any car maker.</p>
+      <p class="short">
+        @if (!onTheStreet()) {
+          <span class="maker">By Christian Canlas.</span>&ngsp;
+        }
+        <span>Not affiliated with any car maker.</span>
+      </p>
       @for (credit of catalogue.sharedCredits(); track credit.sourceUrl) {
         <p class="credit">
           3D model: <a [href]="credit.sourceUrl">{{ credit.title }}</a> by {{ credit.author }},
@@ -157,12 +165,14 @@ import { SceneStore } from './data/scene-store';
     /* The lower it is, the more room the picture has. The ground is dark behind all of the text, and fades out
        above it. */
     :host(.over-hall) footer {
+      --fade: 1.5rem;
+
       margin: 0 calc(-1 * var(--edge)) calc(-1 * var(--edge));
       padding: 1.5rem var(--edge) 0.75rem;
       background: linear-gradient(
         to top,
         rgb(from var(--night) r g b / 85%),
-        rgb(from var(--night) r g b / 68%) calc(100% - 1.5rem),
+        rgb(from var(--night) r g b / 68%) calc(100% - var(--fade)),
         transparent
       );
       font-size: 0.75rem;
@@ -198,6 +208,8 @@ import { SceneStore } from './data/scene-store';
        is too narrow for its text, that takes two rows of the same height. */
     @media (max-width: 47.99rem), (max-height: 32rem) {
       :host(.over-hall) footer {
+        --fade: 0.5rem;
+
         display: flex;
         align-items: center;
         justify-content: space-between;
@@ -213,6 +225,12 @@ import { SceneStore } from './data/scene-store';
 
       :host(.over-hall) .short {
         display: block;
+        line-height: 1.25;
+      }
+
+      /* An upright phone has one above the other, and never breaks one of them. */
+      .short > span {
+        display: inline-block;
       }
 
       :host(.over-hall) .ways {
@@ -225,16 +243,26 @@ import { SceneStore } from './data/scene-store';
       }
     }
 
+    /* A very narrow phone still has room for the text in two rows when its letters are narrow too. */
+    @media (max-width: 21.49rem) {
+      :host(.over-hall) footer {
+        font-stretch: 75%;
+      }
+    }
+
     /* A phone at a zoom of 150% or more. At 200% the text would get less room than its longest words need, so it takes
-       a row of its own above the ways. */
+       a row of its own above the ways. There is one row for it, so the maker stands only on the page About. */
     @media (max-width: 17.99rem) {
       :host(.over-hall) footer {
         flex-wrap: wrap;
-        font-stretch: 75%;
       }
 
       :host(.over-hall) .short {
         flex: 1 1 4.5rem;
+      }
+
+      .short > .maker {
+        display: none;
       }
 
       /* The first of them starts below the first letter of the text. */
@@ -247,17 +275,9 @@ import { SceneStore } from './data/scene-store';
 export class App {
   protected readonly catalogue = inject(CatalogueStore);
   protected readonly scene = inject(SceneStore);
+  protected readonly focus = inject(PageFocus);
   protected readonly commit = inject(PAGE_COMMIT);
-  private readonly build = inject(BuildStore);
 
-  /**
-   * What a screen reader reads out when the car of a short link has come, maybe after a minute. It reads out what
-   * changes in a line, but not the words that a line comes with. So this line belongs to the frame, which is always
-   * there, and not to the page of the car.
-   */
-  protected readonly arrived = computed(() => {
-    const saved = this.build.saved();
-    const card = saved && this.catalogue.find(saved.carSlug)?.card;
-    return card ? `The saved build is open: ${card.make} ${card.model}.` : '';
-  });
+  /** The page of the street names its maker itself, right above the last line. */
+  protected readonly onTheStreet = computed(() => this.scene.destination()?.at === 'entrance');
 }

@@ -89,6 +89,24 @@ describe('Hall', () => {
     expect([loading, visits.beenInTheHall()]).toEqual([false, true]);
   });
 
+  it('says how to walk once the visitor stands in the hall, and no more after the first step', async () => {
+    const hint = () =>
+      [...page().querySelectorAll('.how-to-walk span')].map(({ textContent }) => textContent);
+    await go('/hall');
+    const loading = hint();
+
+    scene.arrived.set({ at: 'hall', position: 0 });
+    await harness.fixture.whenStable();
+    const there = hint();
+    scene.walked.set(true);
+    await harness.fixture.whenStable();
+
+    // Which of the two shows is a matter of the screen: one for a mouse and keys, and one for a finger.
+    expect(loading).toEqual([]);
+    expect(there).toEqual(['Scroll, drag or press ← → to walk', 'Swipe to walk through the hall']);
+    expect(hint()).toEqual([]);
+  });
+
   describe('while the opening plays', () => {
     beforeEach(async () => {
       await go('/hall');
@@ -127,6 +145,24 @@ describe('Hall', () => {
       await harness.fixture.whenStable();
 
       expect(skip()).not.toBeNull();
+    });
+
+    it('gives the focus to the heading when its button goes, and leaves it alone elsewhere', async () => {
+      const endsWithTheFocusOn = async (element: HTMLElement | null) => {
+        element?.focus();
+        scene.opening.set(false);
+        await harness.fixture.whenStable();
+        const { activeElement } = document;
+        scene.opening.set(true);
+        await harness.fixture.whenStable();
+        return activeElement;
+      };
+      const heading = page().querySelector('h1');
+      const out = page().querySelector<HTMLElement>('.outside');
+
+      // By itself the browser would drop it, and the next Tab would go to the last line, past all cars.
+      expect(await endsWithTheFocusOn(skip())).toBe(heading);
+      expect(await endsWithTheFocusOn(out)).toBe(out);
     });
 
     it('skips it on a click, and on Escape', () => {

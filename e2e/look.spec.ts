@@ -1,5 +1,5 @@
 import { expect, Locator, Page, Route } from '@playwright/test';
-import { save, saved, test } from './showroom';
+import { contrastOver, misplaced, save, saved, test } from './showroom';
 
 /**
  * The rules of the page's look (section 2.3 of PLAN.md). They are checked in a browser, because only a browser works
@@ -532,35 +532,17 @@ test.describe('the places', () => {
       await page.setViewportSize({ width, height });
       await expect(again).toBeInViewport({ ratio: 1 });
 
+      const short = width < 768 || height <= 512;
+      const parts = {
+        headline: 'app-entrance h1',
+        'the sentence under it': 'app-entrance .idea',
+        button: 'app-entrance a.button',
+        'the line about the maker': 'app-entrance .maker',
+        'the words about the hall': 'app-showroom-canvas [role=alert]',
+        'the legal text': `body footer ${short ? '.short' : '.long'}`,
+      };
       // The words follow the panel with the next picture of the page.
-      await expect
-        .poll(
-          () =>
-            page.evaluate(() => {
-              const parts = Object.entries({
-                headline: 'app-entrance h1',
-                button: 'app-entrance a.button',
-                'the words about the hall': 'app-showroom-canvas [role=alert]',
-                'the legal text': `body footer ${innerWidth < 768 || innerHeight <= 512 ? '.short' : '.long'}`,
-              }).map(([name, selector]) => ({ name, box: document.querySelector(selector)!.getBoundingClientRect() }));
-              const found = parts
-                .filter(({ box }) => box.left < 0 || box.top < 0 || box.right > innerWidth || box.bottom > innerHeight)
-                .map(({ name }) => `${name} leaves the window`);
-              for (const [k, one] of parts.entries()) {
-                for (const other of parts.slice(k + 1)) {
-                  const apart =
-                    one.box.right <= other.box.left ||
-                    other.box.right <= one.box.left ||
-                    one.box.bottom <= other.box.top ||
-                    other.box.bottom <= one.box.top;
-                  if (!apart) found.push(`${one.name} lies on ${other.name}`);
-                }
-              }
-              return found;
-            }),
-          { message: size },
-        )
-        .toEqual([]);
+      await expect.poll(() => misplaced(page, parts), { message: size }).toEqual([]);
       const scrolls = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
       expect(scrolls, `${size} scrolls`).toBe(0);
     }
@@ -679,7 +661,7 @@ test.describe('the places', () => {
     const lines = (target: Locator) =>
       target.evaluate((element) => Math.round(element.getBoundingClientRect().height / 18));
 
-    expect(await lines(footer.getByText('Longhall is a non-commercial portfolio project.'))).toBe(1);
+    expect(await lines(footer.getByText('By Christian Canlas. A non-commercial portfolio project'))).toBe(1);
     // Only a page to read has room for it.
     await expect(footer.getByText('Commit')).toBeHidden();
     const [about, credits] = [
@@ -694,15 +676,16 @@ test.describe('the places', () => {
     expect(await lines(footer)).toBeLessThanOrEqual(3);
   });
 
-  // The first is the iPhone 14 held upright, and the second the same one on its side. Below 344 px the text takes two
-  // rows of the same height.
-  test('on a phone the legal text is short, in one line as high as a finger', async ({ page }) => {
+  // The first is the iPhone 14 held upright, and the second the same one on its side. On an upright phone the maker
+  // stands above the legal text, in a row of the same height.
+  test('on a phone the last line is short, and as high as a finger', async ({ page }) => {
     await open(page, '/hall');
     const footer = page.getByRole('contentinfo');
     for (const [width, height] of [[390, 664], [750, 331], [344, 882], [844, 390], [320, 568]]) {
       await page.setViewportSize({ width, height });
       const box = async (target: Locator) => (await target.boundingBox())!;
 
+      const maker = await box(footer.getByText('By Christian Canlas.', { exact: true }));
       const text = await box(footer.getByText('Not affiliated with any car maker.', { exact: true }));
       const ways = [
         await box(footer.getByRole('link', { name: 'About' })),
@@ -712,9 +695,27 @@ test.describe('the places', () => {
 
       const size = `${width} × ${height}`;
       expect(Math.round((await box(footer)).height), size).toBe(44);
-      expect(Math.round(text.height), size).toBe(width < 344 ? 36 : 18);
+      expect([maker, text].map(({ height }) => Math.round(height)), size).toEqual([15, 15]);
+      expect(Math.round(text.y - maker.y), size).toBe(width < 400 ? 15 : 0);
       expect(ways.map((way) => Math.round(way.height)), size).toEqual([44, 44, 44]);
       expect(text.x + text.width, size).toBeLessThan(ways[0].x);
+    }
+  });
+
+  // The lamps over the cars light the floor behind it. No point of the floor there is brighter than this colour.
+  test('the last line stands out from the floor of the hall also where that is brightest', async ({ page }) => {
+    await open(page, '/hall');
+    await page.addStyleTag({
+      content: `
+        app-showroom-canvas { display: none !important }
+        body { background: rgb(140, 118, 92) !important }
+        footer * { color: transparent !important; text-decoration-color: transparent !important }`,
+    });
+    for (const [width, height] of [[390, 664], [320, 568], [430, 932], [750, 331], [1366, 650]]) {
+      await page.setViewportSize({ width, height });
+      for (const words of await page.locator(`footer ${width === 1366 ? '.long' : '.short > span'}`).all()) {
+        expect(await contrastOver(page, words, [154, 163, 173]), `${width} × ${height}`).toBeGreaterThan(4.5);
+      }
     }
   });
 
@@ -730,7 +731,7 @@ test.describe('the places', () => {
       const about = await box(footer.getByRole('link', { name: 'About' }));
       const settings = await box(footer.getByRole('button', { name: 'Settings' }));
 
-      expect(Math.round(text.height), `${width} px`).toBe(18);
+      expect(Math.round(text.height), `${width} px`).toBe(15);
       expect(text.y + text.height, `${width} px`).toBeLessThanOrEqual(about.y);
       expect(about.y, `${width} px`).toBe(settings.y);
       // No higher than before there were three of them, when it took 72 px on the smaller one.
@@ -755,13 +756,18 @@ test.describe('the signs', () => {
         if (!focused || !shown || focused === document.body) {
           return null;
         }
-        const { outlineColor, outlineStyle, outlineWidth, outlineOffset, boxShadow } = getComputedStyle(shown);
+        const { outlineColor, outlineStyle, outlineWidth, outlineOffset } = getComputedStyle(shown);
         const reach = parseFloat(outlineWidth) + parseFloat(outlineOffset);
         const box = shown.getBoundingClientRect();
         const list = shown.closest('.choices')?.getBoundingClientRect();
-        const [top, bottom] = list ? [list.top, list.bottom] : [0, innerHeight];
+        // A shade of 24 px lies over the end of the list.
+        const [top, bottom] = list ? [list.top, list.bottom - 24] : [0, innerHeight];
         // How far the mark of a chosen colour reaches out of it: "… 0px 0px 0px 4px". Other marks lie inside.
-        const marks = [...boxShadow.matchAll(/ 0px 0px 0px (\d+)px(?! inset)/g)].map(([, spread]) => Number(spread));
+        const marks = [shown, ...shown.querySelectorAll('.color')].flatMap((part) =>
+          [...getComputedStyle(part).boxShadow.matchAll(/ 0px 0px 0px (\d+)px(?! inset)/g)].map(
+            ([, spread]) => Number(spread),
+          ),
+        );
         return {
           what: shown.textContent?.replace(/\s+/g, ' ').trim(),
           ring: `${outlineWidth} ${outlineStyle} ${outlineColor}`,
@@ -952,7 +958,7 @@ test.describe('the signs', () => {
           const isThere = (color: string) => color !== ground && !/^rgba\(.*, 0\)$| \/ 0\)$/.test(color);
 
           // Every control has an edge that differs from the ground, or it is a word with a line under it.
-          const controls = '.button, .segments, .swatches label, .track, [role="switch"], #settings';
+          const controls = '.button, .segments, .swatches .color, .track, [role="switch"], #settings';
           for (const control of document.querySelectorAll(controls)) {
             if (!control.checkVisibility() || control.matches('[role="switch"]')) continue;
             const { borderTopWidth, borderTopColor } = getComputedStyle(control);
@@ -964,7 +970,7 @@ test.describe('the signs', () => {
             return [color, backgroundColor, borderTopColor, forcedColorAdjust === 'none' ? boxShadow : ''].join(' | ');
           };
           const pairs = [
-            ['.swatches label:has(:checked)', '.swatches label:not(:has(:checked))'],
+            ['.swatches :checked ~ .color', '.swatches :not(:checked) ~ .color'],
             ['.segments label:has(:checked)', '.segments label:not(:has(:checked))'],
             ['.controls [aria-pressed="true"]', '.controls [aria-pressed="false"]'],
             ['.neighbours [aria-disabled]', '.neighbours .button:not([aria-disabled])'],
@@ -973,7 +979,7 @@ test.describe('the signs', () => {
             const [one, two] = [document.querySelector(chosen), document.querySelector(other)];
             // The colour of a paint is no sign of a choice.
             const signs = (element: Element) =>
-              element.matches('.swatches label') ? getComputedStyle(element).boxShadow : look(element);
+              element.matches('.color') ? getComputedStyle(element).boxShadow : look(element);
             if (one && two && signs(one) === signs(two)) found.push(`${chosen} looks like ${other}`);
           }
           // A switch says with its knob whether it is on.
@@ -988,11 +994,12 @@ test.describe('the signs', () => {
           const digits = document.querySelector('app-rolling-counter .strip');
           if (digits && getComputedStyle(digits).forcedColorAdjust !== 'none') found.push('the number is cut');
           // Orange is a colour of the page, and none of that mode.
-          for (const chosen of document.querySelectorAll('label:has(:checked), [aria-pressed="true"]')) {
-            if (getComputedStyle(chosen).boxShadow.includes('255, 122, 61')) found.push(`${nameOf(chosen)} is orange`);
+          const chosen = 'label:has(:checked), :checked ~ .color, [aria-pressed="true"]';
+          for (const one of document.querySelectorAll(chosen)) {
+            if (getComputedStyle(one).boxShadow.includes('255, 122, 61')) found.push(`${nameOf(one)} is orange`);
           }
           // A paint keeps its colour, or all of them would look alike.
-          for (const paint of document.querySelectorAll<HTMLElement>('.swatches label')) {
+          for (const paint of document.querySelectorAll<HTMLElement>('.swatches .color')) {
             if (getComputedStyle(paint).backgroundColor !== paint.style.backgroundColor) {
               found.push(`${nameOf(paint)} lost its colour`);
             }

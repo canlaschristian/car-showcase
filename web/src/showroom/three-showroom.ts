@@ -6,7 +6,6 @@ import {
   MeshStandardMaterial,
   Object3D,
   PerspectiveCamera,
-  Ray,
   Raycaster,
   Scene,
   Texture,
@@ -481,6 +480,9 @@ export class ThreeShowroom implements ShowroomEngine {
       click: (x, y) => this.pick(x, y),
       hold: (holding) => {
         this.holding = holding;
+        if (!holding) {
+          this.stage?.walk.letGo();
+        }
         this.showHand();
         // What waited for the visitor to let go goes on in the next frame.
         this.loop.wake();
@@ -1972,7 +1974,10 @@ export class ThreeShowroom implements ShowroomEngine {
     this.loop.invalidate();
   }
 
-  /** A click on a car, or on the gate from the street: the engine reports it, and the page decides where to go. */
+  /**
+   * A click on a car or its light wall, or on the gate from the street: the engine reports it, and the page decides
+   * where to go.
+   */
   private pick(x: number, y: number): void {
     const slug = this.carAt(x, y);
     if (slug) {
@@ -1985,11 +1990,11 @@ export class ThreeShowroom implements ShowroomEngine {
   /** Whether a point of the canvas shows the closed gate, for a visitor who stands on the street. */
   private onGate(x: number, y: number): boolean {
     const gate = this.rig === 'entrance' ? this.stage?.hall.gate : null;
-    return !!gate && !!this.rayAt(x, y)?.intersectsBox(gate.box);
+    return !!gate && !!this.rayAt(x, y)?.ray.intersectsBox(gate.box);
   }
 
   /** From the camera through a point of the canvas, as the camera drew the last picture. */
-  private rayAt(x: number, y: number): Ray | null {
+  private rayAt(x: number, y: number): Raycaster | null {
     if (!this.canvasSize) {
       return null;
     }
@@ -1997,23 +2002,28 @@ export class ThreeShowroom implements ShowroomEngine {
     const caster = new Raycaster();
     // The point on the canvas, from -1 to 1 across and up.
     caster.setFromCamera(new Vector2((x / width) * 2 - 1, 1 - (y / height) * 2), this.camera);
-    return caster.ray;
+    return caster;
   }
 
   /**
    * The car at a point of the canvas, as the last picture showed it, in the hall and while the camera stands at a
-   * car. Empty where there is none, and in the configurator and on the way, where a click picks no car.
+   * car. In the hall the light wall with its name belongs to it; from a car the walls of the others are dark. Empty
+   * where there is none, and in the configurator and on the way, where a click picks no car.
    */
   private carAt(x: number, y: number): string | null {
-    const ray = this.rig === 'hall' || this.rig === 'at-car' ? this.rayAt(x, y) : null;
-    if (!ray) {
+    const caster = this.rig === 'hall' || this.rig === 'at-car' ? this.rayAt(x, y) : null;
+    if (!caster) {
       return null;
     }
+    const { ray } = caster;
     let nearest: { slug: string; distance: number } | null = null;
     for (const car of this.cars) {
       const box = this.boxes.get(car.anchor);
-      const hit = box ? ray.intersectBox(box, new Vector3()) : null;
-      const distance = hit?.distanceTo(ray.origin) ?? Infinity;
+      const wall = this.rig === 'hall' ? this.walls.get(car.anchor)?.wall.mesh : null;
+      const distance = Math.min(
+        (box && ray.intersectBox(box, new Vector3())?.distanceTo(ray.origin)) ?? Infinity,
+        (wall && caster.intersectObject(wall)[0]?.distance) ?? Infinity,
+      );
       if (distance < (nearest?.distance ?? Infinity)) {
         nearest = { slug: car.slug, distance };
       }
@@ -2031,9 +2041,9 @@ export class ThreeShowroom implements ShowroomEngine {
   }
 
   /**
-   * The hand is open where a drag walks along the hall or turns the car, and closed while it does. It points at a
-   * car that a click opens, which is not the one where the camera stands, and from the street at the gate. Everywhere
-   * else there is only the arrow.
+   * The hand is open where a drag walks along the hall or turns the car, and closed while it does. It points at what a
+   * click opens: at a car or its light wall, but not at the car where the camera stands, and from the street at the
+   * gate. Everywhere else there is only the arrow.
    */
   private handNow(): Hand {
     const drags = this.rig === 'hall' || this.rig === 'configuring';
@@ -2212,7 +2222,7 @@ export class ThreeShowroom implements ShowroomEngine {
     }
     const walk = this.stage?.walk;
     if (walk && this.endMoving) {
-      if (walk.advance(movesMs)) {
+      if (walk.advance(movesMs, this.holding)) {
         this.walkedTo(walk.position);
       }
       const jump = walk.jump;

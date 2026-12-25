@@ -21,4 +21,5 @@ A downloaded car is too heavy for a web page: the Khronos car that stands in for
 - From the Khronos car the script made `hero` with 2.25 MB, 150,789 triangles and 40 draw calls, `lite` with 1.45 MB, and `far` with 0.41 MB and 30,220 triangles. All three are within budget.
 - A new rule for all models is one change in one place, and its tests run on a made-up car.
 - WebP pictures are unpacked on the graphics card. A 1024-pixel picture takes about 5 MB there, whatever the file size.
+- **The files travel packed** since 25 December 2026. Cloudflare compresses no GLB on the way, and gzip still takes 21% off a file that Meshopt has compressed. So the page's build puts a packed copy beside each file (`web/tools/pack-models.mjs`), and the page unpacks it with what every browser has for that, without a decoder of its own. The build does it, not `build-car.mjs`: the files in git stay as they are, as rule 5 asks, and the copies are never in git. An older page that is still open finds the files that it knows.
 - Think again if phones run out of memory for pictures, or if glTF Transform changes its steps.

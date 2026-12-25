@@ -56,13 +56,14 @@ async function rest() {
 await rest();
 await page.getByText("Prices of today").waitFor();
 
-/** The middle of each swatch. */
+/** A place at the right end of each colour. From there the pointer hangs down beside the name, and not over it. */
 const swatches = [];
 for (const name of PAINTS) {
   const { x, y, width, height } = await page
     .locator("label", { has: page.getByRole("radio", { name }) })
+    .locator(".color")
     .boundingBox();
-  swatches.push([x + width / 2, y + height / 2]);
+  swatches.push([x + width * 0.85, y + height / 2]);
 }
 
 // A picture of a page does not show the mouse, so the page gets one.

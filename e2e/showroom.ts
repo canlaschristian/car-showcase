@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { BrowserContext, expect, Page, test as base } from '@playwright/test';
+import { BrowserContext, expect, Locator, Page, test as base } from '@playwright/test';
 
 /**
  * Blurs the pictures of light with 16 samples for each point, where Three.js takes 256. The hall makes seven of these
@@ -54,6 +54,9 @@ export async function withOnly(page: Page, shown: { slug: string }[]): Promise<v
 /** The dial along the bottom of the hall, whose names and ticks lead to the cars. */
 export const dial = (page: Page) => page.getByRole('navigation', { name: 'Cars in the hall' });
 
+/** What a screen reader reads out when something has changed that no heading says. */
+export const spoken = (page: Page) => page.locator('main > .for-screen-readers[aria-live]');
+
 /** The standard options of the Porsche, as the configurator writes them into the address. */
 export const standard =
   'paint-signal-red.finish-gloss.rims-original.caliper-black.headlights-on.taillights-on.accent-white.wall-match';
@@ -87,6 +90,72 @@ export async function brokenRules(page: Page): Promise<string[]> {
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
     .analyze();
   return violations.map(({ id, nodes }) => `${id}: ${nodes.map(({ target }) => target.join(' ')).join(', ')}`);
+}
+
+/**
+ * Which of these parts of the page leave the window, and which lie on one another, in words.
+ *
+ * @param parts The name of each part, and what finds it.
+ */
+export const misplaced = (page: Page, parts: Record<string, string>): Promise<string[]> =>
+  page.evaluate((parts) => {
+    const boxes = Object.entries(parts).map(([name, selector]) => ({
+      name,
+      box: document.querySelector(selector)!.getBoundingClientRect(),
+    }));
+    const found = boxes
+      .filter(({ box }) => box.left < 0 || box.top < 0 || box.right > innerWidth || box.bottom > innerHeight)
+      .map(({ name }) => `${name} leaves the window`);
+    for (const [k, one] of boxes.entries()) {
+      for (const other of boxes.slice(k + 1)) {
+        const apart =
+          one.box.right <= other.box.left ||
+          other.box.right <= one.box.left ||
+          one.box.bottom <= other.box.top ||
+          other.box.bottom <= one.box.top;
+        if (!apart) found.push(`${one.name} lies on ${other.name}`);
+      }
+    }
+    return found;
+  }, parts);
+
+/**
+ * How well a colour stands out from the brightest point behind a part of the page, as WCAG 2 works it out: 4.5 is
+ * enough for small text. The test makes the words there transparent first.
+ */
+export async function contrastOver(page: Page, words: Locator, colour: readonly number[]): Promise<number> {
+  // Only the whole pixels inside the box. Safari's engine rounds a cut down to whole pixels, and where a box begins in
+  // the second half of one, that takes in a row of the picture above the ground that the words lie on.
+  const { x, y, width, height } = (await words.boundingBox())!;
+  const [left, top] = [Math.ceil(x), Math.ceil(y)];
+  const clip = { x: left, y: top, width: Math.floor(x + width) - left, height: Math.floor(y + height) - top };
+  const picture = await page.screenshot({ clip });
+  // The page itself may load no picture from an address like this one.
+  const reader = await page.context().newPage();
+  const contrast = await reader.evaluate(
+    async ([source, colour]) => {
+      const image = new Image();
+      image.src = source;
+      await image.decode();
+      const canvas = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height });
+      const draw = canvas.getContext('2d')!;
+      draw.drawImage(image, 0, 0);
+      const points = draw.getImageData(0, 0, image.width, image.height).data;
+      const light = (colour: ArrayLike<number>) =>
+        [0.2126, 0.7152, 0.0722].reduce((sum, share, k) => {
+          const value = colour[k] / 255;
+          return sum + share * (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+        }, 0.05);
+      let brightest = 0;
+      for (let k = 0; k < points.length; k += 4) {
+        brightest = Math.max(brightest, light(points.subarray(k, k + 3)));
+      }
+      return light(colour) / brightest;
+    },
+    [`data:image/png;base64,${picture.toString('base64')}`, colour] as const,
+  );
+  await reader.close();
+  return contrast;
 }
 
 /** What the 3D engine tells about itself as window.__showroom (section 2.10 of PLAN.md). */

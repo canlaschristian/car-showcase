@@ -122,6 +122,11 @@ export class Configurator {
       : NEWS[latest.state];
   });
 
+  /** Whether that line says nothing new: the prices are those of today, or on their way. */
+  protected readonly quiet = computed(
+    () => !this.build.saved() && ['asking', 'here', 'gone'].includes(this.latest().state),
+  );
+
   protected readonly neighbours = computed(() => this.catalogue.neighbours(this.slug()));
   /** In the order of the database, which is the order of the keys 1 to 5. */
   protected readonly views = computed(() => this.car()?.views ?? []);
@@ -256,7 +261,8 @@ export class Configurator {
   /**
    * The keys 1 to 5 show the views, unless the visitor has switched them off, the arrows open the neighbouring car, and
    * Escape goes back to the car. In the panel the arrows stay with the browser: they move between the options of a
-   * group, or scroll the panel.
+   * group, or scroll the panel. Only its heading has no use for them, and it has the focus on every way in
+   * (core/page-focus.ts).
    */
   protected key(event: KeyboardEvent): void {
     if (!keyForThePage(event)) {
@@ -266,8 +272,11 @@ export class Configurator {
       this.preferences.numberKeys() && /^[1-9]$/.test(event.key)
         ? this.offered()[Number(event.key) - 1]
         : undefined;
+    const { target } = event;
     const inPanel =
-      event.target instanceof Node && !!this.panel()?.nativeElement.contains(event.target);
+      target instanceof Element &&
+      target.localName !== 'h1' &&
+      !!this.panel()?.nativeElement.contains(target);
     const step = inPanel ? undefined : CAR_STEPS[event.key];
     if (chosen) {
       event.preventDefault();

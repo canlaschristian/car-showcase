@@ -110,10 +110,39 @@ describe('listenToVisitor', () => {
       expect(heard).toEqual(['push 0.25']);
     });
 
+    it('counts a notch as a notch on a Mac, which reports a tenth of a line for a slow one', () => {
+      const tenth = 6554 / 65536;
+      const turn = (deltaY: number, deltaMode = 0) =>
+        canvas.dispatchEvent(new WheelEvent('wheel', { deltaY, deltaMode, cancelable: true }));
+
+      // Chrome and Safari count 40 pixels for a line there, and Firefox counts in lines.
+      turn(tenth * 40);
+      turn(tenth * -40);
+      turn(tenth, 1);
+      // A quick one can report more than a notch elsewhere.
+      turn(tenth * 40 * 50);
+
+      expect(heard).toEqual(['push 0.25', 'push -0.25', 'push 0.25', 'push 0.5']);
+    });
+
     it('follows the small steps of a touchpad', () => {
       canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: 4, cancelable: true }));
 
       expect(heard).toEqual(['push 0.01']);
+    });
+
+    it('leads on with a swing to the side too, as the dial suggests on a touchpad', () => {
+      canvas.dispatchEvent(new WheelEvent('wheel', { deltaX: 100, cancelable: true }));
+      canvas.dispatchEvent(new WheelEvent('wheel', { deltaX: -3, deltaMode: 1, cancelable: true }));
+
+      expect(heard).toEqual(['push 0.25', 'push -0.25']);
+    });
+
+    it('goes by the larger of its two directions, so that a crooked swing does not cancel itself', () => {
+      canvas.dispatchEvent(new WheelEvent('wheel', { deltaX: 100, deltaY: -60, cancelable: true }));
+      canvas.dispatchEvent(new WheelEvent('wheel', { deltaX: 60, deltaY: -100, cancelable: true }));
+
+      expect(heard).toEqual(['push 0.25', 'push -0.25']);
     });
 
     it('does not scroll the page as well', () => {
@@ -156,6 +185,15 @@ describe('listenToVisitor', () => {
       pointer('pointermove', 300, 100);
 
       expect(heard).toEqual(['push 0.5']);
+    });
+
+    it('goes by the larger of its two directions, so that a crooked swipe does not cancel itself', () => {
+      pointer('pointerdown', 300, 100);
+      // 100 px to the left and 60 px down, and then 75 px down and 40 px to the left.
+      pointer('pointermove', 200, 160);
+      pointer('pointermove', 160, 235);
+
+      expect(heard).toEqual(['push 0.5', 'push -0.5']);
     });
 
     it('needs a pressed button: a pointer that only passes moves nothing', () => {
@@ -241,6 +279,12 @@ describe('listenToVisitor', () => {
       canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: 200, cancelable: true }));
 
       expect(heard).toEqual(['zoom 1', 'zoom -2']);
+    });
+
+    it('does not zoom with a swing to the side', () => {
+      canvas.dispatchEvent(new WheelEvent('wheel', { deltaX: 100, deltaY: 0, cancelable: true }));
+
+      expect(heard).toEqual(['zoom 0']);
     });
 
     it('zooms in when two fingers spread, and out when they pinch', () => {

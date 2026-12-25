@@ -1,31 +1,20 @@
-import { Component, computed, input, output } from '@angular/core';
+import { Component, input, output } from '@angular/core';
 import { ControlOption } from './control-option';
 import { PricePipe } from './price-pipe';
 
 /**
- * A group of colours to choose one from, such as the paints (section 1.1 of PLAN.md). Each colour is a radio
- * button, so the arrow keys move between them and a screen reader names the colour and its price. The name of the
- * chosen colour stands next to the name of the group.
+ * A group of colours to choose one from, such as the paints (section 1.1 of PLAN.md), each with its name and the
+ * price of one that costs extra under it. They are radio buttons, so the arrow keys move between them.
  */
 @Component({
   selector: 'app-swatch-group',
   imports: [PricePipe],
   template: `
     <fieldset>
-      <legend>
-        <span class="label">{{ label() }}</span>
-        @if (shown(); as shown) {
-          <span class="shown">
-            {{ shown.label }}
-            @if (shown.price > 0) {
-              <span class="price">+ {{ shown.price | price }}</span>
-            }
-          </span>
-        }
-      </legend>
+      <legend class="label">{{ label() }}</legend>
       <div class="swatches">
         @for (option of options(); track option.code) {
-          <label [style.background-color]="option.swatchHex">
+          <label>
             <input
               type="radio"
               class="for-screen-readers"
@@ -33,18 +22,23 @@ import { PricePipe } from './price-pipe';
               [checked]="option.code === chosen()"
               (change)="choose.emit(option.code)"
             />
-            <span class="for-screen-readers">
-              {{ option.label }}
-              @if (option.price > 0) {
-                + {{ option.price | price }}
-              }
-            </span>
+            <span class="color" [style.background-color]="option.swatchHex"></span>
+            <span>{{ option.label }}</span>
+            @if (option.price > 0) {
+              <!-- The space keeps name and price apart for a screen reader. -->
+              <span class="price"> + {{ option.price | price }}</span>
+            }
           </label>
         }
       </div>
     </fieldset>
   `,
   styles: `
+    :host {
+      display: block;
+      container-type: inline-size;
+    }
+
     fieldset {
       min-width: 0;
       margin: 0;
@@ -57,51 +51,63 @@ import { PricePipe } from './price-pipe';
       padding: 0;
     }
 
-    .shown {
-      margin-left: 0.375rem;
-      font-size: 0.875rem;
-      font-weight: 500;
-    }
-
-    .price {
-      margin-left: 0.25rem;
-      color: var(--muted);
-    }
-
+    /* Four in a row, all equally wide, so that the colours of every group stand below one another. Where a quarter of
+       the row has no room for a name, there are fewer. */
     .swatches {
-      display: flex;
-      flex-wrap: wrap;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(max(3.25rem, 25% - 0.5rem), 1fr));
       gap: 0.625rem;
+    }
+
+    label {
+      position: relative;
+      display: grid;
+      min-width: 0;
+      align-content: start;
+      gap: 0.125rem;
+      font-size: 0.75rem;
+      line-height: 1.2;
+      overflow-wrap: anywhere;
+      cursor: pointer;
+    }
+
+    /* Narrow letters where a column is narrow, as on a small phone, so that a name of two words keeps its line. */
+    @container (width < 19rem) {
+      label {
+        font-stretch: 85%;
+      }
     }
 
     /* Square with small corners and an opaque border, as every control of the page. A large rounded border and one
        that lets the colour through each cost the graphics card a shader of its own the first time, and the second
        held the first way to the configurator for 78 ms (docs/performance.md). */
-    label {
-      position: relative;
-      width: 2.25rem;
-      height: 2.25rem;
+    .color {
+      height: 1.75rem;
       box-sizing: border-box;
+      margin-bottom: 0.25rem;
       border: 1px solid color-mix(in srgb, var(--panel), var(--text) 45%);
       border-radius: 0.25rem;
-      cursor: pointer;
+    }
+
+    .price {
+      color: var(--muted);
     }
 
     /* The gap shows the mark on every colour. */
-    label:has(:checked) {
+    :checked ~ .color {
       box-shadow:
         0 0 0 2px var(--panel),
         0 0 0 4px var(--accent);
     }
 
-    /* Outside the mark, so that both are seen. */
+    /* Around the name too, and outside the mark, so that both are seen. */
     label:has(:focus-visible) {
       outline: 2px solid var(--text);
       outline-offset: 6px;
     }
 
     @media (hover: hover) {
-      label:not(:has(:checked)):hover {
+      label:hover :not(:checked) ~ .color {
         box-shadow:
           0 0 0 2px var(--panel),
           0 0 0 3px var(--text);
@@ -110,12 +116,12 @@ import { PricePipe } from './price-pipe';
 
     /* In the high contrast mode of Windows a colour keeps its own, or all of them would look alike. */
     @media (forced-colors: active) {
-      label {
+      .color {
         border-color: CanvasText;
         forced-color-adjust: none;
       }
 
-      label:has(:checked) {
+      :checked ~ .color {
         box-shadow:
           0 0 0 2px Canvas,
           0 0 0 4px Highlight;
@@ -136,8 +142,4 @@ export class SwatchGroup {
   readonly chosen = input<string>();
   /** The code of the option that the visitor chose. */
   readonly choose = output<string>();
-
-  protected readonly shown = computed(() =>
-    this.options().find(({ code }) => code === this.chosen()),
-  );
 }
