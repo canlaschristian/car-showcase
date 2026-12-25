@@ -694,17 +694,17 @@ The finishes, the other rims and the red calipers cost about the same share of t
 | `rims-mesh`, at the BMW `rims-turbo` | 1,800 | 1,100 | 800 | 2,100 | 1,050 |
 | `caliper-red` | 350 | 220 | 150 | 400 | 210 |
 
-Where each group stands in the panel, and which views show it. The first of its views is the one that the page offers when another one hides it. Three groups and one view have a short name for small screens and for the words about a choice: `caliper` is *Calipers*, `accent` is *Outline*, `wall` is *Wall*, and `three-quarter` is *¾*.
+Where each group stands in the panel, and which views show it. The first of its views is the one that the page offers when another one hides it, on a button that names it: *Look closer* for `detail`, or *See the rear*. So it is never `three-quarter`, which makes no English there. Three groups and one view have a short name for small screens and for the words about a choice: `caliper` is *Calipers*, `accent` is *Outline*, `wall` is *Wall*, and `three-quarter` is *¾*.
 
 | Group | Part | Views that show it | Where it is in the others |
 |---|---|---|---|
 | `paint`, `finish` | `paint` | All six | |
-| `rims` | `wheels` | `three-quarter`, `front`, `side`, `rear`, `detail` | at the sides |
+| `rims` | `wheels` | `side`, `three-quarter`, `front`, `rear`, `detail` | at the sides |
 | `caliper` | `wheels` | `detail` | behind the rims |
-| `headlights` | `light` | `three-quarter`, `front` | at the front |
+| `headlights` | `light` | `front`, `three-quarter` | at the front |
 | `taillights` | `light` | `rear` | at the back |
 | `accent` | `light` | All six | |
-| `wall` | `light` | `three-quarter`, `front`, `side`, `rear`, `detail` | behind the car |
+| `wall` | `light` | `side`, `three-quarter`, `front`, `rear`, `detail` | behind the car |
 
 `CameraPresets`, the same for every car. They were chosen by eye, with the light at a car ([ADR 21](docs/adr/0021-the-light-at-a-car.md)).
 

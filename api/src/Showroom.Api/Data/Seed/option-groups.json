@@ -100,7 +100,7 @@
   },
   {
     "code": "rims", "label": "Rims", "control": "segmented",
-    "part": "wheels", "shownIn": ["three-quarter", "front", "side", "rear", "detail"], "hiddenHint": "at the sides",
+    "part": "wheels", "shownIn": ["side", "three-quarter", "front", "rear", "detail"], "hiddenHint": "at the sides",
     "options": [
       {
         "code": "rims-original", "label": "Original",
@@ -142,7 +142,7 @@
   },
   {
     "code": "headlights", "label": "Headlights", "control": "toggle",
-    "part": "light", "shownIn": ["three-quarter", "front"], "hiddenHint": "at the front",
+    "part": "light", "shownIn": ["front", "three-quarter"], "hiddenHint": "at the front",
     "options": [
       {
         "code": "headlights-on", "label": "On",
@@ -202,7 +202,7 @@
   },
   {
     "code": "wall", "label": "Light wall", "shortLabel": "Wall", "control": "segmented",
-    "part": "light", "shownIn": ["three-quarter", "front", "side", "rear", "detail"], "hiddenHint": "behind the car",
+    "part": "light", "shownIn": ["side", "three-quarter", "front", "rear", "detail"], "hiddenHint": "behind the car",
     "options": [
       {
         "code": "wall-match", "label": "Matching",
