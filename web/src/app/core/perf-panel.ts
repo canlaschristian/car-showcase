@@ -4,6 +4,7 @@ import { Quality } from '../../showroom/contract';
 import { CarDto, CarViewDto, OptionDto } from '../data/api/models';
 import { CatalogueStore } from '../data/catalogue-store';
 import { choicesOf } from '../data/choices';
+import { paintsOf } from '../data/paints';
 import { SceneStore } from '../data/scene-store';
 
 /**
@@ -172,7 +173,7 @@ export class PerfPanel {
 
   /** The paints of a car, which change the colour of the car and of its light wall. */
   protected paintsOf(car: CarDto): readonly OptionDto[] {
-    return car.optionGroups.find(({ code }) => code === 'paint')?.options ?? [];
+    return paintsOf(car)?.options ?? [];
   }
 
   /** Shows the car in a paint, with the default options of its other groups. */

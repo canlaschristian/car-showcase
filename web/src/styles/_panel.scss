@@ -1,0 +1,111 @@
+@use 'goes-on';
+@use 'layouts';
+
+/*
+ * The panel of a car, beside the picture or below it (features/car/car-page.scss and paint-rows/paint-rows.scss). What
+ * stands in `.inside` scrolls. The rest of the panel stays above and below it.
+ */
+@mixin frame {
+  /* From the bar down to the edge of the window. Opaque, because its text has to be read before a hall that moves, and
+     square: the first round corner of this size holds a frame (docs/performance.md). */
+  .panel {
+    position: absolute;
+    inset: 0 0 0 auto;
+    display: flex;
+    box-sizing: border-box;
+    width: var(--panel-width);
+    flex-direction: column;
+    border-left: 1px solid var(--hair);
+    background: var(--panel);
+    font-size: var(--type-body);
+    line-height: 1.45;
+    /* The page over the hall lets clicks through to the picture. */
+    pointer-events: auto;
+  }
+
+  :focus-visible {
+    outline-offset: -2px;
+  }
+
+  .inside {
+    --below: var(--s4);
+
+    min-height: 0;
+    flex: 1;
+    padding: var(--s4) var(--s5) var(--below);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+
+  /* What the keyboard reaches stops with its ring clear of the edges and of the shade below. Only the keyboard, because
+     a click gives the focus too, and the list would move away from under the mouse. */
+  .inside:has(:focus-visible) {
+    scroll-padding-block: 0.5rem 2.25rem;
+  }
+
+  @include goes-on.shade('.inside');
+
+  @include layouts.compact {
+    .inside {
+      --below: 0.625rem;
+
+      padding-top: 0.625rem;
+    }
+  }
+
+  /* The picture above, and one whole part of the options below it. */
+  @include layouts.sheet {
+    .panel {
+      inset: auto 0 var(--last);
+      width: auto;
+      height: var(--sheet);
+      border-width: 1px 0 0;
+      border-style: solid;
+      border-color: var(--hair);
+    }
+
+    .inside {
+      --below: 0rem;
+
+      padding: 0.625rem var(--s3) 0;
+    }
+  }
+
+  @include layouts.tablet {
+    .inside {
+      --below: var(--s3);
+
+      padding: var(--s3) var(--s5);
+    }
+  }
+
+  /* Nothing is pinned over the text there, and the page scrolls: first the picture with what stands on it, then the
+     panel. */
+  @include layouts.low {
+    .panel {
+      position: static;
+      width: auto;
+      flex: 1;
+      border-left: 0;
+    }
+
+    .inside {
+      padding-inline: var(--s3);
+      overflow: visible;
+    }
+
+    .inside::after {
+      display: none;
+    }
+  }
+
+  /* The picture stays at the left, and the panel scrolls beside it. */
+  @include layouts.low-beside {
+    .panel {
+      width: var(--panel-width);
+      align-self: flex-end;
+      border-left: 1px solid var(--hair);
+    }
+  }
+}

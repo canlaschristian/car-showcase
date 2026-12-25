@@ -128,6 +128,28 @@ describe('About', () => {
       expect(radios().map(({ checked }) => checked)).toEqual([false, true]);
     });
 
+    it('leads to the page where these rows can be changed, with the paint that is picked', async () => {
+      const change = () => all('section a').find((link) => words(link) === 'Change a row yourself');
+      await open();
+      const inItsOwn = change()?.getAttribute('href');
+
+      await pick('Lagoon blue');
+
+      expect(inItsOwn).toBe('/about/rows');
+      expect(change()?.getAttribute('href')).toBe('/about/rows?paint=paint-lagoon-blue');
+    });
+
+    it('has the way there before the cars have come, so that nothing moves when they do', () => {
+      load.mockReturnValue(NEVER);
+      about = TestBed.createComponent(About);
+      page = about.nativeElement;
+      about.detectChanges();
+
+      expect(all('.demo a').map((link) => [words(link), link.getAttribute('href')])).toEqual([
+        ['Change a row yourself', '/about/rows'],
+      ]);
+    });
+
     it('gives each value that changes the colour of its row, as a dot', async () => {
       await open();
       await pick('Lagoon blue');

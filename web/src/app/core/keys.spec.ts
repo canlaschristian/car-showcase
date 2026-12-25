@@ -65,9 +65,13 @@ describe('keyForThePage', () => {
     expect(controls.filter((html) => press(make(html)) !== false)).toEqual([]);
   });
 
-  it('takes Escape from a radio button, which does not use it', () => {
-    expect(press(make('<input data-target type="radio" />'), 'Escape')).toBe(true);
-  });
+  it.each(['radio', 'color'])(
+    'takes Escape from a field of type %s, which does not use it',
+    (type) => {
+      expect(press(make(`<input data-target type="${type}" />`), 'Escape')).toBe(true);
+      expect(press(make(`<input data-target type="${type}" />`), 'ArrowRight')).toBe(false);
+    },
+  );
 
   it('leaves a radio button the keys that move between the options, and every other one', () => {
     const keys = ['ArrowDown', 'ArrowLeft', 'Home', 'End', ' ', 'Enter', '1', 'a'];

@@ -198,6 +198,12 @@ dd {
   min-height: 14.25rem;
 }
 
+/* In a window enlarged to twice its size on a phone its words need two lines. */
+.rows > .button {
+  margin-top: var(--s2);
+  white-space: normal;
+}
+
 app-segmented-control {
   display: block;
 }

@@ -3,16 +3,14 @@ import { RouterLink } from '@angular/router';
 import { OptionDto, OptionEffectDto } from '../../data/api/models';
 import { carPicture, HALL_PICTURE } from '../../data/car-pictures';
 import { CatalogueStore } from '../../data/catalogue-store';
+import { valueOf } from '../../data/effects';
+import { paintOf, paintsOf } from '../../data/paints';
 import { SegmentedControl } from '../../ui/segmented-control';
 
 interface Picture {
   src: string;
   alt: string;
 }
-
-/** What a row does to its target: mostly the colour that it gives. */
-const valueOf = ({ color, assetPath, property, action, number }: OptionEffectDto): string =>
-  color ?? assetPath ?? `${property ?? action} ${number ?? ''}`.trim();
 
 /** Whether two rows change the same thing, so that their values can be compared. */
 const changesTheSame = (one: OptionEffectDto, other: OptionEffectDto): boolean =>
@@ -41,27 +39,22 @@ export class About {
 
   /** The first car of the hall, and the paints that it comes in. */
   private readonly car = computed(() => this.catalogue.cars().at(0));
-  protected readonly group = computed(() =>
-    this.car()?.optionGroups.find(({ code, options }) => code === 'paint' && options.length > 0),
-  );
+  protected readonly group = computed(() => paintsOf(this.car()));
 
   /** What the visitor has picked, and the paint that the car wore until then. */
   private readonly picked = signal<{ code: string; before: OptionDto | null } | null>(null);
-  protected readonly paint = computed(() => {
-    const options = this.group()?.options ?? [];
-    const { code } = this.picked() ?? {};
-    return (
-      options.find((option) => option.code === code) ??
-      options.find(({ isDefault }) => isDefault) ??
-      options.at(0) ??
-      null
-    );
-  });
+  protected readonly paint = computed(() => paintOf(this.group(), this.picked()?.code));
 
   /** The paints without their prices, which are no rows of this table. */
   protected readonly choices = computed(() =>
     (this.group()?.options ?? []).map(({ code, label }) => ({ code, label, price: 0 })),
   );
+
+  /** The paint for the page where its rows can be changed, which knows its own without. */
+  protected readonly address = computed(() => {
+    const paint = this.paint();
+    return paint && !paint.isDefault ? { paint: paint.code } : {};
+  });
 
   /** The rows of the paint in OptionEffects, and at each value that differs what the paint before had there. */
   protected readonly rows = computed(() => {

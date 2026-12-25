@@ -52,6 +52,8 @@ No line of the program knows the paint *Lagoon blue*. It is an option with two e
 3. A click hands the two rows to the engine. It knows six kinds of change, and no option by name. The [handler for colours](web/src/showroom/effects/color-handler.ts) finds the material `Body_Paint` in the car's model, and paint and wall glide to their new colours in 0.6 s.
 4. *Make a short link* sends only the codes of the options. The API [adds up the price](api/src/Showroom.Api/Pricing/PriceCalculator.cs) itself.
 
+[Change one of these rows yourself](https://longhall.dev/about/rows), and the car follows. Only you see it.
+
 So a new paint is an entry in [a seed file](api/src/Showroom.Api/Data/Seed/option-groups.json), and a line with its price at [each car](api/src/Showroom.Api/Data/Seed/cars) that offers it. No code changes.
 
 ## Measured

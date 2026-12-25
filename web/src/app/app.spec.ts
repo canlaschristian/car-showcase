@@ -136,7 +136,7 @@ describe('App', () => {
     },
   );
 
-  it.each(['/hall', '/cars/bmw-m3-1986', '/cars/bmw-m3-1986/configure'])(
+  it.each(['/hall', '/cars/bmw-m3-1986', '/cars/bmw-m3-1986/configure', '/about/rows'])(
     'says it in one line at %s, because the picture needs the room, and leads to the rest of it',
     async (address) => {
       const line = (await open(address)).querySelector(':scope > footer')!;
