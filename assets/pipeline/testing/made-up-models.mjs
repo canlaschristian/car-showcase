@@ -56,7 +56,7 @@ const paint = (mesh, material) => {
 };
 
 /**
- * A car of balls with the names that section 3.3 of PLAN.md asks of a real one, and with the traps that real
+ * A car of balls with the names that docs/models.md asks of a real one, and with the traps that real
  * downloads hold: objects inside other objects, turned wheels, copies that share one mesh, two materials with
  * the same values, a picture that is too large, and glass that refracts. About 60,500 triangles.
  */
@@ -187,8 +187,8 @@ export async function madeUpCar() {
 }
 
 /**
- * A few parts with the names and the pictures of the Khronos Car Concept, which stands in for a real car in
- * milestone 3. One object holds all others, as in the download, and it is turned so that Z points up.
+ * A few parts with the names and the pictures of the Khronos Car Concept, which stood in for a real car at
+ * first. One object holds all others, as in the download, and it is turned so that Z points up.
  */
 export async function madeUpConceptCar() {
   const doc = quietDocument();
@@ -327,7 +327,7 @@ export async function madeUpRim() {
   return doc;
 }
 
-/** A hall with one of everything that the app looks for by name (section 3.3 of PLAN.md). */
+/** A hall with one of everything that the app looks for by name (docs/models.md). */
 export function madeUpHall() {
   const doc = quietDocument();
   doc.createBuffer();

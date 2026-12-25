@@ -1,8 +1,8 @@
 """Renders the hall with Cycles and its real lamps from the four camera points of the website, as the website
 should show them: the same lens of 38°, the same exposure for the place, and the same tone mapping (Khronos PBR
 Neutral). compare-views.mjs then measures the website against these pictures, which checks the whole chain from
-the watts of a lamp to the screen. Before a car the website's camera turns 16° towards it (section 2.4 of
-PLAN.md), so the points before the first and the last bay are turned so too. Run it by hand after bake.py:
+the watts of a lamp to the screen. Before a car the website's camera turns 16° towards it (docs/engine.md),
+so the points before the first and the last bay are turned so too. Run it by hand after bake.py:
 
     blender --background assets/source/hall/work.blend --python assets/blender/render_views.py [-- <names>]
 

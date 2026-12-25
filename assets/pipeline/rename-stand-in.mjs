@@ -1,9 +1,9 @@
-// Prepares the car that stands in for a real one in milestone 3: the Khronos Car Concept.
+// Prepares the car that stood in for a real one at first: the Khronos Car Concept.
 //
 //   node assets/pipeline/rename-stand-in.mjs
 //
 // It reads assets/source/stand-in/CarConcept.glb and writes assets/source/stand-in/export.glb, with the names
-// of section 3.3 of PLAN.md and without the logos. The licence of the car does not cover those.
+// in docs/models.md and without the logos. The licence of the car does not cover those.
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { existsSync } from 'node:fs';

@@ -18,7 +18,7 @@ export const firstOf = (value: string | string[] | undefined): string | undefine
   Array.isArray(value) ? value[0] : value;
 
 /**
- * The choices for the address, "?o=paint-lagoon-blue.finish-gloss…" (section 2.3 of PLAN.md): the option of every
+ * The choices for the address, "?o=paint-lagoon-blue.finish-gloss…" (docs/page.md): the option of every
  * group, defaults included, so that a later change of a default does not change an old link. Option codes never
  * change, because links hold them (rule 4).
  */

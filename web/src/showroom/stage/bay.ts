@@ -129,5 +129,5 @@ export class Bays {
   }
 }
 
-/** The point of the light wall behind a car: Wall_Bay_01 belongs to the bay Bay_01 (section 3.3 of PLAN.md). */
+/** The point of the light wall behind a car: Wall_Bay_01 belongs to the bay Bay_01 (docs/models.md). */
 export const wallPointOf = (bay: string) => bay.replace('Bay_', 'Wall_Bay_');

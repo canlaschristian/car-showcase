@@ -2,7 +2,7 @@ import { Box3, Color, Mesh, Object3D, Path, ShaderMaterial, Shape, ShapeGeometry
 
 /**
  * How brightly it glows, where white is 1. Inside the hall the exposure of 2 doubles it, and the tone mapping still
- * shows amber and blue in the colours of their swatches. At 2.6, the plan's first number, it turned them into pale
+ * shows amber and blue in the colours of their swatches. At 2.6 it turned them into pale
  * tints of white. It stays below the bloom of the level High, which begins at twice white: the outline is a bright
  * line with sharp edges, in every colour.
  */
@@ -25,7 +25,7 @@ const VERTEX = /* glsl */ `
   }
 `;
 
-/** The last pass of the picture turns this light into the colours of the screen (appendix B of PLAN.md). */
+/** The last pass of the picture turns this light into the colours of the screen (docs/engine.md). */
 const FRAGMENT = /* glsl */ `
   uniform vec3 color;
   uniform float brightness;
@@ -36,7 +36,7 @@ const FRAGMENT = /* glsl */ `
 `;
 
 /**
- * The accent light (section 2.4 of PLAN.md): a thin glowing outline on the floor around a car, 4 cm wide and half
+ * The accent light (docs/engine.md): a thin glowing outline on the floor around a car, 4 cm wide and half
  * a metre longer and wider than the car, with rounded corners. The engine makes it, and it stands in the bay, not
  * in the car, so that it casts no shadow. It glows in the colour that the car's options give it: white, amber or
  * blue.

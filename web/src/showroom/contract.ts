@@ -1,5 +1,5 @@
 /**
- * Everything that Angular and the 3D engine share (section 2.5 of PLAN.md). Angular sends commands, the engine
+ * Everything that Angular and the 3D engine share (docs/engine.md). Angular sends commands, the engine
  * answers with events. Neither side imports the other's code, and ESLint checks that.
  */
 
@@ -118,7 +118,7 @@ export interface EngineEvents {
   clicked: { thing: 'doors' } | { thing: 'car'; slug: string };
   /**
    * The engine is on this level now: "slow" when it changed it by itself because of its frames, to a lower level or,
-   * when none was faster, back to the one that it came from (section 2.4 of PLAN.md). "lost" after the graphics card
+   * when none was faster, back to the one that it came from (docs/engine.md). "lost" after the graphics card
    * had dropped everything: there is a picture again, or the loading goes on if there was none yet.
    */
   quality: { level: Quality; reason: 'start' | 'slow' | 'visitor' | 'lost' };
@@ -202,8 +202,8 @@ export interface ShowroomEngine {
    */
   setMoveStyle(how: 'fly' | 'cut'): void;
   /**
-   * Fades every light wall up or down, for the ?perf panel. From milestone 6 on the engine also fades them by
-   * itself, as the visitor goes from car to car (section 2.4 of PLAN.md).
+   * Fades every light wall up or down, for the ?perf panel. The engine also fades them by
+   * itself, as the visitor goes from car to car (docs/engine.md).
    */
   setLightWalls(lit: boolean): void;
   /** The answer is a function that stops the listening. */

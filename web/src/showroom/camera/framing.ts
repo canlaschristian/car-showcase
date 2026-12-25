@@ -19,7 +19,7 @@ import { looking, Shot } from './shot';
 import { TurnedCar } from './turned-car';
 import { closeTo } from './wheels';
 
-/** The lens in the hall and on the street, in degrees (section 3.3 of PLAN.md). Every view of a car brings its own. */
+/** The lens in the hall and on the street, in degrees (docs/models.md). Every view of a car brings its own. */
 export const HALL_LENS = 38;
 /**
  * In the hall the camera sees at least this far across, in degrees. On a wide screen 38° high is more, but on an

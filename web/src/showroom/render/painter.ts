@@ -132,7 +132,7 @@ export function webglPainter(canvas: HTMLCanvasElement): Painter {
   // The last pass does the tone mapping, so that bloom still sees how bright each pixel really is.
   renderer.toneMapping = NoToneMapping;
   // A picture takes several passes, and Three.js would count only the last one. So the counts are reset once
-  // for each picture instead, before its first pass (section 3.6 of PLAN.md).
+  // for each picture instead, before its first pass (docs/performance.md).
   renderer.info.autoReset = false;
   // Half floats keep brightness above 1, which bloom needs.
   const composer = new EffectComposer(renderer, {

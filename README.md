@@ -87,7 +87,7 @@ npm ci --prefix web
 npm start --prefix web
 ```
 
-The showroom then runs on <http://localhost:4200>, and the API describes itself on <http://localhost:5080/api/docs>. [CLAUDE.md](CLAUDE.md) tells the rest: the tests, the models and the deploy.
+The showroom then runs on <http://localhost:4200>, and the API describes itself on <http://localhost:5080/api/docs>. [CLAUDE.md](CLAUDE.md) has the other commands, such as those of the tests.
 
 Another SQL Server does as well, for example the LocalDB that comes with Visual Studio. Name it before the second line:
 
@@ -97,7 +97,7 @@ $env:ConnectionStrings__Showroom = 'Server=(localdb)\MSSQLLocalDB;Database=Longh
 
 ## Decisions
 
-The reasons are written down, one short page for each of [twenty decisions](docs/adr). Good ones to start with:
+The reasons are written down, one short page for each of [twenty-four decisions](docs/adr). Good ones to start with:
 
 - [Options describe their effects as rows](docs/adr/0005-options-describe-their-effects-as-rows.md)
 - [EF Core used directly](docs/adr/0004-ef-core-used-directly.md), without a repository layer
@@ -105,7 +105,9 @@ The reasons are written down, one short page for each of [twenty decisions](docs
 - [The browser makes the id of a saved car](docs/adr/0018-two-kinds-of-share-link-and-build-ids-made-by-the-browser.md), so that a second try saves nothing twice
 - [Light worked out once, in Blender](docs/adr/0012-factory-hall-in-baked-light-on-a-matte-floor.md), and checked against physics
 
-[PLAN.md](PLAN.md) is the plan that it was built by, in eleven milestones. [docs/runbook.md](docs/runbook.md) says what to do by hand.
+## How it works
+
+[Architecture](docs/architecture.md) tells it in two pages: the parts and their borders, who owns what, and the life of a frame, of a choice and of a save. Behind it are pages about [the page](docs/page.md), [the 3D engine](docs/engine.md), [the catalogue and the API](docs/catalogue.md), [the models](docs/models.md), [hosting](docs/hosting.md) and [testing](docs/testing.md), and a [runbook](docs/runbook.md) for what is done by hand. [PLAN.md](PLAN.md) is history: the plan by which version 1.0 was built, in eleven milestones.
 
 ## Credits and licences
 

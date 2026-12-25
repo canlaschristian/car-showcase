@@ -20,7 +20,7 @@ export interface DetailPlan {
 }
 
 /**
- * Plans the detailed models (sections 2.4 and 2.9 of PLAN.md): that of the car that the visitor is at or heads for
+ * Plans the detailed models (docs/engine.md): that of the car that the visitor is at or heads for
  * comes at once, and those of its neighbours one after another once the hall is quiet, first the one further in. What
  * is on its way for any other car is given up. A model that stands two cars away or more is freed, but only when the
  * hall is quiet, so that no car changes before the eyes of a visitor who flies away from it.

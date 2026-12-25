@@ -5,7 +5,7 @@ interface Span {
 }
 
 /**
- * The opening on one timeline of 8 seconds (section 2.3 of PLAN.md, and docs/hall-brief.md): the gate opens, the camera
+ * The opening on one timeline of 8 seconds (docs/page.md and docs/hall-brief.md): the gate opens, the camera
  * glides in, the dial appears, and last the light walls light up one after another. Whoever makes the glide shorter
  * counts the flashes again, with e2e/measure-flashes.mjs: in 4 s the brick and the windows swept past too fast.
  */

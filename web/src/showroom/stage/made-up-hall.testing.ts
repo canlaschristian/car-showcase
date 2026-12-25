@@ -20,7 +20,7 @@ import {
 const numbered = (name: string, number: number) => `${name}_${String(number).padStart(2, '0')}`;
 
 /**
- * A hall with the names and the places of the real one (section 3.3 of PLAN.md and docs/hall-brief.md), built from
+ * A hall with the names and the places of the real one (docs/models.md and docs/hall-brief.md), built from
  * boxes, as the loader hands it over after reading hall.glb: a group with meshes and with named points. Its scene
  * names its picture of light, the number its light is divided by (bake.py), the same of the light walls' light,
  * and how far the camera opens up outside and inside (hall.json). Each light wall's point says which layer of that

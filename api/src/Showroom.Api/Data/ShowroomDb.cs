@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Showroom.Api.Data;
 
 /// <summary>
-/// The tables of section 2.8 of the plan. Every rule that SQL Server can check is in the database,
+/// The tables of the catalogue (docs/catalogue.md). Every rule that SQL Server can check is in the database,
 /// so that no program and no person can write a catalogue that the showroom cannot show.
 /// </summary>
 public sealed class ShowroomDb(DbContextOptions<ShowroomDb> options) : DbContext(options)

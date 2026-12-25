@@ -23,10 +23,10 @@ interface Wheel {
   right: boolean;
 }
 
-/** The wheels by the names of section 3.3 of PLAN.md. L and R are as seen from the driver's seat. */
+/** The wheels by the names in docs/models.md. L and R are as seen from the driver's seat. */
 const WHEELS = ['Wheel_FL', 'Wheel_FR', 'Wheel_RL', 'Wheel_RR'];
 
-/** A part of a rim: its material's name starts with Rim_ (section 3.3 of PLAN.md). */
+/** A part of a rim: its material's name starts with Rim_ (docs/models.md). */
 const isRim = (part: Object3D): part is Mesh =>
   part instanceof Mesh &&
   [part.material as Material | Material[]].flat().some(({ name }) => name.startsWith('Rim_'));
@@ -53,8 +53,8 @@ function rimBoxOf(holder: Object3D): Box3 {
 }
 
 /**
- * The four wheels of a detailed model, which put on the rims that an option names (section 2.6 of PLAN.md). The rim
- * of another car comes in a file of its own, around its hub, with its outer face along +X (section 3.4). Each wheel
+ * The four wheels of a detailed model, which put on the rims that an option names (docs/catalogue.md). The rim
+ * of another car comes in a file of its own, around its hub, with its outer face along +X (docs/models.md). Each wheel
  * gives it the diameter and the width of the car's own rim, puts it where that rim is, turns it round on the
  * right-hand side and hides its own. A file is fetched once for the model and stays in its wheels, hidden while
  * another rim is chosen: a rim seen before comes back at once, and is freed with the model.

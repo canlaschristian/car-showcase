@@ -30,7 +30,7 @@ export default defineConfig({
   fullyParallel: true,
   // GitHub's machines draw on their processor, so most of a test is waiting for pictures. On 23 December 2026 the
   // longest took 90 s there. Two more say themselves that they are slow (`test.slow`) and get three times this limit:
-  // switching the level twice, and the tour of all five cars, which took 102 s. In milestone 7 one machine took 1.5
+  // switching the level twice, and the tour of all five cars, which took 102 s. One machine once took 1.5
   // to 2.2 times as long as the others for every test that draws, which this limit allows for.
   timeout: 180_000,
   // The browsers draw on the processor and leave the API beside them little of it. With all 12 cores busy, answers
@@ -43,7 +43,7 @@ export default defineConfig({
     ...devices['Desktop Chrome'],
     baseURL: siteAddress,
     trace: 'retain-on-failure',
-    // CI machines have no graphics card. With these, Chromium draws WebGL on the processor (section 2.10 of PLAN.md).
+    // CI machines have no graphics card. With these, Chromium draws WebGL on the processor (docs/testing.md).
     launchOptions: {
       args: ['--use-gl=angle', '--use-angle=swiftshader-webgl', '--enable-unsafe-swiftshader'],
     },

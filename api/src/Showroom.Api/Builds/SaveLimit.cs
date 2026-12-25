@@ -6,7 +6,7 @@ namespace Showroom.Api.Builds;
 
 /// <summary>
 /// Ten saves a minute for each visitor. The Worker passes on their address, which stays in memory for as long as it
-/// counts, and goes neither into the log nor into the database (rule 9 of the plan). At most one instance of the API
+/// counts, and goes neither into the log nor into the database (rule 9 in CLAUDE.md). At most one instance of the API
 /// runs, so one memory is enough.
 /// </summary>
 public static class SaveLimit

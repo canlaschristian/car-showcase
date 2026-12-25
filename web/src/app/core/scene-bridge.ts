@@ -32,7 +32,7 @@ const TURNS: Readonly<Record<Turn, (engine: ShowroomEngine, share: number) => vo
 
 /**
  * The only class that talks to the 3D engine. It turns state into commands, and the engine's events into state:
- * a click on a car in the picture, or on the gate, becomes the address where it leads (section 2.3 of PLAN.md), and
+ * a click on a car in the picture, or on the gate, becomes the address where it leads (docs/page.md), and
  * what the visitor chooses in the configurator becomes the look of the car.
  */
 @Injectable({ providedIn: 'root' })

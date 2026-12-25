@@ -49,7 +49,7 @@ export class LightDirector {
   private pictures: LightPictures | null = null;
   /**
    * Whether the ?perf panel faded every light wall up or down. It holds until the next move. Empty: the walls
-   * follow the visitor (section 2.4 of PLAN.md).
+   * follow the visitor (docs/engine.md).
    */
   private byHand: boolean | null = null;
   /** Whether a colour glides or a wall fades. */
@@ -156,7 +156,7 @@ export class LightDirector {
   }
 
   /**
-   * Fades the light walls by the rule of section 2.4 of PLAN.md: in the hall all of them glow; when the camera
+   * Fades the light walls by the rule in docs/engine.md: in the hall all of them glow; when the camera
    * leaves for a car, the walls of the others fade down, and the car's own opens as the camera arrives. For whoever
    * stands on the street they are dark, until the opening has landed.
    *

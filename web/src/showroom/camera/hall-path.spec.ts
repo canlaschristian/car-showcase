@@ -2,7 +2,7 @@ import { Vector3 } from 'three';
 import { HallPath } from './hall-path';
 
 const round = (numbers: number[]) => numbers.map((number) => Math.round(number * 1000) / 1000 + 0);
-/** The hall of the plan: five bays, the first on the right, 10 m apart. */
+/** The real hall: five bays, the first on the right, 10 m apart. */
 const path = (sides: (1 | -1)[] = [1, -1, 1, -1, 1]) =>
   new HallPath(
     {

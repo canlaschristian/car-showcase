@@ -5,7 +5,7 @@ import { CatalogueStore } from '../../data/catalogue-store';
 import { paintOf, paintsOf } from '../../data/paints';
 
 /**
- * Who made the models of the showroom (section 3.2 of PLAN.md): for each, its car, its title, its author, a link to
+ * Who made the models of the showroom (docs/models.md): for each, its car, its title, its author, a link to
  * its page, its licence with a link, and what this project changed. It reads them from the catalogue file, so it
  * never waits for the database.
  */

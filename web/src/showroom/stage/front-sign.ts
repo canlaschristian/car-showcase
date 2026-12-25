@@ -10,7 +10,7 @@ export interface SignSpec {
   heightM: number;
 }
 
-/** The sign of the plan (section 3.3 of PLAN.md), for a point that does not say it. */
+/** The size of the sign, for a point that does not say it (docs/models.md). */
 const PLANNED: SignSpec = { widthM: 7, heightM: 1 };
 
 export function signSpec(point: Object3D): SignSpec {

@@ -1,6 +1,6 @@
 /**
- * Measures how quickly the car answers a choice in the configurator, in Edge on the graphics card (milestone 7 of
- * PLAN.md: "The car starts to change within 100 ms of a click; a rim seen for the first time may take a second").
+ * Measures how quickly the car answers a choice in the configurator, in Edge on the graphics card. The car has to
+ * start to change within 100 ms of a click, and a rim seen for the first time may take a second (docs/performance.md).
  * For each click it gives the time until the engine drew its first new picture, for a paint until the paint had
  * another colour, and for rims until they stood on the wheels: the first time they come as a file of their own, the
  * second time from the browser's memory. A frame of the page reads the state that the engine's last frame left, so

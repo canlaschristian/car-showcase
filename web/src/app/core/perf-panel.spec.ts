@@ -73,7 +73,7 @@ describe('PerfPanel', () => {
     expect(values()).toEqual([]);
   });
 
-  it('shows the four values of section 3.6', async () => {
+  it('shows what a frame takes, in four values', async () => {
     tools.measure(second);
     await panel.whenStable();
 

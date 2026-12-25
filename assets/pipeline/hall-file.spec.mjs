@@ -1,6 +1,6 @@
 // The hall of the website, as build-hall.mjs makes it from assets/blender/hall.json: a brick workshop of about
 // 1930 at blue hour, whose light Blender baked (docs/hall-brief.md). It must hold what the engine looks for
-// (section 3.3 of PLAN.md), bring its picture of light and its photos, take its colours from its design file and
+// (docs/models.md), bring its picture of light and its photos, take its colours from its design file and
 // stay inside the budget. A released file never changes: a changed hall is a new version, and this file then checks
 // that one.
 import { Accessor, getBounds, NodeIO } from '@gltf-transform/core';

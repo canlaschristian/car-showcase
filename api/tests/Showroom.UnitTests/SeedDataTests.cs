@@ -4,7 +4,7 @@ using Showroom.Tests;
 
 namespace Showroom.UnitTests;
 
-/// <summary>Rules for the seed files that SQL Server cannot check (sections 2.6 and 2.8 of the plan).</summary>
+/// <summary>Rules for the seed files that SQL Server cannot check (docs/catalogue.md).</summary>
 public class SeedDataTests
 {
     private static readonly SeedFiles Files = SeedFiles.Read(ApiProject.SeedFolder);

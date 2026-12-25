@@ -34,7 +34,7 @@ import { loadGlb, LoadModel, LoadPicture, readPicture } from './stage/load-model
 import { farOf, folderOf, ModelFiles } from './stage/model-files';
 import { DrawWall, drawWallPattern } from './stage/wall-pattern';
 
-/** The background of the page (section 2.3 of PLAN.md). */
+/** The background of the page (docs/page.md). */
 const NIGHT = '#07080A';
 
 /** The hall that the page loads. A file below /models/ never changes, so a new hall comes in a new folder. */
@@ -85,7 +85,7 @@ export class ThreeShowroom implements ShowroomEngine {
   private readonly events = new Emitter<EngineEvents>();
   private readonly problems = new Problems((problem) => this.events.emit('problem', problem));
   private readonly scene = new Scene();
-  /** The camera as Three.js draws with it. The eye is 1.9 m above the floor (section 3.3 of PLAN.md). */
+  /** The camera as Three.js draws with it. The eye is 1.9 m above the floor (docs/models.md). */
   private readonly eye = new PerspectiveCamera(HALL_LENS, 1, 0.1, 200);
   private readonly canvas: HTMLCanvasElement;
   private readonly loop: FrameLoop;

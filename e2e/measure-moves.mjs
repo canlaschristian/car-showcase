@@ -1,6 +1,6 @@
 /**
- * Measures the moves of the camera in Edge on the graphics card, as a visitor makes them (sections 2.3 and 3.6 of
- * PLAN.md): from the doorway to the first car, from car to car, from view to view, and back to the hall. For each
+ * Measures the moves of the camera in Edge on the graphics card, as a visitor makes them
+ * (docs/performance.md): from the doorway to the first car, from car to car, from view to view, and back to the hall. For each
  * move it gives how long the picture changed, how much of the way the camera went in the first and in the last
  * fifth of that time, and how often the screen showed a picture twice: for each of its refreshes the engine must
  * draw a new picture, and in time. It counts the same for the 1.2 s after the camera has landed, in which the light

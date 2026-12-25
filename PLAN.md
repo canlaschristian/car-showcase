@@ -1,11 +1,13 @@
 # Longhall: a 3D car showroom in the browser
 
+> **This is history.** By this plan version 1.0 was built, from 17 to 24 December 2026, and it stands here as it was on that last day. Nobody has kept it up to date since, so take no fact of today from it. [Architecture](docs/architecture.md) tells how the site works now, and [What could come next](docs/next.md) what is still open.
+
 Project plan and step-by-step build plan, written 17 December 2026.
 **Status:** [milestone 1](#milestone-1-a-page-an-api-and-a-database-online), [milestone 2](#milestone-2-the-catalogue), [milestone 3](#milestone-3-the-hall), [milestone 4](#milestone-4-a-hall-of-your-own), [milestone 5](#milestone-5-the-first-real-car-in-its-bay), [milestone 6](#milestone-6-camera-and-navigation), [milestone 7](#milestone-7-the-configurator), [milestone 8](#milestone-8-save-and-share), [milestone 9](#milestone-9-all-five-cars-and-the-opening), [milestone 10](#milestone-10-speed-phones-accessibility) and [milestone 11](#milestone-11-launch) are built and online. That is version 1.0, the whole plan. What could come next stands under [After launch](#after-launch).
 
 Longhall, at <https://longhall.dev>, is a dark hall you travel through in the browser. Five real cars stand in their own bays, each in front of a glowing wall with its name in huge letters. You stop at one, change its paint, wheels and lights, watch the price follow, and share the result with a link. Cars, options and prices come from an ASP.NET Core API with SQL Server.
 
-The look follows [Bayline](https://github.com/alagappan567/bayline-showcase), the site in the reference video. Its repository has no licence, so this project borrows ideas and techniques, never its code, text, name or pictures, and credits it on the page *How it works*. From milestone 4 on, the hall is your own design instead, made from scratch and chosen from generated designs: its room, floor, walls and front.
+The look follows [Bayline](https://github.com/alagappan567/bayline-showcase), the site in the reference video. Its repository has no licence, so this project borrows ideas and techniques, never its code, text, name or pictures, and credits it on the About page. From milestone 4 on, the hall is your own design instead, made from scratch and chosen from generated designs: its room, floor, walls and front.
 
 | Section | Read it for |
 |---|---|
@@ -47,18 +49,18 @@ Copy these into `CLAUDE.md` in milestone 1.
 
 ### 1.1 What a visitor does
 
-1. **Arrives outside, at blue hour.** An old brick workshop, turned into a showroom, stands across a forecourt. Its lamps are on, and the lit hall shows through its glass gate. One headline, one sentence that says what is special here, and one button: *Open the hall*. A line under it names the maker and leads to the page *How it works*.
+1. **Arrives outside, at blue hour.** An old brick workshop, turned into a showroom, stands across a forecourt. Its lamps are on, and the lit hall shows through its glass gate. One headline and one button: *Open the hall*.
 2. **Opens it.** The four leaves of the glass gate swing open, and the camera glides in. Then the light walls behind the cars light up, one bay after the other, each in the colour of its car's paint, with the model names in huge type.
-3. **Travels the hall.** Steel frames every 10 m, white-limed brick, a concrete floor in pools of light, cars on alternating sides in front of their light walls. Scrolling, dragging or the arrow keys move the camera, and in the doorway a line says so until the first step. A dial along the bottom names the cars, and the words above it tell about the nearest one and lead to it. A click on a car, on its light wall or on its name goes there.
-4. **Stops at a car.** The walls of the other cars fade down. The picture shifts to make room for a panel, which tells about the car: a short story, three large figures, its paints to try, then its other figures and where they come from. A bar on top names the car and leads to the next one, whose wall lights up as the camera arrives. A drag, the wheel or two fingers turn the car and bring it closer, and six buttons beside the views do the same for whoever cannot do that. A hint on the picture says so until the visitor has looked around.
-5. **Configures it.** A second tab of the same panel holds all options: paint, finish, rims, calipers, headlights, tail lights, the light around the car and the light wall, each a tile with its name and what it costs. The foot of the panel always shows the total, what makes it up, and the way back to the standard car. View buttons (three-quarter, front, side, rear, top, and a close one of the wheels) lie on the picture. No choice moves the camera. When one does not show from where the visitor looks, a line on the picture says where it is, such as *Red calipers: behind the rims.*, with a button that leads there and then back.
-6. **Shares it.** *Share* gives a link at once that opens the same car, options and view. Whoever wants a short one, which keeps the price of the day, asks for it. The browser keeps the cars as the visitor has made them, without an account.
+3. **Travels the hall.** Steel frames every 10 m, white-limed brick, a concrete floor in pools of light, cars on alternating sides in front of their light walls. Scrolling, dragging or the arrow keys move the camera. A dial along the bottom shows which car is ahead.
+4. **Stops at a car.** The walls of the other cars fade down. A card shows the maker, the power counting up, three figures and *Configure*. Going on to the next car, its wall lights up as the camera arrives.
+5. **Configures it.** The picture shifts to make room for a panel: paint, finish, rims, calipers, headlights, tail lights, accent light and light wall, then the specifications and a summary: base price, every chosen option with its price, and the total. View buttons (three-quarter, front, side, rear, top) and *Previous / Next car* are always at hand.
+6. **Shares it.** *Save* returns a short link that reopens the same car, options and view.
 
 ### 1.2 Scope
 
 | | In the MVP | After launch |
 |---|---|---|
-| From the video | An opening, a hall with a dial, light walls that follow the paint (or are white, or striped), view buttons, previous and next car. Since milestone 4 the hall and its front are your own design ([the brief](docs/hall-brief.md)): there are no blades, and the lamps are on from the start | Cars driving in during the opening |
+| From the video | An opening, a hall with a dial, light walls that follow the paint (or White, or Stripes), view buttons, previous and next car. Since milestone 4 the hall and its front are your own design ([the brief](docs/hall-brief.md)): there are no blades, and the lamps are on from the start | Cars driving in during the opening |
 | From the brief | Finish, rims, caliper colour, tail lights, accent light, live price, save and share, catalogue from the API, Credits page, phone layout, lower quality level | Accounts, admin page, compare two builds, PNG export, doors and interior, day/night, AR |
 
 ### 1.3 Assumptions
@@ -97,7 +99,7 @@ Use real cars. The site in the video does the same: its BMW i8 and M2 are Sketch
 
 The last point is the one to check. Many free car models online are copied from games, and a licence given by someone who does not own the work is worth nothing. [Section 3.2](#32-check-a-model-before-you-download-it) has the checklist. This is practical guidance, not legal advice.
 
-Text for the foot of the pages to read: *Longhall is a non-commercial portfolio project by Christian Canlas. It is not affiliated with or endorsed by any car maker. Names only identify the cars. Prices are invented. Complaints: the Issues page on GitHub.* Every page over the 3D picture has one line in its place, because the picture needs the room: *By Christian Canlas. Not affiliated with any car maker. Prices are invented.* Its links lead to the About page and the Credits page, which have the whole text. On the street the line leaves the name out, because it stands right above it.
+Text for the site footer: *Longhall is a non-commercial portfolio project. It is not affiliated with or endorsed by any car maker. Names only identify the cars. Prices are invented. Complaints: the Issues page on GitHub.* A small screen that shows the hall has room for one line in its place: *Not affiliated with any car maker.* It stands beside the links to the About page and the Credits page, which have the whole text.
 
 ### 1.6 The five cars
 
@@ -185,7 +187,7 @@ flowchart LR
   G --> A
 ```
 
-The free database falls asleep when nobody uses it. Waking it takes up to a minute and uses about 1% of the month's free allowance. So the showroom opens from a catalogue file, which CI writes from the API's own answers. The browser calls the API when a visitor opens the configurator: that fetches the latest options and prices, and wakes the database in time for a short link. Only making and opening a short link ever have to wait for it.
+The free database falls asleep when nobody uses it. Waking it takes up to a minute and uses about 1% of the month's free allowance. So the showroom opens from a catalogue file, which CI writes from the API's own answers. The browser calls the API when a visitor opens the configurator: that fetches the latest options and prices, and wakes the database in time for *Save*. Only saving a build and opening a short link ever have to wait for it.
 
 **Versions to start with** (checked 17 December 2026):
 
@@ -208,23 +210,21 @@ The free database falls asleep when nobody uses it. Waking it takes up to a minu
 ```
 web/                        Angular workspace
   src/app/
-    core/                   the bar on top, panels at the side, canvas host, scene bridge, the words of the picture, ?perf and ?bench
-    data/                   API client (generated), catalogue repository, stores, link codec, what the browser keeps
-    features/               entrance, hall, car, saved-build, credits, about
-    ui/                     option tiles, switch, dial, icons, how prices and figures are written
+    core/                   canvas host, scene bridge, settings, the words of the picture, ?perf and ?bench
+    data/                   API client (generated), catalogue repository, stores, link codec
+    features/               entrance, hall, car-stop, configurator, credits, about
+    ui/                     counter, swatch group, segmented control, toggle, sheet
   src/showroom/             the 3D engine: plain TypeScript, no Angular
     contract.ts             types, commands and events shared with Angular
-    three-showroom.ts       builds the parts below and holds the order of things: loading, each frame, a lost graphics card
     render/                 renderer, loop, bloom, quality levels, work in small pieces, a lost picture
-    stage/                  hall, its baked light and lamps, floor, light walls and the light that changes, bay light, the garage that parks the cars
+    stage/                  hall, its baked light and lamps, floor, light wall, bay light
     cars/                   loader, part index, detail levels
     effects/                one handler per action
-    camera/                 the rig that moves it, its states, views, paths, lens and fade, input, what lies under the pointer
+    camera/                 rig, states, views, paths
   public/models/            finished GLB files in versioned folders, kept in git
-  public/_headers           what the page may load, and a one-year cache for models, pictures, typeface and program
-  public/preview/           the pictures for link previews: the hall, and every car in each of its paints
+  public/_headers           what the page may load, and a one-year cache for models, typeface and program
   public/catalogue/         catalogue file, made by the script in tools/, not in git
-  public/stills/            the street, the hall and each car in each of its paints: they show until the 3D picture is complete, and without 3D
+  public/stills/            one picture per car for devices without 3D
   tools/make-catalogue.mjs  saves the API's answers as the catalogue file
   tools/check-live.mjs      waits until the page and the API of a commit are online
   tools/check-links.mjs     looks for links that lead nowhere, here and on other sites
@@ -259,33 +259,23 @@ Standalone components, signals, no zone.js, Vitest: all defaults of `ng new` in 
 |---|---|
 | `/` | Outside, then the opening |
 | `/hall` | The hall, where the visitor left it, or in the doorway. Returning visitors land here |
-| `/cars/:slug` | Stopped at a car in its first view. The panel beside it shows the tab *The car*: its story, its figures and its paints |
-| `/cars/:slug/configure?v=side&o=paint-lagoon-blue.finish-gloss…` | The same panel with the tab *Options*, and the car in this view, or in its first one without `v`. The link lists every choice, so a later change of defaults does not alter old links. On an upright phone each part of the options has a tab of its own, and `part=wheels` opens it. *Previous* and *Next* open the neighbour's options in the same view and at the same part |
-| `/b/:code` | *Somebody made a car for you*: what comes, how long that takes, and a way to look around the hall meanwhile. When the build is here, its car opens with all options, and the long address takes the place of this one. On another page a line offers it. The panel shows the saved price until the visitor changes something |
-| `/about` | *How it works*: the rows of one paint beside a picture of the car in it, five numbers that were measured, three things that were hard, who made it, and what inspired it. It loads no model |
-| `/about/rows` | *Change a row*: the first car, beside the rows of its paint with a field for each colour, and the same change as a statement in SQL. The car follows while the visitor writes. Nothing of it is sent or kept, and what they have made of this car stays as it is. They can turn it there too. `paint=paint-night-black` opens the rows of this paint |
-| `/credits` | Who made the models, where they come from, their licences, and what was changed |
-| Anything else, or a car that is not published | What is missing, the cars that are there with their pictures, and a button to the hall |
+| `/cars/:slug` | Stopped at a car in its three-quarter view, info card open |
+| `/cars/:slug/configure?v=side&o=paint-lagoon-blue.finish-gloss…` | Configurator with this view, or three-quarter without `v`. The link lists every choice, so a later change of defaults does not alter old links. *Previous* and *Next* open the neighbour's configurator in the same view |
+| `/b/:code` | Loads a saved build, opens the configurator and replaces the address with the long one. The panel shows the saved price until the visitor changes something |
+| `/credits`, `/about` | Plain pages |
+| Anything else, or a car that is not published | A short message and a button to the hall |
 
 The canvas sits in the app shell, outside the router outlet, so it survives every page change.
-
-**One frame for every page** (since 25 December 2026):
-
-- **A bar on top** (`core/top-bar.ts`) is on every page except the street. It leads to the hall, to the car before and to the next one, to a list of all cars with their pictures, to *How it works*, and opens *Settings*. On a phone held upright it has the hall, the list and *Settings*.
-- **The two pages of a car are one page** with two tabs (`features/car/car-page.ts`). `core/same-page.ts` keeps it while only the tab or the car changes, so the panel does not flicker and the view stays.
-- **A tab that needs another view gets it.** Whoever opens *Wheels* on a phone sees them from close by, because only that view shows the calipers. The next tab leads back to the car exactly as the visitor had turned it.
-- **What opens lies where the options lie:** *Settings* and *Share* (`core/side-panel.ts`). So the car beside them stays in view and can be turned. What they cover cannot be reached meanwhile.
-- **Every part of the page that lies on the picture says so** (`core/covers.ts`), and the camera brings the car into the middle of what is free. Only what comes and goes on the floor of the picture (`core/picture-floor.ts`) does not, or the car would move each time: the buttons that turn it, the hint, and the line about a choice that does not show.
 
 **State: three stores.** Each is an injectable class with signals.
 
 | Store | Holds | Works out |
 |---|---|---|
 | `CatalogueStore` | Bays, cars, options, specs, and whether they came from the file or the API | Previous and next car |
-| `BuildStore` | The current car. For every car of this visit, one chosen option per group. The build of a short link, until something changes | Price, list of effects, the choices for the address |
-| `SceneStore` | Load progress, travelling or arrived, position in the hall, quality level, problems, what somebody tries on a car | How the camera moves, how much of the picture the page covers |
+| `BuildStore` | The current car. For every car of this visit, one chosen option per group and the last save. The build of a short link, until something changes | Price, list of effects, the choices for the address |
+| `SceneStore` | Destination with its view (from the address), load progress, travelling or arrived, position in the hall, quality level, problems | Whether the navigation is hidden |
 
-Feature components read stores and navigate. Components in `ui/` only have inputs and outputs. `SceneBridge` is the only class that talks to the engine. Smaller classes stand beside the stores: `Place` holds the destination with its view, which the open page tells it from the address, `ShortLinks` makes and finds the short links, and `OwnCars` keeps the visitor's choices and last ten links in the browser (`localStorage`). `Preferences` keeps the two choices of *Settings* there: the level of the picture, and whether the camera glides from place to place or the picture changes with a short fade.
+Feature components read stores and navigate. Components in `ui/` only have inputs and outputs. `SceneBridge` is the only class that talks to the engine. `Preferences` keeps the two choices of the menu *Settings* in the browser (`localStorage`): the level of the picture, and whether the keys 1 to 5 choose a view.
 
 **Look.** Contrast values are measured.
 
@@ -296,18 +286,15 @@ Feature components read stores and navigate. Components in `ui/` only have input
 | Text | `#ECEEF1` | 17.2:1 on Night. Also the keyboard's ring and the border under the mouse |
 | Muted text | `#9AA3AD` | 7.8:1 on Night, 7.2:1 on Panel |
 | Lines | `#5F6873` | Control borders, 3.3:1 on Panel |
-| Accent | `#FF7A3D` | What is chosen, main button, dial needle. 7.7:1 with Night |
-| Typeface | [Mona Sans](https://fontsource.org/fonts/mona-sans) variable, free (OFL) | One file holds all widths and weights: wide and heavy for a car's name, its large figures and the total, normal for the rest |
-| Motion | Next car 1 to 1.2 s, view about 0.8 s, paint 0.6 s, light wall 1.1 s, opening 8 s | Every camera move starts fast and lands softly. Only the long glide of the opening gathers speed first, for 0.8 s. No cuts, unless the visitor asks for reduced motion, and no frame drawn twice on the desktop |
+| Accent | `#FF7A3D` | What is chosen, main button, dial needle, last digit of the counter. 7.7:1 with Night |
+| Typeface | [Mona Sans](https://fontsource.org/fonts/mona-sans) variable, free (OFL) | One file holds all widths and weights: wide and heavy for a car's name, its power and the total, normal for the rest |
+| Motion | Next car 1 to 1.2 s, view about 0.8 s, paint 0.6 s, light wall 1.1 s, opening 7 s | Every camera move starts fast and lands softly. Only the long glide of the opening gathers speed first, for 0.8 s. No cuts, unless the visitor asks for reduced motion, and no frame drawn twice on the desktop |
 
-**More ways to see the page** (from milestone 10 on):
+**Four more ways to see the page** (milestone 10):
 
-- **On an upright phone** the panel lies along the bottom, always equally high, and the car has the rest. Each part of the options has a tab of its own there, *Paint*, *Wheels* and *Light*, and fits without scrolling on most phones. A finger on the picture turns the car, and the page does not scroll along. On an upright tablet all options stand there at once, in two columns.
-- **On a phone on its side** the panel stands beside the car, and the page scrolls past both. Nothing is pinned over the text there, so the same page works at a zoom of 200% and more. The shapes of the window are in one file, `web/src/styles/_layouts.scss`.
-- **For whoever does not see the picture**, it has words that follow the visitor (`core/picture-words.ts`): the place, and at a car its view, or from where the visitor sees it once they have turned it, and every option that it shows.
-- **With the keyboard or a screen reader** each kind of page begins at its heading, which gets the focus when the page opens (`core/page-focus.ts`): a screen reader reads it out, and Tab goes on from there. The first page keeps what the browser does with it. From car to car the focus stays on the link, and a line that only a screen reader reads names the car: "BMW M3, car 2 of 5." The same line tells that the gate opens, and then that the visitor stands in the doorway. The ring around the heading shows only for whoever has used the keyboard last. The page sees to that itself, because Safari would draw it after every tap. A list or a panel that lies over what gets the focus closes (`core/seen-focus.ts`).
-- **Without WebGL 2** each car shows a still picture beside the same panel, with its prices, options and specifications. It follows the paint, and the page says that it follows only that. The street and the hall show their own still pictures. The same pictures stand in when the engine cannot start or the graphics card has given up, with a button that tries the 3D picture again. `e2e/take-stills.mjs` takes them in the app itself.
-- **When a page has a mistake** that keeps it from being drawn, it says "Something went wrong", with a button that loads it again and a link to the hall (`core/unexpected-errors.ts`). A catalogue file that lacks something counts as one that did not come. So nothing loads for ever.
+- **On an upright phone** the configurator's panel is a sheet along the bottom (`ui/sheet.ts`). A tap on its handle, a pull or the keyboard folds the options away and brings them back, and the car takes the room that the sheet leaves. A finger on the picture turns the car, and the page does not scroll along.
+- **For whoever does not see the picture**, it has words that follow the visitor (`core/picture-words.ts`): the place, and at a car its view and every option that it shows.
+- **Without WebGL 2** each car shows a still picture beside the same panel, with its prices, options and specifications, and the page says that the picture does not follow the choices. `e2e/take-stills.mjs` takes the pictures in the app itself.
 - **After a deploy** the files of the program have new names, so a page of the version before finds its own gone (404). Then it loads itself again: a few lines in `index.html` see to the program and the styles, every 3 s for half a minute, and `core/reload.ts` to what comes later, by itself only once.
 
 ### 2.4 The 3D engine
@@ -318,19 +305,19 @@ Feature components read stores and navigate. Components in `ui/` only have input
 | Light | Blender's Cycles bakes the light of the 78 lamps once, from their real watts and colours (`bake.py`), into `light.webp`. The walls, floor, ceiling, front and street show it through a plain material: no lamp is computed per pixel. Each group of parts has its own scale, `light_scale` |
 | Lamps | The glowing parts of all lamps, `Light_01` and on, are one mesh, each in the colour of its light. A lens is dark outside its beam, with the curve of a Cycles spotlight, and a diffuser glows only to the side it faces |
 | Floor | Matte concrete in its baked light, with the joints in its pictures. It mirrors nothing |
-| Light wall | A plane just in front of the brick behind each car (milestone 5). Its brightness grows with `open`, from 0 to full. Its texture is drawn once on a 2D canvas and holds only shapes: seams, stripes, model name. The colours are values in a small shader, so they fade without sending the texture again (6 ms a frame instead of 30 in the test). The name is measured and scaled to at most 80% of the width. So "INTEGRALE" gets a smaller size than "M3". Where a view of a car or a stop in the hall, the doorway too, shows only part of the wall, as on an upright phone, the name shrinks into that part and moves along the wall, down to 20% of its size (milestone 6). Its light on the floor, the brick and the boards is baked as a layer of its own, which the wall colours and fades. At its car the wall steps back into a pool of light low behind the car ([ADR 21](docs/adr/0021-the-light-at-a-car.md)) |
-| Light on the car | A picture of the hall in its baked light (an environment map), seen from 1.6 m above the floor of the car's bay. The car mirrors it at strength 1 at a car and at 0.5 in the hall, where the camera opens up by one stop more, so its paint looks the same in both ([ADR 21](docs/adr/0021-the-light-at-a-car.md)). In it, the bay's two spotlights are discs 45 cm wide of the same strength, because a lens 12 cm wide covers too few of its pixels to be counted right. Milestone 5 adds the light wall's colour, and rebuilds the picture a few times while the colour changes on a computer, once on a phone. Since milestone 9 a frame makes one such picture at most, and none while the camera flies. Steel, shades and glass mirror two pictures, the hall from `Probe_Hall` and the street from `Probe_Outside`: a face takes the picture of the box that its mirrored ray goes into first, fitted to that box, dimmed in the channels of the steel. Glass mirrors 4% where it is seen straight on and more at a glancing angle, as real glass does |
+| Light wall | A plane just in front of the brick behind each car (milestone 5). Its brightness grows with `open`, from 0 to full. Its texture is drawn once on a 2D canvas and holds only shapes: seams, stripes, model name. The colours are values in a small shader, so they fade without sending the texture again (6 ms a frame instead of 30 in the test). The name is measured and scaled to at most 80% of the width. So "INTEGRALE" gets a smaller size than "M3". Where a view of a car or a stop in the hall, the doorway too, shows only part of the wall, as on an upright phone, the name shrinks into that part and moves along the wall, down to 20% of its size (milestone 6). Its light on the floor, the brick and the boards is baked as a layer of its own, which the wall colours and fades |
+| Light on the car | A picture of the hall in its baked light (an environment map), seen from 1.6 m above the floor of the car's bay. In it, the bay's two spotlights are discs 45 cm wide of the same strength, because a lens 12 cm wide covers too few of its pixels to be counted right. Milestone 5 adds the light wall's colour, and rebuilds the picture a few times while the colour changes on a computer, once on a phone. Since milestone 9 a frame makes one such picture at most, and none while the camera flies. Steel, shades and glass mirror two pictures, the hall from `Probe_Hall` and the street from `Probe_Outside`: a face takes the picture of the box that its mirrored ray goes into first, fitted to that box, dimmed in the channels of the steel. Glass mirrors 4% where it is seen straight on and more at a glancing angle, as real glass does |
 | Car | The detailed cars are the one at the visitor's stop and, once the hall is quiet, its two neighbours (milestone 9, [ADR 19](docs/adr/0019-detailed-models-for-the-nearest-cars-prepared-in-pieces.md)). They use `hero`, or `lite` on phones. All others use `far`, which looks clean only from 10 m away. `hero` replaces `far` as soon as it is ready, best while the camera still moves, because then nobody notices |
 | Accent light | A thin glowing outline on the floor around the car, 4 cm wide and half a metre larger than the car. Made in code, material `Accent_Glow`, brightness 1: as bright as a white wall, which the exposure of 2 inside the hall doubles. At 2.6 the tone mapping turned amber and blue into pale tints of white |
 | Contact shadow | One soft dark texture under each car. From milestone 5, the browser also works out the light of the detailed car's two spotlights and its hanging lamp on the floor, so that the car casts their shadows there, and since milestone 6 the light of each car's own bay, so that every car casts them. Since milestone 9 it does so once for each car, with its light model and behind the loading screen, so that a detailed model brings no shadows to work out. No other real-time shadows |
-| Exposure, bloom and tone mapping | `postprocessing`, all in one pass. The exposure follows the camera: 8 outside, 2 inside, changing in stops on the way in from the street until 10 m before the doors, and 1 at a car, changing in stops with the flight there. Bloom acts only above 2, so only lamps glow |
+| Exposure, bloom and tone mapping | `postprocessing`, all in one pass. The exposure follows the camera: 8 outside and 2 inside, changing in stops from 6 m before the doors to the doorway. Bloom acts only above 2, so only lamps glow |
 
 **Settings that worked in the test:**
 
 ```ts
 const renderer = new WebGLRenderer({ canvas, antialias: false, stencil: false, depth: false, powerPreference: 'high-performance' });
 renderer.toneMapping = NoToneMapping;             // the last pass does it, so bloom sees the real brightness
-renderer.toneMappingExposure = exposure;          // 8 outside, 2 inside, 1 at a car: the last pass multiplies by it, after bloom
+renderer.toneMappingExposure = exposure;          // 8 outside, 2 inside: the last pass multiplies by it, after bloom
 
 const composer = new EffectComposer(renderer, { frameBufferType: HalfFloatType, multisampling: 4 });
 composer.addPass(new RenderPass(scene, camera));
@@ -357,22 +344,20 @@ Draw a frame only when something changed: a running animation, a moving camera, 
 |---|---|---|
 | `Entrance` | Look around a little, click the doors or the button | `Opening`, `Travelling` |
 | `Opening` | Skip | `Hall`, `Travelling` |
-| `Hall` | Scroll, drag, use the arrow keys or the dial, click a car or its light wall | `Travelling` |
+| `Hall` | Scroll, drag, use the arrow keys or the dial, click a car | `Travelling` |
 | `Travelling` | Choose a new destination. It starts from where the camera is now, so nothing jumps | `Entrance`, `Hall`, `AtCar`, `Configuring` |
-| `AtCar` | Turn the car by dragging or with its buttons, zoom, click another car, open the configurator, move on | `Travelling` |
-| `Configuring` | Turn the car by dragging or with its buttons, zoom, use the view buttons | `Travelling` |
+| `AtCar` | Open the configurator, move on | `Travelling` |
+| `Configuring` | Turn the car by dragging, zoom, use the view buttons | `Travelling` |
 
 - The first address is shown at once, without a flight: a shared link starts at its car, a returning visitor in the hall.
-- In the hall the camera stays in the middle. At position 0 it stands in the doorway and looks along the hall, so that all five names are in the picture. At position 1 it stands 12 m before the first car and turns 16° towards it. At position 2 it does the same for the second car, and so on. Car and name are then in the picture; on an upright phone, the car is. When the visitor stops scrolling between two positions, the camera glides on to a whole one, at least one further in the direction of the movement: one notch of the wheel or one short swipe is one car, also when the swipes follow quickly. While a finger still rests on the picture, nothing glides.
-- In the hall all light walls are open: lit. When the camera leaves for a car, the walls of the others close: they fade down. At the next car the wall opens as the camera arrives. The wall of the visitor's car steps back into a pool of light on the way there, and comes forward again on the way back.
-- A view is stored as six numbers: the angle around the car, the angle up, the distance, the height it looks at, the lens, and for a view of the wheels how far the front axle lies from the middle of the car. An angle of 0° looks straight at the light wall. Positive angles turn towards the car's nose, on both sides of the hall.
+- In the hall the camera stays in the middle. At position 0 it stands in the doorway and looks along the hall, so that all five names are in the picture. At position 1 it stands 12 m before the first car and turns 16° towards it. At position 2 it does the same for the second car, and so on. Car and name are then in the picture; on an upright phone, the car is. When the visitor stops scrolling between two positions, the camera glides on to the nearer one.
+- In the hall all light walls are open: lit. When the camera leaves for a car, the walls of the others close: they fade down. At the next car the wall opens as the camera arrives.
+- A view is stored as five numbers: the angle around the car, the angle up, the distance, the height it looks at, and the lens. An angle of 0° looks straight at the light wall. Positive angles turn towards the car's nose, on both sides of the hall.
 - Between two views of one car the camera moves **around** it by blending these numbers. A straight line would cut through the bodywork.
 - Between two cars it backs off to the middle of the hall, travels, and turns in.
 - Free turning goes 100° to either side and from 3° to 80° up, but the camera never rises above 5 m: the higher it looks, the closer it comes. In a check of 197,000 positions without that limit, one in eight was outside the roof. With it, none touched the roof, a wall or a car.
-- What a drag, the wheel and two fingers do, six buttons do too (`ui/turn-pad.ts`), because not everybody can drag (WCAG 2.1.1 and 2.5.7). *Turn* opens them on the picture, beside the views of the car and on the page with the rows of a paint, and they stay there until it closes them. A press is one step: 15° around the car, 15° up or down, or a fifth of the zoom. A button that is held goes on evenly, three steps a second. While one of them has the focus, the arrow keys turn the car too, and + and - zoom. Everywhere else the arrow keys lead to the next car. In the last degree before a limit a button has nothing to do any more: the three-quarter view stands only half a degree above the lowest, and nobody would see that step. When the visitor pauses, a screen reader says from where the car is seen now, such as "From the front corner, from above, close." (`core/seen-from.ts`).
-- A choice never moves the camera, because whoever compares two options needs a picture that stands still. A line on the picture speaks up instead when the view does not show what the visitor has chosen (`features/car/out-of-sight.ts`). Its words and the view behind its button are rows ([section 2.8](#28-database)). The press is a detour, like the tab of a part on a phone: the address keeps the visitor's own view. From there the same button leads back to exactly where they stood, with the car turned as before. It waits for that while they compare what they see there, and goes when they press a view, turn the car or go on to another part, page or car. Once somebody has turned the car, the stored view nearest to where they look from decides what they see. The close view of the wheels counts only for whoever stands in it and has turned the car by less than 10°: from further round, a spoke can hide the brake.
-- When the car does not fit, for example on an upright phone, the lens widens and the camera stays where it is. Moving back would put it outside the hall. Zooming changes the lens too, from the lens of the view down to 20°, and where the view is as close as that already, down to 60% of its lens.
-- `camera.setViewOffset` shifts the picture, so that the car sits in the middle of the space that the bar, the panel and the views leave free. What they cover counts up to 60% of the width and 75% of the height (`camera/lens.ts`): beyond that the car would be a dot.
+- When the car does not fit, for example on an upright phone, the lens widens and the camera stays where it is. Moving back would put it outside the hall. Zooming changes the lens too, from the lens of the view down to 20°.
+- `camera.setViewOffset` shifts the picture, so that the car sits in the middle of the space the panel leaves free.
 
 **Quality levels**
 
@@ -383,11 +368,9 @@ Draw a frame only when something changed: a running animation, a moving camera, 
 | Bloom | On | On | Off; the lamps get a painted glow |
 | Detailed car | `hero` | `hero`, or `lite` on touch devices | `lite` |
 
-**Stepping down:** when the median frame over two seconds takes longer than 22 ms (below 45 frames a second), drop to a lower level, at most once every five seconds. Count only frames drawn back to back, and none during a model upload. A frame takes about as long as it has pixels, so go at once to the first level whose frames should take at most 26 ms, or else to Low. The level does not go back up by itself during the visit, with one exception. If a lower level is not faster, try the next one too, because a step can save too little: a screen of 60 Hz shows a frame after 16.7 or 33.3 ms and nothing in between. If none is faster, the browser itself limits the rate (battery saver): go back to the level it came from and switch this rule off for the rest of the visit, or the picture would change every few seconds. A small menu lets the visitor choose a level. A level counts as faster when its median frame takes at most 90% of the time on the level it came from, or 22 ms. The menu is *Settings* in the bar, with *Automatic*, *Best* (High) and *Save battery* (Low), and with *Medium* where the address or an earlier visit has chosen it. A level that the visitor chooses there stays, whatever the frames take. On the street, where nothing moves, the engine draws until it knows whether the level is right, about two seconds, so that the opening does not begin on the wrong one. The browser remembers a lower level that was found, and after 30 days the next visit starts one level higher.
+**Stepping down:** when the median frame over two seconds takes longer than 22 ms (below 45 frames a second), drop one level, at most once every five seconds. Count only frames drawn back to back, and none during a model upload. The level does not go back up by itself during the visit, with one exception. If a lower level is not faster, try the next one too, because one step can save too little: on a laptop of 1920 × 1080 Medium still draws four fifths of the pixels of High, and a screen of 60 Hz shows a frame after 16.7 or 33.3 ms and nothing in between. If none is faster, the browser itself limits the rate (battery saver): go back to the level it came from and switch this rule off for the rest of the visit, or the picture would change every few seconds. A small menu lets the visitor choose a level. A level counts as faster when its median frame takes at most 90% of the time on the level it came from, or 22 ms. The menu is *Settings* in the footer, with *Automatic* and the three levels. A level that the visitor chooses there stays, whatever the frames take.
 
-**The first seconds.** Whoever comes in sees the street, the hall or their car at once: `index.html` shows a still picture before the program has come ([ADR 24](docs/adr/0024-a-still-picture-until-the-3d-picture-is-complete.md)). In each of these places the camera always stands at the same point, and only its lens follows the window, so a few lines of CSS lay the picture exactly on what the engine draws later. It gets brighter with the files that come, and a line says how much has come. It stays until the 3D picture is complete, with the detailed car and its lit wall, or until the visitor turns the car or walks on. A car has a picture in each of its paints, in its first view and with all else as it is by default. Everywhere else the hall stands in for it. The build writes the sizes of all files into the catalogue file, so this line is right from the start. The first 3D picture waits only for what it shows ([ADR 19](docs/adr/0019-detailed-models-for-the-nearest-cars-prepared-in-pieces.md)), and the shaders that need no file are made while the files come.
-
-**A lost picture.** A graphics card that runs out of memory drops everything that it holds for the page, as phones do (a lost context). The page says so in the empty picture. When the browser has brought the card back, the engine goes one level lower and sends everything again in small pieces, one in a frame, and the visitor stands where they stood. When the card does not come back within 10 s, or drops everything a second time on Low, the still pictures take its place ([section 2.3](#23-angular-application)), and a button loads the page again. The tab remembers that until it closes (`sessionStorage`): the next load starts on Low, and after the second time the still pictures come at once. The button starts on Low once more then. When its graphics process has crashed more than once, Chromium gives the site no WebGL 2 for about two minutes. The still pictures and the button stay then too, because this browser can draw in 3D. `/hall?perf` has a button for it, *Drop the picture*.
+**A lost picture.** A graphics card that runs out of memory drops everything that it holds for the page, as phones do (a lost context). The page says so in the empty picture. When the browser has brought the card back, the engine goes one level lower and sends everything again in small pieces, one in a frame, and the visitor stands where they stood. When the card does not come back within 10 s, or drops everything a second time on Low, the page offers to load itself again. `/hall?perf` has a button for it, *Drop the picture*.
 
 ### 2.5 How Angular and the engine talk
 
@@ -412,13 +395,12 @@ export interface OptionEffect {
 
 /** One row of CameraPresets. */
 export interface CarView {
-  code: string;            // 'three-quarter' | 'front' | 'side' | 'rear' | 'top' | 'detail'
+  code: string;            // 'three-quarter' | 'front' | 'side' | 'rear' | 'top'
   azimuthDeg: number;      // 0 looks straight at the light wall, positive turns towards the car's nose
   elevationDeg: number;
   distanceM: number;
   targetHeightM: number;
   fovDeg: number;
-  alongM: number;          // the front axle, from the middle of the car towards its nose; 0 in a view of the whole car
 }
 
 export interface BayCar { anchor: string; slug: string; assetFolder: string; wallText: string; effects: readonly OptionEffect[] }
@@ -437,7 +419,7 @@ export interface EngineEvents {
   opening: 'waiting' | 'playing' | 'over';  // waiting for the hall, playing, landed or skipped
   clicked: { thing: 'doors' } | { thing: 'car'; slug: string };   // the engine reports, Angular decides
   quality: { level: Quality; reason: 'start' | 'slow' | 'visitor' | 'lost' };     // 'lost': the picture is back
-  problem: { kind: 'missing-target' | 'model-failed' | 'context-lost' | 'context-gone' | 'flaw'; detail: string };   // 'flaw': the picture stands all the same
+  problem: { kind: 'missing-target' | 'model-failed' | 'context-lost' | 'context-gone'; detail: string };
   measured: { frameMs: number; slowestFrameMs: number; graphicsMs: number | null; drawCalls: number; triangles: number;
     pixels: { width: number; height: number } };                     // only with ?perf and ?bench, once a second
   frame: { ms: number; loading: boolean };                           // only with ?perf and ?bench: how long each frame was on the screen
@@ -457,22 +439,21 @@ export interface ShowroomEngine {
 }
 ```
 
-Two classes implement it: `ThreeShowroom`, and `NullShowroom`, which draws nothing and reports "arrived" at once. Component tests use the second one, and so do devices without WebGL and those where the first one cannot start or has lost the graphics card for good. `load` and `goTo` can be called again with the same values and then fetch only what is missing. The *Try again* button after a failed download does just that.
+Two classes implement it: `ThreeShowroom`, and `NullShowroom`, which draws nothing and reports "arrived" at once. Component tests use the second one, and so do devices without WebGL. `load` and `goTo` can be called again with the same values and then fetch only what is missing. The *Try again* button after a failed download does just that.
 
 ```ts
 @Injectable({ providedIn: 'root' })
 export class SceneBridge {
   private readonly build = inject(BuildStore);
-  private readonly place = inject(Place);
   private readonly scene = inject(SceneStore);
   private readonly engine = signal<ShowroomEngine | null>(null);
 
   constructor() {
     effect(() => {
       const engine = this.engine();
-      const to = this.place.now();           // compared by value, so a new paint in the address moves nothing
-      this.place.repeats();                  // counts presses: the router ignores a second press of the same view button
-      if (to) untracked(() => engine?.goTo(to, this.scene.moveStyle()));
+      const to = this.scene.destination();   // compared by value, so a new paint in the address moves nothing
+      this.scene.viewPresses();              // counts presses: the router ignores a second press of the same view button
+      untracked(() => engine?.goTo(to, this.scene.moveStyle()));
     });
     effect(() => {
       const slug = this.build.slug();
@@ -481,8 +462,8 @@ export class SceneBridge {
   }
 
   attach(engine: ShowroomEngine): void {
-    engine.on('arrived', (place) => this.scene.arriveAt(place));
-    engine.on('hallPosition', (position) => this.scene.moveNeedle(position));
+    engine.on('arrived', (place) => this.scene.arrived.set(place));
+    engine.on('hallPosition', (position) => this.scene.hallPosition.set(position));
     engine.on('problem', (problem) => this.scene.report(problem));
     // progress, departed, clicked and quality follow the same pattern
     this.engine.set(engine);
@@ -500,7 +481,7 @@ Each option has one or more rows in `OptionEffects`. A row names its target and 
 |---|---|---|---|
 | `color` | `ColorHex` | `paint-signal-red` → material `Body_Paint` → `#B5121B` | The colour glides over 0.6 s |
 | `number` | `Property` and number | `finish-matte` → material `Body_Paint` → `clearcoat` = 0 | The material setting changes |
-| `intensity` | number from 0 | `headlights-on` → light `Headlight_Glow` → 300 | The app sets the glow colour (white in front, red behind) and this strength, of which a lamp in the hall gives an eighth. 0 is dark |
+| `intensity` | number from 0 | `headlights-on` → light `Headlight_Glow` → 6 | The app sets the glow colour (white in front, red behind) and this strength. 0 is dark |
 | `model-swap` | `AssetPath` | `rims-mesh` → slot `Wheel_Slots` → `rims/mesh/v1/rim.glb` | The rim is loaded and placed on all four wheels, scaled to that car's rim size |
 | `visibility` | 0 or 1 | `wing-none` → node `Part_Rear_Wing` → 0 | The part is hidden. No option in the seed data uses this yet |
 | `texture` | `AssetPath` | `livery-dots` → material `Body_Paint` → `liveries/dots/v1.webp` | The texture is swapped. No option in the seed data uses this yet |
@@ -565,10 +546,9 @@ public sealed record CarCardDto(string Slug, string Make, string Model, string? 
 public sealed record CarDto(CarCardDto Card, IReadOnlyList<SpecDto> Specs, IReadOnlyList<CarViewDto> Views,
     IReadOnlyList<OptionGroupDto> OptionGroups);
 public sealed record SpecDto(string Key, string Label, decimal? Number, string? Text, string? Unit, string SourceUrl);
-public sealed record CarViewDto(string Code, string Label, string? ShortLabel, decimal AzimuthDeg, decimal ElevationDeg,
-    decimal DistanceM, decimal TargetHeightM, decimal FovDeg, decimal AlongM);
-public sealed record OptionGroupDto(string Code, string Label, string? ShortLabel, OptionControl Control, OptionPart Part,
-    IReadOnlyList<string> ShownIn, string? HiddenHint, IReadOnlyList<OptionDto> Options);
+public sealed record CarViewDto(string Code, string Label, decimal AzimuthDeg, decimal ElevationDeg, decimal DistanceM,
+    decimal TargetHeightM, decimal FovDeg);
+public sealed record OptionGroupDto(string Code, string Label, OptionControl Control, IReadOnlyList<OptionDto> Options);
 public sealed record OptionDto(string Code, string Label, string? SwatchHex, decimal Price, bool IsDefault,
     IReadOnlyList<OptionEffectDto> Effects);
 public sealed record OptionEffectDto(TargetKind TargetKind, string TargetName, EffectAction Action, string? Property,
@@ -590,14 +570,14 @@ public sealed record BuildLineDto(string GroupCode, string OptionCode, string La
 - The request holds no price. The server works it out: base price plus option prices. A group left out gets the car's default option. The stored build keeps the total and each option's price of that day; the rest of the total is the base price.
 - Answers: 201 the first time, 200 for an identical repeat, 409 when the id exists with other content, 400 naming the code that is wrong, 429 above ten saves a minute, after which the page tries again until the minute is over, and 503 with `Retry-After: 10` while the database wakes up. When the month's free allowance is used up (SQL error 42119), the 503 comes without `Retry-After`, and the browser stops trying.
 - Two identical requests at the same moment: the second one hits the primary key, reads the stored build and returns 200.
-- After a 503 with `Retry-After`, or when no answer comes, the browser sends the same id with the same build again every 10 seconds, even if the visitor has changed something since. A changed build gets a new id the next time somebody asks for a short link.
+- After a 503 with `Retry-After`, or when no answer comes, the browser sends the same id with the same build again every 10 seconds, even if the visitor has changed something since. A changed build gets a new id the next time *Save* is pressed.
 - A share code has 8 characters from `23456789abcdefghjkmnpqrstuvwxyz` (no 0/o, 1/i/l), made with `RandomNumberGenerator.GetString`. That gives about 850 billion codes. On the rare clash, try a new code.
 
 **Details that save time**
 
 - Validation is built in: `builder.Services.AddValidation()`. Keep the request types in the API project, because the generator only looks there.
 - Set `NumberHandling = JsonNumberHandling.Strict`. Otherwise the [OpenAPI document describes numbers with a text pattern](https://learn.microsoft.com/en-us/aspnet/core/release-notes/aspnetcore-10.0) instead of `integer`, and the generated TypeScript types become awkward.
-- `OptionControl`, `OptionPart`, `TargetKind` and `EffectAction` are enums, and JSON holds them as `swatch`, `wheels`, `material` or `model-swap`: `new JsonStringEnumConverter(JsonNamingPolicy.KebabCaseLower)`. With plain strings, TypeScript refuses the generated type where `contract.ts` expects its own (tested on 17 December 2026). With enums it compiles, and shows when the two sides differ.
+- `OptionControl`, `TargetKind` and `EffectAction` are enums, and JSON holds them as `swatch`, `material` or `model-swap`: `new JsonStringEnumConverter(JsonNamingPolicy.KebabCaseLower)`. With plain strings, TypeScript refuses the generated type where `contract.ts` expects its own (tested on 17 December 2026). With enums it compiles, and shows when the two sides differ.
 - The build writes the OpenAPI file, `ng-openapi-gen` turns it into TypeScript types and a client, and CI fails when the committed client is out of date.
 - Errors use the standard `ProblemDetails` format.
 - `dotnet run -- --migrate` applies migrations and seed data, then exits. The same command runs on your machine, in CI and in a deploy.
@@ -605,7 +585,7 @@ public sealed record BuildLineDto(string GroupCode, string OptionCode, string La
 - The OpenAPI file (`/api/openapi/v1.json`) and the Scalar page (`/api/docs`) live under `/api/`, so the Worker forwards them. Switch on both in production too, because Microsoft's template offers the file only during development. Empty the document's list of servers with a document transformer. By default it names the API's internal address, and the generated client would put that in front of every path. Do not write `/` there instead: the client would then call `//api/v1/…`, which a browser reads as a server named `api`.
 - In production the API answers 403 to every call under `/api/` that does not carry the Worker's secret. Otherwise anybody could go around the Worker and invent the visitor address that the limit on saving relies on.
 
-**Two kinds of link.** The long one (`/cars/…/configure?v=…&o=…`) carries every option code and opens at once. The short one (`/b/7kq2m9xt`) is stored in SQL Server and keeps the price of that day, but it may have to wait until the database is awake. So the page gives everybody the long one, and makes a short one for whoever asks.
+**Two kinds of link.** The long one (`/cars/…/configure?v=…&o=…`) carries every option code and opens at once. The short one (`/b/7kq2m9xt`) is stored in SQL Server and keeps the price of that day, but it may have to wait until the database is awake. Use the long one where the first second counts.
 
 ### 2.8 Database
 
@@ -630,16 +610,14 @@ erDiagram
 | `Bays` | `Id` | Anchor name in `hall.glb`, order | Two bays with the same anchor or place |
 | `Cars` | `Id`, unique `Slug` | Names, year, wall text, blurb, base price, bay, asset folder, published or not | Two cars in one bay |
 | `CarSpecs` | `CarId, SpecKey` | Label, number or text, unit, source link | A spec with both or neither, or without a source |
-| `CameraPresets` | `CarId, Code` | Angle, height, distance, lens, how far the front axle lies from the middle | Values outside a sensible range |
-| `OptionGroups` | `Id`, unique `Code` | Paint, finish, rims and so on, which control shows them and in which part of the panel, which views show them, and where they are when a view hides them | An unknown control or part, or a group that no view shows |
+| `CameraPresets` | `CarId, Code` | Angle, height, distance, lens | Values outside a sensible range |
+| `OptionGroups` | `Id`, unique `Code` | Paint, finish, rims and so on, and which control shows them | An unknown control |
 | `Options` | `Id`, unique `Code` | Label, swatch colour | A colour that is not a hex value |
 | `OptionEffects` | `Id` | The rows of [section 2.6](#26-from-a-database-row-to-a-change-on-the-car) | A value that does not fit the action, or a colour that is not a hex value |
 | `CarOptions` | `CarId, OptionId` | Price, default, order | Two defaults in one group for one car |
 | `AssetCredits` | `Id` | Title, author, source, licence, changes made | A licence that is not on the allowed list |
 | `Builds` | `Id` (GUID from the browser) | Share code, car, view, total price, date | A view that this car does not have |
 | `BuildOptions` | `BuildId, OptionGroupId` | Chosen option and its price on that day | Two choices in one group, or an option this car does not offer |
-
-`OptionGroups.ShownIn` holds the codes of the views as a JSON list in one column, not as rows of their own. An entry is only a code, the page always takes the whole list, and no foreign key could point from it to a view, because a view belongs to a car and a group to none. So the seed files are checked when they are read: every car in the showroom has to have each of these views.
 
 [Appendix A](#appendix-a-tested-database-schema) has the full script that was tested. EF Core migrations create the real one. These mappings are easy to miss. Without the delete rules SQL Server refuses to create `Builds`:
 
@@ -676,67 +654,32 @@ m.Entity<OptionEffect>().HasIndex(x => new { x.OptionId, x.TargetKind, x.TargetN
 | | `paint-paper-white` | 0 | `Body_Paint` `#E9EBEE`; `Light_Wall` `#F0B400` |
 | | `paint-night-black` | 0 | `Body_Paint` `#0B0B0D`; `Light_Wall` `#F2F2F2` |
 | | `paint-lagoon-blue` | 650 | `Body_Paint` `#0B4F8A`; `Light_Wall` `#1E78D2` |
-| | `paint-viper-green`, only at the Porsche | 1,650 | `Body_Paint` `#4C945C`; `Light_Wall` `#0F8A45` |
 | `finish` (segmented) | `finish-gloss`, default | 0 | `Body_Paint` roughness 0.35, metalness 0, clearcoat 1 |
 | | `finish-metallic` | 900 | roughness 0.4, metalness 0.7, clearcoat 1 |
 | | `finish-matte` | 2,100 | roughness 0.62, metalness 0, clearcoat 0 |
 | `rims` (segmented) | `rims-original`, default | 0 | `Wheel_Slots` model-swap `self` (the car's own rims) |
 | | `rims-mesh` | 1,800 | `Wheel_Slots` model-swap `rims/mesh/v1/rim.glb` (the BMW's wheel; the BMW itself offers `rims-turbo`, the Porsche's) |
 | `caliper` (swatch) | `caliper-black`, default; `caliper-red` | 0; 350 | `Caliper_Paint` colour `#1A1B1E`; `#C8102E` |
-| `headlights` (toggle) | `headlights-on`, default; `headlights-off` | 0 | `Headlight_Glow` intensity 300; 0 |
-| `taillights` (toggle) | `taillights-on`, default; `taillights-off` | 0 | `Taillight_Glow` intensity 0.5; 0 |
-| `accent` (swatch) | `accent-white`, default; `accent-amber`; `accent-blue` | 0 | `Accent_Glow` colour `#FFFFFF`; `#FFB066`; `#6FB7FF` |
+| `headlights` (toggle) | `headlights-on`, default; `headlights-off` | 0 | `Headlight_Glow` intensity 6; 0 |
+| `taillights` (toggle) | `taillights-on`, default; `taillights-off` | 0 | `Taillight_Glow` intensity 1; 0 |
+| `accent` (swatch) | `accent-white`, default; `accent-amber`; `accent-blue` | 0; 120; 120 | `Accent_Glow` colour `#FFFFFF`; `#FFB066`; `#6FB7FF` |
 | `wall` (segmented) | `wall-match`, default; `wall-white`; `wall-stripes` | 0 | `Light_Wall` number `mode` 0; 1; 2 |
 
-Four paints are on every car. The fifth belongs to one car alone, because people know the car by it. It comes last in the list and is never the default. It is a real paint of this car, in the colour that it has on photos in soft daylight. Its wall has a colour that no other paint's has: the car stands out from it, and it is dark enough for white letters.
-
-| Car | Its own paint | Price | `Body_Paint` | `Light_Wall` | The real paint |
-|---|---|---|---|---|---|
-| Porsche | `paint-viper-green` | 1,650 | `#4C945C` | `#0F8A45` | Vipergrün-Diamant (Viper Green Diamond), code 249 in 1974 and 1975 ([Porsche's list](https://files.porsche.com/f/332100/bfe709c226/911-g-overview-paint-colours.pdf)). Porsche showed the first 911 Turbo in it, in Paris on 3 October 1974 ([Porsche](https://newsroom.porsche.com/en/press-kits/50-years-porsche-turbo/The-beginning-of-the-series.html)) |
-| BMW | `paint-salmon-silver` | 950 | `#94979A` | `#7A3CC0` | Lachssilber-metallic (Salmon Silver), code 203, from March 1986 to August 1989 ([1](https://www.e30zone.net/e30wiki/index.php?title=M3), [2](https://bimmertips.com/bmw-e30-m3-paint-color-options/)) |
-| Mazda | `paint-montego-blue` | 700 | `#1D2F3E` | `#078A8C` | Montego Blue Mica, code M8, in Japan from December 1991 to August 1993 ([1](https://221616.com/catalog/mazda/efinirx7/199112_199710/2501591/), [a car of 1992](https://www.japaneseclassics.com/vehicle/efini-rx-7-type-x/)) |
-| Audi | `paint-camouflage-green` | 1,900 | `#4B5A5A` | `#D6550A` | Camouflagegrün Metallic (Camouflage Green), code LX6T ([1](https://www.automotivetouchup.com/touch-up-paint/audi/2017/r8/), [a V10 of 2018](https://autohunter.com/Listing/Details/37084648/6KMile-2018-Audi-R8-V10-Coupe)) |
-| Lancia | `paint-ginestra-yellow` | 1,200 | `#F0B31C` | `#1F3FB0` | Giallo Ginestra, only on a series of 220 cars from November 1993 ([1](https://www.artcurial.com/en/sales/6446/lots/44-a), [2](https://rmsothebys.com/auctions/mo23/lots/r0144-1994-lancia-delta-hf-integrale-evoluzione-ii-giallo-ginestra)) |
-
-The finishes, the other rims and the red calipers cost about the same share of the car's price on every car:
-
-| Option | Porsche | BMW | Mazda | Audi | Lancia |
-|---|---|---|---|---|---|
-| `finish-metallic` | 900 | 550 | 400 | 1,050 | 550 |
-| `finish-matte` | 2,100 | 1,300 | 900 | 2,450 | 1,250 |
-| `rims-mesh`, at the BMW `rims-turbo` | 1,800 | 1,100 | 800 | 2,100 | 1,050 |
-| `caliper-red` | 350 | 220 | 150 | 400 | 210 |
-
-Where each group stands in the panel, and which views show it. The first of its views is the one that the page offers when another one hides it, on a button that names it: *Look closer* for `detail`, or *See the rear*. So it is never `three-quarter`, which makes no English there. Three groups and one view have a short name for small screens and for the words about a choice: `caliper` is *Calipers*, `accent` is *Outline*, `wall` is *Wall*, and `three-quarter` is *¾*.
-
-| Group | Part | Views that show it | Where it is in the others |
-|---|---|---|---|
-| `paint`, `finish` | `paint` | All six | |
-| `rims` | `wheels` | `side`, `three-quarter`, `front`, `rear`, `detail` | at the sides |
-| `caliper` | `wheels` | `detail` | behind the rims |
-| `headlights` | `light` | `front`, `three-quarter` | at the front |
-| `taillights` | `light` | `rear` | at the back |
-| `accent` | `light` | All six | |
-| `wall` | `light` | `side`, `three-quarter`, `front`, `rear`, `detail` | behind the car |
-
-`CameraPresets`, the same for every car. They were chosen by eye, with the light at a car ([ADR 21](docs/adr/0021-the-light-at-a-car.md)).
+`CameraPresets`, the same for every car to begin with. They looked right on the test car; tune them by eye.
 
 | Code | Around | Up | Distance | Looks at height | Lens |
 |---|---|---|---|---|---|
-| `three-quarter` | 44° | 3.5° | 6.2 m | 0.92 m | 36° |
-| `front` | 62° | 3° | 6.0 m | 0.82 m | 36° |
-| `side` | 0° | 3° | 6.6 m | 0.95 m | 36° |
-| `rear` | −50° | 5° | 6.2 m | 0.85 m | 36° |
+| `three-quarter` | 34° | 5° | 7.4 m | 1.00 m | 42° |
+| `front` | 70° | 5° | 6.4 m | 0.85 m | 42° |
+| `side` | 0° | 4° | 7.0 m | 1.10 m | 42° |
+| `rear` | −60° | 7° | 6.8 m | 1.00 m | 42° |
 | `top` | 0° | 80° | 4.6 m | 0.40 m | 55° |
-| `detail` | 12° | 3° | 6.0 m | 0.60 m | 26° |
-
-`detail` is a close view of the wheels. Where the picture is too narrow for both, the camera looks at the front one, so this row also holds how far the front axle lies from the middle of the car. The wheels of `hero.glb` say it: 1.14 m at the Porsche, 1.28 m at the BMW, 1.21 m at the Mazda, 1.33 m at the Audi and 1.24 m at the Lancia.
 
 ### 2.9 Hosting and delivery
 
 | Part | Where | Cost | Limits that matter |
 |---|---|---|---|
-| Web app, models, catalogue file, forwarding of `/api`, notes about visits | Cloudflare Worker with static files | $0 | [25 MiB per file; static files are free and unlimited](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/); 100,000 Worker calls a day |
+| Web app, models, catalogue file, forwarding of `/api` | Cloudflare Worker with static files | $0 | [25 MiB per file; static files are free and unlimited](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/); 100,000 Worker calls a day |
 | API | Azure Container Apps, East Asia, 0.25 vCPU, 0 to 1 instance | $0 within the [monthly grant](https://learn.microsoft.com/en-us/azure/container-apps/billing) | Sleeps when unused, and the first call then takes 20 to 50 s. The newer Express type wakes faster but [does not accept personal Microsoft accounts](https://learn.microsoft.com/en-us/azure/container-apps/express-faq) |
 | Database | Azure SQL Database [free offer](https://learn.microsoft.com/en-us/azure/azure-sql/database/free-tier?view=azuresql) | $0 | Sleeps after 15 quiet minutes. The first connection then fails and waking takes up to a minute. 100,000 vCore-seconds a month |
 | API image | GitHub Container Registry | $0 | Public image, built by the .NET SDK, so you need no Docker on your machine |
@@ -748,10 +691,10 @@ Where each group stands in the panel, and which views show it. The first of its 
 
 **Serving large models fast**
 
-- Files under `/models/` sit in versioned folders and are cached for a year. The rule is in `web/public/_headers`: `/models/*` gets `Cache-Control: public, max-age=31536000, immutable`. So does `/media/*`, where the build puts the typeface under a name that changes with its content, and since milestone 10 the program and its styles, whose names change the same way. The pictures in `/preview/` are kept for a year too, because a new one gets a new name.
+- Files under `/models/` sit in versioned folders and are cached for a year. The rule is in `web/public/_headers`: `/models/*` gets `Cache-Control: public, max-age=31536000, immutable`. So does `/media/*`, where the build puts the typeface under a name that changes with its content, and since milestone 10 the program and its styles, whose names change the same way.
 - The small `far` cars load first, together with the hall. `hero` loads when you head for a car or come near it in the hall, its neighbours one after another when the hall is quiet. A download that nobody needs any more is given up ([ADR 19](docs/adr/0019-detailed-models-for-the-nearest-cars-prepared-in-pieces.md)).
-- Meshopt shrinks the files themselves, because Cloudflare does not compress GLB on the way. `npm run build` then puts a copy packed with gzip beside each of them, `hero.glb.gz` beside `hero.glb`, which is a fifth smaller again. The page fetches these copies, and its loader unpacks them while they come, in pieces, so that no frame waits. They are never in git, and `npm start` has none: there the page takes the files as they are.
-- A missing file must answer 404, or the loader fails with a confusing message. Cloudflare sends existing files without running the Worker and hands it every other path. The Worker forwards `/api/`, takes the page's notes about a visit at `/note` ([ADR 22](docs/adr/0022-the-page-tells-its-own-worker-how-a-visit-goes.md)), answers 404 for a path with a file extension, and returns the app for the rest: `env.ASSETS.fetch(new URL('/', request.url))`. On the way it writes into the page what a chat shows for this address, such as the car in its paint ([ADR 23](docs/adr/0023-the-worker-writes-the-link-preview-of-each-address.md)). Where the app has no page, it returns the app with the status 404, so that a program that checks links notices.
+- Meshopt shrinks the files themselves, because Cloudflare does not compress GLB on the way.
+- A missing file must answer 404, or the loader fails with a confusing message. Cloudflare sends existing files without running the Worker and hands it every other path. The Worker forwards `/api/`, answers 404 for a path with a file extension, and returns the app for the rest: `env.ASSETS.fetch(new URL('/', request.url))`.
 
 ```jsonc
 // web/wrangler.jsonc, the part that matters
@@ -786,9 +729,9 @@ GitHub signs in to Azure without a stored password (OIDC), and the API signs in 
 | Angular | Vitest | Stores, link codec, components with `NullShowroom` |
 | Engine | Vitest, without a browser | Camera maths, state changes, effect handlers, quality rule |
 | Agreement between parts | Node scripts in CI | Same prices on both sides, client matches the API, every effect target exists in the car files, file budgets |
-| Whole site | Playwright, in Chromium and since milestone 10 also in Safari's engine | Main journeys, keyboard only, with the API blocked, without WebGL 2, a picture that the graphics card drops, the accessibility of every page (axe), whether every word stands out from the picture behind it and everything with the focus can be seen, and what the page weighs |
+| Whole site | Playwright, in Chromium and since milestone 10 also in Safari's engine | Main journeys, keyboard only, with the API blocked, without WebGL 2, a picture that the graphics card drops, the accessibility of every page (axe), and what the page weighs |
 | Links | A Node script | Every link inside the repository leads to a file or a heading, on every push. Links to other sites are asked once a week, because one that is down for an hour must not stop a deploy |
-| The site online, once a week | Playwright in both engines, without waking the database | The hall, a car and the pages to read open, with no error in the browser and no call of the API. On a slow line the files of the hall come within [their limit](#36-performance-budget) |
+| The site online, once a week | Playwright in both engines, without waking the database | The hall, a car and the pages to read open, with no error in the browser and no call of the API |
 
 **The 3D part is tested through its state, not through screenshots.** Every build exposes `window.__showroom` with the current place, view, quality and material colours, and tests wait until those match. It can only be read. There is no separate build for tests, because the build that the browser tests use is the one that goes online. CI machines have no graphics card, so Chromium needs `--use-gl=angle --use-angle=swiftshader-webgl --enable-unsafe-swiftshader`, a small window and the Low level. Pictures are compared by eye on a real machine.
 
@@ -830,7 +773,7 @@ NoAI mark:              none on <date>
 Changes:                clearcoat shell removed, badges covered, parts split and renamed, compressed
 ```
 
-The Credits page shows the same facts on a card for each car: title, author, link, licence with link, and what was changed. The heading is the name of the car, because some titles are made for a list of downloads, such as "[FREE] BMW M3 E30". A note that must be repeated goes at the end of the title, for example "Porsche 911 Turbo 3.0 (1975), car design by Porsche AG". Sketchfab [suggests the wording](https://help.sketchfab.com/en/articles/16152215-crediting-users-for-3d-model-downloads).
+The Credits page shows the same facts: title, author, link, licence with link, and what was changed. A note that must be repeated goes at the end of the title, for example "Porsche 911 Turbo 3.0 (1975), car design by Porsche AG". Sketchfab [suggests the wording](https://help.sketchfab.com/en/articles/16152215-crediting-users-for-3d-model-downloads).
 
 ### 3.3 Names
 
@@ -903,7 +846,7 @@ You need only these Blender skills: move around, select, rename, hide, separate 
 4. **Split and rename** to match section 3.3. If paint or wheels cannot be separated within 2 hours, take a substitute car.
 5. **Reduce the textures.** Cars like these arrive with 18 to 46 pictures of up to 4096 pixels. Keep at most 12: tyres, rims, lamps, interior, plate. Paint, glass, trim and chrome get plain values, because a colour picture on `Body_Paint` would tint every paint. One exception: if the door gaps exist only in the paint's normal map (a picture that fakes fine surface detail), keep that map and hand it to the app's paint material.
 6. **Cover** badges, brand lettering and the number plate where you can: delete a loose badge, give a flat one the paint's material, paint over lettering in the texture.
-7. **Export**, then run the pipeline and look at the car from all its views.
+7. **Export**, then run the pipeline and look at the car from all five views.
 
 **Claude can do much of steps 2 to 6** through Blender's Python. Either ask for a script and run it yourself, or connect Claude to Blender through an MCP server. [Blender Lab has an official one](https://www.blender.org/lab/mcp-server/) (Blender 5.1 or later). Such a server runs code inside Blender, so save first, work on a copy, and keep it on your own machine.
 
@@ -1050,17 +993,7 @@ export async function buildLevel(doc, level, encoder) {
 | `hall.glb` with its light picture | ≤ 0.8 MB | ≤ 20,000 as drawn | ≤ 30 once the app has merged the lamps into one mesh | 0.70 MB (0.58 + 0.12), 13,971, 27 (milestone 4) |
 | App code, compressed | ≤ 0.5 MB | | | 0.35 MB (milestone 10) |
 
-**Whole page.** First view (hall, five `far` cars, code, fonts) ≤ 4.5 MB: the hall's own limit grew from 0.3 to 0.8 MB in milestone 4. After visiting every car ≤ 26 MB. The heaviest view: ≤ 260 draw calls and ≤ 500,000 triangles on High, ≤ 200 and ≤ 400,000 on Medium on a device that is touched. A computer keeps the `hero` models on Medium ([section 2.4](#24-the-3d-engine)), so the limits of High hold for it there. Measured with all five cars in milestone 10: 2.68 MB for the first view and 10.31 MB after every car on High. Since the models travel packed (25 December 2026) it is 2.15 MB and 8.23 MB. The most draw calls are 143, on the street, and the most triangles 497,032, in the hall with three detailed cars. With `lite` they are 320,949.
-
-**The first wait.** On a first visit to the street, measured on the desktop below with `node e2e/measure-loading.mjs`, which plays the slower lines and processors. The limits are the measured times of 25 December 2026 and a quarter to a half more ([numbers](docs/performance.md#loading)). The still pictures of the street and the hall weigh ≤ 45 kB, ≤ 30 kB for an upright phone, and those of a car ≤ 60 kB.
-
-| Line | Still picture of the street | 3D street |
-|---|---|---|
-| Computer, 40 Mbit/s | ≤ 0.5 s | ≤ 1.5 s |
-| Phone, 9 Mbit/s and 85 ms, processor twice slower | ≤ 0.5 s | ≤ 3.5 s |
-| Phone, 1.6 Mbit/s and 150 ms, processor four times slower | ≤ 1 s | ≤ 10 s |
-
-**On a slow line**, 1.6 Mbit/s and 150 ms, every file of the hall's first picture is there after 16 s. That is what today's 2.16 MB need, and a third more. The weekly check measures it on the live site ([how the limit came about](docs/performance.md#files)).
+**Whole page.** First view (hall, five `far` cars, code, fonts) ≤ 4.5 MB: the hall's own limit grew from 0.3 to 0.8 MB in milestone 4. After visiting every car ≤ 26 MB. The heaviest view: ≤ 260 draw calls and ≤ 500,000 triangles on High, ≤ 200 and ≤ 400,000 on Medium on a device that is touched. A computer keeps the `hero` models on Medium ([section 2.4](#24-the-3d-engine)), so the limits of High hold for it there. Measured with all five cars in milestone 10: 2.68 MB for the first view and 10.31 MB after every car on High. The most draw calls are 143, on the street, and the most triangles 497,032, in the hall with three detailed cars. With `lite` they are 320,949.
 
 **Frame rate, with bloom and reflections on unless the level says otherwise**
 
@@ -1103,8 +1036,7 @@ So never use refracting glass, lower the pixel ratio first, and switch off bloom
 - in `hero` or `lite`, the box around all parts of one material has moved by more than 2 cm compared with `export.glb` (checked on your machine, because the source files are not in git),
 - the newest `lite` of a car shows its paint on more than 20 cm² of one side where `hero` shows another part (`paint-spots.mjs` draws both from five sides, milestone 10),
 - a published car has no credit, or its folder is missing a file,
-- a rim on the website came from a car that is not published, because its author is credited only through that car (`rims.json`),
-- a bay of `bays.json` is missing in the newest hall file, has no light wall there or another place in its order, or there are more bays than the shader of the floor has places for their shadows.
+- a rim on the website came from a car that is not published, because its author is credited only through that car (`rims.json`).
 
 The tests for this plan showed why. One version of the script put all four wheels in the wrong place. Another merged three materials into one, because their values happened to be equal. Neither gave an error.
 
@@ -1418,7 +1350,7 @@ Milestone 3 built a hall after the video, and its tag `m3` keeps it. This milest
 - [x] Handle the sleeping database: the API answers 503, but only after about 16 seconds ([section 2.7](#27-api)). So the panel says "Waking the database, this can take two minutes" as soon as an answer takes longer than 2 seconds. It tries again every 10 seconds with the same id and the same build. Offer the long link meanwhile. A short link opened at such a moment shows the hall first, and the build when it arrives. If the free allowance is used up (SQL error 42119), retrying is pointless before the first of the month, so say that instead.
 - [x] Show a saved build with the price of that day. If its car has been taken down, say so.
 - [x] Limit saves to ten a minute per visitor, using the address the Worker passes on. Keep that address in memory only, never in the logs or the database.
-- [x] Add the link preview to `index.html`: title, text and a 1200 × 630 picture. Preview services do not run JavaScript, so it must be in the page itself. *Since 25 December 2026 the Worker writes a preview of its own for the link of a car, and for a few other pages ([ADR 23](docs/adr/0023-the-worker-writes-the-link-preview-of-each-address.md)).*
+- [x] Add the link preview to `index.html`: title, text and a 1200 × 630 picture. Preview services do not run JavaScript, so it must be in the page itself.
 
 **Accepted when**
 
@@ -1517,7 +1449,7 @@ In this order, the most value for the least work first:
 
 1. **Admin page** with sign-in (ASP.NET Core Identity): cars, options and prices are already data. The catalogue file must then be rebuilt after each change.
 2. **PNG export** of the current view, drawn once at a fixed size.
-3. **Accounts**, for a visitor's cars and short links on every device: a nullable owner on `Builds`. On the same device the browser keeps them already.
+3. **Accounts** with a list of saved builds: a nullable owner on `Builds`.
 4. **Compare two builds:** specifications and prices first, two cars in one hall later.
 5. **Doors, bonnet, interior camera:** name the parts `Part_…` and add views as rows.
 6. **Day and night, AR:** AR needs its own export of the configured car.
@@ -1602,7 +1534,7 @@ Written in [docs/case-study.md](docs/case-study.md). This was its outline, with 
 
 Run on SQL Server 2022 on 16 December 2026. EF Core migrations are the source of truth once milestone 2 is done. Use this script to compare.
 
-The rules for `OptionEffects` were corrected on 17 December 2026. A check refuses only what is false, and `NumberValue >= 0` without a number is neither true nor false. So an `intensity` without a number got in. On 25 December 2026 `OptionGroups` got `Part`, `ShownIn` and `HiddenHint`, `CameraPresets` got `AlongM`, and both got `ShortLabel`.
+The rules for `OptionEffects` were corrected on 17 December 2026. A check refuses only what is false, and `NumberValue >= 0` without a number is neither true nor false. So an `intensity` without a number got in.
 
 <details>
 <summary>Show the script</summary>
@@ -1649,29 +1581,23 @@ CREATE TABLE dbo.CarSpecs (
 
 CREATE TABLE dbo.CameraPresets (
   CarId         int               NOT NULL CONSTRAINT FK_CameraPresets_Cars REFERENCES dbo.Cars(Id) ON DELETE CASCADE,
-  Code          varchar(20)       NOT NULL,                                          -- three-quarter | front | side | rear | top | detail
+  Code          varchar(20)       NOT NULL,                                          -- three-quarter | front | side | rear | top
   Label         nvarchar(30)      NOT NULL,
-  ShortLabel    nvarchar(10)      NULL,                                              -- where a screen is small, e.g. ¾
   AzimuthDeg    decimal(6,2)      NOT NULL,
   ElevationDeg  decimal(5,2)      NOT NULL,
   DistanceM     decimal(5,2)      NOT NULL,
   TargetHeightM decimal(4,2)      NOT NULL,
   FovDeg        decimal(4,1)      NOT NULL,
-  AlongM        decimal(4,2)      NOT NULL CONSTRAINT DF_CameraPresets_AlongM DEFAULT 0, -- the front axle, for a view of the wheels
   SortOrder     tinyint           NOT NULL,
   CONSTRAINT PK_CameraPresets PRIMARY KEY (CarId, Code),
-  CONSTRAINT CK_CameraPresets_Range CHECK (ElevationDeg BETWEEN 0 AND 89 AND DistanceM BETWEEN 1 AND 15 AND FovDeg BETWEEN 15 AND 75 AND AlongM BETWEEN 0 AND 3)
+  CONSTRAINT CK_CameraPresets_Range CHECK (ElevationDeg BETWEEN 0 AND 89 AND DistanceM BETWEEN 1 AND 15 AND FovDeg BETWEEN 15 AND 75)
 );
 
 CREATE TABLE dbo.OptionGroups (
   Id            int IDENTITY      NOT NULL CONSTRAINT PK_OptionGroups PRIMARY KEY,
   Code          varchar(30)       NOT NULL CONSTRAINT UQ_OptionGroups_Code UNIQUE,
   Label         nvarchar(40)      NOT NULL,
-  ShortLabel    nvarchar(20)      NULL,                                              -- e.g. Calipers, also for "Red calipers"
   Control       varchar(12)       NOT NULL CONSTRAINT CK_OptionGroups_Control CHECK (Control IN ('swatch','segmented','toggle')),
-  Part          varchar(10)       NOT NULL CONSTRAINT CK_OptionGroups_Part CHECK (Part IN ('paint','wheels','light')),
-  ShownIn       varchar(200)      NOT NULL CONSTRAINT CK_OptionGroups_ShownIn CHECK (ISJSON(ShownIn) = 1 AND ShownIn LIKE '[[]"%"]'), -- ["three-quarter","front"]
-  HiddenHint    nvarchar(40)      NULL,                                              -- e.g. behind the rims
   SortOrder     tinyint           NOT NULL
 );
 

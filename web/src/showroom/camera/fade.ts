@@ -1,4 +1,4 @@
-/** A cut fades the picture down, and up again, in this long each, in ms: "a short fade" (section 2.5 of PLAN.md). */
+/** A cut fades the picture down, and up again, in this long each, in ms: "a short fade" (docs/engine.md). */
 const FADE_MS = 150;
 
 /** What a cut asks for while it is under way. */

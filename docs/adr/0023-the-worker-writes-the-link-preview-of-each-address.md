@@ -44,4 +44,4 @@ The Worker answers for every address inside the app already. On the way it chang
 - **The answer has no `ETag` any more**, because that names the file as it was built. Nothing is lost: the Worker always sent the whole page, 3 kB, also to a browser that had it.
 - **A new look of the hall, a car or a paint needs all pictures again**, in a new version (`CLAUDE.md`, "The pictures of the cars"). Chats keep the old ones for a while.
 - **The names of the tabs stand in two places**, in the app and in the Worker. A new page of the app needs its name in both, and tests compare them.
-- **When to think again:** when a copy of each saved build lies at Cloudflare ("After launch" in [the plan](../../PLAN.md#after-launch)). Then a short link can show its car too.
+- **When to think again:** when a copy of each saved build lies at Cloudflare ([what could come next](../next.md)). Then a short link can show its car too.

@@ -16,7 +16,7 @@ export interface WallSpec {
 }
 
 /**
- * The light wall of the plan (section 3.3 of PLAN.md), for a point that does not say it. At 0.5 and the hall's
+ * The size and the light of a wall, for a point that does not say them (docs/models.md). At 0.5 and the hall's
  * exposure of 2, a wall shows its colour on the screen as the seed data names it. A Wall_Light lamp of 65 W over
  * 8.8 × 4.7 m would glow as brightly: 65 / (π · 41.4) = 0.5.
  */
@@ -34,7 +34,7 @@ export function wallSpec(point: Object3D): WallSpec {
   };
 }
 
-/** How long a wall takes to fade up or down (section 2.3 of PLAN.md). */
+/** How long a wall takes to fade up or down (docs/page.md). */
 const FADE_MS = 1100;
 
 /** Starts slowly and lands softly. */
@@ -49,7 +49,7 @@ const samePlace = (one: NamePlace, other: NamePlace) =>
   one.scale === other.scale && one.offsetM === other.offsetM;
 
 /**
- * The looks of the option "Light wall" (section 2.6 of PLAN.md), by the number of its effect: 0 the colour of the
+ * The looks of the option "Light wall" (docs/catalogue.md), by the number of its effect: 0 the colour of the
  * paint, 1 white, 2 stripes. Each is a share of what the shader shows, and the shares always add up to one.
  */
 const LOOKS: readonly Vector3[] = [
@@ -167,7 +167,7 @@ const FRAGMENT = /* glsl */ `
     vec3 pooled = mix(color * seams * pool, sign, name) * looks.x
       + (white * looks.y + striped * looks.z) * pool;
     // A wall that is off is a dark panel, not a hole in the hall. The last pass of the picture turns this light
-    // into the colours of the screen, so the shader ends here (appendix B of PLAN.md).
+    // into the colours of the screen, so the shader ends here (docs/engine.md).
     vec3 off = vec3(mix(0.008, 0.006, behind));
     gl_FragColor = vec4(off + mix(glow, pooled, behind) * (open * brightness), 1.0);
   }
@@ -183,7 +183,7 @@ export const sampleWall = (): LightWall =>
   });
 
 /**
- * A light wall (section 2.4 of PLAN.md): a plane just in front of the brick behind a car, with the car's name.
+ * A light wall (docs/engine.md): a plane just in front of the brick behind a car, with the car's name.
  * The canvas draws its shapes once; the colour and the brightness are numbers in its shader, so a new paint or a
  * fade sends no picture to the graphics card. Put its mesh on the point Wall_Bay_NN of the hall: it stands on
  * the floor there and faces the hall.

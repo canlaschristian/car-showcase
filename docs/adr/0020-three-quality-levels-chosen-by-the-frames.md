@@ -4,7 +4,7 @@ Date: 2026-12-24, changed on 2026-12-25. Status: accepted.
 
 ## Context
 
-The same hall has to run on a desktop with a graphics card, on a laptop and on a phone, and [section 3.6](../../PLAN.md#36-performance-budget) has a goal for each. Most of the work for a picture grows with its pixels, and a phone's screen has more of them than a desktop's of 1920 × 1080. The glow around the lamps goes over the whole picture several times.
+The same hall has to run on a desktop with a graphics card, on a laptop and on a phone, and [the budget](../performance.md#the-budget) has a goal for each. Most of the work for a picture grows with its pixels, and a phone's screen has more of them than a desktop's of 1920 × 1080. The glow around the lamps goes over the whole picture several times.
 
 Two things make it hard to choose the right level before the first picture:
 
@@ -13,7 +13,7 @@ Two things make it hard to choose the right level before the first picture:
 
 ## Decision
 
-- **Three levels** ([the table in section 2.4](../../PLAN.md#24-the-3d-engine)). A computer with a mouse starts on High and a device that is touched on Medium. No device starts on Low. The levels differ in the number of pixels, in the glow and in the model of the cars nearby.
+- **Three levels** ([the table](../engine.md#the-three-levels)). A computer with a mouse starts on High and a device that is touched on Medium. No device starts on Low. The levels differ in the number of pixels, in the glow and in the model of the cars nearby.
 - **From then on the frames decide.** The engine watches two seconds at a time. When the middle frame took longer than 22 ms, fewer than 45 come in a second, and the engine goes one level down, at most once every 5 s. Only frames that follow each other directly count, and none while a model comes, because those say nothing about the level.
 - **It goes to the right level at once.** A frame takes about as long as it has pixels, and the engine knows how many each level draws in this window. So it skips a level whose frames should still be late: 50 ms on High in a large window are about 36 on Medium and 22 on Low, and it goes from High to Low in one step. It tries a level whose frames should take at most 26 ms, a little more than in time, because a lower level also has less glow.
 - **When a step does not help, the next one is tried too.** It has helped when the middle frame takes at most 90% of the time on the level that the engine came from, or 22 ms. One step can save too little to be seen: a screen of 60 Hz shows a frame after 16.7 or 33.3 ms and nothing in between.

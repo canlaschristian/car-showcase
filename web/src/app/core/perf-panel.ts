@@ -9,7 +9,7 @@ import { paintsOf } from '../data/paints';
 import { SceneStore } from '../data/scene-store';
 
 /**
- * The developer panel of "?perf" (section 3.6 of PLAN.md). It shows what the frames cost, switches the level,
+ * The developer panel of "?perf" (docs/performance.md). It shows what the frames cost, switches the level,
  * opens every view of every car and the street, tries the paints of each car and names on its light wall, fades the
  * light walls and drops the picture. A view is an address like any other, and so are the hall and the street.
  */
@@ -170,7 +170,7 @@ export class PerfPanel {
     this.catalogue.cars().filter((car) => car.views.length > 0),
   );
 
-  /** The widest name that a light wall must hold, as milestone 5 of PLAN.md asks: 16 of the widest letter. */
+  /** The widest name that a light wall must hold: 16 of the widest letter. */
   protected readonly widestWallText = 'W'.repeat(16);
 
   /** The paints of a car, which change the colour of the car and of its light wall. */

@@ -37,7 +37,7 @@ function colourIn(text: string): string | null {
 }
 
 /**
- * "/about/rows": the rows of a paint beside the car that they paint, to change them (section 2.3 of PLAN.md). The car
+ * "/about/rows": the rows of a paint beside the car that they paint, to change them (docs/page.md). The car
  * follows a new colour at once. Nothing of it is sent or kept, and what the visitor has made of the car stays as it is:
  * this page shows the standard car, on which both rows are to be seen.
  */

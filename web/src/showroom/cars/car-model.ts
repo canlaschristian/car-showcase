@@ -14,7 +14,7 @@ export const settingOf = ({ targetName, property, action }: OptionEffect) =>
 
 /** A model of a car, dressed in the paint of the app, with its parts by name. */
 export class CarModel {
-  /** The light model shows the car from afar, the detailed one close up (section 2.4 of PLAN.md). */
+  /** The light model shows the car from afar, the detailed one close up (docs/engine.md). */
   readonly detailed: boolean;
   /** The wheels of the detailed model, which put on the rims of other cars. The light model has none of its own. */
   readonly wheels: WheelSlots | null;
@@ -59,7 +59,7 @@ export class CarModel {
   }
 
   /**
-   * Changes it as the options of its car say (section 2.6 of PLAN.md).
+   * Changes it as the options of its car say (docs/catalogue.md).
    *
    * @param lacks Hears what the options look for in vain. Only the detailed model says so: the light model may lack
    *   wheels and parts of its own, because it is one shape.

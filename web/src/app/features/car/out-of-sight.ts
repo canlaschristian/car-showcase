@@ -15,7 +15,7 @@ interface Line {
 
 /**
  * What a visitor has just chosen and does not see from where they look, such as the brake calipers behind the rims
- * (section 2.4 of PLAN.md). A line says where it is and offers the view that shows it, and from there the way back. The
+ * (docs/engine.md). A line says where it is and offers the view that shows it, and from there the way back. The
  * camera moves only at a press: whoever compares two options needs a picture that stands still.
  */
 @Injectable()

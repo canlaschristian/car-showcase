@@ -8,7 +8,7 @@ Nobody knew whether a visitor ever saw the hall, how long they waited for it, or
 
 Three limits hold for every way to find out:
 
-- **The page loads nothing from other companies**, and its own rules refuse it ([section 2.9 of the plan](../../PLAN.md#29-hosting-and-delivery)).
+- **The page loads nothing from other companies**, and its own rules refuse it ([hosting](../hosting.md#what-the-worker-does)).
 - **The database sleeps**, and each waking uses about 1% of the month's free amount. Whoever only looks at the cars wakes neither it nor the API.
 - **No personal data in the logs** (rule 9 in `CLAUDE.md`), and the address of a visitor is personal data.
 

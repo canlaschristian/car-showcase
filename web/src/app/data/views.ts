@@ -15,7 +15,7 @@ export function viewOf(car: CarDto, code: string): CarView | undefined {
 
 /**
  * The view in which a visitor arrives at a car: the first in the order of the database, which is the order of the
- * view buttons and of the number keys. In the seed files that is the three-quarter view (section 2.3 of PLAN.md).
+ * view buttons and of the number keys. In the seed files that is the three-quarter view (docs/page.md).
  */
 export function firstViewOf(car: CarDto): CarView | undefined {
   const [first] = car.views;

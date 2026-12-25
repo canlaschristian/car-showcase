@@ -5,7 +5,7 @@ using static Showroom.IntegrationTests.TestCatalogue;
 
 namespace Showroom.IntegrationTests;
 
-/// <summary>The three answers that the catalogue file holds too (section 2.7 of the plan).</summary>
+/// <summary>The three answers that the catalogue file holds too (docs/catalogue.md).</summary>
 public sealed class CatalogueTests(TestDatabase database) : IClassFixture<TestDatabase>, IAsyncLifetime
 {
     private const string BmwCard = """

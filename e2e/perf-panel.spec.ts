@@ -57,7 +57,7 @@ test.describe('the ?perf panel', () => {
       .toEqual(models.low);
     // The count starts after a first round, so that whatever the first visit to High leaves on the graphics
     // card for both levels is not counted as memory that was not given back. It is exact: one shape or picture that
-    // stayed behind would show after one more round. Milestones 3 to 8 switched ten times.
+    // stayed behind would show after one more round.
     await switchTo(page, 'high');
     await switchTo(page, 'low');
     await fewMoreFrames(page);

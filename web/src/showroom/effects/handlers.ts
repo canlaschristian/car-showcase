@@ -8,7 +8,7 @@ import { NumberHandler } from './number-handler';
 import { TextureHandler } from './texture-handler';
 import { VisibilityHandler } from './visibility-handler';
 
-/** The light wall behind a car (section 2.6 of PLAN.md), which the engine makes. */
+/** The light wall behind a car (docs/catalogue.md), which the engine makes. */
 export interface WallTarget {
   /** The colour of the paint's light wall. Its shader reads it. */
   readonly color: Color;
@@ -59,7 +59,7 @@ export interface Targets {
   readonly pictures?: PictureTarget | null;
 }
 
-/** Carries out one action of an option on one car (section 2.6 of PLAN.md). */
+/** Carries out one action of an option on one car (docs/catalogue.md). */
 export interface EffectHandler {
   /**
    * @param targets One detail level of the car, its light wall, or its accent light.

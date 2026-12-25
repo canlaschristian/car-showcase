@@ -15,7 +15,7 @@ export interface Orbit {
   lensDeg: number;
 }
 
-/** How far the visitor may turn a car by hand (section 2.4 of PLAN.md). */
+/** How far the visitor may turn a car by hand (docs/engine.md). */
 export const LIMITS = {
   /** Around the car, to either side of 0°. Behind the car stands its light wall. */
   aroundDeg: 100,

@@ -1,7 +1,7 @@
 /* 'Mona Sans Variable', the typeface of the page, from 75% to 125% wide (OFL 1.1, assets/SOURCES.md). */
 @import '@fontsource-variable/mona-sans/wdth.css';
 
-/* The colours of section 2.3 of PLAN.md. The contrast values there are measured. */
+/* The colours of the page (docs/page.md). The contrast values there are measured. */
 :root {
   color-scheme: dark;
 
@@ -38,7 +38,7 @@
 }
 
 /*
- * The wide cut of Mona Sans as a family of its own, for the names on the light walls (section 2.4 of PLAN.md).
+ * The wide cut of Mona Sans as a family of its own, for the names on the light walls (docs/engine.md).
  * Safari has not released the canvas setting for wide type, so the canvas asks for this family: it offers only the
  * widest width, 125%, and every text in it is drawn that wide. The files are those of the family above, so a browser
  * loads them only once: one for each group of letters, and only those that a text needs.

@@ -47,7 +47,7 @@ jobs:
           npm run types
 
   # The scripts that turn Blender's export into the files of the website, tested on a made-up car, and the check
-  # of the finished models in git (section 3.7 of PLAN.md).
+  # of the finished models in git (docs/models.md).
   pipeline:
     runs-on: ubuntu-24.04
     timeout-minutes: 10

@@ -7,7 +7,7 @@ import { SceneStore } from '../../data/scene-store';
 import { LoadingScreen } from '../../ui/loading-screen';
 
 /**
- * The street before the hall at blue hour (section 1.1 of PLAN.md): one headline, what is special here, one button, and
+ * The street before the hall at blue hour: one headline, what is special here, one button, and
  * who made it. The button, and a click on the gate in the picture, lead into the hall, and on that way the engine plays
  * the opening.
  */

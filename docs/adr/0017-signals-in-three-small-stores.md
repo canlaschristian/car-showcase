@@ -6,7 +6,7 @@ Date: 2026-12-22. Status: accepted.
 
 With the configurator of milestone 7, the page gets state that many parts read. For each car of a visit there is one option per group, and from that come a price, the effects that the engine shows, and the choices in the address ([ADR 15](0015-the-address-decides-where-the-visitor-is.md)). The panel, the total, the bar with the neighbouring cars and the bridge to the engine all read it, and the bridge lives in the app shell, outside the router outlet. The state that came before changes at very different rates: the cars of the catalogue file arrive once a visit, while the needle of the dial moves in every frame of a flight.
 
-Angular 22 runs without zone.js and is built on signals ([section 2.3](../../PLAN.md#23-angular-application)). Angular code never imports Three.js, so only one class, `SceneBridge`, turns state into commands for the engine (rule 2 in `CLAUDE.md`).
+Angular 22 runs without zone.js and is built on signals ([the page](../page.md)). Angular code never imports Three.js, so only one class, `SceneBridge`, turns state into commands for the engine (rule 2 in `CLAUDE.md`).
 
 ## Decision
 

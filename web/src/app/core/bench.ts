@@ -79,7 +79,7 @@ const LEVELS: readonly { code: Quality; name: string }[] = [
 ];
 
 /**
- * The tour of "?bench" (section 3.6 of PLAN.md). It leads the visitor from the street through the opening to every
+ * The tour of "?bench" (docs/performance.md). It leads the visitor from the street through the opening to every
  * view of every car by their addresses, as a click would, while the engine draws frame after frame. At the end it
  * shows what the frames took, to be copied into docs/performance.md.
  */

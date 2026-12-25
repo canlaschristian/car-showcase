@@ -24,8 +24,8 @@ import { FloorArea } from './car-footprint';
 import { insert, patchShader } from './shader-patch';
 
 /**
- * The shadows that a car casts on the floor under its bay's two spotlights and the pendant over it (section 2.4
- * of PLAN.md). The baked light of the floor holds the light of those lamps as if no car stood there. So the
+ * The shadows that a car casts on the floor under its bay's two spotlights and the pendant over it (docs/engine.md).
+ * The baked light of the floor holds the light of those lamps as if no car stood there. So the
  * graphics card works out once, when the car arrives, how much of each lamp the car hides from each point of the
  * floor around it, and the floor's shader takes that share of the lamp's light away again, worked out as bake.py
  * worked it out. All other light stays baked. It costs a few sums per pixel of the floor near a car.
@@ -33,7 +33,7 @@ import { insert, patchShader } from './shader-patch';
  * For the picture, the car is cast onto the floor from points across each lamp: each point adds its share where
  * the car hides it, so the shadows grow soft where the lamp is wide, as the pendant's disc is. Each bay keeps the
  * picture of the car that came to it last, beside those of the other bays: the floor's shader finds the patch of
- * floor of each bay. A part that an option shows or hides (milestone 7) needs the shadows cast again.
+ * floor of each bay. A part that an option shows or hides needs the shadows cast again.
  */
 
 /**
@@ -72,7 +72,7 @@ export interface ShadowPicture {
 
 /** One lamp in each channel of the picture: red, green and blue. */
 const LAMPS = 3;
-/** The bays whose floor takes shadows, each with a picture of its own: the hall has five (section 3.3 of PLAN.md). */
+/** The bays whose floor takes shadows, each with a picture of its own: the hall has five (docs/models.md). */
 const BAYS = 5;
 /** Points of light across each lamp. Their shares make the soft edge of its shadow. */
 const POINTS = 16;
@@ -467,7 +467,7 @@ const castMaterial = () =>
   });
 
 /**
- * Whether a material hides no light: whatever is see-through, and glass by its name (section 3.3 of PLAN.md), because
+ * Whether a material hides no light: whatever is see-through, and glass by its name (docs/models.md), because
  * the light model of a car shows its glass as opaque.
  */
 const letsLightThrough = (material: Material | undefined): boolean =>

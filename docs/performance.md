@@ -1,6 +1,12 @@
 # Performance
 
-Every measurement goes here: date, commit, device, level and numbers ([section 3.6 of the plan](../PLAN.md#36-performance-budget)). The goals:
+What the site may cost, and what it does cost. Every measurement goes here, with its date, commit, device, level and numbers. [Testing](testing.md#measuring) names the programs that measure.
+
+## The budget
+
+Every visual effect stays inside it. Measure before and after.
+
+**Frames.** What falls behind the last column has to change before it goes online.
 
 | Device | Level | Goal | Not acceptable |
 |---|---|---|---|
@@ -8,7 +14,38 @@ Every measurement goes here: date, commit, device, level and numbers ([section 3
 | Mid-range laptop, 1080p | High or Medium | 60 frames a second | Below 45 |
 | Mid-range phone | Medium or Low | 45 frames a second | Below 30 |
 
-No view may take more than 260 draw calls and 500,000 triangles on High. The one with the most draw calls is the street, and the one with the most triangles the hall ([Tours](#tours)).
+**A view** takes at most 260 draw calls and 500,000 triangles on High, and 200 and 400,000 on Medium on a device that is touched. The one with the most draw calls is the street, and the one with the most triangles the hall ([Tours](#tours)).
+
+**Files**
+
+| File | Size | Triangles | Draw calls |
+|---|---|---|---|
+| `hero.glb` | 4.1 MB | 155,000 | 45 |
+| `lite.glb` | 2.4 MB | 85,000 | 45 |
+| `far.glb` | 0.6 MB | 32,000 | 18 |
+| Each rim | 0.4 MB | 12,000 | 2 |
+| `hall.glb` with its pictures of light | 0.8 MB | 20,000 as drawn | 30 once the lamps are one mesh |
+| Program and page, compressed | 0.5 MB | | |
+| Still picture of the street or the hall | 45 kB, 30 kB for an upright phone | | |
+| Still picture of a car | 60 kB | | |
+
+A file of a car holds at most 12 pictures.
+
+**The whole page:** 4.5 MB for the first view, with the hall, five `far` cars, the program and the typeface, and 26 MB after visiting every car.
+
+**A choice** starts to change the car within 100 ms of the click. Rims that come for the first time may take a second ([numbers](#choices)).
+
+**The first wait**, on a first visit to the street ([numbers](#loading)):
+
+| Line | Still picture of the street | 3D street |
+|---|---|---|
+| Computer, 40 Mbit/s | 0.5 s | 1.5 s |
+| Phone, 9 Mbit/s and 85 ms, processor twice slower | 0.5 s | 3.5 s |
+| Phone, 1.6 Mbit/s and 150 ms, processor four times slower | 1 s | 10 s |
+
+On that slowest line every file of the hall's first picture is there after 16 s. The weekly check measures it on the live site ([how the limit came about](#files)).
+
+`check-models.mjs`, `weight.spec.ts` and the weekly check fail when a file, the page or the wait goes over its limit. The frames need [a graphics card](#how-to-measure), so nobody checks them but you.
 
 ## How to measure
 
@@ -48,7 +85,7 @@ A phone shows the panel on its own screen. To see its messages as well, connect 
 
 ## Files
 
-Made by `assets/pipeline/build-car.mjs`. The budgets are those of section 3.6.
+Made by `assets/pipeline/build-car.mjs`. The last column is [the budget](#the-budget).
 
 | Date | File | Size | Triangles | Draw calls | Budget |
 |---|---|---|---|---|---|
@@ -384,7 +421,7 @@ The iPhone 14 was read on the live site after the first merge of milestone 9 (`b
 
 ## Moves
 
-Since milestone 6 the camera flies from place to place. A move between two views should take about 0.8 s and one between two cars 1 to 1.2 s. Each should start fast and land softly, and the desktop should show no picture twice while it runs (section 2.3 of the plan). `node e2e/measure-moves.mjs <site> [high|low]` measures this in Edge on the graphics card, full screen, each level in a fresh browser, as on a first visit. It clicks through the moves that a visitor makes and notes every frame of the screen. A picture shown twice is a frame of the screen for which the engine had no new picture, or none in time. *Way* is the share of the way that the camera has gone after the first fifth of the move's time, and the share that is left for its last fifth. A move that starts fast and lands softly as the plan wants it, with the cube that `flight.ts` uses, goes 49% in its first fifth and 0.8% in its last. Until the BMW was published, at `bf53e8c`, the script put it in the second bay with the Porsche's model.
+Since milestone 6 the camera flies from place to place. A move between two views should take about 0.8 s and one between two cars 1 to 1.2 s. Each should start fast and land softly, and the desktop should show no picture twice while it runs ([the look](page.md#the-look)). `node e2e/measure-moves.mjs <site> [high|low]` measures this in Edge on the graphics card, full screen, each level in a fresh browser, as on a first visit. It clicks through the moves that a visitor makes and notes every frame of the screen. A picture shown twice is a frame of the screen for which the engine had no new picture, or none in time. *Way* is the share of the way that the camera has gone after the first fifth of the move's time, and the share that is left for its last fifth. A move that starts fast and lands softly as the plan wants it, with the cube that `flight.ts` uses, goes 49% in its first fifth and 0.8% in its last. Until the BMW was published, at `bf53e8c`, the script put it in the second bay with the Porsche's model.
 
 | Date | Commit | Screen | Level | Move | Time | Longest frame | Shown twice | Way: first fifth, last fifth |
 |---|---|---|---|---|---|---|---|---|
@@ -429,7 +466,7 @@ Since milestone 6 the camera flies from place to place. A move between two views
 
 What is left is one late frame of 11.1 ms at the start of the first flight after the browser has started, on High, in 3 of 4 runs. There Angular builds the car page in one frame: 12.6 ms, 7.1 ms of them a layout of the whole page. The engine's first frame after a rest moves the camera by nothing, so the still picture stays one refresh longer, and the next step is twice as long. The frame is within the budget of 16.7 ms of section 3.6, and on a screen of 60 Hz it would show no picture twice. All later flights, the views, and every move on Low showed every picture once.
 
-**A detailed model that comes during a move.** On a first visit the detailed model of a car can arrive while the camera flies to it, and section 2.4 of the plan wants it shown then, because nobody notices. `node e2e/measure-moves.mjs <site> [high|low] --late` measures that move alone, with the detailed models held back until 300 ms after the click. At `b3cbd0f` the frame in which they appeared took 133 ms on both levels and showed 29 pictures twice on High and 24 on Low. A profile of that frame on the dev build: 80 ms for the model's first picture, in which the browser compiled its shaders (56 ms for the program's log alone) and sent its pictures to the graphics card (14 ms), and 18 ms for its soft shadow, which the main thread works out. The shadows of the bay's lamps and the bay's light picture came on top. Since `9e1b855` the painter compiles a model's shaders in the background (`compileAsync`, for a buffer, as the composer draws) and sends its pictures to the graphics card before the model is shown, and the shadows and the light picture wait for the frame after the camera stands. There they took 45 ms at `9e1b855`, for the one car that had a detailed model of its own. That picture is not as still as this paragraph first said: the light walls go on fading and the counter on the card goes on rolling, and the frame holds them (see *After landing* below). What is left during the move is one frame of 22 to 28 ms when the models appear on High, and two pictures shown twice on Low. In the same runs, with the models already there, no move showed a picture twice, and the late frame at the start of the first flight did not come.
+**A detailed model that comes during a move.** On a first visit the detailed model of a car can arrive while the camera flies to it, and it is shown then, because nobody notices. `node e2e/measure-moves.mjs <site> [high|low] --late` measures that move alone, with the detailed models held back until 300 ms after the click. At `b3cbd0f` the frame in which they appeared took 133 ms on both levels and showed 29 pictures twice on High and 24 on Low. A profile of that frame on the dev build: 80 ms for the model's first picture, in which the browser compiled its shaders (56 ms for the program's log alone) and sent its pictures to the graphics card (14 ms), and 18 ms for its soft shadow, which the main thread works out. The shadows of the bay's lamps and the bay's light picture came on top. Since `9e1b855` the painter compiles a model's shaders in the background (`compileAsync`, for a buffer, as the composer draws) and sends its pictures to the graphics card before the model is shown, and the shadows and the light picture wait for the frame after the camera stands. There they took 45 ms at `9e1b855`, for the one car that had a detailed model of its own. That picture is not as still as this paragraph first said: the light walls go on fading and the counter on the card goes on rolling, and the frame holds them (see *After landing* below). What is left during the move is one frame of 22 to 28 ms when the models appear on High, and two pictures shown twice on Low. In the same runs, with the models already there, no move showed a picture twice, and the late frame at the start of the first flight did not come.
 
 At `41c013d`, where each bay has a picture of light of its own (below), the moves measure as at `9e1b855`: with the models already there no move showed a picture twice, and the late models stayed within the earlier range.
 
@@ -579,7 +616,7 @@ Milestone 7 wants the car to start changing within 100 ms of a click in the conf
 | 2026-12-23 | `722e908`, five cars | 1920 × 1080, 179 Hz | High | 6 to 11 ms | 19 and 27 ms | 37 ms |
 | 2026-12-23 | `722e908`, five cars | 1920 × 1080, 179 Hz | Low | 7 to 11 ms | 18 and 28 ms | 37 ms |
 
-Every choice reached the screen within the first two refreshes after the click, rims seen before as well. A colour glides to its new value in 0.6 s, slowly at first, so the paint reaches the next of the screen's 256 steps of a colour three to five refreshes after the click. The first rims of `dce6c1e` and `5a778bf` came from a server on this computer, as one file of 0.13 MB, so their time says little about a visitor's line. On the live site after the first merge of milestone 7, each level's fresh browser fetched that file from Cloudflare over this computer's line: the rims stood on the wheels 423 ms after the click on High and 201 ms after it on Low, well within the second that the plan allows. All other times stayed as they were. The new look, at `5a778bf`, did not change them either. With five cars, at `722e908`, a choice still shows as quickly. Only the first rims take 20 ms longer, because they too go to the graphics card in small pieces.
+Every choice reached the screen within the first two refreshes after the click, rims seen before as well. A colour glides to its new value in 0.6 s, slowly at first, so the paint reaches the next of the screen's 256 steps of a colour three to five refreshes after the click. The first rims of `dce6c1e` and `5a778bf` came from a server on this computer, as one file of 0.13 MB, so their time says little about a visitor's line. On the live site after the first merge of milestone 7, each level's fresh browser fetched that file from Cloudflare over this computer's line: the rims stood on the wheels 423 ms after the click on High and 201 ms after it on Low, well within a second, which is what it may take. All other times stayed as they were. The new look, at `5a778bf`, did not change them either. With five cars, at `722e908`, a choice still shows as quickly. Only the first rims take 20 ms longer, because they too go to the graphics card in small pieces.
 
 ## Memory
 

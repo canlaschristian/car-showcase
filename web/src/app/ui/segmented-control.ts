@@ -3,7 +3,7 @@ import { ControlOption } from './control-option';
 import { PricePipe } from './price-pipe';
 
 /**
- * A row of a few options to choose one from, such as the finishes (section 1.1 of PLAN.md), each with its name and
+ * A row of a few options to choose one from, such as the finishes, each with its name and
  * the price of one that costs extra. They are radio buttons, so the arrow keys move between them.
  */
 @Component({

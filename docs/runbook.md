@@ -1,6 +1,6 @@
 # Runbook
 
-What to do when something has to be done by hand. Normal changes need none of it: every push to `main` deploys by itself, in the order given in [section 2.9 of the plan](../PLAN.md#29-hosting-and-delivery).
+What to do when something has to be done by hand. Normal changes need none of it: every push to `main` deploys by itself, [in this order](hosting.md#a-push-to-main-deploys).
 
 The commands are for PowerShell, and `az login` comes first. The name of the SQL server is not in this repository, because strangers who know it could keep the free database awake until the month is used up. This line finds it:
 
@@ -40,6 +40,16 @@ git push
 
 The deploy finds the migrations and the seed files unchanged and leaves the database alone. The older page and API show the new rows as well. Only an option with a kind of effect that the older page does not know needs more: keep its code in `web/src/showroom/effects/` too. Tried in a copy of the repository on 22 December 2026: all tests of the API pass on such a mix of an older version and a newer `Data` folder. Keeping only its `Migrations` and `Seed` is not enough when the newer version also changed tables, because EF Core misses their classes and the tests stop the deploy.
 
+## Take a car down
+
+A maker or an artist objects, or nobody can say any more whether a model was its author's to give away. Take the car down first, on the same day, and ask later.
+
+1. In its seed file `cars/<slug>.json`, set `isPublished` to `false`. Its bay then stays empty, the page counts only the cars that are there, and its short links say that it is gone.
+2. That hides the car, but its files could still be downloaded. So delete its folder in `web/public/models/`, its pictures in `web/public/stills/` and `web/public/preview/`, and each rim that came from it ([rims.json](../assets/pipeline/rims.json) lists them). Give the options that used such a rim another one.
+3. Change the number of cars in the words on the street (`web/src/app/features/entrance/entrance.ts`). `site.spec.ts` fails until it is right. Look whether the car is in the picture of the whole site, `web/public/preview/hall-….jpg`, or in the moving picture of the README.
+4. [Rehearse it](#rehearse-a-change-of-the-database), because a seed file has changed, and deploy.
+5. The repository is public, so its history still holds the files. Remove them there too.
+
 ## When the weekly check writes an e-mail
 
 Every Monday GitHub looks for what breaks while nobody changes anything ([weekly.yml](../.github/workflows/weekly.yml)). It opens the live hall, a car and the pages to read in Chromium and in Safari's engine. It asks the page and the API which version they run. And it asks every page of others that a visitor can reach from the README, the case study, the page *How it works*, the credits and the figures. None of that wakes the database. The [list of runs](https://github.com/canlaschristian/car-showcase/actions/workflows/weekly.yml) says what failed:
@@ -47,7 +57,7 @@ Every Monday GitHub looks for what breaks while nobody changes anything ([weekly
 - **Live site:** the report among the files of the run shows what the browser saw. `npx playwright test --config live.config.ts --project chromium` in `e2e/` does the same here.
 - **Live site, *on a slow line*:** the hall needs longer than 16 s for the files of its first picture on a line of 1.6 Mbit/s. So they have grown by about a third since 25 December 2026 ([numbers](performance.md#files)). When the picture is worth that, raise the limit in `e2e/live.ts` and write the new numbers there too.
 - **API and links, the version:** the last deploy failed, or Azure or Cloudflare is down. A deploy that is still running is no reason: the check waits 20 minutes for it.
-- **API and links, a page that is *gone*:** the line names the file with the link. A figure needs another source, and that is a change of a seed file. A model whose page is gone keeps its licence, but look whether its author says why: [when in doubt, take the car down](../PLAN.md#6-risks). *Unclear* is no failure: that site refuses programs, or was down three times in a row.
+- **API and links, a page that is *gone*:** the line names the file with the link. A figure needs another source, and that is a change of a seed file. A model whose page is gone keeps its licence, but look whether its author says why: when in doubt, [take the car down](#take-a-car-down). *Unclear* is no failure: that site refuses programs, or was down three times in a row.
 
 GitHub [stops such runs](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule) after 60 days without a change in the repository. It writes to the person who last changed their schedule, or who switched them on again:
 
@@ -106,7 +116,7 @@ The first time it opens the browser to sign in to Cloudflare. Do not take `--for
 
 ## When Dependabot opens pull requests
 
-Once a month Dependabot looks for newer versions of the npm packages, the NuGet packages and GitHub's actions, and opens at most four pull requests ([dependabot.yml](../.github/dependabot.yml)). GitHub runs every test on each of them, and merging one deploys it, like every change. But no test sees the picture: a new Three.js, which comes together with `postprocessing`, needs pictures from before and after ([section 2.1 of the plan](../PLAN.md#21-the-whole-system)).
+Once a month Dependabot looks for newer versions of the npm packages, the NuGet packages and GitHub's actions, and opens at most four pull requests ([dependabot.yml](../.github/dependabot.yml)). GitHub runs every test on each of them, and merging one deploys it, like every change. But no test sees the picture: a new Three.js, which comes together with `postprocessing`, needs [pictures from before and after](#compare-two-versions-of-the-picture).
 
 ## Look into the database online
 
@@ -149,7 +159,12 @@ Do this before a merge that changes a file in `Data/Migrations` or `Data/Seed` o
    sqlcmd -S localhost -E -C -d Longhall_Rehearsal -Q "SELECT Slug, IsPublished, AssetFolder, BasePrice FROM Cars"
    ```
 
-   A new migration shows its SQL like this, with the names of the last migration online and of the new one: `dotnet ef migrations script AddCatalogue TheNewOne --project api/src/Showroom.Api`.
+   New migrations show their SQL like this. The first line finds the last one that is online:
+
+   ```powershell
+   $online = (git ls-tree --name-only origin/main api/src/Showroom.Api/Data/Migrations/ | Select-String '\d+_(\w+)\.cs$').Matches[-1].Groups[1].Value
+   dotnet ef migrations script $online --project api/src/Showroom.Api
+   ```
 
 3. Delete the copy:
 
@@ -172,7 +187,7 @@ ALTER ROLE db_ddladmin ADD MEMBER deploy_like;
 EXECUTE AS USER = 'deploy_like';
 GO
 '@ | Out-File -Encoding utf8 $rights/1-as-the-deploy.sql
-dotnet ef migrations script AddCatalogue TheNewOne --project api/src/Showroom.Api --output $rights/2-the-migration.sql
+dotnet ef migrations script $online --project api/src/Showroom.Api --output $rights/2-the-migration.sql
 (Get-Content -Raw $rights/2-the-migration.sql) -replace ';\r?\n\r?\n', ";`r`nGO`r`n" | Out-File -Encoding utf8 $rights/2-the-migration.sql
 sqlcmd -S localhost -E -C -Q "CREATE DATABASE Longhall_Rights"
 $env:ConnectionStrings__Showroom = 'Server=localhost;Database=Longhall_Rights;Integrated Security=true;TrustServerCertificate=true;Encrypt=false'

@@ -64,7 +64,7 @@
   "end_gate": { "width_m": 5.0, "height_m": 5.4, "back_m": 0.115, "lintel_m": [5.8, 0.4], "rivets": 10 },
   "glass": { "colour": "#C9D3D6", "opacity": 0.12, "roughness": 0.05, "tilt_deg": 0.4 },
   "light_points": {
-    "about": "Where bake.py checks the light (section 3.4 of the design): on the surface at or near at_m, facing as named. Twice: Cycles' light straight from the lamps against the law of the inverse square, within 10% (3% where close) or 2 lux, and all light against lux, within 30% or 60 lux inside and 30% or 6 lux outside (y below 0). Where only bouncing light arrives, lux is what Cycles found once, and guards against a change.",
+    "about": "Where bake.py checks the light: on the surface at or near at_m, facing as named. Twice: Cycles' light straight from the lamps against the law of the inverse square, within 10% (3% where close) or 2 lux, and all light against lux, within 30% or 60 lux inside and 30% or 6 lux outside (y below 0). Where only bouncing light arrives, lux is what Cycles found once, and guards against a change.",
     "points": [
       {"name": "F1", "what": "walk under a pendant", "at_m": [0, 18, 0], "facing": "up", "lux": 790},
       {"name": "F2", "what": "walk under a truss", "at_m": [0, 23, 0], "facing": "up", "lux": 605},
@@ -99,7 +99,7 @@
     ]
   },
   "wall_points": {
-    "about": "Where bake.py checks the light of the light walls (section 3.3 of the design), each wall white at radiance 1 and baked without the sky and the other lamps: as the light points, on the surface at or near at_m, facing as named. wall is the light wall in whose layer the point lies. Straight from a wall, physics gives 815 lux 1 m before it, 591 at 2 m, 280 under the car and 100 on the walk.",
+    "about": "Where bake.py checks the light of the light walls, each wall white at radiance 1 and baked without the sky and the other lamps: as the light points, on the surface at or near at_m, facing as named. wall is the light wall in whose layer the point lies. Straight from a wall, physics gives 815 lux 1 m before it, 591 at 2 m, 280 under the car and 100 on the walk.",
     "points": [
       {"name": "L1", "what": "floor 1 m before light wall 3", "wall": 3, "at_m": [6.65, 38, 0], "facing": "up", "lux": 815},
       {"name": "L2", "what": "floor 2 m before light wall 3", "wall": 3, "at_m": [5.65, 38, 0], "facing": "up", "lux": 590},
@@ -178,7 +178,7 @@
   "outside": { "before_doors_m": 30, "above_ground_m": 1.7, "upwards_deg": 8 },
   "probes": { "hall_m": [0, 34, 2.0], "outside_m": [0, -6, 2.5] },
   "budget": {
-    "about": "Section 3.6 of PLAN.md and docs/hall-brief.md. Triangles as drawn; per part as the file stores them. Bytes: hall.glb and its light as measured, rounded up to the next 0.1 MB, never above 1.5 MB.",
+    "about": "See docs/performance.md and docs/hall-brief.md. Triangles as drawn; per part as the file stores them. Bytes: hall.glb and its light as measured, rounded up to the next 0.1 MB, never above 1.5 MB.",
     "bytes": 800000,
     "triangles": 20000,
     "draw_calls": 30,

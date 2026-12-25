@@ -1,6 +1,6 @@
 namespace Showroom.Api.Data;
 
-/// <summary>One change that an option makes to the car or to its surroundings (section 2.6 of the plan).</summary>
+/// <summary>One change that an option makes to the car or to its surroundings (docs/catalogue.md).</summary>
 public sealed class OptionEffect
 {
     public int Id { get; init; }

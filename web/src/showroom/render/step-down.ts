@@ -22,7 +22,7 @@ const BELOW: Record<Quality, Quality | null> = { high: 'medium', medium: 'low', 
 export const levelBelow = (level: Quality): Quality | null => BELOW[level];
 
 /**
- * Finds the level that a device can draw in time (section 2.4 of PLAN.md): when the frames are too slow, it drops to a
+ * Finds the level that a device can draw in time (docs/engine.md): when the frames are too slow, it drops to a
  * lower one. A frame takes about as long as it has pixels, so it goes to the level at once whose frames should be in
  * time: 50 ms on High are about 36 on Medium and 22 on Low. When that does not help, it tries the next one too, because
  * a step can save too little to be seen: a screen of 60 Hz shows a frame after 16.7 or 33.3 ms, and nothing in between.

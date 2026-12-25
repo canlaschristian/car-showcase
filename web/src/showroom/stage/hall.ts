@@ -62,7 +62,7 @@ const GLOWING_PARTS = ['Sky', 'Trees'];
 /** The name of a picture of light: a plain file next to hall.glb, so that the engine fetches nothing else. */
 const PICTURE_NAME = /^[a-z0-9-]+\.webp$/;
 
-/** Where the camera stands when the file does not say it: the numbers of section 3.3 of PLAN.md. */
+/** Where the camera stands when the file does not say it: the numbers in docs/models.md. */
 const CAMERA_OF_THE_PLAN = {
   Cam_Doors: [0, 1.9, 0],
   Cam_Hall_Start: [0, 1.9, -6],
@@ -409,7 +409,7 @@ export class Hall {
   }
 
   /**
-   * The lamps whose shadows the car of a bay casts on the floor (section 2.4 of PLAN.md): its two spotlights and
+   * The lamps whose shadows the car of a bay casts on the floor (docs/engine.md): its two spotlights and
    * the pendant over it, as hall.glb names them, each as bake.py lit the hall with it. A lamp that the file gives
    * no watts is left out, and a bay without such lamps has none.
    */
@@ -612,7 +612,7 @@ export class Hall {
   }
 
   /**
-   * Lets the floor take the shadows that a car casts under its bay's lamps (section 2.4 of PLAN.md). Without its
+   * Lets the floor take the shadows that a car casts under its bay's lamps (docs/engine.md). Without its
    * picture of light, the floor holds no light of those lamps to take away.
    */
   useLampShadows(shadows: LampShadows): void {

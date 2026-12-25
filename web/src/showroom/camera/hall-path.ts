@@ -1,6 +1,6 @@
 import { MathUtils, Quaternion, Vector3 } from 'three';
 
-/** How far the camera turns towards the car it stands before (section 2.4 of PLAN.md). */
+/** How far the camera turns towards the car it stands before (docs/engine.md). */
 const TURN_TO_CAR_DEG = 16;
 
 const UP = new Vector3(0, 1, 0);

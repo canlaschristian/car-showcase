@@ -35,7 +35,7 @@ const EDGE_TEXELS = 4;
 type Shadow = Mesh<PlaneGeometry, MeshBasicMaterial>;
 
 /**
- * The soft dark patch under each car (section 2.4 of PLAN.md): a texture on the floor, and no real-time
+ * The soft dark patch under each car (docs/engine.md): a texture on the floor, and no real-time
  * shadows. It is made once from the shape of the car, when the car arrives: dark and sharp under the tyres, and
  * softer under the body, as far as it comes near the floor. All shadows share one shape. Each car has its own
  * picture, which the next car in its bay replaces.

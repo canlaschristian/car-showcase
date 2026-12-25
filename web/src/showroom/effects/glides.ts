@@ -21,7 +21,7 @@ export const atOnce: Motion = {
   number: write,
 };
 
-/** How long a colour or a number takes to its new value, in milliseconds (section 2.6 of PLAN.md). */
+/** How long a colour or a number takes to its new value, in milliseconds (docs/catalogue.md). */
 const GLIDE_MS = 600;
 
 /** Slow at first and at the end, so that nothing jerks when the change begins or ends. */

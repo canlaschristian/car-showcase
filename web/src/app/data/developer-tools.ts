@@ -34,7 +34,7 @@ export class DeveloperTools {
 
   /**
    * Whether the ?perf panel lit the light walls or faded them down. Empty: as the engine decides, which lights
-   * them in the hall (section 2.4 of PLAN.md).
+   * them in the hall (docs/engine.md).
    */
   readonly wallsLit = this.state.wallsLit.asReadonly();
 

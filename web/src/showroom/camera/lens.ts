@@ -29,7 +29,7 @@ export function cornersOf(box: Box3): Vector3[] {
 
 /**
  * The narrowest lens at which every corner lies in the free picture, with a margin: in degrees of the free
- * picture's height (section 2.4 of PLAN.md). A corner behind the camera cannot be shown: then the widest lens.
+ * picture's height (docs/engine.md). A corner behind the camera cannot be shown: then the widest lens.
  *
  * @param freeAspect The free picture's width divided by its height.
  */

@@ -9,7 +9,7 @@ const BESIDE = 1 / 3;
 
 /**
  * Tells the engine how much of the picture a part of the page takes, so that the car stays whole in the middle of what
- * is free (section 2.4 of PLAN.md). A panel beside the picture takes the space from its left side to the right edge. A
+ * is free (docs/engine.md). A panel beside the picture takes the space from its left side to the right edge. A
  * part that begins at the top edge, as the bar does, takes it down to its foot. Any other one takes it from its top to
  * the bottom edge, as the views, the panel and the last line of a phone do, which lie on each other. The canvas fills
  * the window.

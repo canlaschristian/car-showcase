@@ -14,7 +14,7 @@ const CARD_BACK_WITHIN_MS = 10_000;
 
 /** What the picture takes from the browser and from the address. */
 export interface CardParts {
-  /** The level to stay on. Without one, the engine chooses it (section 2.4 of PLAN.md). */
+  /** The level to stay on. Without one, the engine chooses it (docs/engine.md). */
   quality: Quality;
   /** The level that this device needed at an earlier visit. The engine starts there and goes on choosing. */
   startOn: Quality;
@@ -54,7 +54,7 @@ interface Away {
 }
 
 /**
- * Keeps the graphics card: the painter that draws with it, the level of the picture (section 2.4 of PLAN.md), and the
+ * Keeps the graphics card: the painter that draws with it, the level of the picture (docs/engine.md), and the
  * work that has to be done there before something is drawn. When the card drops everything, it waits for it, and goes on
  * one level lower.
  */

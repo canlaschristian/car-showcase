@@ -48,7 +48,7 @@ export type AtACar = Extract<Destination, { slug: string }>;
 
 /**
  * Where the visitor is at a car, for the parts of its page: which car, which of its two pages, which view and which
- * options. The address says it, as "?v=side&o=paint-lagoon-blue.finish-gloss…" (section 2.3 of PLAN.md), and this
+ * options. The address says it, as "?v=side&o=paint-lagoon-blue.finish-gloss…" (docs/page.md), and this
  * keeps the address true. What a visitor changes adds no step to the history.
  */
 @Injectable()

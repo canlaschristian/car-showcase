@@ -207,7 +207,7 @@ describe('ShowroomCanvas', () => {
       expect(page().querySelector('app-perf-panel')).toBeNull();
     });
 
-    it('hands on nothing of the addresses that tried halls and floors in milestone 4', async () => {
+    it('hands on nothing of the old addresses that tried halls and floors', async () => {
       await open('/hall?design=red-brick&floor=cars');
 
       expect(starts).toHaveLength(1);

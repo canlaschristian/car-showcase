@@ -1058,7 +1058,7 @@ describe('ThreeShowroom', () => {
       expect(heard).toEqual(['arrived entrance']);
     });
 
-    it('stands outside where the plan says when the file has no such point, and reports it', async () => {
+    it('stands outside at the usual place when the file has no such point, and reports it', async () => {
       fetchHall = () => Promise.resolve(without(madeUpHall(), 'Cam_Outside'));
       listen('problem', ({ kind, detail }) => `${kind} ${detail}`);
       canvasIs(1280, 720);
@@ -1677,7 +1677,7 @@ describe('ThreeShowroom', () => {
 
       it('shows a detailed model that comes while the visitor drags the car or the camera flies, and makes nothing else for it', async () => {
         // A frame that works out shadows takes 45 ms: in the middle of a drag the car would jump, and a fast screen would
-        // show a picture of a move several times (M-1 of milestone 6).
+        // show a picture of a move several times.
         const press = (type: string, x: number) =>
           canvas.dispatchEvent(
             new PointerEvent(type, { pointerId: 1, isPrimary: true, clientX: x, clientY: 360 }),
@@ -1727,7 +1727,7 @@ describe('ThreeShowroom', () => {
         };
 
         expect(held).toEqual({ shown: ['stand-in/v1/hero.glb'], made: before });
-        // It is shown while the camera still moves: then nobody notices (section 2.4 of PLAN.md). It mirrors the
+        // It is shown while the camera still moves: then nobody notices (docs/engine.md). It mirrors the
         // picture of its own bay, which its light model mirrored.
         expect(flying).toEqual({ shown: ['bmw/v1/hero.glb'], made: before, arrived: false });
         expect(mirroredAt('Bay_02')).toEqual([{ ...ABOVE_BAY_02, strength: 1 }]);
@@ -3479,7 +3479,7 @@ describe('ThreeShowroom', () => {
       const [azimuthDeg, elevationDeg, distanceM, targetHeightM, fovDeg] = numbers;
       return { code, azimuthDeg, elevationDeg, distanceM, targetHeightM, fovDeg, alongM: 0 };
     };
-    // The five views of the seed (section 2.4 of PLAN.md).
+    // Five of the views of the seed (docs/catalogue.md).
     const threeQuarter = view('three-quarter', [34, 5, 7.4, 1, 42]);
     const front = view('front', [70, 5, 6.4, 0.85, 42]);
     const side = view('side', [0, 4, 7, 1.1, 42]);

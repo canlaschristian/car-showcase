@@ -37,7 +37,7 @@ describe('StreetView', () => {
     return ((top.y - foot.y) / 2) * on.height;
   };
 
-  it('stands where the file says, with the lens of the plan, on a wide screen', () => {
+  it('stands where the file says, with the lens of the hall, on a wide screen', () => {
     const shot = street.shot(screen(1920, 1080));
 
     expect(shot.at.toArray()).toEqual([0, 1.7, 30]);

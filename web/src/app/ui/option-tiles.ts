@@ -24,7 +24,7 @@ export interface Tile {
 const SIDE_BY_SIDE = 3;
 
 /**
- * A group of options to choose one from (section 1.1 of PLAN.md): a tile for each, with its look, its name, and its
+ * A group of options to choose one from: a tile for each, with its look, its name, and its
  * price when it costs something. They are radio buttons, so the arrow keys move between them.
  */
 @Component({

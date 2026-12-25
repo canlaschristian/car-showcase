@@ -75,7 +75,7 @@ export interface CameraHelp {
 }
 
 /**
- * Moves the camera, and so says where the visitor is (section 2.4 of PLAN.md): it walks with them through the hall, flies
+ * Moves the camera, and so says where the visitor is (docs/engine.md): it walks with them through the hall, flies
  * to a car and around it, plays the opening, and cuts from place to place behind a short fade.
  */
 export class CameraDirector {
@@ -135,7 +135,7 @@ export class CameraDirector {
     return this.position;
   }
 
-  /** The state of the camera rig (section 2.4 of PLAN.md). */
+  /** The state of the camera rig (docs/engine.md). */
   get rig(): RigState {
     return this.state;
   }
@@ -254,7 +254,7 @@ export class CameraDirector {
   }
 
   /**
-   * Flies to the place (section 2.4 of PLAN.md): around the car between two of its views, and along the hall
+   * Flies to the place (docs/engine.md): around the car between two of its views, and along the hall
    * otherwise. From the street into the hall it plays the opening. The first place is shown at once. A cut, and every
    * other way to the street or from it, fades down and up again. Asked again for the place where it is, it goes back to
    * the view as it was before the visitor turned or zoomed it.
@@ -377,7 +377,7 @@ export class CameraDirector {
     }
   }
 
-  /** Zooms at a car: from the lens of the view down to 20° (section 2.4 of PLAN.md). */
+  /** Zooms at a car: from the lens of the view down to 20° (docs/engine.md). */
   zoom(notches: number, how: 'at once' | 'glide' = this.glides()): void {
     const turns = this.turnable();
     if (turns) {
@@ -536,7 +536,7 @@ export class CameraDirector {
     this.help.run();
   }
 
-  /** Changes the state of the camera rig, as far as the table of section 2.4 of PLAN.md allows. */
+  /** Changes the state of the camera rig, as far as the table in docs/engine.md allows. */
   private enter(next: RigState): void {
     if (next !== this.rig && mayFollow(this.rig, next)) {
       this.state = next;

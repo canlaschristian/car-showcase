@@ -33,7 +33,7 @@ export const toNotFound = ({ error }: NavigationError): RedirectCommand | undefi
     ? new RedirectCommand(inject(Router).parseUrl('/unknown'), { skipLocationChange: true })
     : undefined;
 
-/** The address decides where the visitor is (section 2.3 of PLAN.md). */
+/** The address decides where the visitor is (docs/page.md). */
 export const routes: Routes = [
   {
     path: '',

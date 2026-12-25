@@ -26,7 +26,7 @@ export interface Line {
 }
 
 /**
- * What the visitor builds (section 2.3 of PLAN.md): the car in the configurator, and for every car of the hall one
+ * What the visitor builds (docs/page.md): the car in the configurator, and for every car of the hall one
  * chosen option per group. It works out the price, the effects that the engine shows, and the choices for the address.
  * The address is where a choice is kept: the configurator opens the store with it, and writes a choice back into it.
  * This browser keeps what the visitor has made of each car for the next visit, and a short link keeps it in the

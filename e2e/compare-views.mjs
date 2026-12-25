@@ -50,7 +50,7 @@ const VIEWS = [
       { what: "roof: boards and trusses", box: [0.3, 0.0, 0.7, 0.12] },
       { what: "end wall", box: [0.44, 0.42, 0.56, 0.5] },
       { what: "floor before the doors", box: [0.25, 0.8, 0.5, 0.95] },
-      // Above the light wall of the first bay, which stands below it since milestone 5. Blender leaves the wall out.
+      // Above the light wall of the first bay, which stands below it. Blender leaves the wall out.
       { what: "brick on the right, high", box: [0.92, 0.05, 0.965, 0.18] },
       {
         what: "steel: first column, left",

@@ -5,7 +5,7 @@ import { SceneStore } from '../data/scene-store';
 import { Switch } from '../ui/switch';
 import { SidePanel } from './side-panel';
 
-/** The engine has three levels (section 2.4 of PLAN.md). To choose from are the two ends, and to let it choose. */
+/** The engine has three levels (docs/engine.md). To choose from are the two ends, and to let it choose. */
 const LEVELS: readonly { code: Quality | 'auto'; label: string; words: string }[] = [
   {
     code: 'auto',

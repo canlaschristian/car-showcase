@@ -3,7 +3,7 @@ using Microsoft.Data.SqlClient;
 namespace Showroom.IntegrationTests;
 
 /// <summary>
-/// What the database refuses by itself, whatever the program does (section 2.8 of the plan).
+/// What the database refuses by itself, whatever the program does (docs/catalogue.md).
 /// So these tests write with plain SQL, and nothing they write stays.
 /// </summary>
 public class DatabaseRulesTests(TestDatabase database) : IClassFixture<TestDatabase>

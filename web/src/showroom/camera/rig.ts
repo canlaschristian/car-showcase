@@ -1,7 +1,7 @@
 import { Destination } from '../contract';
 
 /**
- * The states of the camera rig (section 2.4 of PLAN.md). One object moves the camera, and it is always in
+ * The states of the camera rig (docs/engine.md). One object moves the camera, and it is always in
  * exactly one of them.
  */
 export type RigState = 'entrance' | 'opening' | 'hall' | 'travelling' | 'at-car' | 'configuring';

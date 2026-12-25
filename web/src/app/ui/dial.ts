@@ -16,7 +16,7 @@ export interface DialStop {
 const inPercent = (share: number) => `${Math.round(share * 10_000) / 100}%`;
 
 /**
- * The dial along the bottom of the hall (section 1.1 of PLAN.md): the cars in the order of their bays, with a mark that
+ * The dial along the bottom of the hall: the cars in the order of their bays, with a mark that
  * goes along with the visitor, and a button at each end for one step. Each name leads to its car. Where five names do
  * not fit beside each other, each car has a piece of the line, which says its name under the mouse and to the keyboard.
  */

@@ -1,4 +1,4 @@
-"""Bakes the light of a hall into one picture, which the website lays over its surfaces (milestone 4 of PLAN.md and
+"""Bakes the light of a hall into one picture, which the website lays over its surfaces (docs/models.md and
 docs/hall-brief.md).
 
     blender --background assets/source/hall/work.blend --python-exit-code 1 --python assets/blender/bake.py
@@ -23,7 +23,7 @@ scaled by its own brightest light, so that the dark street keeps as many shades 
 holds the light divided by the part's light_scale, as a screen stores colours (sRGB). export.py writes the
 light_scale of each part, and the scene's light_map, into the hall's file.
 
-Then it bakes the light of the five light walls (milestone 5), each white at radiance 1, without the sky and the
+Then it bakes the light of the five light walls, each white at radiance 1, without the sky and the
 other lamps, and checks it in the same way. Their light is soft, so it gets a smaller picture: walls.png, grey, of
 three layers one below the other, each as big as the picture of light would be at 1,024 pixels. Two walls share a
 layer only when they stand at least 30 m apart, and the engine tells them apart by where a surface lies. It colours

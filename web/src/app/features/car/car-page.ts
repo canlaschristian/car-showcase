@@ -24,7 +24,7 @@ import { OutOfSight } from './out-of-sight';
 import { Share } from './share';
 
 /**
- * A car in the hall (section 1.1 of PLAN.md), with its two pages in one frame: "/cars/<slug>" tells about it, and
+ * A car in the hall, with its two pages in one frame: "/cars/<slug>" tells about it, and
  * "/cars/<slug>/configure" has all its options. A panel holds the one or the other, with a tab for each. On an upright
  * phone it lies along the bottom, and there every part of the options has a tab of its own. All tabs are in the page, and
  * the styles say which of them a window shows.

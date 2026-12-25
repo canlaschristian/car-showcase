@@ -20,7 +20,7 @@ const changesTheSame = (one: OptionEffectDto, other: OptionEffectDto): boolean =
   one.property === other.property;
 
 /**
- * How the showroom works, for whoever wants to look behind it (section 2.3 of PLAN.md): the rows of one paint beside
+ * How the showroom works, for whoever wants to look behind it (docs/page.md): the rows of one paint beside
  * the car that they paint, what was measured, what was hard, and who made it. The rows come from the catalogue file and
  * the car is a picture (e2e/car-pictures.mjs), so this page loads no model and lets the database sleep.
  */

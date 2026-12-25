@@ -12,13 +12,13 @@ import { Garage } from './stage/garage';
 import { LightWall } from './stage/light-wall';
 import { NAME_MIDDLE } from './stage/wall-pattern';
 
-/** What the engine tells the browser tests about itself (section 2.10 of PLAN.md). */
+/** What the engine tells the browser tests about itself (docs/testing.md). */
 export interface ShowroomState {
   /** Where the visitor is, or is going. Empty before the first move. */
   place: Destination | null;
   arrived: boolean;
   hallPosition: number;
-  /** The state of the camera rig (section 2.4 of PLAN.md). */
+  /** The state of the camera rig (docs/engine.md). */
   rig: RigState;
   /** Where the camera stands, in metres. Empty until the hall is there. */
   eye: number[] | null;
@@ -50,7 +50,7 @@ export interface ShowroomState {
   /**
    * The colours that the options of each car give its materials, in the model that its bay shows: by the car's slug,
    * then by the name of the material, such as "Body_Paint", as a screen shows them. A colour that glides changes from
-   * frame to frame (section 2.10 of PLAN.md).
+   * frame to frame (docs/testing.md).
    */
   colors: Record<string, Record<string, string>>;
   /**

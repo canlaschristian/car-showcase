@@ -1,4 +1,4 @@
-"""Prepares a downloaded car for the website in Blender, one stage at a time (section 3.4 of PLAN.md). What each
+"""Prepares a downloaded car for the website in Blender, one stage at a time (docs/models.md). What each
 car needs, the names of its parts and the places of its lettering, is in its recipe, assets/blender/cars/<slug>.json.
 
 Start from the car's glTF, imported into an empty file and saved as assets/source/<slug>/work.blend. Then, from
@@ -27,7 +27,7 @@ The stages:
    simple brake disc and caliper beside each wheel. Brakes that came with the car keep their shape and take the
    plain colours of those. A car on wheels that its maker never fitted gets the maker's: where the recipe gives the
    track and the size of the tyres, wheels that lean are made upright, and all four take that size and place.
-4. materials: gives the materials this project's names (section 3.3). Paint, glass and chrome get plain values;
+4. materials: gives the materials this project's names (docs/models.md). Paint, glass and chrome get plain values;
    tyres, rims, lamps and trims keep their pictures. A car that came without number plates gets blank ones,
    and one that shows its paint inside the cabin gets a lining.
 5. lamps: the faces of the lamps that glow get Headlight_Glow or Taillight_Glow and become the objects
@@ -58,7 +58,7 @@ from mathutils.geometry import delaunay_2d_cdt
 HERE = os.path.dirname(os.path.abspath(__file__))
 WHEELS = ("FL", "FR", "RL", "RR")
 GOOD_NAME = re.compile(r"^[A-Za-z0-9_]+$")
-MAX_PICTURES = 12  # section 3.6: a car file holds at most 12 pictures
+MAX_PICTURES = 12  # docs/performance.md: a car file holds at most 12 pictures
 REPORT = "longhall_report"
 DONE = "longhall_done"
 FAILED = "longhall_failed"

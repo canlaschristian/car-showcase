@@ -705,7 +705,7 @@ describe('Hall', () => {
   });
 
   describe('a file with something missing', () => {
-    it('reports a camera point that is missing, and stands where the plan puts it', () => {
+    it('reports a camera point that is missing, and stands at its usual place', () => {
       const hall = build(without(madeUpHall(), 'Cam_Hall_End', 'Cam_Doors'));
 
       expect(missing).toEqual(['Cam_Doors', 'Cam_Hall_End']);
@@ -723,7 +723,7 @@ describe('Hall', () => {
       expect(gate.box.max.x).toBeCloseTo(4, 5);
     });
 
-    it('reports a missing point outside, and stands where the plan puts it', () => {
+    it('reports a missing point outside, and stands at its usual place', () => {
       const hall = build(without(madeUpHall(), 'Cam_Outside'));
 
       expect(missing).toEqual(['Cam_Outside']);

@@ -90,7 +90,7 @@ describe('TurnedCar', () => {
     expect(turned.advance(16)).toBe(false);
   });
 
-  it('keeps the limits of section 2.4 of PLAN.md: 100° to either side, 3° to 80° up, the whole zoom', () => {
+  it('keeps the limits in docs/engine.md: 100° to either side, 3° to 80° up, the whole zoom', () => {
     const turned = car();
     turned.turn(500, 500, 'at once');
     turned.zoomIn(9, 'at once');

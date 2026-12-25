@@ -1,6 +1,6 @@
 /**
- * Measures how long a visitor waits while the database online sleeps (milestone 8 of PLAN.md: "Saving and opening a
- * short link both work from a sleeping database"). It prints every answer of the API, every change of the words on
+ * Measures how long a visitor waits while the database online sleeps (docs/hosting.md): saving a car and
+ * opening a short link both have to work then. It prints every answer of the API, every change of the words on
  * the screen and the wait, and fails after three minutes, when the page gives up too, or when the browser notes an
  * error.
  *

@@ -358,7 +358,7 @@ describe('the answer of a handler', () => {
 });
 
 describe('handlerFor', () => {
-  it('has a handler for every action of section 2.6 of PLAN.md', () => {
+  it('has a handler for every action in docs/catalogue.md', () => {
     const actions: EffectAction[] = [
       'color',
       'texture',

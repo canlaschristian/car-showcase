@@ -12,8 +12,8 @@ const AT_THE_END_DEG = 1;
 const AT_THE_END_ZOOM = 0.02;
 
 /**
- * The car at which the camera stands, and how the visitor has turned and zoomed it, within the limits of section 2.4
- * of PLAN.md. A finger moves it at once. A button sends it on a short way, on which it glides.
+ * The car at which the camera stands, and how the visitor has turned and zoomed it, within the limits in
+ * docs/engine.md. A finger moves it at once. A button sends it on a short way, on which it glides.
  */
 export class TurnedCar {
   /** How it stands now, and how it will stand. The same while nothing glides. */

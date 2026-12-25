@@ -1,6 +1,6 @@
 import { CanvasTexture, Texture } from 'three';
 
-/** The picture of a light wall: only its shapes. A small shader gives them their colours (section 2.4 of PLAN.md). */
+/** The picture of a light wall: only its shapes. A small shader gives them their colours (docs/engine.md). */
 export interface WallPattern {
   /** Red holds the name, green the stripes, blue the seams between the panels. */
   texture: Texture;
@@ -28,7 +28,7 @@ const WEIGHT = 800;
 
 /** The largest type for a name, as a share of the wall's height. Short names such as "M3" stop here. */
 const TALLEST = 0.3;
-/** The share of the wall's width that a name may take at most (section 2.4 of PLAN.md). */
+/** The share of the wall's width that a name may take at most (docs/engine.md). */
 const WIDEST = 0.8;
 /** Where the middle of the name lies, as a share of the height from the top: above a car's roof. */
 export const NAME_MIDDLE = 0.3;

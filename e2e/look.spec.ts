@@ -17,7 +17,7 @@ import {
 } from './showroom';
 
 /**
- * The rules of the page's look (section 2.3 of PLAN.md). They are checked in a browser, because only a browser works
+ * The rules of the page's look (docs/page.md). They are checked in a browser, because only a browser works
  * out sizes, places and colours. None of them needs the hall, so its models are kept away, and the tests are quick
  * without a graphics card too.
  */

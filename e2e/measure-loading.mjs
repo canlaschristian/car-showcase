@@ -1,5 +1,5 @@
 /**
- * Measures how long somebody waits on their first visit (section 3.6 of PLAN.md), on a fast line and on two slow ones:
+ * Measures how long somebody waits on their first visit (docs/performance.md), on a fast line and on two slow ones:
  * for the first picture, for the first words, until every file of the first 3D picture is here, until it shows, and until
  * the still picture before it has gone, because the 3D picture is complete.
  *

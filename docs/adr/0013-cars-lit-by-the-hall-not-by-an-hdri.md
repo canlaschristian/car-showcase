@@ -4,7 +4,7 @@ Date: 2026-12-20. Status: accepted.
 
 ## Context
 
-Shiny paint shows mostly what it mirrors. Most car viewers on the web wrap their car in an HDRI: a photo of another place, often a studio, that lights it and that it mirrors. This hall has light of its own instead, baked by Cycles from its 78 lamps ([ADR 12](0012-factory-hall-in-baked-light-on-a-matte-floor.md)), and the light wall behind each car takes the colour of its paint ([section 2.4](../../PLAN.md#24-the-3d-engine)). Three.js mirrors such a picture, an environment map, at every pixel at little cost, but it makes none by itself.
+Shiny paint shows mostly what it mirrors. Most car viewers on the web wrap their car in an HDRI: a photo of another place, often a studio, that lights it and that it mirrors. This hall has light of its own instead, baked by Cycles from its 78 lamps ([ADR 12](0012-factory-hall-in-baked-light-on-a-matte-floor.md)), and the light wall behind each car takes the colour of its paint ([the engine](../engine.md#the-hall-and-its-light)). Three.js mirrors such a picture, an environment map, at every pixel at little cost, but it makes none by itself.
 
 ## Decision
 
@@ -25,7 +25,7 @@ Shiny paint shows mostly what it mirrors. Most car viewers on the web wrap their
 
 - **The paint mirrors this hall:** two round spotlights, the trusses, the windows, and the light wall in the colour of the car. Switching from red to white changes the light on the car.
 - **Little cost per frame.** The pictures are read like any environment map. With them, the graphics card works 1.2 ms per frame on High and 0.5 ms on Low at 1080p on the desktop ([docs/performance.md](../performance.md)).
-- **Some cost at load and while a wall changes.** The engine makes three pictures when the hall and the car arrive, and makes the car's picture again while its wall changes. A picture takes about 3 ms, and the very first one about 260 ms ([section 3.6](../../PLAN.md#36-performance-budget)).
+- **Some cost at load and while a wall changes.** The engine makes three pictures when the hall and the car arrive, and makes the car's picture again while its wall changes. A picture takes about 3 ms, and the very first one about 260 ms ([numbers](../performance.md#light-pictures)).
 - **A car mirrors neither itself nor other cars.** Its picture shows the hall without cars, so a wheel arch never mirrors its wheel.
 - **How strongly a car mirrors it** depends on where the visitor stands since [ADR 21](0021-the-light-at-a-car.md): half as strongly in the hall, where the camera opens up by one stop more.
 - **One bay's picture at a time.** All cars mirror the bay of the car that arrived last. That is right while the Porsche stands alone. Before a second car stands in the hall, each car needs the picture of its own bay, or of the bay that the visitor stands at.

@@ -6,7 +6,7 @@ Date: 2026-12-22, changed on 2026-12-25. Status: accepted.
 
 A visitor who has put a car together wants to show it to somebody. Since milestone 7 the address holds the car, the view and one option of every group ([ADR 15](0015-the-address-decides-where-the-visitor-is.md)), so the address is a link already. It has two weak points. It is 175 to 194 characters long today, too long to read out or to type. And it says nothing about the price of that day: whoever opens it sees the prices of the day they open it.
 
-The database can keep such a price, but it is not always there. It sleeps after 15 quiet minutes, needs about a minute to wake up, and each waking uses about 1% of the month's free amount ([section 2.9 of the plan](../../PLAN.md#29-hosting-and-delivery)). An answer can also get lost on the way: the build is in the database then, and the page does not know it.
+The database can keep such a price, but it is not always there. It sleeps after 15 quiet minutes, needs about a minute to wake up, and each waking uses about 1% of the month's free amount ([hosting](../hosting.md#the-database-sleeps)). An answer can also get lost on the way: the build is in the database then, and the page does not know it.
 
 ## Decision
 

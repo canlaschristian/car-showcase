@@ -7,7 +7,7 @@ export interface Choice {
 }
 
 /**
- * One option for each group of a car (section 2.6 of PLAN.md): the chosen one, or the default where nothing is
+ * One option for each group of a car (docs/catalogue.md): the chosen one, or the default where nothing is
  * chosen, or where the car does not have the chosen option. A group without a default shows nothing until a choice.
  *
  * @param chosen The code of the chosen option, by the code of its group.
