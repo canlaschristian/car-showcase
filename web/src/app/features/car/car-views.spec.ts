@@ -188,6 +188,15 @@ describe('The views of a car', () => {
 
       expect(wait(1100)).toBe('');
     });
+
+    it('and no longer once they go on to another view', () => {
+      step({ azimuthDeg: 10 });
+      const words = wait(1100);
+      site.view('Rear')!.click();
+      TestBed.tick();
+
+      expect([words, status()]).toEqual(['From the side.', '']);
+    });
   });
 
   describe('say on the picture how to turn the car', () => {

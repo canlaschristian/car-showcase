@@ -1,8 +1,11 @@
 import { expect, Page } from '@playwright/test';
-import { cars, viewOf } from './catalogue';
-import { atRest, misplaced, showroom, standsAt, test, viewButton, withOnly } from './showroom';
+import { anotherOf, cars, groupOf, viewOf } from './catalogue';
+import { atRest, misplaced, option, showroom, standsAt, tab, test, toggle, viewButton, withOnly } from './showroom';
 
-/** The buttons that turn a car and bring it closer, for whoever cannot drag it, scroll or spread two fingers. */
+/**
+ * The buttons that turn a car and bring it closer, for whoever cannot drag it, scroll or spread two fingers. And the
+ * line that says where a choice is that does not show from there.
+ */
 
 // A small picture on the Low level is quick without a graphics card.
 test.use({ viewport: { width: 640, height: 360 } });
@@ -16,6 +19,9 @@ const step = (page: Page, name: string) => pad(page).getByRole('button', { name,
 /** What a screen reader hears after a press. */
 const seenFrom = (page: Page) => page.locator('app-car-views [role=status]');
 const hint = (page: Page) => page.locator('app-car-views .hint');
+/** What it says of a choice that does not show, and its button, which leads there and then back. */
+const line = (page: Page) => page.locator('app-car-views .line');
+const way = (page: Page, name: string) => line(page).getByRole('button', { name, exact: true });
 
 const eye = async (page: Page) => (await showroom(page))?.eye ?? [];
 /** How far the camera has gone around the car between two places, in degrees, in a view with this distance. */
@@ -29,11 +35,11 @@ const comesTo = async (page: Page, there: number[]) => {
   for (const [k, along] of (await eye(page)).entries()) expect(along).toBeCloseTo(there[k], 2);
 };
 
-/** Opens the first car, of two that are in the hall. */
+/** Opens a car, of two that are in the hall. */
 async function open(page: Page, address = `/cars/${first.slug}`): Promise<number[]> {
   await withOnly(page, [first, second]);
   await page.goto(`${address}?quality=low`);
-  await standsAt(page, { slug: first.slug });
+  await standsAt(page, { slug: address.split('/')[2] });
   await atRest(page);
   return eye(page);
 }
@@ -116,8 +122,10 @@ test('a button that is held turns the car on, and its end is no step of its own'
   expect(await eye(page)).toEqual(there);
 });
 
-test('the buttons and the hint move neither the car nor the views when they come and go', async ({ page }) => {
-  const start = await open(page);
+test('the buttons, the hint and the line move neither the car nor the views when they come and go', async ({
+  page,
+}) => {
+  const start = await open(page, `/cars/${first.slug}/configure`);
   const places = async () => ({
     views: await page.getByRole('group', { name: 'Views' }).boundingBox(),
     button: await turnButton(page).boundingBox(),
@@ -130,12 +138,51 @@ test('the buttons and the hint move neither the car nor the views when they come
   await expect(pad(page)).toBeVisible();
   await expect(hint(page)).toBeHidden();
   expect(await places()).toEqual(before);
-  expect(await misplaced(page, { bar: 'app-top-bar', pad: 'app-turn-pad', views: '[aria-label=Views]' })).toEqual([]);
+
+  await option(page, anotherOf(first, 'caliper')).click();
+  await expect(line(page)).toBeVisible();
+  // For the option the page has scrolled, and the views stay where they are.
+  expect(await places()).toEqual(before);
+  const parts = { line: 'app-car-views .line', pad: 'app-turn-pad', views: '[aria-label=Views]', panel: '.panel' };
+  expect(await misplaced(page, parts, true)).toEqual([]);
 
   await turnButton(page).click();
   await expect(pad(page)).toBeHidden();
   expect(await places()).toEqual(before);
+  await option(page, anotherOf(first, 'paint')).click();
+  await expect(line(page)).toBeHidden();
+  expect(await places()).toEqual(before);
   await comesTo(page, start);
+});
+
+test('a choice that does not show gets a line, a way to it, and one back to the car as the visitor turned it', async ({
+  page,
+}) => {
+  const red = anotherOf(second, 'caliper');
+  const words = `${red.label} ${red.group.shortLabel!.toLowerCase()}: ${red.group.hiddenHint}.`;
+  await open(page, `/cars/${second.slug}/configure`);
+  await turnButton(page).click();
+  await step(page, 'Turn left').click();
+  await step(page, 'Look from higher').click();
+  await atRest(page);
+  const mine = await eye(page);
+
+  await option(page, red).click();
+  await expect(line(page)).toContainText(words);
+  await expect(seenFrom(page)).toHaveText(words);
+  // It is only an offer. The choice itself moves nothing.
+  await comesTo(page, mine);
+
+  await way(page, 'Look closer').press('Enter');
+  await standsAt(page, { slug: second.slug, view: { code: 'detail' } });
+  await expect(way(page, 'Back to where you were')).toBeFocused();
+  // The link that somebody copies there shows the whole car.
+  await expect(page).toHaveURL(/[?&]v=three-quarter&/);
+
+  await page.keyboard.press('Enter');
+  await standsAt(page, { slug: second.slug, view: { code: 'three-quarter' } });
+  await comesTo(page, mine);
+  await expect(way(page, 'Look closer')).toBeFocused();
 });
 
 test('a hint says how to turn the car until the visitor has done it, and never again', async ({ page }) => {
@@ -169,5 +216,22 @@ test.describe('on an upright phone', () => {
     await atRest(page);
 
     expect(around(start, await eye(page))).toBeCloseTo(15, 1);
+  });
+
+  test('a tap leads to a choice that does not show and back, and leaves the open part of the options', async ({
+    page,
+  }) => {
+    const start = await open(page, `/cars/${first.slug}/configure`);
+    await tab(page, 'Light').tap();
+    await toggle(page, groupOf(first, 'taillights')).tap();
+
+    await way(page, 'See the rear').tap();
+    await standsAt(page, { slug: first.slug, view: { code: 'rear' } });
+    await expect(tab(page, 'Light')).toHaveAttribute('aria-current', 'page');
+    await way(page, 'Back to where you were').tap();
+
+    await standsAt(page, { slug: first.slug, view: { code: 'three-quarter' } });
+    await comesTo(page, start);
+    await expect(tab(page, 'Light')).toHaveAttribute('aria-current', 'page');
   });
 });

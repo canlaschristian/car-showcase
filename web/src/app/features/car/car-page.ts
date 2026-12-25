@@ -20,6 +20,7 @@ import { CarOptions } from './car-options';
 import { CarStory } from './car-story';
 import { CarViews } from './car-views';
 import { linkNotice } from './link-notice';
+import { OutOfSight } from './out-of-sight';
 import { Share } from './share';
 
 /**
@@ -31,7 +32,7 @@ import { Share } from './share';
 @Component({
   selector: 'app-car-page',
   imports: [RouterLink, NotFound, Covers, GivesWay, CarViews, CarStory, CarOptions, CarFoot, Share],
-  providers: [AtTheCar],
+  providers: [AtTheCar, OutOfSight],
   templateUrl: './car-page.html',
   styleUrl: './car-page.scss',
   host: { '(window:keydown.escape)': 'escape($event)' },

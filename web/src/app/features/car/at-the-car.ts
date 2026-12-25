@@ -17,7 +17,7 @@ import { CarViewDto, OptionGroupDto, OptionPart } from '../../data/api/models';
 import { BuildStore } from '../../data/build-store';
 import { CatalogueStore } from '../../data/catalogue-store';
 import { SceneStore } from '../../data/scene-store';
-import { viewOf } from '../../data/views';
+import { seenView, viewOf } from '../../data/views';
 
 /** The words for the parts of a car's options, in the order of the page. The database says which group belongs where. */
 const PARTS: Readonly<Record<OptionPart, string>> = {
@@ -35,14 +35,14 @@ export interface Part {
   changed: boolean;
 }
 
-/** How the visitor had turned a car when the camera left its view for the one of a part. */
+/** How the visitor had turned a car when the camera left its view for another one that is not theirs. */
 interface Left {
   slug: string;
   view: string;
   turned: Turned;
 }
 
-type AtACar = Extract<Destination, { slug: string }>;
+export type AtACar = Extract<Destination, { slug: string }>;
 
 /**
  * Where the visitor is at a car, for the parts of its page: which car, which of its two pages, which view and which
@@ -129,10 +129,25 @@ export class AtTheCar {
     computation: (part, before) =>
       before && part !== null ? untracked(() => this.betterViewOf(part)) : null,
   });
+  /**
+   * Another view, by its code, that shows what the visitor has just chosen and does not see from theirs
+   * (out-of-sight.ts). It ends with the place.
+   */
+  private readonly aside = linkedSignal<string, string | null>({
+    source: () => [this.slug(), this.configures(), this.asked()].join(' '),
+    computation: () => null,
+  });
+  /** The view that is not their own, by its code, while the camera stands in one. */
+  private readonly other = computed(() => this.aside() ?? this.detour());
   /** The view that the camera shows. */
   readonly view = computed(
-    () => this.car()?.views.find(({ code }) => code === this.detour()) ?? this.own(),
+    () => this.car()?.views.find(({ code }) => code === this.other()) ?? this.own(),
   );
+  /** The one that shows what the visitor sees now, however they have turned the car. */
+  readonly seen = computed(() => {
+    const [car, view, place] = [this.car(), this.view(), this.placeNow()];
+    return car && view && seenView(car.views, view, place ? this.turnedByHand(place) : undefined);
+  });
 
   /**
    * The view that a link to this car opens, by its code: the last one of the whole car that the visitor has chosen, and
@@ -171,11 +186,36 @@ export class AtTheCar {
     this.left = null;
     this.wanted.set(code);
     this.detour.set(null);
-    const place = this.placeNow();
-    if (isOn && place) {
-      this.scene.destination.set(asStored(place));
-      this.scene.viewPresses.update((presses) => presses + 1);
+    this.aside.set(null);
+    if (isOn) {
+      this.showAsStored();
     }
+  }
+
+  /** Where the visitor stands, with the car as they have turned it. */
+  here(): AtACar | null {
+    const place = this.placeNow();
+    const turned = place && this.turnedByHand(place);
+    return place && (turned ? { ...place, turned } : asStored(place));
+  }
+
+  /** Shows another view until the visitor goes back. It is not their own, so the address says nothing of it. */
+  lookAside(code: string): void {
+    const isOn = code === this.view()?.code;
+    this.aside.set(code);
+    if (isOn) {
+      this.showAsStored();
+    }
+  }
+
+  /** Leads back from there to the place that "here" has told before, which can lie in such a view too. */
+  comeBack(place: AtACar): void {
+    const { code } = place.view;
+    this.aside.set(code === this.own()?.code ? null : code);
+    if (this.other() === null) {
+      this.left = null;
+    }
+    this.scene.destination.set(place);
   }
 
   /**
@@ -224,7 +264,7 @@ export class AtTheCar {
       const car = this.car();
       const view = car && viewOf(car, this.view()?.code ?? '');
       const at = this.configures() ? 'configure' : 'car';
-      const detours = this.detour() !== null;
+      const detours = this.other() !== null;
       untracked(() =>
         this.scene.destination.set(
           car && view ? this.wayTo({ at, slug: car.card.slug, view }, detours) : null,
@@ -235,7 +275,7 @@ export class AtTheCar {
 
   /**
    * The place with the car as the visitor has turned it, when only the page beside it changes, or when they come back
-   * from the view of a part.
+   * from a view that is not theirs.
    */
   private wayTo(place: AtACar, detours: boolean): Destination {
     const before = this.placeNow();
@@ -266,6 +306,15 @@ export class AtTheCar {
     }
     const { azimuthDeg, elevationDeg, zoom, byHand } = now;
     return byHand ? { azimuthDeg, elevationDeg, zoom } : undefined;
+  }
+
+  /** The view that shows already, as it was before the visitor turned the car. Its name is the same, so the press is counted. */
+  private showAsStored(): void {
+    const place = this.placeNow();
+    if (place) {
+      this.scene.destination.set(asStored(place));
+      this.scene.viewPresses.update((presses) => presses + 1);
+    }
   }
 
   private placeNow(): AtACar | null {

@@ -91,7 +91,42 @@
   flex-direction: column-reverse;
   align-items: center;
   gap: var(--s2);
-  padding: 0 var(--s2) var(--s2);
+  padding: var(--s2);
+}
+
+/* What does not show from here, and the way to it or back. As high as the row of views. */
+.line {
+  display: flex;
+  box-sizing: border-box;
+  max-width: 100%;
+  border: 1px solid var(--lines);
+  border-radius: 0.25rem;
+  background: var(--panel);
+  font-size: var(--type-small);
+  line-height: 1.35;
+  pointer-events: auto;
+}
+
+.line > span {
+  display: flex;
+  align-items: center;
+  padding: var(--s1) var(--s3);
+  border-right: 1px solid var(--hair);
+  text-wrap: balance;
+}
+
+.way {
+  flex: none;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font-size: inherit;
+}
+
+/* On top of the open buttons it would lie on the wheels that it speaks of, where the picture is small. There it goes up
+   to the edge of the picture, to which ".above" reaches only then. */
+.turn[aria-expanded='true'] ~ .above > .line {
+  margin-bottom: auto;
 }
 
 /* As in the hall. */
@@ -177,8 +212,10 @@
 
 @include layouts.sheet {
   :host {
+    --below: calc(var(--last) + var(--sheet) + 0.5rem);
+
     right: 0;
-    bottom: calc(var(--last) + var(--sheet) + 0.5rem);
+    bottom: var(--below);
   }
 
   /* So low that a hint stays clear of the wheels. */
@@ -198,20 +235,30 @@
   }
 }
 
+@include layouts.phone {
+  .above {
+    top: calc(100% - 100dvh + var(--bar) + var(--below));
+  }
+}
+
 @include layouts.low {
   :host {
+    --above: max(9rem, 100dvh - var(--bar) - 3.75rem);
+
     position: relative;
     right: auto;
     bottom: auto;
-    margin-top: max(9rem, 100dvh - var(--bar) - 3.75rem);
+    margin-top: var(--above);
     padding-block: var(--s2);
   }
 
   .above {
+    top: calc(-1 * var(--above));
     padding-bottom: 0;
   }
 }
 
+/* So low that a line on top of the views would lie on the car, also without the buttons. */
 @include layouts.low-beside {
   :host {
     position: fixed;
@@ -219,12 +266,33 @@
     bottom: 0;
     margin: 0;
   }
+
+  .above {
+    top: calc(100% - 100dvh + var(--bar));
+  }
+
+  .line {
+    margin-bottom: auto;
+  }
 }
 
 /* 320 px, which is also what a page that is made four times as large leaves of a common screen. */
 @container (width < 18rem) {
   [role='group'] {
     flex-wrap: wrap;
+  }
+
+  .line {
+    flex-direction: column;
+  }
+
+  .line > span {
+    border: 0;
+    border-bottom: 1px solid var(--hair);
+  }
+
+  .way {
+    white-space: normal;
   }
 }
 
