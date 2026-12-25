@@ -7,6 +7,7 @@
   "assets": { "directory": "dist/longhall/browser", "binding": "ASSETS" },
   // Otherwise every version, also an old one, would stay open at an address of its own.
   "preview_urls": false,
-  // The automatic log entries would store visitors' IP addresses.
+  // Cloudflare stores the lines that the Worker writes itself (worker/note.ts), and only them: the automatic line of
+  // each call would hold the visitor's IP address.
   "observability": { "logs": { "enabled": true, "invocation_logs": false } },
 }
