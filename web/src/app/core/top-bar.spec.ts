@@ -58,7 +58,11 @@ describe('TopBar', () => {
     );
     await bar.whenStable();
   };
-  const which = () => words(find('[popovertarget=cars]'));
+  /** What stands on the button that opens the list of cars, and what a screen reader says for it. */
+  const which = () => {
+    const button = find('[popovertarget=cars]');
+    return [words(button), button?.getAttribute('aria-label') ?? null];
+  };
   const beside = () =>
     ['prev', 'next'].map((rel) => {
       const link = find(`a[rel=${rel}]`);
@@ -91,7 +95,7 @@ describe('TopBar', () => {
   it('names the car, its place among the others, and the ways to those beside it', async () => {
     await go(`/cars/${BMW}`);
 
-    expect(which()).toBe('BMW M3 2 of 3. All cars');
+    expect(which()).toEqual(['BMW M3 2 of 3', 'BMW M3, 2 of 3. All cars']);
     expect(beside()).toEqual([
       ['Previous car: Porsche 911 Turbo', `/cars/${PORSCHE}`],
       ['Next car: Mazda RX-7', `/cars/${MAZDA}`],
@@ -170,7 +174,7 @@ describe('TopBar', () => {
   it('has a menu with every car on every page, and names no car where there is none', async () => {
     await go('/hall');
 
-    expect(which()).toBe('All cars');
+    expect(which()).toEqual(['All cars', null]);
     expect(beside()).toEqual([
       [undefined, undefined],
       [undefined, undefined],

@@ -3,6 +3,7 @@
 :host {
   display: block;
   border-top: 1px solid var(--hair);
+  container-type: inline-size;
 }
 
 /* So high that the words below the price may take two rows, as those about a saved car do, and nothing above moves. */
@@ -10,15 +11,19 @@
   display: flex;
   min-height: 4.75rem;
   box-sizing: border-box;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--s2);
   padding: 0.25rem var(--s5) 0.5rem;
 }
 
+/* Its words take a second row before a button does. Only where there is no room for the price itself, a button goes
+   below it: on a phone whose page somebody has made twice as large. */
 .total {
   display: grid;
   min-width: 0;
-  margin: 0 auto 0 0;
+  flex: 1 1 5.5rem;
+  margin: 0;
   line-height: 1.2;
 }
 
@@ -90,7 +95,13 @@ strong {
 
 @include layouts.low {
   .row {
-    flex-wrap: wrap;
     padding-inline: var(--s3);
+  }
+}
+
+/* On a small phone, and beside the picture of one on its side, the words need the room of the sign. */
+@container (width < 24rem) {
+  .button.main app-icon {
+    display: none;
   }
 }

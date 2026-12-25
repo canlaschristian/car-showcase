@@ -49,10 +49,10 @@ Copy these into `CLAUDE.md` in milestone 1.
 
 1. **Arrives outside, at blue hour.** An old brick workshop, turned into a showroom, stands across a forecourt. Its lamps are on, and the lit hall shows through its glass gate. One headline, one sentence that says what is special here, and one button: *Open the hall*. A line under it names the maker and leads to the page *How it works*.
 2. **Opens it.** The four leaves of the glass gate swing open, and the camera glides in. Then the light walls behind the cars light up, one bay after the other, each in the colour of its car's paint, with the model names in huge type.
-3. **Travels the hall.** Steel frames every 10 m, white-limed brick, a concrete floor in pools of light, cars on alternating sides in front of their light walls. Scrolling, dragging or the arrow keys move the camera, and in the doorway a line says so until the first step. A dial along the bottom shows which car is ahead. A click on a car, on its light wall or on its name goes there.
-4. **Stops at a car.** The walls of the other cars fade down. A card shows the maker, the power counting up, three figures and *Configure*. Going on to the next car, its wall lights up as the camera arrives. A drag, the wheel or two fingers turn the car and bring it closer, and six buttons beside the views do the same for whoever cannot do that. A hint on the picture says so until the visitor has looked around.
-5. **Configures it.** The picture shifts to make room for a panel: paint, finish, rims, calipers, headlights, tail lights, the light around the car and the light wall, each option with its name and what it costs, then the specifications and a summary: base price, every chosen option with its price, and the total. View buttons (three-quarter, front, side, rear, top, and a close one of the wheels), the buttons that turn the car and *Previous / Next car* are always at hand. No choice moves the camera. When one does not show from where the visitor looks, a line on the picture says where it is, such as *Red calipers: behind the rims.*, with a button that leads there and then back.
-6. **Shares it.** *Save* returns a short link that reopens the same car, options and view.
+3. **Travels the hall.** Steel frames every 10 m, white-limed brick, a concrete floor in pools of light, cars on alternating sides in front of their light walls. Scrolling, dragging or the arrow keys move the camera, and in the doorway a line says so until the first step. A dial along the bottom names the cars, and the words above it tell about the nearest one and lead to it. A click on a car, on its light wall or on its name goes there.
+4. **Stops at a car.** The walls of the other cars fade down. The picture shifts to make room for a panel, which tells about the car: a short story, three large figures, its paints to try, then its other figures and where they come from. A bar on top names the car and leads to the next one, whose wall lights up as the camera arrives. A drag, the wheel or two fingers turn the car and bring it closer, and six buttons beside the views do the same for whoever cannot do that. A hint on the picture says so until the visitor has looked around.
+5. **Configures it.** A second tab of the same panel holds all options: paint, finish, rims, calipers, headlights, tail lights, the light around the car and the light wall, each a tile with its name and what it costs. The foot of the panel always shows the total, what makes it up, and the way back to the standard car. View buttons (three-quarter, front, side, rear, top, and a close one of the wheels) lie on the picture. No choice moves the camera. When one does not show from where the visitor looks, a line on the picture says where it is, such as *Red calipers: behind the rims.*, with a button that leads there and then back.
+6. **Shares it.** *Share* gives a link at once that opens the same car, options and view. Whoever wants a short one, which keeps the price of the day, asks for it. The browser keeps the cars as the visitor has made them, without an account.
 
 ### 1.2 Scope
 
@@ -97,7 +97,7 @@ Use real cars. The site in the video does the same: its BMW i8 and M2 are Sketch
 
 The last point is the one to check. Many free car models online are copied from games, and a licence given by someone who does not own the work is worth nothing. [Section 3.2](#32-check-a-model-before-you-download-it) has the checklist. This is practical guidance, not legal advice.
 
-Text for the site footer: *By Christian Canlas. A non-commercial portfolio project, not affiliated with or endorsed by any car maker. Names only identify the cars. Prices are invented. Complaints: the Issues page on GitHub.* A small screen that shows the hall has room for two short sentences in its place: *By Christian Canlas. Not affiliated with any car maker.* They stand beside the links to the About page and the Credits page, which have the whole text. On the street the footer leaves the name out, because it stands right above it.
+Text for the foot of the pages to read: *Longhall is a non-commercial portfolio project by Christian Canlas. It is not affiliated with or endorsed by any car maker. Names only identify the cars. Prices are invented. Complaints: the Issues page on GitHub.* Every page over the 3D picture has one line in its place, because the picture needs the room: *By Christian Canlas. Not affiliated with any car maker. Prices are invented.* Its links lead to the About page and the Credits page, which have the whole text. On the street the line leaves the name out, because it stands right above it.
 
 ### 1.6 The five cars
 
@@ -185,7 +185,7 @@ flowchart LR
   G --> A
 ```
 
-The free database falls asleep when nobody uses it. Waking it takes up to a minute and uses about 1% of the month's free allowance. So the showroom opens from a catalogue file, which CI writes from the API's own answers. The browser calls the API when a visitor opens the configurator: that fetches the latest options and prices, and wakes the database in time for *Save*. Only saving a build and opening a short link ever have to wait for it.
+The free database falls asleep when nobody uses it. Waking it takes up to a minute and uses about 1% of the month's free allowance. So the showroom opens from a catalogue file, which CI writes from the API's own answers. The browser calls the API when a visitor opens the configurator: that fetches the latest options and prices, and wakes the database in time for a short link. Only making and opening a short link ever have to wait for it.
 
 **Versions to start with** (checked 17 December 2026):
 
@@ -208,10 +208,10 @@ The free database falls asleep when nobody uses it. Waking it takes up to a minu
 ```
 web/                        Angular workspace
   src/app/
-    core/                   canvas host, scene bridge, settings, the words of the picture, ?perf and ?bench
-    data/                   API client (generated), catalogue repository, stores, link codec
-    features/               entrance, hall, car-stop, configurator, credits, about
-    ui/                     counter, swatch group, segmented control, toggle, sheet
+    core/                   the bar on top, panels at the side, canvas host, scene bridge, the words of the picture, ?perf and ?bench
+    data/                   API client (generated), catalogue repository, stores, link codec, what the browser keeps
+    features/               entrance, hall, car, saved-build, credits, about
+    ui/                     option tiles, switch, dial, icons, how prices and figures are written
   src/showroom/             the 3D engine: plain TypeScript, no Angular
     contract.ts             types, commands and events shared with Angular
     render/                 renderer, loop, bloom, quality levels, work in small pieces, a lost picture
@@ -258,24 +258,32 @@ Standalone components, signals, no zone.js, Vitest: all defaults of `ng new` in 
 |---|---|
 | `/` | Outside, then the opening |
 | `/hall` | The hall, where the visitor left it, or in the doorway. Returning visitors land here |
-| `/cars/:slug` | Stopped at a car in its three-quarter view, info card open |
-| `/cars/:slug/configure?v=side&o=paint-lagoon-blue.finish-gloss…` | Configurator with this view, or three-quarter without `v`. The link lists every choice, so a later change of defaults does not alter old links. *Previous* and *Next* open the neighbour's configurator in the same view |
-| `/b/:code` | Loads a saved build, opens the configurator and replaces the address with the long one. The panel shows the saved price until the visitor changes something |
+| `/cars/:slug` | Stopped at a car in its first view. The panel beside it shows the tab *The car*: its story, its figures and its paints |
+| `/cars/:slug/configure?v=side&o=paint-lagoon-blue.finish-gloss…` | The same panel with the tab *Options*, and the car in this view, or in its first one without `v`. The link lists every choice, so a later change of defaults does not alter old links. On an upright phone each part of the options has a tab of its own, and `part=wheels` opens it. *Previous* and *Next* open the neighbour's options in the same view and at the same part |
+| `/b/:code` | *Somebody made a car for you*: what comes, how long that takes, and a way to look around the hall meanwhile. When the build is here, its car opens with all options, and the long address takes the place of this one. On another page a line offers it. The panel shows the saved price until the visitor changes something |
 | `/about` | *How it works*: the rows of one paint beside a picture of the car in it, five numbers that were measured, three things that were hard, who made it, and what inspired it. It loads no model |
 | `/credits` | Who made the models, where they come from, their licences, and what was changed |
 | Anything else, or a car that is not published | What is missing, the cars that are there with their pictures, and a button to the hall |
 
 The canvas sits in the app shell, outside the router outlet, so it survives every page change.
 
+**One frame for every page** (since 25 December 2026):
+
+- **A bar on top** (`core/top-bar.ts`) is on every page except the street. It leads to the hall, to the car before and to the next one, to a list of all cars with their pictures, to *How it works*, and opens *Settings*. On a phone held upright it has the hall, the list and *Settings*.
+- **The two pages of a car are one page** with two tabs (`features/car/car-page.ts`). `core/same-page.ts` keeps it while only the tab or the car changes, so the panel does not flicker and the view stays.
+- **A tab that needs another view gets it.** Whoever opens *Wheels* on a phone sees them from close by, because only that view shows the calipers. The next tab leads back to the car exactly as the visitor had turned it.
+- **What opens lies where the options lie:** *Settings* and *Share* (`core/side-panel.ts`). So the car beside them stays in view and can be turned. What they cover cannot be reached meanwhile.
+- **Every part of the page that lies on the picture says so** (`core/covers.ts`), and the camera brings the car into the middle of what is free. Only what comes and goes above the views does not, or the car would move each time: the buttons that turn it, the hint, and the line about a choice that does not show.
+
 **State: three stores.** Each is an injectable class with signals.
 
 | Store | Holds | Works out |
 |---|---|---|
 | `CatalogueStore` | Bays, cars, options, specs, and whether they came from the file or the API | Previous and next car |
-| `BuildStore` | The current car. For every car of this visit, one chosen option per group and the last save. The build of a short link, until something changes | Price, list of effects, the choices for the address |
+| `BuildStore` | The current car. For every car of this visit, one chosen option per group. The build of a short link, until something changes | Price, list of effects, the choices for the address |
 | `SceneStore` | Destination with its view (from the address), load progress, travelling or arrived, position in the hall, quality level, problems | Whether the navigation is hidden |
 
-Feature components read stores and navigate. Components in `ui/` only have inputs and outputs. `SceneBridge` is the only class that talks to the engine. `Preferences` keeps the two choices of the menu *Settings* in the browser (`localStorage`): the level of the picture, and whether the number keys choose a view.
+Feature components read stores and navigate. Components in `ui/` only have inputs and outputs. `SceneBridge` is the only class that talks to the engine. Two smaller classes stand beside the stores: `ShortLinks` makes and finds the short links, and `OwnCars` keeps the visitor's choices and last ten links in the browser (`localStorage`). `Preferences` keeps the two choices of *Settings* there: the level of the picture, and whether the camera glides from place to place or the picture changes with a short fade.
 
 **Look.** Contrast values are measured.
 
@@ -286,14 +294,15 @@ Feature components read stores and navigate. Components in `ui/` only have input
 | Text | `#ECEEF1` | 17.2:1 on Night. Also the keyboard's ring and the border under the mouse |
 | Muted text | `#9AA3AD` | 7.8:1 on Night, 7.2:1 on Panel |
 | Lines | `#5F6873` | Control borders, 3.3:1 on Panel |
-| Accent | `#FF7A3D` | What is chosen, main button, dial needle, last digit of the counter. 7.7:1 with Night |
-| Typeface | [Mona Sans](https://fontsource.org/fonts/mona-sans) variable, free (OFL) | One file holds all widths and weights: wide and heavy for a car's name, its power and the total, normal for the rest |
+| Accent | `#FF7A3D` | What is chosen, main button, dial needle. 7.7:1 with Night |
+| Typeface | [Mona Sans](https://fontsource.org/fonts/mona-sans) variable, free (OFL) | One file holds all widths and weights: wide and heavy for a car's name, its large figures and the total, normal for the rest |
 | Motion | Next car 1 to 1.2 s, view about 0.8 s, paint 0.6 s, light wall 1.1 s, opening 8 s | Every camera move starts fast and lands softly. Only the long glide of the opening gathers speed first, for 0.8 s. No cuts, unless the visitor asks for reduced motion, and no frame drawn twice on the desktop |
 
 **More ways to see the page** (from milestone 10 on):
 
-- **On an upright phone** the configurator's panel is a sheet along the bottom (`ui/sheet.ts`). A tap on its handle, a pull or the keyboard folds the options away and brings them back, and the car takes the room that the sheet leaves. A finger on the picture turns the car, and the page does not scroll along. The options get the room: the way back, the views and the neighbouring cars share one row, and the line about the prices shows only while they are not those of today. The lower edge of the list cuts a group of options in two, so that one sees that it goes on.
-- **For whoever does not see the picture**, it has words that follow the visitor (`core/picture-words.ts`): the place, and at a car every option that it shows and its view, or from where the visitor sees it once they have turned it.
+- **On an upright phone** the panel lies along the bottom, always equally high, and the car has the rest. Each part of the options has a tab of its own there, *Paint*, *Wheels* and *Light*, and fits without scrolling on most phones. A finger on the picture turns the car, and the page does not scroll along. On an upright tablet all options stand there at once, in two columns.
+- **On a phone on its side** the panel stands beside the car, and the page scrolls past both. Nothing is pinned over the text there, so the same page works at a zoom of 200% and more. The shapes of the window are in one file, `web/src/styles/_layouts.scss`.
+- **For whoever does not see the picture**, it has words that follow the visitor (`core/picture-words.ts`): the place, and at a car its view, or from where the visitor sees it once they have turned it, and every option that it shows.
 - **With the keyboard or a screen reader** each kind of page begins at its heading, which gets the focus when the page opens (`core/page-focus.ts`): a screen reader reads it out, and Tab goes on from there. The first page keeps what the browser does with it. From car to car the focus stays on the link, and a line that only a screen reader reads names the car: "BMW M3, car 2 of 5." The same line tells that the gate opens, and then that the visitor stands in the doorway. The ring around the heading shows only for whoever has used the keyboard last. The page sees to that itself, because Safari would draw it after every tap.
 - **Without WebGL 2** each car shows a still picture beside the same panel, with its prices, options and specifications, and the page says that the picture does not follow the choices. The street shows its own still picture. The same pictures stand in when the engine cannot start or the graphics card has given up, with a button that tries the 3D picture again. `e2e/take-stills.mjs` takes them in the app itself.
 - **When a page has a mistake** that keeps it from being drawn, it says "Something went wrong", with a button that loads it again and a link to the hall (`core/unexpected-errors.ts`). A catalogue file that lacks something counts as one that did not come. So nothing loads for ever.
@@ -361,7 +370,7 @@ Draw a frame only when something changed: a running animation, a moving camera, 
 - What a drag, the wheel and two fingers do, six buttons do too (`ui/turn-pad.ts`), because not everybody can drag (WCAG 2.1.1 and 2.5.7). *Turn* beside the views opens them on the picture, and they stay there until it closes them. A press is one step: 15° around the car, 15° up or down, or a fifth of the zoom. A button that is held goes on evenly, three steps a second. While one of them has the focus, the arrow keys turn the car too, and + and - zoom. Everywhere else the arrow keys lead to the next car. In the last degree before a limit a button has nothing to do any more: the three-quarter view stands only half a degree above the lowest, and nobody would see that step. When the visitor pauses, a screen reader says from where the car is seen now, such as "From the front corner, from above, close." (`core/seen-from.ts`).
 - A choice never moves the camera, because whoever compares two options needs a picture that stands still. A line on the picture speaks up instead when the view does not show what the visitor has chosen (`features/car/out-of-sight.ts`). Its words and the view behind its button are rows ([section 2.8](#28-database)). The press is a detour, like the tab of a part on a phone: the address keeps the visitor's own view. From there the same button leads back to exactly where they stood, with the car turned as before. It waits for that while they compare what they see there, and goes when they press a view, turn the car or go on to another part, page or car. Once somebody has turned the car, the stored view nearest to where they look from decides what they see. The close view of the wheels counts only for whoever stands in it and has turned the car by less than 10°: from further round, a spoke can hide the brake.
 - When the car does not fit, for example on an upright phone, the lens widens and the camera stays where it is. Moving back would put it outside the hall. Zooming changes the lens too, from the lens of the view down to 20°, and where the view is as close as that already, down to 60% of its lens.
-- `camera.setViewOffset` shifts the picture, so that the car sits in the middle of the space the panel leaves free.
+- `camera.setViewOffset` shifts the picture, so that the car sits in the middle of the space that the bar, the panel and the views leave free. What they cover counts up to 60% of the width and 75% of the height (`camera/lens.ts`): beyond that the car would be a dot.
 
 **Quality levels**
 
@@ -372,7 +381,7 @@ Draw a frame only when something changed: a running animation, a moving camera, 
 | Bloom | On | On | Off; the lamps get a painted glow |
 | Detailed car | `hero` | `hero`, or `lite` on touch devices | `lite` |
 
-**Stepping down:** when the median frame over two seconds takes longer than 22 ms (below 45 frames a second), drop to a lower level, at most once every five seconds. Count only frames drawn back to back, and none during a model upload. A frame takes about as long as it has pixels, so go at once to the first level whose frames should take at most 26 ms, or else to Low. The level does not go back up by itself during the visit, with one exception. If a lower level is not faster, try the next one too, because a step can save too little: a screen of 60 Hz shows a frame after 16.7 or 33.3 ms and nothing in between. If none is faster, the browser itself limits the rate (battery saver): go back to the level it came from and switch this rule off for the rest of the visit, or the picture would change every few seconds. A small menu lets the visitor choose a level. A level counts as faster when its median frame takes at most 90% of the time on the level it came from, or 22 ms. The menu is *Settings* in the footer, with *Automatic* and the three levels. A level that the visitor chooses there stays, whatever the frames take. On the street, where nothing moves, the engine draws until it knows whether the level is right, about two seconds, so that the opening does not begin on the wrong one. The browser remembers a lower level that was found, and after 30 days the next visit starts one level higher.
+**Stepping down:** when the median frame over two seconds takes longer than 22 ms (below 45 frames a second), drop to a lower level, at most once every five seconds. Count only frames drawn back to back, and none during a model upload. A frame takes about as long as it has pixels, so go at once to the first level whose frames should take at most 26 ms, or else to Low. The level does not go back up by itself during the visit, with one exception. If a lower level is not faster, try the next one too, because a step can save too little: a screen of 60 Hz shows a frame after 16.7 or 33.3 ms and nothing in between. If none is faster, the browser itself limits the rate (battery saver): go back to the level it came from and switch this rule off for the rest of the visit, or the picture would change every few seconds. A small menu lets the visitor choose a level. A level counts as faster when its median frame takes at most 90% of the time on the level it came from, or 22 ms. The menu is *Settings* in the bar, with *Automatic*, *Best* (High) and *Save battery* (Low), and with *Medium* where the address or an earlier visit has chosen it. A level that the visitor chooses there stays, whatever the frames take. On the street, where nothing moves, the engine draws until it knows whether the level is right, about two seconds, so that the opening does not begin on the wrong one. The browser remembers a lower level that was found, and after 30 days the next visit starts one level higher.
 
 **The first seconds.** Whoever comes in from the street sees it at once: `index.html` shows a still picture of it before the program has come (`core/street-still.ts`). The camera there always stands at the same point, and only its lens follows the window, so a few lines of CSS lay the picture exactly on what the engine draws later. It gets brighter with the files that come, and a line under the button says how much has come. The build writes the sizes of all files into the catalogue file, so this line is right from the start. The first 3D picture waits only for what it shows ([ADR 19](docs/adr/0019-detailed-models-for-the-nearest-cars-prepared-in-pieces.md)), and the shaders that need no file are made while the files come.
 
@@ -578,7 +587,7 @@ public sealed record BuildLineDto(string GroupCode, string OptionCode, string La
 - The request holds no price. The server works it out: base price plus option prices. A group left out gets the car's default option. The stored build keeps the total and each option's price of that day; the rest of the total is the base price.
 - Answers: 201 the first time, 200 for an identical repeat, 409 when the id exists with other content, 400 naming the code that is wrong, 429 above ten saves a minute, after which the page tries again until the minute is over, and 503 with `Retry-After: 10` while the database wakes up. When the month's free allowance is used up (SQL error 42119), the 503 comes without `Retry-After`, and the browser stops trying.
 - Two identical requests at the same moment: the second one hits the primary key, reads the stored build and returns 200.
-- After a 503 with `Retry-After`, or when no answer comes, the browser sends the same id with the same build again every 10 seconds, even if the visitor has changed something since. A changed build gets a new id the next time *Save* is pressed.
+- After a 503 with `Retry-After`, or when no answer comes, the browser sends the same id with the same build again every 10 seconds, even if the visitor has changed something since. A changed build gets a new id the next time somebody asks for a short link.
 - A share code has 8 characters from `23456789abcdefghjkmnpqrstuvwxyz` (no 0/o, 1/i/l), made with `RandomNumberGenerator.GetString`. That gives about 850 billion codes. On the rare clash, try a new code.
 
 **Details that save time**
@@ -593,7 +602,7 @@ public sealed record BuildLineDto(string GroupCode, string OptionCode, string La
 - The OpenAPI file (`/api/openapi/v1.json`) and the Scalar page (`/api/docs`) live under `/api/`, so the Worker forwards them. Switch on both in production too, because Microsoft's template offers the file only during development. Empty the document's list of servers with a document transformer. By default it names the API's internal address, and the generated client would put that in front of every path. Do not write `/` there instead: the client would then call `//api/v1/…`, which a browser reads as a server named `api`.
 - In production the API answers 403 to every call under `/api/` that does not carry the Worker's secret. Otherwise anybody could go around the Worker and invent the visitor address that the limit on saving relies on.
 
-**Two kinds of link.** The long one (`/cars/…/configure?v=…&o=…`) carries every option code and opens at once. The short one (`/b/7kq2m9xt`) is stored in SQL Server and keeps the price of that day, but it may have to wait until the database is awake. Use the long one where the first second counts.
+**Two kinds of link.** The long one (`/cars/…/configure?v=…&o=…`) carries every option code and opens at once. The short one (`/b/7kq2m9xt`) is stored in SQL Server and keeps the price of that day, but it may have to wait until the database is awake. So the page gives everybody the long one, and makes a short one for whoever asks.
 
 ### 2.8 Database
 
@@ -1505,7 +1514,7 @@ In this order, the most value for the least work first:
 
 1. **Admin page** with sign-in (ASP.NET Core Identity): cars, options and prices are already data. The catalogue file must then be rebuilt after each change.
 2. **PNG export** of the current view, drawn once at a fixed size.
-3. **Accounts** with a list of saved builds: a nullable owner on `Builds`.
+3. **Accounts**, for a visitor's cars and short links on every device: a nullable owner on `Builds`. On the same device the browser keeps them already.
 4. **Compare two builds:** specifications and prices first, two cars in one hall later.
 5. **Doors, bonnet, interior camera:** name the parts `Part_…` and add views as rows.
 6. **Day and night, AR:** AR needs its own export of the configured car.

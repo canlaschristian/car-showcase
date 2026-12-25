@@ -26,8 +26,8 @@ export type Waiting =
 
 /**
  * More saves within a minute than the API allows. What the page sends again while the database wakes up counts too, so
- * the visitor may have pressed "Save" at only three cars. A save that the limit refuses does not count itself, so one
- * of the next gets through within a minute, and the page still asks.
+ * the visitor may have asked for the short links of only three cars. A save that the limit refuses does not count
+ * itself, so one of the next gets through within a minute, and the page still asks.
  */
 export interface Limit {
   state: 'limit';

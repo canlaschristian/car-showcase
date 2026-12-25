@@ -5,6 +5,7 @@ import { PageFocus } from './core/page-focus';
 import { PerfPanel } from './core/perf-panel';
 import { Reload } from './core/reload';
 import { Settings } from './core/settings';
+import { SharedCarLine } from './core/shared-car-line';
 import { ShowroomCanvas } from './core/showroom-canvas';
 import { GivesWay } from './core/side-panel';
 import { TopBar } from './core/top-bar';
@@ -16,7 +17,17 @@ import { SceneStore } from './data/scene-store';
 /** The frame around every page: the bar on top, the picture behind it, and the last line. */
 @Component({
   selector: 'app-root',
-  imports: [RouterLink, RouterOutlet, ShowroomCanvas, TopBar, Settings, GivesWay, PerfPanel, Bench],
+  imports: [
+    RouterLink,
+    RouterOutlet,
+    ShowroomCanvas,
+    TopBar,
+    SharedCarLine,
+    Settings,
+    GivesWay,
+    PerfPanel,
+    Bench,
+  ],
   host: {
     '[class.over-hall]': 'scene.overHall()',
     '[class.at-street]': "frame() === 'street'",
@@ -44,6 +55,7 @@ import { SceneStore } from './data/scene-store';
           <a class="button" href="/hall">Go to the hall</a>
         </p>
       }
+      <app-shared-car-line />
       <p class="for-screen-readers" aria-live="polite">{{ focus.says() }}</p>
       <router-outlet />
     </main>

@@ -20,10 +20,10 @@ import {
   blurCheaply,
   brokenRules,
   errorsOf,
+  makeShortLink,
   option,
   radio,
-  save,
-  saved,
+  shortLink,
   showroom,
   standsAt,
   standsInDetail,
@@ -31,6 +31,7 @@ import {
   toggle,
   total,
   viewButton,
+  withOnly,
 } from './showroom';
 
 // CI machines draw without a graphics card. A small picture on the Low level keeps that quick.
@@ -181,6 +182,26 @@ test('going to the next car and back keeps the choices of both', async ({ page }
     .toEqual([coloursOf(paint), coloursOf(paintOfTheNext)]);
 });
 
+test('the browser keeps a car as the visitor has made it, in the hall and on its page', async ({ page }) => {
+  const paint = extraOf(car, 'paint');
+  await withOnly(page, [car]);
+  await page.goto(`${address}?quality=low&v=side`);
+  await standsAt(page, side);
+  await option(page, paint).click();
+  await expect(total(page)).toHaveText(`Total ${totalOf(car, paint)}`);
+
+  // Each of these loads the page anew.
+  await page.goto('/hall?quality=low');
+  await standsAt(page, { at: 'hall' });
+  await expect
+    .poll(async () => (await showroom(page))?.colors[car.slug]?.['Body_Paint'])
+    .toBe(coloursOf(paint).paint);
+
+  await page.goto(`/cars/${car.slug}?quality=low`);
+  await expect(radio(page, paint)).toBeChecked();
+  await expect(total(page)).toHaveText(`Total ${totalOf(car, paint)}`);
+});
+
 test('everything in the configurator works by keyboard, and a screen reader hears the new total', async ({
   page,
 }) => {
@@ -234,10 +255,11 @@ test('the configurator breaks none of the rules of accessibility that axe checks
   await page.goto(`${address}?quality=low&v=side`);
   await standsInDetail(page, side, onLow);
   await answer;
-  // With all that it can show.
-  await save(page).click();
-  await expect(saved(page)).toContainText('Saved on');
+  expect(await brokenRules(page)).toEqual([]);
 
+  // With the panel "Share" over it, and all that this one can show.
+  await makeShortLink(page);
+  await expect(shortLink(page)).toBeVisible();
   expect(await brokenRules(page)).toEqual([]);
 });
 

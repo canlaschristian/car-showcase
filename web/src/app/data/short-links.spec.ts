@@ -219,9 +219,12 @@ describe('ShortLinks', () => {
       const kept = codesOfAll();
       links.make(BLACK);
       request();
+      links.make(BMW);
+      request();
 
       expect(kept).toEqual(['bbbbbbbb', 'aaaaaaaa']);
-      expect(codesOfAll()).toEqual(['asking', 'bbbbbbbb', 'aaaaaaaa']);
+      expect(codesOfAll()).toEqual(['asking', 'asking', 'bbbbbbbb', 'aaaaaaaa']);
+      expect(links.all()[0]).toMatchObject({ slug: BMW.slug });
       expect(links.hasMadeOne()).toBe(false);
     });
 

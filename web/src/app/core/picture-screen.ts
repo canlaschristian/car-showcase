@@ -1,6 +1,7 @@
 import { computed, inject, Injectable } from '@angular/core';
 import { CatalogueStore } from '../data/catalogue-store';
 import { SceneStore } from '../data/scene-store';
+import { CurrentPage, SHORT_LINK } from './current-page';
 
 /**
  * What stands in for the 3D picture while there is none, or lies over it. The canvas shows it (showroom-canvas.ts), but
@@ -10,9 +11,15 @@ import { SceneStore } from '../data/scene-store';
 export class PictureScreen {
   private readonly scene = inject(SceneStore);
   private readonly catalogue = inject(CatalogueStore);
+  private readonly page = inject(CurrentPage);
+
+  /** On the page of a short link the words about the car on its way have the middle, and the picture is only behind them. */
+  private readonly isThePage = computed(
+    () => this.scene.overHall() && this.page.now()?.kind !== SHORT_LINK,
+  );
 
   readonly shows = computed(() => {
-    if (!this.scene.overHall()) {
+    if (!this.isThePage()) {
       return 'nothing';
     }
     const picture = this.scene.picture();
@@ -35,7 +42,7 @@ export class PictureScreen {
    */
   readonly lacks = computed(
     () =>
-      this.scene.overHall() &&
+      this.isThePage() &&
       ['loading', 'nothing'].includes(this.shows()) &&
       this.scene.notLoaded().length > 0,
   );

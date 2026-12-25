@@ -43,12 +43,9 @@ import { AtTheCar } from './at-the-car';
           class="button main"
           popovertarget="share"
           [attr.aria-expanded]="panels.open() === 'share'"
+          [attr.aria-label]="news() && 'Share, ' + news()"
         >
-          <app-icon name="share" />Share<span class="mark" [class.on]="news()">
-            @if (news()) {
-              <span class="for-screen-readers">, {{ news() }}</span>
-            }
-          </span>
+          <app-icon name="share" />Share<span class="mark" [class.on]="news()"></span>
         </button>
       } @else {
         <a
@@ -78,7 +75,7 @@ export class CarFoot {
     const saved = this.build.saved();
     const today = this.build.priceFor(this.at.slug()) ?? 0;
     if (saved && saved.totalPrice !== today) {
-      return `Price of ${dayOf(saved.savedAtUtc)}. Today it is ${priceText(today)}.`;
+      return `Price of ${dayOf(saved.savedAtUtc)}. Today ${priceText(today)}.`;
     }
     const base = this.build.basePrice() ?? 0;
     const extra = (this.build.price() ?? 0) - base;

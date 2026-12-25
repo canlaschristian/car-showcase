@@ -28,7 +28,7 @@ const LINES = {
     'M10 8.5h8a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5h-8a1.5 1.5 0 0 1-1.5-1.5v-8a1.5 1.5 0 0 1 1.5-1.5',
     'M15.5 8.5v-4h-11v11h4',
   ],
-  // Three quarters of a circle, which turns where something is on its way.
+  // Something is on its way: three quarters of a circle, which turns.
   wait: ['M12 3.5a8.5 8.5 0 1 1-8.5 8.5'],
 } as const;
 
@@ -37,6 +37,7 @@ export type IconName = keyof typeof LINES;
 /** A sign that stands beside words, or in a button whose words only a screen reader gets. So it has no name of its own. */
 @Component({
   selector: 'app-icon',
+  host: { '[class.turns]': "name() === 'wait'" },
   template: `
     <svg viewBox="0 0 24 24" aria-hidden="true">
       @for (line of lines(); track line) {
@@ -60,6 +61,18 @@ export type IconName = keyof typeof LINES;
       stroke-width: var(--pen, 1.75);
       stroke-linecap: round;
       stroke-linejoin: round;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      :host(.turns) svg {
+        animation: turn 1.1s linear infinite;
+      }
+    }
+
+    @keyframes turn {
+      to {
+        transform: rotate(1turn);
+      }
     }
   `,
 })

@@ -322,7 +322,7 @@ describe('The panel of a car', () => {
       await site.go(`${OPTIONS}?v=side&o=${BLUE}`);
 
       expect(words(total())).toBe('Total $140,600');
-      expect(sum()).toBe('Price of 3 November 2026. Today it is $148,650.');
+      expect(sum()).toBe('Price of 3 Nov 2026. Today $148,650.');
 
       await site.click(site.radio('Matte + $2,100'));
 
@@ -337,7 +337,7 @@ describe('The panel of a car', () => {
       await site.go(`${OPTIONS}?v=side&o=${BLUE}`);
 
       expect(words(total())).toBe('Total $150,600');
-      expect(sum()).toBe('Price of 3 November 2026. Today it is $148,650.');
+      expect(sum()).toBe('Price of 3 Nov 2026. Today $148,650.');
     });
 
     it('says nothing about that day when the car costs the same today', async () => {

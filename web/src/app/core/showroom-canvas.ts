@@ -229,6 +229,8 @@ const levels: readonly Quality[] = ['high', 'medium', 'low'];
 
     /* Above the picture, where neither the panel of a page nor the last line lies. */
     .notice {
+      /* The line about a shared car goes below it (shared-car-line.scss). */
+      anchor-name: --picture-notice;
       display: flex;
       align-items: center;
       align-self: start;

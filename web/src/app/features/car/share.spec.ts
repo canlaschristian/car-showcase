@@ -265,6 +265,29 @@ describe('Share', () => {
       expect(inIt<HTMLAnchorElement>('.address').href).toBe(long('side', BLUE));
     });
 
+    it('says that it is copied for its own moment, also right after the long one', async () => {
+      await make();
+      await answer({ state: 'saved', build: saved });
+      const says = () =>
+        [buttonIn('Copy link')!, button()].map((each) =>
+          each.querySelector('.done')?.classList.contains('shows'),
+        );
+      vi.useFakeTimers({ toFake: ['setTimeout'] });
+
+      buttonIn('Copy link')!.click();
+      await vi.advanceTimersByTimeAsync(2000);
+      const first = says();
+      button().click();
+      // The moment of the long one is over now.
+      await vi.advanceTimersByTimeAsync(600);
+      const then = says();
+      await vi.advanceTimersByTimeAsync(2000);
+
+      expect(first).toEqual([true, false]);
+      expect(then).toEqual([false, true]);
+      expect(says()).toEqual([false, false]);
+    });
+
     it.each<[Saving, string]>([
       [
         { state: 'waking' },
@@ -317,7 +340,7 @@ describe('Share', () => {
       // Whoever opens the long link sees the price of today.
       expect(words(inIt('.what'))).toBe('Lagoon blue paint $148,650');
       expect(block()).toBe(
-        `Copy short link ${location.host}/b/7kq2m9xt It keeps the price of 3 November 2026, $140,600. Whoever opens ` +
+        `Copy short link ${location.host}/b/7kq2m9xt It keeps the price of 3 Nov 2026, $140,600. Whoever opens ` +
           'it may wait two minutes.',
       );
     });
@@ -336,7 +359,7 @@ describe('Share', () => {
       const waits = news();
 
       await answer({ state: 'saved', build: saved });
-      const came = [words(site.button('Share')), says()];
+      const came = [site.button('Share')?.getAttribute('aria-label'), says()];
       const shows = news();
       await share();
 
@@ -364,7 +387,9 @@ describe('Share', () => {
 
       await answer({ state: 'gave-up' });
 
-      expect(words(site.button('Share'))).toBe('Share, no short link has come');
+      expect(site.button('Share')?.getAttribute('aria-label')).toBe(
+        'Share, no short link has come',
+      );
     });
   });
 
@@ -385,7 +410,7 @@ describe('Share', () => {
 
       await open(`${OPTIONS}?v=side&o=${BLUE}`);
 
-      expect(list().map(words)).toEqual(['BMW M3 $92,000, 3 November 2026']);
+      expect(list().map(words)).toEqual(['BMW M3 $92,000, 3 Nov 2026']);
       expect(list()[0].querySelector('a')?.getAttribute('href')).toBe('/b/bbbbbbbb');
       expect(list()[0].querySelector('img')?.getAttribute('src')).toContain(
         'bmw-m3-1986-paint-lagoon-blue',

@@ -45,6 +45,11 @@ li,
   white-space: nowrap;
 }
 
+/* Its ground is as dark as that of a pressed button already. */
+.address:active {
+  background: var(--raised);
+}
+
 /* Two rows, as the words need them when a browser refuses to copy, so that nothing below moves. */
 .state {
   --icon: 1.125rem;
@@ -58,8 +63,8 @@ li,
   line-height: 1.4;
 }
 
-/* As high as its longest words, from the wish for a link to the link. */
-/* The button is as wide as with the sign of the wait, and the words beside it stay where they are. */
+/* As high as its longest words, from the wish for a link to the link, and its button as wide as with the sign of the
+   wait. So nothing moves. */
 .short {
   --icon: 1.125rem;
 
@@ -76,23 +81,15 @@ li,
 }
 
 .short .button {
-  min-width: 11rem;
+  min-width: min(11rem, 100%);
+  max-width: 100%;
   padding-inline: var(--s3);
+  white-space: normal;
 }
 
 .short a {
   display: block;
   overflow-wrap: anywhere;
-}
-
-.turns {
-  animation: turn 1.1s linear infinite;
-}
-
-@keyframes turn {
-  to {
-    transform: rotate(1turn);
-  }
 }
 
 .others {
@@ -153,11 +150,5 @@ li .quiet {
     align-content: start;
     justify-items: start;
     gap: var(--s2);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .turns {
-    animation: none;
   }
 }

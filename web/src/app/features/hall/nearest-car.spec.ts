@@ -52,7 +52,9 @@ describe('NearestCar', () => {
 
     await standAt(2);
 
-    expect(says()).toEqual(['BMW M3', '1986 · 260 PS · from $92,000', 'See the car: BMW M3']);
+    expect(says()).toEqual(['BMW M3', '1986 · 260 PS · from $92,000', 'See the car']);
+    // A link has to say where it leads also without the heading above it.
+    expect(way().getAttribute('aria-label')).toBe('See the car: BMW M3');
     expect(way().getAttribute('href')).toBe('/cars/bmw-m3-1986');
   });
 

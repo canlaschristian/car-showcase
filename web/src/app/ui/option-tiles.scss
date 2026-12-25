@@ -235,6 +235,13 @@ label:not(:has(:checked)):active {
   .has-brief .name {
     font-stretch: 92%;
   }
+
+  /* So small that it ends above the letters of a name without a price. */
+  .tiles:not(.above) label:not(:has(.picture)) .tick {
+    padding: 1px;
+
+    --icon: 0.6875rem;
+  }
 }
 
 @include layouts.roomy {
@@ -264,8 +271,13 @@ label:not(:has(:checked)):active {
   }
 }
 
-/* Beside the picture of a phone on its side, and on the narrowest phones: each group keeps its one row. */
+/* Beside the picture of a phone on its side, and on the narrowest phones: each group keeps its one row, and each name
+   ends before the tick. */
 @container (width < 21rem) {
+  .name {
+    font-stretch: 87%;
+  }
+
   .above .name,
   .has-brief .name {
     font-stretch: 78%;
