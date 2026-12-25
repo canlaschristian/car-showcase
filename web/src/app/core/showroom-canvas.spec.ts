@@ -693,12 +693,51 @@ describe('ShowroomCanvas', () => {
         expect(starts).toEqual([]);
         expect(alerts()).toEqual([atACar]);
         expect(photo()?.getAttribute('src')).toBe('stills/bmw-m3-1986.webp');
+        expect(problems()).toEqual([
+          { kind: 'engine-failed', detail: 'It did not start: the graphics card gave up twice' },
+        ]);
       });
 
-      it('begins anew when the visitor asks for it, as if the graphics card had never given up', async () => {
+      it('keeps the photo and the button while the browser refuses 3D after the graphics card has given up', async () => {
+        new LostCard().gaveUp();
+
+        await open('/cars/bmw-m3-1986', () => Promise.resolve(null));
+
+        // It has drawn in 3D before, so nobody may read that it cannot.
+        expect(alerts()).toEqual([atACar]);
+        expect(photo()?.getAttribute('src')).toBe('stills/bmw-m3-1986.webp');
+        expect(problems()).toEqual([
+          {
+            kind: 'engine-failed',
+            detail: 'It did not start: no WebGL 2 since the graphics card gave up',
+          },
+        ]);
+      });
+
+      it('loads the page again when the visitor asks for it, which then starts on Low', async () => {
+        await open('/cars/bmw-m3-1986');
+        await say('problem', { kind: 'context-gone', detail: 'high' });
+
+        await click('Try the 3D picture again');
+
+        expect(reloads).toBe(1);
+        expect(new LostCard().times()).toBe(1);
+      });
+
+      it('starts on Low once more when the visitor asks for it after the second time', async () => {
         new LostCard().gaveUp();
         new LostCard().gaveUp();
         await open('/cars/bmw-m3-1986');
+
+        await click('Try the 3D picture again');
+
+        expect(reloads).toBe(1);
+        // After another loss the photos come at once again.
+        expect(new LostCard().times()).toBe(1);
+      });
+
+      it('starts as always when the visitor asks for it and the graphics card has never given up', async () => {
+        await open('/cars/bmw-m3-1986', didNotStart);
 
         await click('Try the 3D picture again');
 

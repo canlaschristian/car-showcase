@@ -160,3 +160,23 @@ test('an engine that cannot start leaves the street its picture, and starts anew
   await expect(page).toHaveURL(`/cars/${last.slug}`);
   await expect(words).toContainText('The 3D picture did not start.');
 });
+
+test('a browser that refuses 3D after a graphics card that has given up keeps the photo and the button', async ({
+  page,
+}) => {
+  // Chromium does so for two minutes when its graphics process has crashed more than once.
+  await page.goto('/credits');
+  await page.evaluate(() => sessionStorage.setItem('longhall.lost-card', '1'));
+  const [car] = cars;
+  const words = page.getByRole('alert');
+
+  await page.goto(`/cars/${car.slug}`);
+  await expect(words).toContainText('This is a photo of the standard car.');
+  await expect(photoOf(page, car)).toBeVisible();
+
+  const loaded = page.waitForEvent('load');
+  await words.getByRole('button', { name: 'Try the 3D picture again' }).click();
+  await loaded;
+  await expect(words).toContainText('This is a photo of the standard car.');
+  await expect(page.getByText('no WebGL 2')).toHaveCount(0);
+});

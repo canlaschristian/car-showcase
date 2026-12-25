@@ -143,6 +143,7 @@ test.describe('on a computer', () => {
     await page.addInitScript(() => localStorage.setItem('longhall.quality', 'medium'));
     const levels = await recordLevels(page);
     const words = page.getByRole('alert');
+    const again = words.getByRole('button', { name: 'Try the 3D picture again' });
     const [{ slug }] = one;
     const atTheCar = { at: 'car', slug };
     await page.clock.install();
@@ -151,14 +152,13 @@ test.describe('on a computer', () => {
     expect(await levels()).toEqual(['medium']);
 
     await dropItForGood(page);
-    await expect(words).toContainText('The 3D picture did not start.');
-    await page.reload();
+    await again.click();
     await standsAt(page, atTheCar);
     await expect(words).toHaveCount(0);
     expect(await levels()).toEqual(['low']);
 
     await dropItForGood(page);
-    await expect(words).toContainText('The 3D picture did not start.');
+    await expect(again).toBeVisible();
     const models: string[] = [];
     page.on('request', (request) => request.url().includes('/models/') && models.push(request.url()));
     await page.reload();
@@ -167,10 +167,11 @@ test.describe('on a computer', () => {
     expect(models).toEqual([]);
     expect(await showroom(page)).toBeUndefined();
 
-    await words.getByRole('button', { name: 'Try the 3D picture again' }).click();
+    // Whoever asks for it gets one more start on Low.
+    await again.click();
     await standsAt(page, atTheCar);
     await expect(words).toHaveCount(0);
-    expect(await levels()).toEqual(['medium']);
+    expect(await levels()).toEqual(['low']);
   });
 
   // The start on Low is the first test of the hall.

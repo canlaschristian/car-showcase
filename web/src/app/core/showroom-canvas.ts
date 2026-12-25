@@ -329,7 +329,7 @@ export class ShowroomCanvas {
 
   /** Only a new page gets a canvas that the graphics card has not dropped yet. */
   protected beginAnew(): void {
-    this.lostCard.forget();
+    this.lostCard.onceMore();
     this.reload.now();
   }
 
@@ -342,6 +342,12 @@ export class ShowroomCanvas {
     dead?.dispose();
   }
 
+  /** Still pictures take the place of the 3D picture, with the button that tries it again. */
+  private didNotStart(why: string): void {
+    this.scene.report({ kind: 'engine-failed', detail: `It did not start: ${why}` });
+    this.scene.picture.set('gone');
+  }
+
   private start(): void {
     if (this.engine || this.starting) {
       return;
@@ -349,7 +355,7 @@ export class ShowroomCanvas {
     const cardGaveUp = this.lostCard.times();
     if (cardGaveUp > 1) {
       // Low was too much for it as well. The visitor decides when to try again.
-      this.scene.picture.set('gone');
+      this.didNotStart('the graphics card gave up twice');
       return;
     }
     this.starting = true;
@@ -373,6 +379,12 @@ export class ShowroomCanvas {
           engine?.dispose();
           return;
         }
+        if (!engine && cardGaveUp) {
+          // This browser can draw in 3D. After crashes of its graphics process Chromium refuses it to a site for two
+          // minutes, and then the button works again.
+          this.didNotStart('no WebGL 2 since the graphics card gave up');
+          return;
+        }
         this.scene.canDraw.set(engine !== null);
         // Without WebGL 2 an engine that draws nothing takes its place, and nobody else needs to know.
         this.engine = engine ?? new NullShowroom();
@@ -381,9 +393,7 @@ export class ShowroomCanvas {
         this.bridge.attach(this.engine);
       } catch (cause) {
         if (cause instanceof EngineDidNotStart) {
-          const detail = `It did not start: ${cause.message}`;
-          this.scene.report({ kind: 'engine-failed', detail });
-          this.scene.picture.set('gone');
+          this.didNotStart(cause.message);
           // By itself the page loads again only once: one that stays old would do so again and again.
         } else if (!this.reload.happened && (await this.reload.bringsNewer())) {
           this.reload.now();
