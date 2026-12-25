@@ -58,8 +58,8 @@ describe('listenToVisitor', () => {
     places = [];
     stop = listenToVisitor(canvas, {
       push: (by) => heard.push(`push ${round(by)}`),
-      step: (direction) => {
-        heard.push(`step ${direction}`);
+      step: (direction, held) => {
+        heard.push(`step ${direction}${held ? ' held' : ''}`);
         return takes;
       },
       turning: () => turning,
@@ -382,6 +382,14 @@ describe('listenToVisitor', () => {
       for (const name of ['ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft']) key(name);
 
       expect(heard).toEqual(['step 1', 'step 1', 'step -1', 'step -1']);
+    });
+
+    it('say when they are held down, which a keyboard repeats many times a second', () => {
+      key('ArrowRight');
+      const again = key('ArrowRight', { repeat: true });
+
+      expect(heard).toEqual(['step 1', 'step 1 held']);
+      expect(again.defaultPrevented).toBe(true);
     });
 
     it('do not scroll the page as well', () => {

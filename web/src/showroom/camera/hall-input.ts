@@ -26,9 +26,10 @@ export interface Visitor {
   /**
    * Glide to the next car, or to the one before.
    *
+   * @param held Whether the key is held down and has repeated itself.
    * @returns Whether the walk took the step. A key that it did not take stays with the page, which may scroll.
    */
-  step(direction: 1 | -1): boolean;
+  step(direction: 1 | -1, held: boolean): boolean;
   /** Whether a drag turns the car and the wheel zooms, as at a car, instead of moving along the hall. */
   turning(): boolean;
   /** A drag while turning, as a share of the canvas: positive to the right and down. */
@@ -170,7 +171,7 @@ export function listenToVisitor(canvas: HTMLCanvasElement, visitor: Visitor): ()
       return;
     }
     // Only a step that the walk takes is kept from the page. Behind another page, the arrows scroll it.
-    if (visitor.step(direction)) {
+    if (visitor.step(direction, event.repeat)) {
       event.preventDefault();
     }
   };
