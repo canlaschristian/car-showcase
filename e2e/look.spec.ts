@@ -521,7 +521,8 @@ test.describe('the places', () => {
   test('the panel of a car never scrolls sideways, also with the text spacing that a reader may ask for', async ({
     page,
   }) => {
-    for (const address of [car, `${car}/configure`]) {
+    // On a phone the options show one tab at a time, and the switches are in the last one.
+    for (const address of [car, `${car}/configure`, `${car}/configure?part=light`]) {
       await open(page, address);
       for (const spacing of ['as it is', 'with more space']) {
         if (spacing !== 'as it is') {
@@ -540,8 +541,13 @@ test.describe('the places', () => {
               const { left, right } = frame.getBoundingClientRect();
               for (const part of frame.querySelectorAll('label, button, a, dt, dd, p, h1')) {
                 const box = part.getBoundingClientRect();
+                const words = part.textContent!.replace(/\s+/g, ' ').trim();
                 if (box.width > 1 && (box.left < left - 0.5 || box.right > right + 0.5)) {
-                  found.push(`"${part.textContent!.replace(/\s+/g, ' ').trim()}" leaves ${name}`);
+                  found.push(`"${words}" leaves ${name}`);
+                }
+                // The mark of a switch would lie over the name of the one beside it, and take its clicks.
+                if (part.matches('button') && part.scrollWidth > part.clientWidth) {
+                  found.push(`what is in "${words}" leaves it`);
                 }
               }
             }
@@ -648,7 +654,8 @@ test.describe('the places', () => {
           [...document.querySelectorAll<HTMLElement>('button, a, label, h1, h2, p, dt, dd')]
             .filter((part) => {
               const { width, left, right } = part.getBoundingClientRect();
-              return width > 1 && (left < -0.5 || right > innerWidth + 0.5);
+              const isTooFull = part.matches('button') && part.clientWidth > 1 && part.scrollWidth > part.clientWidth;
+              return width > 1 && (left < -0.5 || right > innerWidth + 0.5 || isTooFull);
             })
             .map((part) => part.ariaLabel ?? part.innerText.replace(/\s+/g, ' ').slice(0, 30)),
         );
