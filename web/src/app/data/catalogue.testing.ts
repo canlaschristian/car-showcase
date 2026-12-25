@@ -47,7 +47,7 @@ const paint: OptionGroupDto = {
   ],
 };
 
-/** The five views of the seed files, in their order: the first is where a visitor arrives at a car. */
+/** The five views that the page offers, in the order of the seed files: a visitor arrives at the first one. */
 export const VIEWS: CarViewDto[] = [
   ['three-quarter', 'Three-quarter', 34, 5, 7.4, 1, 42],
   ['front', 'Front', 70, 5, 6.4, 0.85, 42],

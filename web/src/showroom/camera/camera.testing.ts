@@ -7,14 +7,17 @@ import porsche from '../../../../api/src/Showroom.Api/Data/Seed/cars/porsche-911
 import { CarView } from '../contract';
 import { CarPlace } from './car-view';
 
-/** The views of the car in each bay, from the first bay on, as the seed files have them. */
+/**
+ * The views of the car in each bay, from the first bay on, as the seed files have them. Without the close view of the
+ * wheels, which the page does not ask for yet (app/data/catalogue-store.ts).
+ */
 export const VIEWS_IN_BAYS: readonly (readonly CarView[])[] = [
   porsche,
   bmw,
   mazda,
   audi,
   lancia,
-].map((car) => car.views);
+].map((car) => car.views.filter(({ code }) => code !== 'detail'));
 
 /** Five views as those of a car, for the tests of moves and lenses, which stay when a seed file changes. */
 export const VIEWS: readonly CarView[] = [

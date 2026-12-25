@@ -1,11 +1,11 @@
 namespace Showroom.Api.Data;
 
-/// <summary>One of the five views of a car, as numbers. Nobody has to open Blender to change it.</summary>
+/// <summary>One of the six views of a car, as numbers. Nobody has to open Blender to change it.</summary>
 public sealed class CameraPreset
 {
     public int CarId { get; init; }
 
-    /// <summary><c>three-quarter</c>, <c>front</c>, <c>side</c>, <c>rear</c> or <c>top</c>.</summary>
+    /// <summary><c>three-quarter</c>, <c>front</c>, <c>side</c>, <c>rear</c>, <c>top</c> or <c>detail</c>.</summary>
     public required string Code { get; init; }
 
     public required string Label { get; set; }

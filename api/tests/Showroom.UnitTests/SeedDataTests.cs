@@ -79,9 +79,9 @@ public class SeedDataTests
 
     [Theory]
     [MemberData(nameof(Cars))]
-    public void A_car_has_all_five_views(string slug)
+    public void A_car_has_all_six_views_in_the_order_of_their_keys(string slug)
     {
-        Car(slug).Views.Select(view => view.Code).ShouldBe(["three-quarter", "front", "side", "rear", "top"], ignoreOrder: true);
+        Car(slug).Views.Select(view => view.Code).ShouldBe(["three-quarter", "front", "side", "rear", "top", "detail"]);
     }
 
     [Theory]

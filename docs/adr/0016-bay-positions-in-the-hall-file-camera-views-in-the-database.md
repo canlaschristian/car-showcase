@@ -4,7 +4,7 @@ Date: 2026-12-21. Status: accepted.
 
 ## Context
 
-To show a car, the engine needs two kinds of numbers. One kind says where the car stands: the point of its bay, the light wall behind it, the lamps above it, and the camera points of the walk through the hall. The other says from where the visitor sees it: the five views around the car, each an angle around it, a height, a distance, a point to look at and a lens.
+To show a car, the engine needs two kinds of numbers. One kind says where the car stands: the point of its bay, the light wall behind it, the lamps above it, and the camera points of the walk through the hall. The other says from where the visitor sees it: the six views around the car, each an angle around it, a height, a distance, a point to look at and a lens.
 
 The first kind belongs to the building. `hall.py` builds the hall from `assets/blender/hall.json`, and `bake.py` bakes its light for exactly those places ([ADR 12](0012-factory-hall-in-baked-light-on-a-matte-floor.md)). A bay that moved somewhere else would stand where no baked spotlight shines. The second kind is something that a visitor chooses. Whatever a visitor can choose is a row in the database, not a case in the code (rule 3 in `CLAUDE.md`), and a view's code is part of a share link (`?v=side`), so it must never change (rule 4). Cars differ in size: a long car needs a farther camera than a short one.
 
@@ -27,5 +27,5 @@ The first kind belongs to the building. `hall.py` builds the hall from `assets/b
 - **A new version of the hall can move its bays** without a change of the database, as long as the names stay.
 - **A new car needs only rows**: its seed file names its bay and holds its views.
 - **The lens of a view is a lower limit,** not the lens that a visitor always sees. On an upright phone the Porsche's top view uses 66° instead of its 55°.
-- **The engine checks the views** in its tests: the camera stays clear of the car, the columns, the walls and the ceiling on every path between two places and at every distance of the five views (`camera/clearance.spec.ts`). Those tests read the views of each car from its seed file, for the bay where it stands. So a view row that would put the camera into a wall fails in the tests, not online.
+- **The engine checks the views** in its tests: the camera stays clear of the car, the columns, the walls and the ceiling on every path between two places and at every distance of the five views that the page offers (`camera/clearance.spec.ts`). Those tests read the views of each car from its seed file, for the bay where it stands. So a view row that would put the camera into a wall fails in the tests, not online.
 - **When to think again:** when bays should be arranged without a new hall file, for example by somebody who runs the showroom, or when the right view of a car depends on its bay.

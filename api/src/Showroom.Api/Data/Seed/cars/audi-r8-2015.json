@@ -23,7 +23,8 @@
     { "code": "front", "label": "Front", "azimuthDeg": 74, "elevationDeg": 3.5, "distanceM": 6.5, "targetHeightM": 0.8, "fovDeg": 42 },
     { "code": "side", "label": "Side", "azimuthDeg": 0, "elevationDeg": 3.5, "distanceM": 7, "targetHeightM": 1, "fovDeg": 42 },
     { "code": "rear", "label": "Rear", "azimuthDeg": -56, "elevationDeg": 11, "distanceM": 6.8, "targetHeightM": 0.85, "fovDeg": 42 },
-    { "code": "top", "label": "Top", "azimuthDeg": 0, "elevationDeg": 80, "distanceM": 4.6, "targetHeightM": 0.4, "fovDeg": 55 }
+    { "code": "top", "label": "Top", "azimuthDeg": 0, "elevationDeg": 80, "distanceM": 4.6, "targetHeightM": 0.4, "fovDeg": 55 },
+    { "code": "detail", "label": "Detail", "azimuthDeg": 12, "elevationDeg": 3, "distanceM": 6, "targetHeightM": 0.6, "fovDeg": 26 }
   ],
   "options": [
     { "code": "paint-signal-red", "price": 0 },

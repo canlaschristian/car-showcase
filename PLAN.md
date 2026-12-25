@@ -673,6 +673,9 @@ m.Entity<OptionEffect>().HasIndex(x => new { x.OptionId, x.TargetKind, x.TargetN
 | `side` | 0° | 4° | 7.0 m | 1.10 m | 42° |
 | `rear` | −60° | 7° | 6.8 m | 1.00 m | 42° |
 | `top` | 0° | 80° | 4.6 m | 0.40 m | 55° |
+| `detail` | 12° | 3° | 6.0 m | 0.60 m | 26° |
+
+`detail` is a close view of the wheels. The page leaves it out until the engine can show it (`NOT_SHOWN_YET` in `catalogue-store.ts`).
 
 ### 2.9 Hosting and delivery
 
@@ -845,7 +848,7 @@ You need only these Blender skills: move around, select, rename, hide, separate 
 4. **Split and rename** to match section 3.3. If paint or wheels cannot be separated within 2 hours, take a substitute car.
 5. **Reduce the textures.** Cars like these arrive with 18 to 46 pictures of up to 4096 pixels. Keep at most 12: tyres, rims, lamps, interior, plate. Paint, glass, trim and chrome get plain values, because a colour picture on `Body_Paint` would tint every paint. One exception: if the door gaps exist only in the paint's normal map (a picture that fakes fine surface detail), keep that map and hand it to the app's paint material.
 6. **Cover** badges, brand lettering and the number plate where you can: delete a loose badge, give a flat one the paint's material, paint over lettering in the texture.
-7. **Export**, then run the pipeline and look at the car from all five views.
+7. **Export**, then run the pipeline and look at the car from all its views.
 
 **Claude can do much of steps 2 to 6** through Blender's Python. Either ask for a script and run it yourself, or connect Claude to Blender through an MCP server. [Blender Lab has an official one](https://www.blender.org/lab/mcp-server/) (Blender 5.1 or later). Such a server runs code inside Blender, so save first, work on a copy, and keep it on your own machine.
 
