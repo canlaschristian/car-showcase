@@ -12,6 +12,7 @@ import { BayCar, Destination, FileSizes, ShowroomEngine } from '../../showroom/c
 import { BuildStore } from '../data/build-store';
 import { CatalogueStore } from '../data/catalogue-store';
 import { effectsOf } from '../data/choices';
+import { LostCard } from '../data/lost-card';
 import { Preferences } from '../data/preferences';
 import { SceneStore } from '../data/scene-store';
 
@@ -30,6 +31,7 @@ const STEP = 0.1;
 export class SceneBridge {
   private readonly build = inject(BuildStore);
   private readonly catalogue = inject(CatalogueStore);
+  private readonly lostCard = inject(LostCard);
   private readonly preferences = inject(Preferences);
   private readonly scene = inject(SceneStore);
   private readonly router = inject(Router);
@@ -178,6 +180,9 @@ export class SceneBridge {
         this.scene.picture.set(problem.kind === 'context-lost' ? 'lost' : 'gone');
         this.scene.arrived.set(null);
       }
+      if (problem.kind === 'context-gone') {
+        this.lostCard.gaveUp();
+      }
     });
     engine.on('measured', (second) => this.scene.measured.set(second));
     engine.on('frame', (frame) => this.scene.frames.next(frame));
@@ -191,7 +196,7 @@ export class SceneBridge {
 
   /**
    * The engine reports a file that does not come, and goes on. After any other error the hall would never be there, so
-   * the page says that it did not load, instead of loading for ever.
+   * the page shows still pictures instead of loading for ever. A picture that stands already stays.
    */
   private async load(
     engine: ShowroomEngine,
@@ -203,6 +208,9 @@ export class SceneBridge {
     } catch (error) {
       this.errors.handleError(error);
       this.scene.report({ kind: 'engine-failed', detail: `It broke off: ${error}` });
+      if (!this.scene.ready()) {
+        this.scene.picture.set('gone');
+      }
     }
   }
 

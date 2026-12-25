@@ -1,4 +1,13 @@
-import { computed, DestroyRef, effect, inject, Injectable, Injector, signal } from '@angular/core';
+import {
+  computed,
+  DestroyRef,
+  effect,
+  inject,
+  Injectable,
+  Injector,
+  linkedSignal,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
 import { filter, fromEvent, take } from 'rxjs';
@@ -65,7 +74,7 @@ export class Notes {
   /** Whether the first picture is still on its way. Nothing is sent meanwhile that could hold it up. */
   private readonly loading = computed(() => {
     const { scene } = this;
-    const mayCome = scene.canDraw() && !scene.failed() && scene.picture() !== 'gone';
+    const mayCome = scene.canDraw() && !scene.failed();
     return (
       scene.destination() !== null &&
       !scene.ready() &&
@@ -73,8 +82,14 @@ export class Notes {
       this.catalogue.state() !== 'failed'
     );
   });
-  /** Whether it has stood. Without it a visit does not count, and only its failures are told. */
-  private readonly stood = computed(() => this.scene.ready() && this.scene.canDraw());
+  /**
+   * Whether it has stood, also when the graphics card has given up since. Without it a visit does not count, and only
+   * its failures are told.
+   */
+  private readonly stood = linkedSignal<boolean, boolean>({
+    source: () => this.scene.ready() && this.scene.canDraw(),
+    computation: (stands, before) => stands || before?.value === true,
+  });
   private readonly shared = signal(false);
 
   private place: Shown['place'] = 'page';
@@ -155,7 +170,8 @@ export class Notes {
       }
     });
     this.follow(() => {
-      if (!this.scene.canDraw()) {
+      // An engine that did not start or gave up has told why.
+      if (!this.scene.canDraw() && this.scene.picture() !== 'gone') {
         this.fail('webgl', '');
       }
     });

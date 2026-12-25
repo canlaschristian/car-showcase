@@ -9,6 +9,10 @@ export type Problem = EngineEvents['problem'] | { kind: 'engine-failed'; detail:
 /** The visitor can try again to get it. */
 const isNotLoaded = ({ kind }: Problem) => kind === 'model-failed' || kind === 'engine-failed';
 
+/** The engine itself, or the model of the hall in any version. Without a car there is a picture, but not without these. */
+const isTheHall = ({ kind, detail }: Problem) =>
+  kind === 'engine-failed' || /^hall\/[^/]+\/hall\.glb\b/.test(detail);
+
 /** How much of the picture a panel takes, in CSS pixels from the right edge and from the bottom edge. */
 export interface Covered {
   right: number;
@@ -48,8 +52,8 @@ export class SceneStore {
   readonly ready = signal(false);
 
   /**
-   * "lost" while the graphics card has dropped the picture and the engine gets it back, "gone" when it does not come
-   * back.
+   * "lost" while the graphics card has dropped the picture and the engine gets it back, "gone" when there will be none
+   * any more: the card does not bring it back, or the engine did not start or broke off. Still pictures stand in then.
    */
   readonly picture = signal<'there' | 'lost' | 'gone'>('there');
 
@@ -128,14 +132,17 @@ export class SceneStore {
     };
   });
 
-  /** False when this browser cannot draw 3D. */
+  /** False when there is no 3D picture to wait for: this browser cannot draw one, or it is gone. */
   readonly canDraw = signal(true);
 
   /** How often the visitor has pressed "Try again". */
   readonly attempts = signal(0);
 
-  /** A file did not load, or the engine itself. The visitor can try again. */
-  readonly failed = computed(() => this.problems().some(isNotLoaded));
+  /** The files that did not load, and the engine if it did not. The visitor can try again. */
+  readonly notLoaded = computed(() => this.problems().filter(isNotLoaded));
+
+  /** Whether the hall is among them, without which there is no picture. */
+  readonly failed = computed(() => this.notLoaded().some(isTheHall));
 
   private readonly reducedMotion = inject(PREFERS_REDUCED_MOTION);
   private readonly panels = signal<ReadonlyMap<symbol, Covered>>(new Map());

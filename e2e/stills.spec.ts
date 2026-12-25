@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test';
-import { cars, extraOf, standardOf, totalOf } from './catalogue';
+import { expect, Page, test } from '@playwright/test';
+import { Car, cars, extraOf, standardOf, totalOf } from './catalogue';
 import { brokenRules, option, radio, total } from './showroom';
 
 /** A browser that may not draw in 3D, as one with a blocked graphics card. The page shows still pictures then. */
@@ -13,9 +13,29 @@ test.beforeEach(async ({ page, browserName }) => {
   }
 });
 
-const note = 'This browser cannot draw in 3D (no WebGL 2). The picture does not follow your choices.';
+/**
+ * Lets the 3D engine come, and refuses it the canvas of the page. The program tries one outside the page first, and
+ * that one lets it believe that this browser can draw in 3D.
+ */
+async function refuseTheCanvas(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    // It stays, whichever script comes first: in other browsers the one above takes 3D away from every canvas.
+    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
+      value(this: HTMLCanvasElement) {
+        return this.isConnected ? null : { getExtension: () => null };
+      },
+      writable: false,
+    });
+  });
+}
 
-for (const { slug, name, views } of cars) {
+const note = 'This browser cannot draw in 3D (no WebGL 2). The picture does not follow your choices.';
+const photoOf = (page: Page, { name, views }: Car) =>
+  page.getByRole('img', { name: `${name}, ${views[0].label.toLowerCase()} view` });
+const street = (page: Page) => page.getByRole('img', { name: 'The street before the hall' });
+
+for (const car of cars) {
+  const { slug, name } = car;
   test(`without 3D the ${name} has a picture, whole on every screen, beside its panel`, async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
@@ -23,7 +43,7 @@ for (const { slug, name, views } of cars) {
     for (const [width, height] of [[1366, 650], [768, 1024], [390, 664], [750, 331]]) {
       await page.setViewportSize({ width, height });
       await page.goto(`/cars/${slug}/configure`);
-      const picture = page.getByRole('img', { name: `${name}, ${views[0].label.toLowerCase()} view` });
+      const picture = photoOf(page, car);
       await expect(picture).toBeVisible();
       await expect(page.getByText(note)).toBeInViewport({ ratio: 1 });
 
@@ -66,16 +86,77 @@ test('without 3D the configurator works as ever, except for the views', async ({
   await expect(page.getByRole('group', { name: 'Views' })).toHaveCount(0);
 });
 
-test('without 3D the street and the hall say why they are dark, and lead to the cars', async ({ page }) => {
+test('without 3D the street has its picture, the hall says why it is dark, and both lead to the cars', async ({
+  page,
+}) => {
   await page.goto('/');
   await expect(page.getByText('This browser cannot draw the hall in 3D')).toBeVisible();
+  await expect(street(page)).toBeVisible();
 
   await page.getByRole('link', { name: 'Open the hall' }).click();
   await expect(page).toHaveURL('/hall');
   await expect(page.getByText('This browser cannot draw the hall in 3D')).toBeVisible();
+  await expect(street(page)).toHaveCount(0);
 
-  const { slug, name, views } = cars.at(-1)!;
-  await page.getByRole('link', { name }).click();
-  await expect(page).toHaveURL(`/cars/${slug}`);
-  await expect(page.getByRole('img', { name: `${name}, ${views[0].label.toLowerCase()} view` })).toBeVisible();
+  const last = cars.at(-1)!;
+  await page.getByRole('link', { name: last.name }).click();
+  await expect(page).toHaveURL(`/cars/${last.slug}`);
+  await expect(photoOf(page, last)).toBeVisible();
+});
+
+test('an engine that cannot start leaves a photo of the car, and the rest works as ever', async ({ page }) => {
+  await refuseTheCanvas(page);
+  const [car] = cars;
+  const paint = extraOf(car, 'paint');
+  const words = page.getByRole('alert');
+  await page.goto(`/cars/${car.slug}/configure`);
+  await expect(words).toContainText('The 3D picture did not start. This is a photo of the standard car.');
+  await expect(words).toContainText('Options, prices and sharing work as always.');
+
+  await option(page, paint).click();
+
+  await expect(radio(page, paint)).toBeChecked();
+  await expect(total(page)).toContainText(totalOf(car, paint));
+  await expect(page).toHaveURL(new RegExp(paint.code));
+  expect(await brokenRules(page)).toEqual([]);
+
+  // The words lie on the photo, and hide less than half of it.
+  for (const [width, height] of [[1366, 650], [768, 1024], [360, 640], [750, 331]]) {
+    await page.setViewportSize({ width, height });
+    const size = `${width} × ${height}`;
+    await expect(words, size).toBeInViewport({ ratio: 1 });
+    const measure = async () => {
+      const [note, photo] = [(await words.boundingBox())!, (await photoOf(page, car).boundingBox())!];
+      return [note.x + note.width - photo.width, (note.y + note.height) / photo.height];
+    };
+    await expect.poll(async () => (await measure())[0], size).toBeLessThan(0);
+    await expect.poll(async () => (await measure())[1], size).toBeLessThan(0.5);
+  }
+});
+
+test('an engine that cannot start leaves the street its picture, and starts anew when the visitor asks', async ({
+  page,
+}) => {
+  await refuseTheCanvas(page);
+  const words = page.getByRole('alert');
+  await page.goto('/');
+  await expect(words).toContainText('The 3D picture did not start. Each car shows a photo instead.');
+  await expect(street(page)).toBeVisible();
+  expect(await brokenRules(page)).toEqual([]);
+
+  await page.getByRole('link', { name: 'Open the hall' }).click();
+  await expect(page).toHaveURL('/hall');
+  await expect(words).toContainText('The 3D picture did not start.');
+  expect(await brokenRules(page)).toEqual([]);
+
+  const last = cars.at(-1)!;
+  await page.getByRole('link', { name: last.name }).click();
+  await expect(photoOf(page, last)).toBeVisible();
+
+  // Only a new page gets a new canvas.
+  const loaded = page.waitForEvent('load');
+  await words.getByRole('button', { name: 'Try the 3D picture again' }).click();
+  await loaded;
+  await expect(page).toHaveURL(`/cars/${last.slug}`);
+  await expect(words).toContainText('The 3D picture did not start.');
 });

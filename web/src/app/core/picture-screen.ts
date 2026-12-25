@@ -15,19 +15,28 @@ export class PictureScreen {
     if (!this.scene.overHall()) {
       return 'nothing';
     }
-    if (!this.scene.canDraw()) {
-      return 'cannot-draw';
-    }
     const picture = this.scene.picture();
     if (picture !== 'there') {
       return picture;
     }
-    if (this.scene.failed()) {
-      // With the hall on the screen, a car or one of its models is missing, or the hall's light: the picture
-      // stays in view.
-      return this.scene.ready() ? 'part-failed' : 'failed';
+    if (!this.scene.canDraw()) {
+      return 'cannot-draw';
+    }
+    if (this.scene.failed() && !this.scene.ready()) {
+      return 'failed';
     }
     // Without the catalogue nothing loads. The frame of the page says that, with a button of its own.
     return this.scene.waiting() && this.catalogue.state() !== 'failed' ? 'loading' : 'nothing';
   });
+
+  /**
+   * Whether something did not load without which the hall goes on: a car, one of its models, or the light of the hall.
+   * The picture stays in view, or still comes, and a notice above it says what is missing.
+   */
+  readonly lacks = computed(
+    () =>
+      this.scene.overHall() &&
+      ['loading', 'nothing'].includes(this.shows()) &&
+      this.scene.notLoaded().length > 0,
+  );
 }

@@ -15,16 +15,28 @@ describe('SceneStore', () => {
     scene = TestBed.inject(SceneStore);
   });
 
-  it.each(['model-failed', 'engine-failed'] as const)(
-    'knows of a %s that something did not load',
-    (kind) => {
-      expect(scene.failed()).toBe(false);
+  it.each([
+    { kind: 'engine-failed', detail: 'It did not come: TypeError: Failed to fetch' },
+    { kind: 'model-failed', detail: 'hall/v3/hall.glb: TypeError: Failed to fetch' },
+  ] as const)('knows from $detail that the hall did not load', (problem) => {
+    expect(scene.failed()).toBe(false);
 
-      scene.report({ kind, detail: 'offline' });
+    scene.report(problem);
 
-      expect(scene.failed()).toBe(true);
-    },
-  );
+    expect(scene.failed()).toBe(true);
+    expect(scene.notLoaded()).toEqual([problem]);
+  });
+
+  it.each([
+    'bmw-m3-1986/v1/far.glb: TypeError: Failed to fetch',
+    'hall/v3/light.webp: Error: Not Found',
+    'rims/mesh/v1/rim.glb: TypeError: Failed to fetch',
+  ])('knows from %s that something is missing, without which the hall goes on', (detail) => {
+    scene.report({ kind: 'model-failed', detail });
+
+    expect(scene.failed()).toBe(false);
+    expect(scene.notLoaded()).toEqual([{ kind: 'model-failed', detail }]);
+  });
 
   it.each(['missing-target', 'flaw'] as const)(
     'does not take a %s for a failed download: the picture stands without it',
@@ -32,6 +44,7 @@ describe('SceneStore', () => {
       scene.report({ kind, detail: 'Body_Paint' });
 
       expect(scene.failed()).toBe(false);
+      expect(scene.notLoaded()).toEqual([]);
     },
   );
 
@@ -43,6 +56,7 @@ describe('SceneStore', () => {
     scene.tryAgain();
 
     expect(scene.failed()).toBe(false);
+    expect(scene.notLoaded()).toEqual([]);
     expect(scene.problems()).toEqual([{ kind: 'missing-target', detail: 'Body_Paint' }]);
     expect(scene.attempts()).toBe(1);
   });

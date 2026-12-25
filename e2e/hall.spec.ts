@@ -1,16 +1,19 @@
 import { expect } from '@playwright/test';
-import { cars, coloursOf, modelsAt, onLow, standardOf } from './catalogue';
+import { cars, coloursOf, modelsAt, onLow, standardOf, totalOf } from './catalogue';
 import {
   arrival,
   atRest,
   blursCheaply,
   contrastOver,
+  dial,
   errorsOf,
   hallAtRest,
   misplaced,
   recordFrames,
   showroom,
+  standsAt,
   test,
+  total,
   withOnly,
 } from './showroom';
 
@@ -269,7 +272,7 @@ test.describe('the hall', () => {
     await page.goto('/hall?quality=high');
     await arrival(page);
 
-    await expect(page.getByRole('alert')).toContainText('Part of the showroom did not load.');
+    await expect(page.getByRole('alert')).toContainText(`The ${first.name} did not load completely.`);
     await expect
       .poll(async () => (await showroom(page))?.models)
       .toEqual(modelsAt(1, 'hero').map((file) => (file === detailed ? light : file)));
@@ -282,6 +285,30 @@ test.describe('the hall', () => {
     await expect
       .poll(async () => (await showroom(page))?.models)
       .toEqual(modelsAt(1, 'hero'));
+    await expect(page.getByRole('alert')).toHaveCount(0);
+  });
+
+  test('comes without a car whose files do not come, names it, and fetches it again on a click', async ({ page }) => {
+    const [here, missing] = cars;
+    await withOnly(page, [here, missing]);
+    await page.route(`**/models/${missing.files}/**`, (route) => route.abort());
+    await page.goto('/hall?quality=low');
+    await arrival(page);
+
+    await expect(page.getByRole('alert')).toContainText(`The ${missing.name} did not load.`);
+    const withoutIt = ['hall/v3/hall.glb', `${here.files}/lite.glb`].sort();
+    await expect.poll(async () => (await showroom(page))?.models).toEqual(withoutIt);
+
+    // Its page is there all the same, with its options.
+    await dial(page).getByRole('link', { name: missing.name }).click();
+    await standsAt(page, { at: 'car', slug: missing.slug });
+    await page.getByRole('link', { name: 'Configure' }).click();
+    await expect(total(page)).toContainText(totalOf(missing));
+
+    await page.unroute(`**/models/${missing.files}/**`);
+    await page.getByRole('button', { name: 'Try again' }).click();
+
+    await expect.poll(async () => (await showroom(page))?.models).toEqual(modelsAt(2, 'lite', [here, missing]));
     await expect(page.getByRole('alert')).toHaveCount(0);
   });
 

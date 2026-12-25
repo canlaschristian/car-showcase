@@ -5,6 +5,9 @@ import { CatalogueStore } from '../data/catalogue-store';
 import { Choice, choicesOf } from '../data/choices';
 import { SceneStore } from '../data/scene-store';
 
+/** "a", "a and b", "a, b and c". */
+const list = new Intl.ListFormat('en-GB');
+
 /**
  * What the picture shows, in words, for whoever does not see it: a screen reader reads them out. They follow the
  * visitor from place to place, and on a car they name every option that it shows.
@@ -32,6 +35,32 @@ export class PictureWords {
       default:
         return '';
     }
+  });
+
+  /**
+   * What did not load, for everybody to read: the cars that are not there, or else those that stand there without their
+   * detailed model. Empty when everything has come.
+   */
+  readonly missing = computed(() => {
+    // Each begins with the name of its file.
+    const lost = this.scene.notLoaded().map(({ detail }) => detail);
+    if (lost.length === 0) {
+      return '';
+    }
+    const carsWithout = (file: string) =>
+      this.catalogue
+        .bays()
+        .filter(({ car }) => lost.some((detail) => detail.startsWith(`${car.assetFolder}/${file}`)))
+        .map(({ car }) => `${car.make} ${car.model}`);
+    // The light model, which stands in the hall until the visitor comes near.
+    const absent = carsWithout('far.glb');
+    if (absent.length > 0) {
+      return `The ${list.format(absent)} did not load.`;
+    }
+    const incomplete = carsWithout('');
+    return incomplete.length > 0
+      ? `The ${list.format(incomplete)} did not load completely.`
+      : 'Part of the showroom did not load.';
   });
 
   /** Those of a car's still picture, which was taken in its first view and with its standard options. */
