@@ -275,6 +275,15 @@ test.describe('the Worker', () => {
     expect(response.headers()['cache-control']).toBe('public, max-age=31536000, immutable');
   });
 
+  test('lets browsers keep the picture of a car for a year, because a new look of it is another file', async ({
+    page,
+  }) => {
+    const picture = page.waitForResponse(/\/preview\/.*\.jpg$/);
+    await page.goto('/about');
+
+    expect((await picture).headers()['cache-control']).toBe('public, max-age=31536000, immutable');
+  });
+
   test('lets browsers keep the typeface for a year, or a page would open in another one on every visit', async ({
     page,
   }) => {
