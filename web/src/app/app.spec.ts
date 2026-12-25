@@ -10,6 +10,7 @@ import { CreditDto } from './data/api/models';
 import { catalogue } from './data/catalogue.testing';
 import { CatalogueRepository } from './data/catalogue-repository';
 import { PAGE_COMMIT } from './data/page-commit';
+import { Place } from './data/place';
 import { SceneStore } from './data/scene-store';
 import { Visits } from './data/visits';
 
@@ -67,7 +68,7 @@ describe('App', () => {
     await settled();
 
     expect(TestBed.inject(Router).url).toBe('/');
-    expect(TestBed.inject(SceneStore).destination()).toEqual({ at: 'entrance' });
+    expect(TestBed.inject(Place).now()).toEqual({ at: 'entrance' });
   });
 
   describe.each(['/cars/bmw-m3-1986', '/cars/bmw-m3-1986/configure'])('at %s', (address) => {
@@ -84,14 +85,14 @@ describe('App', () => {
     });
 
     it('lies over the hall from the first moment on, before the catalogue tells where', async () => {
-      const scene = TestBed.inject(SceneStore);
-      expect([overHall(), scene.destination()]).toEqual([true, null]);
+      const place = TestBed.inject(Place);
+      expect([overHall(), place.now()]).toEqual([true, null]);
 
       catalogueComes.next(catalogue);
       catalogueComes.complete();
       await opened;
 
-      expect([overHall(), scene.destination()?.at]).toEqual([true, expect.any(String)]);
+      expect([overHall(), place.now()?.at]).toEqual([true, expect.any(String)]);
     });
 
     it('does not call the car missing in the tab while the cars are on their way', () => {
@@ -182,7 +183,7 @@ describe('App', () => {
   it('has no settings in a browser that cannot draw in 3D, because they are all about the picture', async () => {
     const page = await open('/');
 
-    TestBed.inject(SceneStore).canDraw.set(false);
+    TestBed.inject(SceneStore).drawNothing();
     await settled();
 
     expect(page.querySelectorAll('#settings, [popovertarget=settings]')).toHaveLength(0);

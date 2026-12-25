@@ -181,12 +181,12 @@ describe('PageFocus', () => {
     // The hall still loads, and the loading screen says so.
     expect([scene.opening(), says()]).toEqual([true, '']);
 
-    scene.ready.set(true);
+    scene.playOpening('playing');
     await settled();
     expect(says()).toBe('The gate opens. Escape or "Skip the opening" goes straight in.');
 
-    scene.opening.set(false);
-    scene.arrived.set({ at: 'hall', position: 0 });
+    scene.playOpening('over');
+    scene.arriveAt({ at: 'hall', position: 0 });
     await settled();
     expect(says()).toBe('You stand in the doorway. 3 cars, the first is the Porsche 911 Turbo.');
     expect(focused()).toBe('h1 The hall');
@@ -194,12 +194,11 @@ describe('PageFocus', () => {
 
   it('says in the hall before which car the visitor stands, and nothing while they walk', async () => {
     await open('/hall', withoutTheBmw);
-    scene.ready.set(true);
-    scene.arrived.set({ at: 'hall', position: 0 });
+    scene.arriveAt({ at: 'hall', position: 0 });
     const heard: (string | undefined)[] = [];
 
     for (const position of [0.4, 1, 1.05, 1.5, 2, 3]) {
-      scene.hallPosition.set(position);
+      scene.moveNeedle(position);
       await settled();
       heard.push(says());
     }
@@ -299,8 +298,7 @@ describe('PageFocus', () => {
   it('says nothing about the hall at a car, on the street and on the page of a short link', async () => {
     await open('/b/7kq2m9xt');
     // That page shows the hall while it asks for the build, and says so itself.
-    scene.ready.set(true);
-    scene.arrived.set({ at: 'hall', position: 0 });
+    scene.arriveAt({ at: 'hall', position: 0 });
     await settled();
     expect(says()).toBe('');
 
@@ -308,7 +306,7 @@ describe('PageFocus', () => {
     expect(says()).toBe('');
 
     await go('/');
-    scene.arrived.set({ at: 'entrance' });
+    scene.arriveAt({ at: 'entrance' });
     await settled();
     expect(says()).toBe('');
   });

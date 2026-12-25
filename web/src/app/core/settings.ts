@@ -123,7 +123,7 @@ export class Settings {
   });
 
   protected choose(level: Quality | 'auto'): void {
-    this.scene.chosenQuality.set(level);
+    this.scene.chooseQuality(level);
     this.preferences.chooseQuality(level);
   }
 }

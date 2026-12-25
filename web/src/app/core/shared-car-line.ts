@@ -8,6 +8,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { isWaiting } from '../data/ask-until-answered';
+import { Place } from '../data/place';
 import { SceneStore } from '../data/scene-store';
 import { Icon } from '../ui/icon';
 import { CurrentPage, SHORT_LINK } from './current-page';
@@ -32,8 +33,8 @@ const WORDS = {
   hostDirectives: [GivesWay],
   host: {
     '[class.shows]': 'news() !== null',
-    '[class.on-a-page]': '!scene.overHall()',
-    '[class.on-the-street]': "scene.destination()?.at === 'entrance'",
+    '[class.on-a-page]': '!place.overHall()',
+    '[class.on-the-street]': "place.now()?.at === 'entrance'",
     '[style.right.px]': 'right()',
   },
   template: `
@@ -66,7 +67,8 @@ const WORDS = {
 })
 export class SharedCarLine {
   protected readonly car = inject(SharedCar);
-  protected readonly scene = inject(SceneStore);
+  protected readonly place = inject(Place);
+  private readonly scene = inject(SceneStore);
   private readonly page = inject(CurrentPage);
   private readonly panels = inject(SidePanels);
   private readonly focus = inject(PageFocus);

@@ -68,7 +68,7 @@ describe('PaintRows', () => {
   it('shows the first car of the hall in its first view, as it comes', async () => {
     await open();
 
-    expect(site.scene.destination()).toEqual({ at: 'car', slug, view: firstViewOf(porsche) });
+    expect(site.place.now()).toEqual({ at: 'car', slug, view: firstViewOf(porsche) });
     expect(site.scene.tried()?.slug).toBe(slug);
     expect(effectsOf(site.scene.tried()!.choices)).toEqual(effectsOf(choicesOf(porsche)));
     expect(site.text('h1')).toBe('Change a row');
@@ -300,7 +300,7 @@ describe('PaintRows', () => {
 
   it('does not promise that the car follows where the browser draws none', async () => {
     await open();
-    site.scene.canDraw.set(false);
+    site.scene.drawNothing();
     await site.settled();
 
     expect(site.text('caption')).toBe('Its rows in the table OptionEffects.');
@@ -324,7 +324,7 @@ describe('PaintRows', () => {
     await site.go('/about');
 
     expect(site.scene.tried()).toBeNull();
-    expect(site.scene.destination()).toBeNull();
+    expect(site.place.now()).toBeNull();
     expect(site.questions).toEqual({});
     expect(site.sent).toEqual([]);
     expect(localStorage.getItem('longhall.cars')).toBeNull();
@@ -371,10 +371,10 @@ describe('PaintRows', () => {
 
     it('says how to turn it by hand, until somebody has done so', async () => {
       await open();
-      site.scene.arrived.set(site.scene.destination());
+      site.scene.arriveAt(site.place.now()!);
       await site.settled();
       const before = site.text('.hint .with-mouse');
-      site.scene.lookedAround.set(true);
+      site.scene.lookAround();
       await site.settled();
 
       expect(before).toBe('Drag the car to turn it');
@@ -469,12 +469,12 @@ describe('PaintRows', () => {
     await site.router.navigateByUrl(PAGE);
     TestBed.tick();
 
-    expect(site.scene.placeComes()).toBe(true);
+    expect([site.place.now(), site.place.overHall()]).toEqual([null, true]);
     expect(site.page().querySelector('.panel, h1')).toBeNull();
 
     await site.router.navigateByUrl('/credits');
     TestBed.tick();
-    expect(site.scene.placeComes()).toBe(false);
+    expect(site.place.overHall()).toBe(false);
   });
 
   it('has only its title when the cars do not come, below the words that say so', async () => {
@@ -483,14 +483,14 @@ describe('PaintRows', () => {
       throwError(() => new Error('no file')),
     );
 
-    expect(site.scene.overHall()).toBe(false);
+    expect(site.place.overHall()).toBe(false);
     expect(words(site.page())).toBe('Change a row');
   });
 
   it('says so when the first car has no paint to choose', async () => {
     await open(PAGE, { ...SEED_CATALOGUE, cars: [{ ...porsche, optionGroups: [] }] });
 
-    expect(site.scene.overHall()).toBe(false);
+    expect(site.place.overHall()).toBe(false);
     expect(site.text('h1')).toBe('Change a row');
     expect(site.scene.tried()).toBeNull();
   });

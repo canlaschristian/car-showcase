@@ -4,12 +4,11 @@ import { of } from 'rxjs';
 import { BuildStore } from '../data/build-store';
 import { catalogue, VIEWS, withoutTheBmw } from '../data/catalogue.testing';
 import { CatalogueRepository } from '../data/catalogue-repository';
-import { SceneStore } from '../data/scene-store';
+import { openPageAt } from '../data/place.testing';
 import { CarWays } from './car-ways';
 
 describe('CarWays', () => {
   let ways: CarWays;
-  let scene: SceneStore;
 
   const start = async (file = catalogue) => {
     TestBed.configureTestingModule({
@@ -19,7 +18,6 @@ describe('CarWays', () => {
       ],
     });
     ways = TestBed.inject(CarWays);
-    scene = TestBed.inject(SceneStore);
     await TestBed.inject(BuildStore);
     await vi.waitFor(() => {
       TestBed.tick();
@@ -42,7 +40,7 @@ describe('CarWays', () => {
       ['/cars/bmw-m3-1986'],
       ['/cars/mazda-rx7-1992'],
     ]);
-    scene.destination.set({ at: 'hall', position: 2 });
+    openPageAt({ at: 'hall', position: 2 });
     expect([ways.here(), ways.previous(), ways.next()]).toEqual([undefined, undefined, undefined]);
   });
 
@@ -51,7 +49,7 @@ describe('CarWays', () => {
     const beside: (string | undefined)[][] = [];
 
     for (const { card } of catalogue.cars) {
-      scene.destination.set({ at: 'car', slug: card.slug, view: VIEWS[0] });
+      openPageAt({ at: 'car', slug: card.slug, view: VIEWS[0] });
       beside.push([ways.previous()?.model, ways.here()?.model, ways.next()?.model]);
     }
 
@@ -73,7 +71,7 @@ describe('CarWays', () => {
 
   it('count the cars that are here, also where one has left', async () => {
     await start(withoutTheBmw);
-    scene.destination.set({ at: 'car', slug: 'mazda-rx7-1992', view: VIEWS[0] });
+    openPageAt({ at: 'car', slug: 'mazda-rx7-1992', view: VIEWS[0] });
 
     expect([ways.previous()?.model, ways.place(), ways.cars().length]).toEqual(['911 Turbo', 2, 2]);
   });
@@ -87,7 +85,7 @@ describe('CarWays', () => {
     const here = '/cars/porsche-911-turbo-1975/configure';
     await TestBed.inject(Router).navigateByUrl(`${here}?v=side&part=wheels&quality=low`);
     // The camera shows the wheels from close by, because their part is open. The visitor's own view is another one.
-    scene.destination.set({ at: 'configure', slug: 'porsche-911-turbo-1975', view: VIEWS[5] });
+    openPageAt({ at: 'configure', slug: 'porsche-911-turbo-1975', view: VIEWS[5] });
 
     expect(addresses()).toEqual([
       [here, { v: 'side', o: 'paint-signal-red', part: 'wheels' }],

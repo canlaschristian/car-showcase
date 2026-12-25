@@ -77,7 +77,7 @@ export class CarViews {
   );
 
   protected look(code: string): void {
-    this.scene.lookedAround.set(true);
+    this.scene.lookAround();
     this.outOfSight.forget();
     this.at.look(code);
   }

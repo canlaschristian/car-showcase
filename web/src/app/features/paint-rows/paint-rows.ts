@@ -11,6 +11,7 @@ import { CatalogueStore } from '../../data/catalogue-store';
 import { Choice, choicesOf } from '../../data/choices';
 import { valueOf } from '../../data/effects';
 import { paintOf, paintsOf } from '../../data/paints';
+import { Place } from '../../data/place';
 import { SceneStore } from '../../data/scene-store';
 import { firstViewOf } from '../../data/views';
 import { Icon } from '../../ui/icon';
@@ -140,18 +141,16 @@ export class PaintRows {
   constructor() {
     effect(() => {
       const [car, choices] = [this.car(), this.choices()];
-      this.scene.tried.set(car && choices.length > 0 ? { slug: car.card.slug, choices } : null);
+      this.scene.tryOn(car && choices.length > 0 ? { slug: car.card.slug, choices } : null);
     });
-    effect(() => {
+    inject(DestroyRef).onDestroy(() => this.scene.tryOn(null));
+    inject(Place).leadTo(() => {
       const car = this.paint() ? this.car() : undefined;
       const view = car && firstViewOf(car);
-      this.scene.placeComes.set(this.state() === 'loading');
-      this.scene.destination.set(car && view ? { at: 'car', slug: car.card.slug, view } : null);
-    });
-    inject(DestroyRef).onDestroy(() => {
-      this.scene.tried.set(null);
-      this.scene.destination.set(null);
-      this.scene.placeComes.set(false);
+      if (car && view) {
+        return { at: 'car', slug: car.card.slug, view };
+      }
+      return this.state() === 'loading' ? 'comes' : null;
     });
   }
 

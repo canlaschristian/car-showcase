@@ -1,5 +1,6 @@
 import { computed, inject, Injectable } from '@angular/core';
 import { CatalogueStore } from '../data/catalogue-store';
+import { Place } from '../data/place';
 import { SceneStore } from '../data/scene-store';
 import { CurrentPage, SHORT_LINK } from './current-page';
 
@@ -10,12 +11,13 @@ import { CurrentPage, SHORT_LINK } from './current-page';
 @Injectable({ providedIn: 'root' })
 export class PictureScreen {
   private readonly scene = inject(SceneStore);
+  private readonly place = inject(Place);
   private readonly catalogue = inject(CatalogueStore);
   private readonly page = inject(CurrentPage);
 
   /** On the page of a short link the words about the car on its way have the middle, and the picture is only behind them. */
   private readonly isThePage = computed(
-    () => this.scene.overHall() && this.page.now()?.kind !== SHORT_LINK,
+    () => this.place.overHall() && this.page.now()?.kind !== SHORT_LINK,
   );
 
   readonly shows = computed(() => {

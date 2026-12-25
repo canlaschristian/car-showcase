@@ -5,6 +5,7 @@ import { BuildStore } from '../data/build-store';
 import { CatalogueStore } from '../data/catalogue-store';
 import { Choice, choicesOf } from '../data/choices';
 import { PAINT } from '../data/paints';
+import { Place } from '../data/place';
 import { SceneStore } from '../data/scene-store';
 import { seenFrom } from './seen-from';
 import type { StillPicture } from './still-pictures';
@@ -25,10 +26,11 @@ export class PictureWords {
   private readonly build = inject(BuildStore);
   private readonly catalogue = inject(CatalogueStore);
   private readonly scene = inject(SceneStore);
+  private readonly destination = inject(Place).now;
 
   /** Empty on a page without the picture. */
   readonly now = computed(() => {
-    const place = this.scene.destination();
+    const place = this.destination();
     switch (place?.at) {
       case 'entrance':
         return STREET;

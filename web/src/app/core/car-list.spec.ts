@@ -4,7 +4,7 @@ import { of } from 'rxjs';
 import { BuildStore } from '../data/build-store';
 import { catalogue, VIEWS } from '../data/catalogue.testing';
 import { Catalogue, CatalogueRepository } from '../data/catalogue-repository';
-import { SceneStore } from '../data/scene-store';
+import { openPageAt } from '../data/place.testing';
 import { CarList } from './car-list';
 
 describe('CarList', () => {
@@ -62,11 +62,7 @@ describe('CarList', () => {
     await show();
 
     await TestBed.inject(Router).navigateByUrl('/cars/bmw-m3-1986/configure?v=side');
-    TestBed.inject(SceneStore).destination.set({
-      at: 'configure',
-      slug: 'bmw-m3-1986',
-      view: VIEWS[2],
-    });
+    openPageAt({ at: 'configure', slug: 'bmw-m3-1986', view: VIEWS[2] });
     await list.whenStable();
 
     expect(links().map((link) => link.getAttribute('aria-current'))).toEqual([null, 'page', null]);

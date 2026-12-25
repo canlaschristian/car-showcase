@@ -1,19 +1,10 @@
-import {
-  Component,
-  computed,
-  DestroyRef,
-  effect,
-  inject,
-  input,
-  signal,
-  untracked,
-} from '@angular/core';
+import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
 import { NotFound } from '../../core/not-found';
 import { SharedCar } from '../../core/shared-car';
 import { isWaiting } from '../../data/ask-until-answered';
-import { SceneStore } from '../../data/scene-store';
+import { Place } from '../../data/place';
 import { nextMonth } from '../../ui/day';
 
 /** Two sentences each: what happens, and what that means for the visitor. */
@@ -76,7 +67,6 @@ const LONG_LINK = 'sk the sender for the long link. It works without the databas
 })
 export class SavedBuild {
   private readonly car = inject(SharedCar);
-  private readonly scene = inject(SceneStore);
 
   /** The share code, from the address. */
   readonly code = input.required<string>();
@@ -122,6 +112,10 @@ export class SavedBuild {
   });
 
   constructor() {
+    const place = inject(Place);
+    // Behind these words the hall shows from where the visitor stood in it.
+    const position = untracked(place.standingInHall);
+    place.leadTo(() => (this.missing() ? null : { at: 'hall', position }));
     const title = inject(Title);
     // The first of them, so that the others see the car of this link and none that has come before.
     effect(() => {
@@ -129,11 +123,7 @@ export class SavedBuild {
       untracked(() => this.car.ask(code));
     });
     effect(() => {
-      const isMissing = this.missing() !== '';
-      this.scene.destination.set(
-        isMissing ? null : { at: 'hall', position: untracked(this.scene.standingInHall) },
-      );
-      if (isMissing) {
+      if (this.missing()) {
         title.setTitle('No such car · Longhall');
       }
     });
@@ -142,7 +132,6 @@ export class SavedBuild {
         untracked(() => void this.car.open());
       }
     });
-    inject(DestroyRef).onDestroy(() => this.scene.destination.set(null));
   }
 
   protected tryAgain(): void {

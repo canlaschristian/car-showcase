@@ -5,6 +5,7 @@ import {
   inject,
   Injectable,
   linkedSignal,
+  signal,
   untracked,
 } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
@@ -16,6 +17,7 @@ import { CAR_OPTIONS, CurrentPage, Page } from '../../core/current-page';
 import { CarViewDto, OptionGroupDto, OptionPart } from '../../data/api/models';
 import { BuildStore } from '../../data/build-store';
 import { CatalogueStore } from '../../data/catalogue-store';
+import { Place, PlaceOfPage } from '../../data/place';
 import { SceneStore } from '../../data/scene-store';
 import { seenView, viewOf } from '../../data/views';
 
@@ -53,6 +55,7 @@ export type AtACar = Extract<Destination, { slug: string }>;
 export class AtTheCar {
   private readonly build = inject(BuildStore);
   private readonly catalogue = inject(CatalogueStore);
+  private readonly place = inject(Place);
   private readonly scene = inject(SceneStore);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -162,19 +165,18 @@ export class AtTheCar {
     },
   });
 
+  /** The car with its view, and how the visitor has turned it: where this page leads the camera. */
+  private readonly goal = signal<PlaceOfPage>('comes', { equal: isSame });
   /** The page whose choices the store has read last. An answer of the API changes the car, and not the address. */
   private read: Page | null = null;
   private left: Left | null = null;
 
   constructor() {
+    this.place.leadTo(this.goal);
     this.followTheAddress();
     this.leadTheCamera();
     this.nameThePage();
-    inject(DestroyRef).onDestroy(() => {
-      this.scene.destination.set(null);
-      this.scene.placeComes.set(false);
-      this.build.close();
-    });
+    inject(DestroyRef).onDestroy(() => this.build.close());
   }
 
   /**
@@ -215,7 +217,7 @@ export class AtTheCar {
     if (this.other() === null) {
       this.left = null;
     }
-    this.scene.destination.set(place);
+    this.goal.set(place);
   }
 
   /**
@@ -265,10 +267,9 @@ export class AtTheCar {
       const view = car && viewOf(car, this.view()?.code ?? '');
       const at = this.configures() ? 'configure' : 'car';
       const detours = this.other() !== null;
+      const none = this.catalogue.state() === 'loading' ? 'comes' : null;
       untracked(() =>
-        this.scene.destination.set(
-          car && view ? this.wayTo({ at, slug: car.card.slug, view }, detours) : null,
-        ),
+        this.goal.set(car && view ? this.wayTo({ at, slug: car.card.slug, view }, detours) : none),
       );
     });
   }
@@ -312,21 +313,20 @@ export class AtTheCar {
   private showAsStored(): void {
     const place = this.placeNow();
     if (place) {
-      this.scene.destination.set(asStored(place));
-      this.scene.viewPresses.update((presses) => presses + 1);
+      this.goal.set(asStored(place));
+      this.place.repeat();
     }
   }
 
   private placeNow(): AtACar | null {
-    const place = this.scene.destination();
-    return place && 'slug' in place ? place : null;
+    const place = this.goal();
+    return place && place !== 'comes' && 'slug' in place ? place : null;
   }
 
   private nameThePage(): void {
     const title = inject(Title);
     effect(() => {
       const state = this.catalogue.state();
-      this.scene.placeComes.set(state === 'loading');
       const card = this.car()?.card;
       if (card) {
         const does = this.configures() ? 'Configure the ' : '';
@@ -362,5 +362,5 @@ const isAsked = (page: Page, before: Page | null | undefined): boolean =>
 /** The place with the car as the database stores its view, and not as somebody has turned it. */
 const asStored = ({ at, slug, view }: AtACar): AtACar => ({ at, slug, view });
 
-const isSame = (one: Destination, other: Destination): boolean =>
+const isSame = (one: PlaceOfPage, other: PlaceOfPage): boolean =>
   JSON.stringify(one) === JSON.stringify(other);

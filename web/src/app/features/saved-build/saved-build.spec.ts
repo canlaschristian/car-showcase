@@ -10,7 +10,7 @@ import { BuildDto } from '../../data/api/models';
 import { BuildRepository, Opening } from '../../data/build-repository';
 import { BuildStore } from '../../data/build-store';
 import { Catalogue, CatalogueRepository } from '../../data/catalogue-repository';
-import { SceneStore } from '../../data/scene-store';
+import { Place } from '../../data/place';
 import { SEED_CATALOGUE } from '../../data/seed.testing';
 
 const CODES =
@@ -91,7 +91,7 @@ describe('The page of a short link', () => {
     await catalogue();
 
     expect(questions.map(({ code }) => code)).toEqual(['7kq2m9xt']);
-    expect(TestBed.inject(SceneStore).destination()).toEqual({ at: 'hall', position: 0 });
+    expect(TestBed.inject(Place).now()).toEqual({ at: 'hall', position: 0 });
     expect(words('h1')).toBe(heading);
     expect(said()).toEqual(['Fetching it now.', 'This usually takes a second.']);
     expect(TestBed.inject(Title).getTitle()).toBe('A car made for you · Longhall');
@@ -171,7 +171,7 @@ describe('The page of a short link', () => {
     expect(TestBed.inject(Title).getTitle()).toBe('No such car · Longhall');
     expect(page().querySelector('a.button')?.getAttribute('href')).toBe('/hall');
     expect(router.url).toBe('/b/7kq2m9xt');
-    expect(TestBed.inject(SceneStore).destination()).toBeNull();
+    expect(TestBed.inject(Place).now()).toBeNull();
   });
 
   it('says so when no car has this code', async () => {
@@ -181,7 +181,7 @@ describe('The page of a short link', () => {
 
     expect(words('h1')).toBe('There is no car behind this link');
     expect(TestBed.inject(Title).getTitle()).toBe('No such car · Longhall');
-    expect(TestBed.inject(SceneStore).destination()).toBeNull();
+    expect(TestBed.inject(Place).now()).toBeNull();
   });
 
   it('tells a screen reader that the link leads nowhere, in a line that was there before', async () => {

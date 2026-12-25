@@ -1,3 +1,4 @@
+import { WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { NEVER, of } from 'rxjs';
 import { Destination } from '../../showroom/contract';
@@ -8,6 +9,8 @@ import { CatalogueStore } from '../data/catalogue-store';
 import { catalogue } from '../data/catalogue.testing';
 import { choicesOf } from '../data/choices';
 import { PAGE_COMMIT } from '../data/page-commit';
+import { PlaceOfPage } from '../data/place';
+import { openPageAt } from '../data/place.testing';
 import { SceneStore } from '../data/scene-store';
 import { viewOf } from '../data/views';
 import { StillPictures } from './still-pictures';
@@ -36,6 +39,7 @@ describe('StillPictures', () => {
   let scene: SceneStore;
   let build: BuildStore;
   let stills: StillPictures;
+  let page: WritableSignal<PlaceOfPage>;
 
   beforeEach(() => localStorage.clear());
   afterEach(() => localStorage.clear());
@@ -55,6 +59,7 @@ describe('StillPictures', () => {
     scene = TestBed.inject(SceneStore);
     build = TestBed.inject(BuildStore);
     stills = TestBed.inject(StillPictures);
+    page = openPageAt();
   };
 
   const street: Destination = { at: 'entrance' };
@@ -77,17 +82,16 @@ describe('StillPictures', () => {
     return isSame ? name : `${name}?`;
   };
   const goTo = (place: Destination | null) => {
-    scene.destination.set(place);
+    page.set(place);
     return shows();
   };
   /** The first 3D picture is there. Its light walls are still dark, and its car is the light model. */
   const arrive = () => {
-    scene.ready.set(true);
-    scene.arrived.set(scene.destination());
+    scene.arriveAt(page() as Destination);
     return shows();
   };
   const complete = () => {
-    scene.complete.set(true);
+    scene.settle();
     return shows();
   };
   const choose = (group: string, option: string) => {
@@ -108,16 +112,16 @@ describe('StillPictures', () => {
 
     expect([arrive(), complete()]).toEqual([`${BMW}-${RED}`, null]);
 
-    scene.complete.set(false);
-    scene.ready.set(true);
-    expect([goTo(car('side')), goTo(car()), goTo(doorway)]).toEqual([null, null, null]);
+    // The camera goes away and comes back, and no picture stands there again.
+    scene.depart();
+    expect([arrive(), goTo(car('side')), goTo(car()), goTo(doorway)]).toEqual(Array(4).fill(null));
   });
 
   it('gives way at once to a visitor who does something to the 3D picture', () => {
     const away: Record<string, () => void> = {
-      'goes on': () => scene.arrived.set(null),
+      'goes on': () => scene.depart(),
       'turns the car': () =>
-        scene.turned.set({ azimuthDeg: 1, elevationDeg: 1, zoom: 0, ends: [], byHand: true }),
+        scene.seeFrom({ azimuthDeg: 1, elevationDeg: 1, zoom: 0, ends: [], byHand: true }),
       'chooses another paint': () => build.choose('paint', BLUE),
       'chooses other rims': () => build.choose('rims', 'rims-mesh'),
     };
@@ -139,10 +143,10 @@ describe('StillPictures', () => {
     start();
     goTo(doorway);
     arrive();
-    scene.turned.set({ azimuthDeg: 1, elevationDeg: 1, zoom: 0, ends: [], byHand: false });
+    scene.seeFrom({ azimuthDeg: 1, elevationDeg: 1, zoom: 0, ends: [], byHand: false });
     const before = shows();
 
-    scene.hallPosition.set(0.1);
+    scene.moveNeedle(0.1);
 
     expect([before, shows()]).toEqual(['hall', null]);
   });
@@ -200,10 +204,10 @@ describe('StillPictures', () => {
   it('shows what somebody tries on a car only where it is a paint that the car has', () => {
     start();
     const [blue, ...others] = choicesOf(withRims.cars[1], { paint: BLUE });
-    scene.tried.set({ slug: BMW, choices: [blue, ...others] });
+    scene.tryOn({ slug: BMW, choices: [blue, ...others] });
     const asItIs = goTo(car());
 
-    scene.tried.set({ slug: BMW, choices: [{ ...blue, option: { ...blue.option } }, ...others] });
+    scene.tryOn({ slug: BMW, choices: [{ ...blue, option: { ...blue.option } }, ...others] });
 
     expect([asItIs, shows()]).toEqual([`${BMW}-${BLUE}`, `${BMW}-${BLUE}?`]);
   });
@@ -211,10 +215,10 @@ describe('StillPictures', () => {
   it('stays on the street until the opening plays', () => {
     start();
     goTo(street);
-    scene.opening.set(true);
+    scene.playOpening('waiting');
     const waits = goTo(doorway);
 
-    scene.ready.set(true);
+    scene.playOpening('playing');
 
     expect([waits, shows()]).toEqual(['street', null]);
   });
@@ -225,9 +229,9 @@ describe('StillPictures', () => {
 
     const onAPageToRead = goTo(null);
     const again = goTo(doorway);
-    scene.picture.set('lost');
+    scene.report({ kind: 'context-lost', detail: 'high' });
     const lost = shows();
-    scene.picture.set('there');
+    scene.drawOn({ level: 'medium', reason: 'lost' });
     const back = shows();
     scene.report({ kind: 'model-failed', detail: 'hall/v1/hall.glb' });
 
@@ -235,8 +239,8 @@ describe('StillPictures', () => {
   });
 
   describe.each([
-    ['this browser cannot draw one', () => scene.canDraw.set(false)],
-    ['it is gone for good', () => scene.picture.set('gone')],
+    ['this browser cannot draw one', () => scene.drawNothing()],
+    ['it is gone for good', () => scene.giveUp()],
   ])('when there is no 3D picture, because %s', (_, end) => {
     it('shows each place all the same, and follows the paint of a car alone', () => {
       start();
@@ -255,7 +259,7 @@ describe('StillPictures', () => {
       end();
       const [blue, ...others] = choicesOf(withRims.cars[1], { paint: BLUE });
       const inOtherColours = { ...blue, option: { ...blue.option, effects: [] } };
-      scene.tried.set({ slug: BMW, choices: [inOtherColours, ...others] });
+      scene.tryOn({ slug: BMW, choices: [inOtherColours, ...others] });
 
       expect([goTo(car()), goTo(car('three-quarter', 'mazda-rx7-1992'))]).toEqual([
         `${BMW}-${BLUE}`,

@@ -282,9 +282,9 @@ The canvas sits in the app shell, outside the router outlet, so it survives ever
 |---|---|---|
 | `CatalogueStore` | Bays, cars, options, specs, and whether they came from the file or the API | Previous and next car |
 | `BuildStore` | The current car. For every car of this visit, one chosen option per group. The build of a short link, until something changes | Price, list of effects, the choices for the address |
-| `SceneStore` | Destination with its view (from the address), load progress, travelling or arrived, position in the hall, quality level, problems | Whether the navigation is hidden |
+| `SceneStore` | Load progress, travelling or arrived, position in the hall, quality level, problems, what somebody tries on a car | How the camera moves, how much of the picture the page covers |
 
-Feature components read stores and navigate. Components in `ui/` only have inputs and outputs. `SceneBridge` is the only class that talks to the engine. Two smaller classes stand beside the stores: `ShortLinks` makes and finds the short links, and `OwnCars` keeps the visitor's choices and last ten links in the browser (`localStorage`). `Preferences` keeps the two choices of *Settings* there: the level of the picture, and whether the camera glides from place to place or the picture changes with a short fade.
+Feature components read stores and navigate. Components in `ui/` only have inputs and outputs. `SceneBridge` is the only class that talks to the engine. Smaller classes stand beside the stores: `Place` holds the destination with its view, which the open page tells it from the address, `ShortLinks` makes and finds the short links, and `OwnCars` keeps the visitor's choices and last ten links in the browser (`localStorage`). `Preferences` keeps the two choices of *Settings* there: the level of the picture, and whether the camera glides from place to place or the picture changes with a short fade.
 
 **Look.** Contrast values are measured.
 
@@ -462,15 +462,16 @@ Two classes implement it: `ThreeShowroom`, and `NullShowroom`, which draws nothi
 @Injectable({ providedIn: 'root' })
 export class SceneBridge {
   private readonly build = inject(BuildStore);
+  private readonly place = inject(Place);
   private readonly scene = inject(SceneStore);
   private readonly engine = signal<ShowroomEngine | null>(null);
 
   constructor() {
     effect(() => {
       const engine = this.engine();
-      const to = this.scene.destination();   // compared by value, so a new paint in the address moves nothing
-      this.scene.viewPresses();              // counts presses: the router ignores a second press of the same view button
-      untracked(() => engine?.goTo(to, this.scene.moveStyle()));
+      const to = this.place.now();           // compared by value, so a new paint in the address moves nothing
+      this.place.repeats();                  // counts presses: the router ignores a second press of the same view button
+      if (to) untracked(() => engine?.goTo(to, this.scene.moveStyle()));
     });
     effect(() => {
       const slug = this.build.slug();
@@ -479,8 +480,8 @@ export class SceneBridge {
   }
 
   attach(engine: ShowroomEngine): void {
-    engine.on('arrived', (place) => this.scene.arrived.set(place));
-    engine.on('hallPosition', (position) => this.scene.hallPosition.set(position));
+    engine.on('arrived', (place) => this.scene.arriveAt(place));
+    engine.on('hallPosition', (position) => this.scene.moveNeedle(position));
     engine.on('problem', (problem) => this.scene.report(problem));
     // progress, departed, clicked and quality follow the same pattern
     this.engine.set(engine);

@@ -15,6 +15,7 @@ import { SaveBuildRequest } from '../../data/api/models';
 import { BuildRepository, Saving } from '../../data/build-repository';
 import { BuildStore } from '../../data/build-store';
 import { Catalogue, CatalogueRepository, LatestCar } from '../../data/catalogue-repository';
+import { Place } from '../../data/place';
 import { SceneStore } from '../../data/scene-store';
 
 /** What the page sent to the database, and the answers that a test gives. */
@@ -71,6 +72,7 @@ export async function openTheSite(file: Catalogue | Observable<Catalogue>) {
   return {
     router: TestBed.inject(Router),
     scene: TestBed.inject(SceneStore),
+    place: TestBed.inject(Place),
     build: TestBed.inject(BuildStore),
     /** The open questions to the API, by car. */
     questions,

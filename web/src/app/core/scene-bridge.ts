@@ -9,19 +9,14 @@ import {
 } from '@angular/core';
 import { Router } from '@angular/router';
 import { BayCar, Destination, FileSizes, ShowroomEngine, Turn } from '../../showroom/contract';
-import { hallPositionOf } from '../data/bays';
 import { BuildStore } from '../data/build-store';
 import { CatalogueStore } from '../data/catalogue-store';
 import { effectsOf } from '../data/choices';
+import { DeveloperTools } from '../data/developer-tools';
 import { LostCard } from '../data/lost-card';
+import { Place } from '../data/place';
 import { Preferences } from '../data/preferences';
-import { SceneStore } from '../data/scene-store';
-
-/**
- * So far, in positions, a movement in the hall is a step. A hand that rests on a touchpad moves the camera less, and the
- * walk takes it back (camera/hall-walk.ts).
- */
-const STEP = 0.1;
+import { SceneStore, Tried } from '../data/scene-store';
 
 /** One step of a button that turns a car, in degrees, and of one that zooms it, in notches of the wheel: a fifth. */
 const TURN_DEG = 15;
@@ -46,23 +41,23 @@ export class SceneBridge {
   private readonly catalogue = inject(CatalogueStore);
   private readonly lostCard = inject(LostCard);
   private readonly preferences = inject(Preferences);
+  private readonly place = inject(Place);
   private readonly scene = inject(SceneStore);
+  private readonly tools = inject(DeveloperTools);
   private readonly router = inject(Router);
   private readonly errors = inject(ErrorHandler);
   private readonly engine = signal<ShowroomEngine | null>(null);
   /** The place that the page asked for last, and the one before it. */
-  private place: Destination | null = null;
+  private to: Destination | null = null;
   private before: Destination | null = null;
   /** The engine that knows the place already. Another one has just come. */
   private led: ShowroomEngine | null = null;
-  /** Whether the camera has arrived somewhere and the engine has not said yet how a car stands there. */
-  private hasLanded = false;
   /** The car that shows what somebody tries on it, and not what the visitor has made of it. */
   private triedOn: string | null = null;
 
   /** Empty until the catalogue has come. */
   private readonly cars = computed<readonly BayCar[] | null>(() => {
-    const triedText = this.scene.triedWallText();
+    const triedText = this.tools.triedWallText();
     return this.catalogue.state() === 'ready'
       ? this.catalogue.bays().map(({ anchor, car }) => ({
           anchor,
@@ -86,20 +81,11 @@ export class SceneBridge {
     });
     effect(() => {
       const engine = this.engine();
-      const to = this.scene.destination();
+      const to = this.place.now();
       // A second press of a view button changes no address, but takes the camera back to the view.
-      this.scene.viewPresses();
+      this.place.repeats();
       if (to) {
         untracked(() => this.lead(engine, to));
-      }
-    });
-    effect(() => {
-      // Whoever goes back to the hall stands before the car that they come from.
-      const to = this.scene.destination();
-      const bay =
-        to && 'slug' in to && this.catalogue.bays().find(({ car }) => car.slug === to.slug);
-      if (bay) {
-        this.scene.standingInHall.set(hallPositionOf(bay));
       }
     });
     effect(() => {
@@ -154,7 +140,7 @@ export class SceneBridge {
     });
     effect(() => {
       const engine = this.engine();
-      const lit = this.scene.wallsLit();
+      const lit = this.tools.wallsLit();
       if (engine && lit !== null) {
         untracked(() => engine.setLightWalls(lit));
       }
@@ -169,71 +155,42 @@ export class SceneBridge {
   }
 
   attach(engine: ShowroomEngine): void {
-    engine.on('progress', (progress) => this.scene.progress.set(progress));
-    engine.on('waiting', (waiting) => this.scene.waiting.set(waiting));
+    const { scene, tools } = this;
+    engine.on('progress', (progress) => scene.showProgress(progress));
+    engine.on('waiting', (waits) => scene.letWait(waits));
     engine.on('departed', () => {
-      this.scene.arrived.set(null);
-      this.scene.complete.set(false);
-      this.scene.turned.set(null);
-      // The engine follows its rule for the light walls again after every move.
-      this.scene.wallsLit.set(null);
+      scene.depart();
+      tools.leaveWalls();
     });
-    engine.on('turned', (turned) => {
-      this.scene.turned.set(turned);
-      if (!this.hasLanded) {
-        this.scene.lookedAround.set(true);
-        this.scene.ownTurns.update((turns) => turns + 1);
-      }
-      this.hasLanded = false;
-    });
-    engine.on('opening', (stage) => {
-      this.scene.opening.set(stage !== 'over');
-      if (stage === 'playing') {
-        // The hall is on the screen, although nobody has arrived yet.
-        this.scene.ready.set(true);
-      }
-    });
+    engine.on('turned', (turned) => scene.seeFrom(turned));
+    engine.on('opening', (stage) => scene.playOpening(stage));
     engine.on('clicked', (thing) => {
       // The gate leads into the hall, as the button on the street does.
       void this.router.navigate(thing.thing === 'car' ? ['/cars', thing.slug] : ['/hall']);
     });
-    engine.on('arrived', (place) => {
-      this.hasLanded = true;
-      this.scene.arrived.set(place);
-      this.scene.ready.set(true);
-    });
-    engine.on('complete', () => this.scene.complete.set(true));
+    engine.on('arrived', (place) => scene.arriveAt(place));
+    engine.on('complete', () => scene.settle());
     engine.on('hallPosition', (position) => {
-      this.scene.hallPosition.set(position);
+      scene.moveNeedle(position);
       // Only a step in the hall moves the visitor's place there. In a flight the needle goes on alone.
-      if (this.scene.arrived()?.at === 'hall') {
-        this.scene.standingInHall.set(position);
-        if (position >= STEP) {
-          this.scene.walked.set(true);
-        }
+      if (scene.arrived()?.at === 'hall') {
+        this.place.standAt(position);
       }
     });
-    engine.on('quality', ({ level, reason }) => {
-      this.scene.quality.set(level);
-      if (reason === 'slow') {
-        this.preferences.keepFoundLevel(level);
-      }
-      if (reason === 'lost') {
-        this.scene.picture.set('there');
+    engine.on('quality', (now) => {
+      scene.drawOn(now);
+      if (now.reason === 'slow') {
+        this.preferences.keepFoundLevel(now.level);
       }
     });
     engine.on('problem', (problem) => {
-      this.scene.report(problem);
-      if (problem.kind === 'context-lost' || problem.kind === 'context-gone') {
-        this.scene.picture.set(problem.kind === 'context-lost' ? 'lost' : 'gone');
-        this.scene.arrived.set(null);
-      }
+      scene.report(problem);
       if (problem.kind === 'context-gone') {
         this.lostCard.gaveUp();
       }
     });
-    engine.on('measured', (second) => this.scene.measured.set(second));
-    engine.on('frame', (frame) => this.scene.frames.next(frame));
+    engine.on('measured', (second) => tools.measure(second));
+    engine.on('frame', (frame) => tools.count(frame));
     this.engine.set(engine);
   }
 
@@ -243,7 +200,7 @@ export class SceneBridge {
   }
 
   /** What somebody tries on a car shows for as long as they do. Then the car is again what the visitor has made of it. */
-  private try(engine: ShowroomEngine, tried: ReturnType<SceneStore['tried']>): void {
+  private try(engine: ShowroomEngine, tried: Tried | null): void {
     const before = this.triedOn;
     this.triedOn = tried?.slug ?? null;
     if (before && before !== this.triedOn) {
@@ -269,7 +226,7 @@ export class SceneBridge {
       this.errors.handleError(error);
       this.scene.report({ kind: 'engine-failed', detail: `It broke off: ${error}` });
       if (!this.scene.ready()) {
-        this.scene.picture.set('gone');
+        this.scene.giveUp();
       }
     }
   }
@@ -280,20 +237,20 @@ export class SceneBridge {
    * here, so that it plays the opening as if it had been there all the time.
    */
   private lead(engine: ShowroomEngine | null, to: Destination): void {
-    if (to !== this.place) {
-      this.before = this.place;
-      this.place = to;
+    if (to !== this.to) {
+      this.before = this.to;
+      this.to = to;
     }
     const how = this.scene.moveStyle();
     const opens = this.before?.at === 'entrance' && to.at === 'hall' && how === 'fly';
     if (!engine) {
-      this.scene.opening.set(opens);
+      this.scene.playOpening(opens ? 'waiting' : 'over');
       return;
     }
     if (engine !== this.led) {
       this.led = engine;
       // From now on it says so itself. One that draws nothing plays no opening.
-      this.scene.opening.set(false);
+      this.scene.playOpening('over');
       if (opens) {
         engine.goTo({ at: 'entrance' }, how);
       }
@@ -308,7 +265,7 @@ export class SceneBridge {
     } else {
       // The engine is led straight into the hall.
       this.before = null;
-      this.scene.opening.set(false);
+      this.scene.playOpening('over');
     }
   }
 }

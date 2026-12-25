@@ -306,7 +306,7 @@ describe('A car that somebody has made for the visitor', () => {
     const words = () => page.querySelector('app-showroom-canvas p')?.textContent;
     const scene = TestBed.inject(SceneStore);
     scene.report({ kind: 'model-failed', detail: 'bmw-m3-1986/v1/far.glb: no answer' });
-    scene.canDraw.set(false);
+    scene.drawNothing();
     await settled();
     expect(words()).toBeUndefined();
 

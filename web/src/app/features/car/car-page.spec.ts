@@ -54,7 +54,7 @@ describe('The page of a car', () => {
         .map(words);
     /** The visitor has turned the car, and the engine says so. */
     const turn = async (turned: Turned) => {
-      site.scene.turned.set({ ...turned, byHand: true, ends: [] });
+      site.scene.seeFrom({ ...turned, byHand: true, ends: [] });
       await site.settled();
     };
     const TURNED: Turned = { azimuthDeg: 20, elevationDeg: 10, zoom: 0.4 };
@@ -62,7 +62,7 @@ describe('The page of a car', () => {
     it('stops the camera at the car in its first view', async () => {
       await site.go(BMW);
 
-      expect(site.scene.destination()).toEqual({
+      expect(site.place.now()).toEqual({
         at: 'car',
         slug: 'bmw-m3-1986',
         view: viewOf(bmw, 'three-quarter'),
@@ -73,7 +73,7 @@ describe('The page of a car', () => {
     it('stops it there with the options too, in the view that the address names', async () => {
       await site.go(`${BMW}/configure?v=side`);
 
-      expect(site.scene.destination()).toEqual({
+      expect(site.place.now()).toEqual({
         at: 'configure',
         slug: 'bmw-m3-1986',
         view: viewOf(bmw, 'side'),
@@ -83,11 +83,11 @@ describe('The page of a car', () => {
 
     it('starts the options in the first view when the address names none, or one that the car does not have', async () => {
       await site.go(`${BMW}/configure`);
-      const none = site.scene.destination();
+      const none = site.place.now();
       await site.go(`${PORSCHE}/configure?v=underneath`);
 
       expect(none).toMatchObject({ at: 'configure', view: viewOf(bmw, 'three-quarter') });
-      expect(site.scene.destination()).toMatchObject({ view: { code: 'three-quarter' } });
+      expect(site.place.now()).toMatchObject({ view: { code: 'three-quarter' } });
       // The address names the view that the camera shows.
       expect(site.router.url).toBe(`${PORSCHE}/configure?v=three-quarter&o=paint-signal-red`);
     });
@@ -95,7 +95,7 @@ describe('The page of a car', () => {
     it('takes the first view and the first choices of an address that holds them twice', async () => {
       await site.go(`${BMW}/configure?v=side&v=top&o=paint-lagoon-blue&o=paint-signal-red`);
 
-      expect(site.scene.destination()).toMatchObject({ view: { code: 'side' } });
+      expect(site.place.now()).toMatchObject({ view: { code: 'side' } });
       expect(paint()).toBe('paint-lagoon-blue');
     });
 
@@ -128,7 +128,7 @@ describe('The page of a car', () => {
       }
 
       expect(site.router.url).toBe(before);
-      expect(site.scene.destination()).toMatchObject({ view: { code: 'side' } });
+      expect(site.place.now()).toMatchObject({ view: { code: 'side' } });
     });
 
     it.each(['', '/configure?v=side&o=paint-signal-red'])(
@@ -138,7 +138,7 @@ describe('The page of a car', () => {
 
         expect(site.text('h1')).toBe('This car is not in the showroom');
         expect(title()).toBe('No such car · Longhall');
-        expect(site.scene.destination()).toBeNull();
+        expect(site.place.now()).toBeNull();
         expect(site.questions).toEqual({});
       },
     );
@@ -148,7 +148,7 @@ describe('The page of a car', () => {
 
       await site.go('/credits');
 
-      expect(site.scene.destination()).toBeNull();
+      expect(site.place.now()).toBeNull();
       expect(site.build.slug()).toBeNull();
     });
 
@@ -217,7 +217,7 @@ describe('The page of a car', () => {
         await site.settled();
 
         expect(paint()).toBe('paint-lagoon-blue');
-        expect(site.scene.destination()).toMatchObject({ view: { code: 'front' } });
+        expect(site.place.now()).toMatchObject({ view: { code: 'front' } });
         expect(site.router.url).toBe(`${BMW}/configure?v=front&o=paint-lagoon-blue`);
       });
     });
@@ -330,7 +330,7 @@ describe('The page of a car', () => {
 
         expect(site.router.url).toBe(`${BMW}/configure?v=front&o=paint-signal-red`);
         expect(navigate.mock.calls[0][1]).toMatchObject({ replaceUrl: true });
-        expect(site.scene.destination()).toMatchObject({ view: { code: 'front' } });
+        expect(site.place.now()).toMatchObject({ view: { code: 'front' } });
       });
 
       it('change on the page about the car too, whose address stays as it is', async () => {
@@ -338,7 +338,7 @@ describe('The page of a car', () => {
 
         await site.click(site.view('Rear'));
 
-        expect(site.scene.destination()).toMatchObject({ at: 'car', view: { code: 'rear' } });
+        expect(site.place.now()).toMatchObject({ at: 'car', view: { code: 'rear' } });
         expect([marked(), site.router.url]).toEqual([['Rear'], BMW]);
       });
 
@@ -349,12 +349,12 @@ describe('The page of a car', () => {
         await site.click(site.tab('Options'));
         const options = site.router.url;
         await site.click(site.tab('The car'));
-        const car = site.scene.destination();
+        const car = site.place.now();
         await site.go(PORSCHE);
 
         expect(options).toBe(`${BMW}/configure?v=rear&o=paint-signal-red`);
         expect(car).toMatchObject({ at: 'car', view: { code: 'rear' } });
-        expect(site.scene.destination()).toMatchObject({
+        expect(site.place.now()).toMatchObject({
           slug: 'porsche-911-turbo-1975',
           view: { code: 'rear' },
         });
@@ -363,11 +363,12 @@ describe('The page of a car', () => {
       it('stay as the database stores them when nobody has turned the car', async () => {
         await site.go(BMW);
         // The camera has arrived, and the engine says how it stands.
-        site.scene.turned.set({ ...TURNED, byHand: false, ends: [] });
+        site.scene.arriveAt(site.place.now()!);
+        site.scene.seeFrom({ ...TURNED, byHand: false, ends: [] });
 
         await site.click(site.tab('Options'));
 
-        expect(site.scene.destination()).not.toHaveProperty('turned');
+        expect(site.place.now()).not.toHaveProperty('turned');
         expect(marked().join()).toContain('Three-quarter');
       });
 
@@ -378,11 +379,11 @@ describe('The page of a car', () => {
         await site.go('/hall');
         await site.go(BMW);
 
-        expect(site.scene.destination()).toMatchObject({ view: { code: 'three-quarter' } });
+        expect(site.place.now()).toMatchObject({ view: { code: 'three-quarter' } });
       });
 
       it('are none in a browser that cannot draw in 3D, because its picture shows only one', async () => {
-        site.scene.canDraw.set(false);
+        site.scene.drawNothing();
         await site.go(`${BMW}/configure?v=side`);
 
         expect(site.all('[aria-label=Views]')).toEqual([]);
@@ -400,12 +401,12 @@ describe('The page of a car', () => {
         it('lead back at the press of the last one, whose address stays as it is', async () => {
           await site.go(`${BMW}/configure?v=side&o=paint-signal-red`);
           await turn(TURNED);
-          const before = site.scene.viewPresses();
+          const before = site.place.repeats();
 
           await site.click(site.view('Side'));
 
-          expect(site.scene.viewPresses()).toBe(before + 1);
-          expect(site.scene.destination()).toEqual({
+          expect(site.place.repeats()).toBe(before + 1);
+          expect(site.place.now()).toEqual({
             at: 'configure',
             slug: 'bmw-m3-1986',
             view: viewOf(bmw, 'side'),
@@ -420,7 +421,7 @@ describe('The page of a car', () => {
           await site.click(site.tab('Options'));
 
           const view = viewOf(bmw, 'three-quarter');
-          expect(site.scene.destination()).toEqual({
+          expect(site.place.now()).toEqual({
             at: 'configure',
             slug: 'bmw-m3-1986',
             view,
@@ -429,13 +430,13 @@ describe('The page of a car', () => {
 
           await site.click(site.view('Three-quarter'));
 
-          expect(site.scene.destination()).toEqual({ at: 'configure', slug: 'bmw-m3-1986', view });
+          expect(site.place.now()).toEqual({ at: 'configure', slug: 'bmw-m3-1986', view });
         });
 
         it('leave it alone when the answer of the API brings a new car', async () => {
           await site.go(`${BMW}/configure`);
           await turn(TURNED);
-          const before = site.scene.destination();
+          const before = site.place.now();
 
           await site.answer('bmw-m3-1986', {
             state: 'here',
@@ -443,7 +444,7 @@ describe('The page of a car', () => {
             apiCommit: '3ff66f4',
           });
 
-          expect(site.scene.destination()).toBe(before);
+          expect(site.place.now()).toBe(before);
         });
 
         it('show the next car as its view says', async () => {
@@ -452,7 +453,7 @@ describe('The page of a car', () => {
 
           await site.go(PORSCHE);
 
-          expect(site.scene.destination()).not.toHaveProperty('turned');
+          expect(site.place.now()).not.toHaveProperty('turned');
         });
       });
     });
@@ -593,7 +594,7 @@ describe('The page of a car', () => {
 
         expect(site.text('h1')).toBe('This car is not in the showroom');
         expect(title()).toBe('No such car · Longhall');
-        expect(site.scene.destination()).toBeNull();
+        expect(site.place.now()).toBeNull();
         // The file of this page still has it, but it is no way on.
         expect(site.all('nav a').map((car) => car.getAttribute('href'))).toEqual([
           PORSCHE,
@@ -612,7 +613,7 @@ describe('The page of a car', () => {
     TestBed.tick();
 
     expect(title()).toBe('BMW M3 · Longhall');
-    expect(site.scene.placeComes()).toBe(true);
+    expect([site.place.now(), site.place.overHall()]).toEqual([null, true]);
   });
 
   describe('the parts of its options, which have a tab each on a phone', () => {
@@ -625,7 +626,7 @@ describe('The page of a car', () => {
       site.all('.tabs .part[aria-current=page], app-car-options .open').map((part) => {
         return part.getAttribute('aria-label') ?? words(part);
       });
-    const camera = () => site.scene.destination();
+    const camera = () => site.place.now();
 
     beforeEach(async () => {
       site = await openTheSite(SEED_CATALOGUE);
@@ -687,7 +688,7 @@ describe('The page of a car', () => {
     it('bring the camera to what cannot be seen from its view, and back to that view', async () => {
       await site.go(`${at}?v=three-quarter`);
       const turned: Turned = { azimuthDeg: 20, elevationDeg: 10, zoom: 0.4 };
-      site.scene.turned.set({ ...turned, byHand: true, ends: [] });
+      site.scene.seeFrom({ ...turned, byHand: true, ends: [] });
 
       // The brake calipers are seen only from close by.
       await site.click(site.tab('Wheels'));

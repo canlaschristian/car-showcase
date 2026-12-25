@@ -19,19 +19,16 @@ describe('What a visitor chooses and does not see from where they look', () => {
     // The engine sets off as soon as the page asks for another place, and says from where the car is seen when it lands.
     TestBed.runInInjectionContext(() =>
       effect(() => {
-        site.scene.destination();
-        site.scene.viewPresses();
-        untracked(() => {
-          site.scene.arrived.set(null);
-          site.scene.turned.set(null);
-        });
+        site.place.now();
+        site.place.repeats();
+        untracked(() => site.scene.depart());
       }),
     );
   });
 
   afterEach(() => localStorage.clear());
 
-  const camera = () => site.scene.destination() as Extract<Destination, { slug: string }>;
+  const camera = () => site.place.now() as Extract<Destination, { slug: string }>;
   const at = (view: string, turned?: Turned) => ({
     at: 'configure',
     slug: bmw.card.slug,
@@ -43,8 +40,8 @@ describe('What a visitor chooses and does not see from where they look', () => {
     const place = camera();
     const { azimuthDeg, elevationDeg } = place.view;
     const turned = place.turned ?? { azimuthDeg, elevationDeg, zoom: 0 };
-    site.scene.arrived.set(place);
-    site.scene.turned.set({ ...turned, byHand: !!place.turned, ends: [] });
+    site.scene.arriveAt(place);
+    site.scene.seeFrom({ ...turned, byHand: !!place.turned, ends: [] });
     await site.settled();
   };
   const open = async (view: string) => {
@@ -53,8 +50,7 @@ describe('What a visitor chooses and does not see from where they look', () => {
   };
   /** The visitor turns the car, and the engine says so. */
   const turn = async (turned: Turned) => {
-    site.scene.turned.set({ ...turned, byHand: true, ends: [] });
-    site.scene.ownTurns.update((turns) => turns + 1);
+    site.scene.seeFrom({ ...turned, byHand: true, ends: [] });
     await site.settled();
   };
 
@@ -119,7 +115,7 @@ describe('What a visitor chooses and does not see from where they look', () => {
   });
 
   it('gets none in a browser that cannot draw in 3D, whose picture shows no choice at all', async () => {
-    site.scene.canDraw.set(false);
+    site.scene.drawNothing();
     await open('three-quarter');
 
     await site.click(red());
@@ -128,13 +124,13 @@ describe('What a visitor chooses and does not see from where they look', () => {
   });
 
   it('gets none as long as the hall did not load, and gets it when the hall comes after all', async () => {
-    await open('three-quarter');
+    await site.go(`${OPTIONS}?v=three-quarter`);
     site.scene.report({ kind: 'model-failed', detail: 'hall/v3/hall.glb' });
     await site.click(red());
     const without = line();
 
     site.scene.tryAgain();
-    await site.settled();
+    await land();
 
     expect([without, line()]).toEqual([undefined, 'Red calipers: behind the rims. Look closer']);
   });
@@ -185,13 +181,13 @@ describe('What a visitor chooses and does not see from where they look', () => {
       await open('front');
       await turn(turned);
       await site.click(headlights());
-      const presses = site.scene.viewPresses();
+      const presses = site.place.repeats();
       expect(line()).toBe('Headlights off: at the front. See the front');
 
       await site.click(button());
       expect(camera()).toEqual(at('front'));
       // The address says "front" all the time, and the engine is told again.
-      expect(site.scene.viewPresses()).toBe(presses + 1);
+      expect(site.place.repeats()).toBe(presses + 1);
       await land();
       expect(line()).toBe(BACK);
 

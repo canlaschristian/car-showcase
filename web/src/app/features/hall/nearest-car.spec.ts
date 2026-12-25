@@ -23,7 +23,7 @@ describe('NearestCar', () => {
     await card.whenStable();
   };
   const standAt = async (position: number) => {
-    scene.hallPosition.set(position);
+    scene.moveNeedle(position);
     await card.whenStable();
   };
   const element = () => card.nativeElement as HTMLElement;
