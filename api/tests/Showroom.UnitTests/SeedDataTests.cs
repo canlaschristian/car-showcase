@@ -132,9 +132,9 @@ public class SeedDataTests
 
     [Theory]
     [MemberData(nameof(Cars))]
-    public void A_car_shows_four_figures_on_its_card(string slug)
+    public void The_page_of_a_car_shows_three_figures_large(string slug)
     {
-        Car(slug).Specs.Where(spec => spec.IsHeadline).Select(spec => spec.Key).ShouldBe(["power", "zero-to-100", "top-speed", "weight"]);
+        Car(slug).Specs.Where(spec => spec.IsHeadline).Select(spec => spec.Key).ShouldBe(["power", "zero-to-100", "weight"]);
     }
 
     [Theory]

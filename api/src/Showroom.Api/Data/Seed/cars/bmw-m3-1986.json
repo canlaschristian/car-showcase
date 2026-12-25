@@ -15,7 +15,7 @@
     { "key": "power", "label": "Power", "number": 200, "unit": "PS", "isHeadline": true, "sourceUrl": "https://auto-data.net/en/bmw-m3-coupe-e30-2.3-200hp-30376" },
     { "key": "torque", "label": "Torque", "number": 240, "unit": "Nm", "sourceUrl": "https://auto-data.net/en/bmw-m3-coupe-e30-2.3-200hp-30376" },
     { "key": "zero-to-100", "label": "0 to 100 km/h", "number": 6.7, "unit": "s", "isHeadline": true, "sourceUrl": "https://auto-data.net/en/bmw-m3-coupe-e30-2.3-200hp-30376" },
-    { "key": "top-speed", "label": "Top speed", "number": 235, "unit": "km/h", "isHeadline": true, "sourceUrl": "https://auto-data.net/en/bmw-m3-coupe-e30-2.3-200hp-30376" },
+    { "key": "top-speed", "label": "Top speed", "number": 235, "unit": "km/h", "sourceUrl": "https://auto-data.net/en/bmw-m3-coupe-e30-2.3-200hp-30376" },
     { "key": "weight", "label": "Weight", "number": 1165, "unit": "kg", "isHeadline": true, "sourceUrl": "https://auto-data.net/en/bmw-m3-coupe-e30-2.3-200hp-30376" }
   ],
   "views": [
