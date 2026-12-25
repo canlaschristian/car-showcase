@@ -92,7 +92,7 @@ The values are in [`styles.css`](../web/src/styles.css), and [`look.spec.ts`](..
 - **Every word stands out from the picture** by 4.5:1, over a white picture as over a black one, because a new wall is only a row. So words on the picture get a ground or a shade.
 - **A new button takes the class `button`.** A component with a colour of its own for a link needs its own rule for the mouse, because its rule beats the one of the page.
 - **A new control needs its lines for the high contrast mode of Windows** (`forced-colors`), which takes every shadow and ground away.
-- **A rounded box with a ground gets an opaque border, and a large panel gets no round corners.** The first box of a new kind makes the graphics card prepare a shader, and the car would stand still for about 80 ms ([numbers](performance.md#the-first-way-to-the-options)). A gradient in a box with round corners and a border costs even more. The tiles of the paints need two kinds of it, so `core/showroom-canvas.ts` draws one of each behind the picture while the hall loads.
+- **A rounded box with a ground gets an opaque border, and a large panel gets no round corners.** The first box of a new kind makes the graphics card prepare a shader, and the car would stand still for about 80 ms ([numbers](performance.md#the-first-way-to-the-options)). A gradient in a box with round corners and a border costs even more. The tiles of the paints need two kinds of it, so `core/showroom-canvas.ts` draws one of each behind the picture while the hall loads. The first whole picture that fades needs a shader as well, so the still picture lets a hundredth through from the start.
 
 ## The first seconds
 

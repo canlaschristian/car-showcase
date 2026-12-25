@@ -184,6 +184,16 @@ const levels: readonly Quality[] = ['high', 'medium', 'low'];
       }
     }
 
+    /*
+     * A whole picture that fades needs a program of the graphics card too, as the gradients above do. The still picture
+     * fades when it goes, and in the hall the camera may fly already then. So it lets a hundredth through from the
+     * start, which nobody sees, and the program is made while the visitor waits.
+     */
+    app-still {
+      opacity: 0.99;
+      will-change: opacity;
+    }
+
     /* The 3D picture below shows the same, so the one melts into the other. */
     app-still.gone {
       opacity: 0;

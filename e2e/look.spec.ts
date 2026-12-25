@@ -1359,4 +1359,25 @@ test.describe('the signs', () => {
       expect(before, slug).toEqual(tiles);
     }
   });
+
+  // And for a whole picture that fades, as the still picture does when it goes. That held the picture for 33 to 50 ms, in
+  // the hall while the camera flew to the first car already.
+  test('the still picture is drawn as one that fades from the start, not only when it goes', async ({ page }) => {
+    await page.route('**/models/**', () => {}); // So it stays.
+    for (const address of ['/', '/hall', car]) {
+      await page.goto(address);
+      const picture = page.locator('app-still');
+      await expect(picture, address).toBeVisible();
+
+      const { opacity, willChange } = await picture.evaluate((element) => {
+        const { opacity, willChange } = getComputedStyle(element);
+        return { opacity: Number(opacity), willChange };
+      });
+      expect(willChange, address).toBe('opacity');
+      // Less than one of the 255 steps would count as nothing, and more than a few would show.
+      const steps = 255 - Math.round(255 * opacity);
+      expect(steps, address).toBeGreaterThanOrEqual(1);
+      expect(steps, address).toBeLessThanOrEqual(5);
+    }
+  });
 });
