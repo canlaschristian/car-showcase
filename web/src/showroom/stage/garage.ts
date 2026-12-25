@@ -431,9 +431,13 @@ export class Garage {
     }
   }
 
-  /** Frees the cars while they still stand in the hall: the hall would free only their shapes. */
+  /**
+   * Gives up what is on its way, and frees the cars while they still stand in the hall: the hall would free only their
+   * shapes.
+   */
   dispose(): void {
     this.disposed = true;
+    this.giveUp();
     for (const model of this.bays.parked.flatMap(({ models }) => models)) {
       model.root.removeFromParent();
       model.dispose();
