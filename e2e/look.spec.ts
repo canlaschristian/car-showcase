@@ -298,7 +298,8 @@ test.describe('the places', () => {
         ),
       );
     for (const [width, height] of [
-      ...[[195, 332], [240, 426], [320, 568], [360, 640], [390, 664], [430, 932]], // phones held upright, two zoomed in
+      ...[[195, 332], [240, 426], [280, 653]], // two phones zoomed in, and one that is folded
+      ...[[320, 568], [360, 640], [390, 664], [430, 932]], // phones held upright
       ...[[640, 360], [844, 390], [683, 384]], // on their side, and a laptop at a zoom of 200%
       ...[[768, 954], [1024, 700], [1280, 650], [1366, 650], [1600, 800], [1920, 950]],
     ]) {

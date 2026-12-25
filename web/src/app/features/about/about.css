@@ -201,9 +201,10 @@ dd {
   }
 }
 
-/* As high as the paints and their rows, which come a moment after the page. */
+/* As high as the paints and their rows, which come a moment after the page, and a little more: no two browsers give a
+   table exactly the same height. */
 .coming {
-  min-height: 14.05rem;
+  min-height: 14.25rem;
 }
 
 app-segmented-control {
@@ -286,7 +287,7 @@ th:last-child {
 /* Here what a value was has no room beside it. The line below is always kept free for it, so that nothing moves. */
 @container (width < 34rem) {
   .coming {
-    min-height: 16.55rem;
+    min-height: 16.75rem;
   }
 
   .mark {
@@ -297,16 +298,16 @@ th:last-child {
 }
 
 /* On a small phone the letters are narrow too. */
-@container (width < 19rem) {
+@container (width < 19.5rem) {
   table {
     font-stretch: 85%;
   }
 }
 
-/* A phone at a zoom of 150% or more has no room for columns. */
-@container (width < 14rem) {
+/* A folded phone, or one at a zoom of 150% or more, has no room for columns. */
+@container (width < 16rem) {
   .coming {
-    min-height: 23.3rem;
+    min-height: 23.5rem;
   }
 
   thead {
