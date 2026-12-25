@@ -34,12 +34,33 @@ import { SceneStore } from '../../data/scene-store';
     }
 
     .invitation {
+      position: relative;
       display: grid;
       gap: 1rem;
       justify-items: center;
       padding-bottom: 0.5rem;
       text-align: center;
       text-wrap: balance;
+      /* Its shade lies behind the words and before the picture. */
+      isolation: isolate;
+    }
+
+    /* The forecourt ends at a straight line, which would run through the words, or above them on an upright phone. So a
+       shade goes with the words in every window, as black as the picture beyond that line. It begins at the foot of the
+       front: right above the words, and higher where the front is as wide as the window and stands in the middle. */
+    .invitation::before {
+      --begin: max(clamp(1.25rem, 8dvh, 6rem), 50dvh - 31vw - 9rem);
+      --fade: min(var(--begin), 12vw);
+
+      position: absolute;
+      z-index: -1;
+      inset: calc(-1 * var(--begin)) calc(50% - 50vw) 0;
+      background: linear-gradient(
+        transparent,
+        rgb(0 0 0 / 40%) calc(0.5 * var(--fade)),
+        rgb(0 0 0 / 92%) var(--fade)
+      );
+      content: '';
     }
 
     h1 {

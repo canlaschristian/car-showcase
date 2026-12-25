@@ -226,8 +226,10 @@ test('a click on the gate leads in, and with less motion asked for behind a shor
   // Over the brick and the sky nothing can be clicked, and the camera stays where it is: no motion.
   await page.mouse.move(60, 20);
   await expect(canvas).not.toHaveCSS('cursor', 'pointer');
-  await page.mouse.move(320, 185);
+  // Its foot lies behind the shade of the words, which lets everything through.
+  await page.mouse.move(320, 210);
   await expect(canvas).toHaveCSS('cursor', 'pointer');
+  await page.mouse.move(320, 185);
   expect((await state(page)).eye).toEqual(eye);
   const frames = await recordFrames(page);
   await page.mouse.click(320, 185);

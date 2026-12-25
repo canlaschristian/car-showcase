@@ -1,5 +1,6 @@
 import { expect, Page, test } from '@playwright/test';
 import { apiAddress, commit } from './playwright.config';
+import { contrastOver } from './showroom';
 
 const shortCommit = commit.slice(0, 7);
 
@@ -26,6 +27,26 @@ test.describe('the start page', () => {
     await expect(page.getByText('Made by Christian Canlas')).toBeVisible();
     await page.getByRole('link', { name: 'How it works' }).click();
     await expect(page).toHaveURL('/about');
+  });
+
+  // The forecourt ends at a straight line, which runs behind the words in most windows, and at a zoom of 200% they lie
+  // over the front of the hall and its lit windows. White is brighter than all of it, and 18 is the contrast on black.
+  test('has a dark ground behind its words, as high as they are, in every window', async ({ page }) => {
+    await page.goto('/');
+    await page.addStyleTag({
+      content: `
+        app-showroom-canvas, .invitation > * { visibility: hidden !important }
+        body { background: white !important }`,
+    });
+    for (const [width, height] of [
+      ...[[195, 332], [320, 568], [390, 664], [390, 844], [430, 932]], // phones held upright, the first zoomed in
+      ...[[568, 320], [844, 390]], // and on their side
+      ...[[768, 1024], [1366, 300], [1366, 400], [1366, 768], [1920, 1080]],
+    ]) {
+      await page.setViewportSize({ width, height });
+      const contrast = await contrastOver(page, page.locator('.invitation'), [236, 238, 241]);
+      expect(contrast, `${width} × ${height}`).toBeGreaterThan(15);
+    }
   });
 });
 
