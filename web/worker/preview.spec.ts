@@ -214,6 +214,14 @@ describe('the preview of a link', () => {
       picture,
       shows,
     });
+    expect(await said('/about/rows')).toEqual({
+      tab: 'Change a row · Longhall',
+      title: 'Change a row, and the car changes',
+      words:
+        'Two rows of a database paint this car. Give them another colour, and it follows at once.',
+      picture,
+      shows,
+    });
     expect(await said('/credits')).toEqual({
       tab: 'Credits · Longhall',
       title: 'Credits',
@@ -311,7 +319,9 @@ describe('the preview of a link', () => {
   });
 
   it('reads the catalogue once, and only for a car', async () => {
-    for (const address of ['/hall', '/about', '/credits', '/b/7kq2m9xt', '/garage']) {
+    for (const address of [
+      ...['/hall', '/about', '/about/rows', '/credits', '/b/7kq2m9xt', '/garage'],
+    ]) {
       await open(address);
     }
     expect(asked()).not.toContain('/catalogue/catalogue.json');

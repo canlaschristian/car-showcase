@@ -43,7 +43,8 @@ const isTakenByWhatIsOpen = (key: string) =>
  * Whether a key is the page's to take: not the browser's, which takes it with Alt, Ctrl or the command key (Alt and
  * the left arrow mean "back"), not a held key's, which would run from car to car, not that of a menu or a panel which
  * lies open over the page, and not a control's that has the focus and uses the key itself, such as a text field.
- * An option of the panel is a radio button and keeps the focus after a click. It uses the arrows, but not Escape.
+ * An option of the panel is a radio button and keeps the focus after a click. It uses the arrows, but not Escape, and
+ * neither does a field for a colour: the browser's window for the colours has its own keys.
  */
 export function keyForThePage(event: KeyboardEvent): boolean {
   if (event.defaultPrevented || event.repeat || event.altKey || event.ctrlKey || event.metaKey) {
@@ -53,7 +54,7 @@ export function keyForThePage(event: KeyboardEvent): boolean {
     return false;
   }
   const target = event.target;
-  if (target instanceof HTMLInputElement && target.type === 'radio') {
+  if (target instanceof HTMLInputElement && ['radio', 'color'].includes(target.type)) {
     return event.key === 'Escape';
   }
   return !(

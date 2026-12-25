@@ -4,7 +4,7 @@ import { of } from 'rxjs';
 import { EngineEvents } from '../../showroom/contract';
 import { catalogue } from '../data/catalogue.testing';
 import { Catalogue, CatalogueRepository } from '../data/catalogue-repository';
-import { effectsOf } from '../data/choices';
+import { choicesOf } from '../data/choices';
 import { SceneStore } from '../data/scene-store';
 import { PerfPanel } from './perf-panel';
 
@@ -141,7 +141,7 @@ describe('PerfPanel', () => {
     const [porsche] = withViews.cars;
     expect(scene.tried()).toEqual({
       slug: 'porsche-911-turbo-1975',
-      effects: effectsOf(porsche, { paint: 'paint-lagoon-blue' }),
+      choices: choicesOf(porsche, { paint: 'paint-lagoon-blue' }),
     });
   });
 

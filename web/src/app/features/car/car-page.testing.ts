@@ -90,9 +90,12 @@ export async function openTheSite(file: Catalogue | Observable<Catalogue>) {
       element.click();
       await settled();
     },
-    press: async (key: string, on: EventTarget = document.body) => {
-      on.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    /** Whether the page has taken the key, so that the browser does nothing with it. */
+    press: async (key: string, on: EventTarget = document.body): Promise<boolean> => {
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+      on.dispatchEvent(event);
       await settled();
+      return event.defaultPrevented;
     },
     answer: async (slug: string, latest: LatestCar) => {
       questions[slug].next(latest);

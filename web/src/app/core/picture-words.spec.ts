@@ -4,6 +4,7 @@ import { Destination } from '../../showroom/contract';
 import { BuildStore } from '../data/build-store';
 import { catalogue, VIEWS, withoutTheBmw } from '../data/catalogue.testing';
 import { CatalogueRepository } from '../data/catalogue-repository';
+import { choicesOf } from '../data/choices';
 import { SceneStore } from '../data/scene-store';
 import { PictureWords } from './picture-words';
 
@@ -23,7 +24,13 @@ describe('PictureWords', () => {
     TestBed.tick();
   };
 
-  beforeEach(() => open());
+  // The browser keeps what a visitor makes, and each test is a visitor of its own.
+  beforeEach(() => {
+    localStorage.clear();
+    open();
+  });
+
+  afterEach(() => localStorage.clear());
 
   const at = (place: Destination | null) => {
     scene.destination.set(place);
@@ -115,6 +122,22 @@ describe('PictureWords', () => {
 
     build.close();
     expect(at({ at: 'car', slug: 'bmw-m3-1986', view: threeQuarter })).toContain('Lagoon blue');
+  });
+
+  it('name what somebody only tries on the car, as long as they do', () => {
+    const [, bmw] = catalogue.cars;
+    const blue = choicesOf(bmw, { paint: 'paint-lagoon-blue' });
+    at({ at: 'car', slug: 'bmw-m3-1986', view: threeQuarter });
+
+    scene.tried.set({ slug: 'porsche-911-turbo-1975', choices: blue });
+    const another = words.now();
+    scene.tried.set({ slug: 'bmw-m3-1986', choices: blue });
+    const tried = words.now();
+    scene.tried.set(null);
+
+    expect(another).toContain('Paint: Signal red.');
+    expect(tried).toContain('Paint: Lagoon blue.');
+    expect(words.now()).toContain('Paint: Signal red.');
   });
 
   describe('about what did not load', () => {

@@ -12,6 +12,7 @@ import { BayCar, Destination, FileSizes, ShowroomEngine, Turn } from '../../show
 import { hallPositionOf } from '../data/bays';
 import { BuildStore } from '../data/build-store';
 import { CatalogueStore } from '../data/catalogue-store';
+import { effectsOf } from '../data/choices';
 import { LostCard } from '../data/lost-card';
 import { Preferences } from '../data/preferences';
 import { SceneStore } from '../data/scene-store';
@@ -56,6 +57,8 @@ export class SceneBridge {
   private led: ShowroomEngine | null = null;
   /** Whether the camera has arrived somewhere and the engine has not said yet how a car stands there. */
   private hasLanded = false;
+  /** The car that shows what somebody tries on it, and not what the visitor has made of it. */
+  private triedOn: string | null = null;
 
   /** Empty until the catalogue has come. */
   private readonly cars = computed<readonly BayCar[] | null>(() => {
@@ -68,9 +71,7 @@ export class SceneBridge {
           wallText: triedText?.slug === car.slug ? triedText.text : car.wallText,
           // As the visitor has left it on an earlier visit, or with its default options. What they choose from now on
           // comes as a command of its own, so it does not hand over the cars again.
-          effects: untracked(() => this.build.choicesFor(car.slug)).flatMap(
-            ({ option }) => option.effects,
-          ),
+          effects: effectsOf(untracked(() => this.build.choicesFor(car.slug))),
         }))
       : null;
   });
@@ -147,8 +148,8 @@ export class SceneBridge {
     effect(() => {
       const engine = this.engine();
       const tried = this.scene.tried();
-      if (engine && tried) {
-        untracked(() => engine.applyEffects(tried.slug, tried.effects));
+      if (engine) {
+        untracked(() => this.try(engine, tried));
       }
     });
     effect(() => {
@@ -237,6 +238,18 @@ export class SceneBridge {
   /** The engine is about to end, so it gets no command any more. */
   detach(): void {
     this.engine.set(null);
+  }
+
+  /** What somebody tries on a car shows for as long as they do. Then the car is again what the visitor has made of it. */
+  private try(engine: ShowroomEngine, tried: ReturnType<SceneStore['tried']>): void {
+    const before = this.triedOn;
+    this.triedOn = tried?.slug ?? null;
+    if (before && before !== this.triedOn) {
+      engine.applyEffects(before, effectsOf(this.build.choicesFor(before)));
+    }
+    if (tried) {
+      engine.applyEffects(tried.slug, effectsOf(tried.choices));
+    }
   }
 
   /**

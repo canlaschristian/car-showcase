@@ -1,6 +1,6 @@
 import { OptionDto, OptionEffectDto } from '../../data/api/models';
 import { rimPicture } from '../../data/car-pictures';
-import { Choice } from '../../data/choices';
+import { Choice, effectsOf } from '../../data/choices';
 import { Look } from '../../ui/option-tiles';
 
 /** The parts of a car and of its bay by which a tile shows an option. The rows of the options name them so. */
@@ -48,9 +48,8 @@ export function lookOf(option: OptionDto, choices: readonly Choice[], slug: stri
 
 /** The colour that the car's options give one of its parts. */
 const colorOf = (choices: readonly Choice[], part: string): string | null =>
-  choices
-    .flatMap(({ option }) => option.effects)
-    .find(({ targetName, color }) => targetName === part && color !== null)?.color ?? null;
+  effectsOf(choices).find(({ targetName, color }) => targetName === part && color !== null)
+    ?.color ?? null;
 
 const numberOf = (
   effects: readonly OptionEffectDto[],

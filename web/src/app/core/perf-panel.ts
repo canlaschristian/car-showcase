@@ -3,7 +3,8 @@ import { Router } from '@angular/router';
 import { Quality } from '../../showroom/contract';
 import { CarDto, CarViewDto, OptionDto } from '../data/api/models';
 import { CatalogueStore } from '../data/catalogue-store';
-import { effectsOf } from '../data/choices';
+import { choicesOf } from '../data/choices';
+import { paintsOf } from '../data/paints';
 import { SceneStore } from '../data/scene-store';
 
 /**
@@ -172,12 +173,12 @@ export class PerfPanel {
 
   /** The paints of a car, which change the colour of the car and of its light wall. */
   protected paintsOf(car: CarDto): readonly OptionDto[] {
-    return car.optionGroups.find(({ code }) => code === 'paint')?.options ?? [];
+    return paintsOf(car)?.options ?? [];
   }
 
   /** Shows the car in a paint, with the default options of its other groups. */
   protected tryPaint(car: CarDto, paint: OptionDto): void {
-    this.scene.tried.set({ slug: car.card.slug, effects: effectsOf(car, { paint: paint.code }) });
+    this.scene.tried.set({ slug: car.card.slug, choices: choicesOf(car, { paint: paint.code }) });
   }
 
   /** Shows a name on the light wall of a car, to see that it fits. */

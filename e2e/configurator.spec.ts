@@ -2,7 +2,6 @@ import { expect, Locator, Page, Route } from '@playwright/test';
 import type { CarDto, OptionDto } from '../web/src/app/data/api/models';
 import {
   anotherOf,
-  Car,
   cars,
   codesOf,
   coloursOf,
@@ -20,6 +19,7 @@ import {
   blurCheaply,
   brokenRules,
   errorsOf,
+  looks,
   makeShortLink,
   option,
   radio,
@@ -42,21 +42,12 @@ const address = `/cars/${car.slug}/configure`;
 /** The first car from its side, where most tests open its configurator. */
 const side = { at: 'configure', slug: car.slug, view: { code: 'side' } };
 
-/** The colour of a car's paint and of its light wall, as the engine shows them. A colour glides there in 0.6 s. */
-async function looks(page: Page, { slug, bay }: Car = car): Promise<{ paint?: string; wall?: string }> {
-  const state = await showroom(page);
-  return {
-    paint: state?.colors[slug]?.['Body_Paint'],
-    wall: state?.walls.find((wall) => wall.bay === bay)?.color,
-  };
-}
-
 /**
  * Waits until the first car and its light wall have the colours of this paint. On CI's processor the page can be
  * busy for seconds after the camera arrives, while it gets the car's shaders ready without a graphics card.
  */
 async function looksLike(page: Page, paint: Option): Promise<void> {
-  await expect.poll(() => looks(page)).toEqual(coloursOf(paint));
+  await expect.poll(() => looks(page, car)).toEqual(coloursOf(paint));
 }
 
 /** Presses Tab until the target has the focus, as someone without a mouse does. */
@@ -178,7 +169,7 @@ test('going to the next car and back keeps the choices of both', async ({ page }
     `/cars/${next.slug}/configure?v=side&o=${codesOf(next, paintOfTheNext)}`,
   );
   await expect
-    .poll(async () => [await looks(page), await looks(page, next)])
+    .poll(async () => [await looks(page, car), await looks(page, next)])
     .toEqual([coloursOf(paint), coloursOf(paintOfTheNext)]);
 });
 

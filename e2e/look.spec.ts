@@ -36,7 +36,9 @@ const longestCode = first.optionGroups
 /** The page of a short link waits for its car, because in these tests nobody answers. */
 const madeForYou = '/b/7kq2m9xt';
 /** The street comes first: whoever has been in the hall starts there the next time. */
-const pages = ['/', '/hall', car, `${car}/configure`, madeForYou, '/about', '/credits', '/cars/nothing'];
+const pages = [
+  ...['/', '/hall', car, `${car}/configure`, madeForYou, '/about', '/about/rows', '/credits', '/cars/nothing'],
+];
 /** What a browser leaves the page on a small laptop, and on an iPhone 14 held upright. */
 const laptop = { width: 1366, height: 650 };
 const phone = { width: 390, height: 664 };
@@ -741,7 +743,7 @@ test.describe('the places', () => {
       for (const viewport of [{ width: 240, height: 426 }, { width: 195, height: 332 }, { width: 180, height: 320 }]) {
         await page.setViewportSize(viewport);
         const words = await page.evaluate(() =>
-          [...document.querySelectorAll<HTMLElement>('button, a, label, h1, h2, p, dt, dd')]
+          [...document.querySelectorAll<HTMLElement>('button, a, label, input, h1, h2, p, dt, dd')]
             .filter((part) => {
               const { width, left, right } = part.getBoundingClientRect();
               const isTooFull = part.matches('button') && part.clientWidth > 1 && part.scrollWidth > part.clientWidth;
@@ -1023,6 +1025,13 @@ test.describe('the signs', () => {
       'the main button': page.getByRole('link', { name: 'Write to me on GitHub' }),
       'the case study': page.getByRole('link', { name: 'Read the case study' }),
       'what inspired it': page.getByRole('link', { name: 'Bayline' }),
+      'the way to the rows': page.getByRole('link', { name: 'Change a row yourself' }),
+    }),
+    '/about/rows': (page) => ({
+      'another paint': option(page, anotherOf(first, 'paint')),
+      'the colour of a row': page.getByLabel('Pick a colour for Body_Paint'),
+      'the seed file': page.getByRole('link', { name: 'option-groups.json' }),
+      'the way back': page.getByRole('link', { name: 'Back to How it works' }),
     }),
     '/credits': (page) => ({
       'How it works': inFooter(page, 'How it works'),
@@ -1046,6 +1055,10 @@ test.describe('the signs', () => {
     [`${car}/configure?v=side`]: (page) => ({
       'the open tab': tab(page, 'Options'),
       'the chosen finish': option(page, standardOf(first, 'finish')),
+    }),
+    '/about/rows': (page) => ({
+      'nothing to put back': page.getByRole('button', { name: 'Put it back' }),
+      'the chosen paint': option(page, standardOf(first, 'paint')),
     }),
   });
 
@@ -1189,7 +1202,7 @@ test.describe('the signs', () => {
     test.skip(browserName === 'webkit', 'Safari does not run on Windows.');
     for (const colorScheme of ['dark', 'light'] as const) {
       await page.emulateMedia({ forcedColors: 'active', colorScheme });
-      for (const address of ['/', '/hall', car, `${car}/configure`, '/about', '/credits', '/garage']) {
+      for (const address of pages.filter((page) => page !== madeForYou)) {
         await openWhole(page, address);
         if (address === '/hall') await page.getByRole('button', { name: 'Settings' }).click();
         const faults = await page.evaluate(() => {

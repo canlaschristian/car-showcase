@@ -13,7 +13,9 @@ const [car] = cars;
 // With other rims: the tab of their part says so on a phone, and the foot of the panel everywhere.
 const changed = `o=${codesOf(car, anotherOf(car, 'rims'))}`;
 
-for (const [address, more] of [['/'], ['/hall'], [`/cars/${car.slug}`], [`/cars/${car.slug}/configure`, changed]]) {
+for (const [address, more] of [
+  ...[['/'], ['/hall'], [`/cars/${car.slug}`], [`/cars/${car.slug}/configure`, changed], ['/about/rows']],
+]) {
   test(`${address} breaks no rule of accessibility over the 3D picture`, async ({ page }) => {
     // Fewer cars, so that the picture comes sooner without a graphics card.
     await withOnly(page, cars.slice(0, 2));

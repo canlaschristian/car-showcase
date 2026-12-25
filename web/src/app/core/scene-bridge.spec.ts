@@ -10,7 +10,7 @@ import { PREFERS_REDUCED_MOTION } from './reduced-motion';
 import { SceneBridge } from './scene-bridge';
 import { Destination, EngineEvents, OptionEffect } from '../../showroom/contract';
 import { BuildStore } from '../data/build-store';
-import { effectsOf } from '../data/choices';
+import { choicesOf } from '../data/choices';
 import { LostCard } from '../data/lost-card';
 import { Preferences } from '../data/preferences';
 
@@ -195,17 +195,62 @@ describe('SceneBridge', () => {
       expect(told('change')).toEqual(['change bmw-m3-1986']);
     });
 
-    it('lets the engine try the options that the ?perf panel chose for a car', () => {
+    it('shows what somebody only tries on a car, and then again what the visitor has made of it', () => {
+      start();
+      bridge.attach(engine);
+      const [porsche, bmw] = catalogue.cars;
+      const build = TestBed.inject(BuildStore);
+      build.open('bmw-m3-1986', 'paint-lagoon-blue');
+      TestBed.tick();
+      build.close();
+      const shown = () => colours(engine.chosen.get('bmw-m3-1986') ?? []);
+
+      scene.tried.set({ slug: 'bmw-m3-1986', choices: choicesOf(bmw) });
+      TestBed.tick();
+      const tried = shown();
+      scene.tried.set({ slug: 'porsche-911-turbo-1975', choices: choicesOf(porsche) });
+      TestBed.tick();
+      const once = shown();
+      scene.tried.set(null);
+      TestBed.tick();
+
+      expect([tried, once]).toEqual([
+        'Body_Paint #B5121B, Light_Wall #B5121B',
+        'Body_Paint #0B4F8A, Light_Wall #0B4F8A',
+      ]);
+      // First the choice itself, then each of the three steps, the second with both cars.
+      expect(told('change')).toEqual([
+        'change bmw-m3-1986',
+        'change bmw-m3-1986',
+        'change bmw-m3-1986',
+        'change porsche-911-turbo-1975',
+        'change porsche-911-turbo-1975',
+      ]);
+    });
+
+    it('tells the engine nothing while nobody tries anything', () => {
       start();
       bridge.attach(engine);
       TestBed.tick();
-      const blue = effectsOf(catalogue.cars[1], { paint: 'paint-lagoon-blue' });
 
-      scene.tried.set({ slug: 'bmw-m3-1986', effects: blue });
+      scene.tried.set(null);
       TestBed.tick();
 
-      expect(told('change')).toEqual(['change bmw-m3-1986']);
-      expect(engine.chosen.get('bmw-m3-1986')).toEqual(blue);
+      expect(told('change')).toEqual([]);
+    });
+
+    it('shows a car that somebody tries something on so from the start, when the engine comes later', () => {
+      start();
+      const blue = choicesOf(catalogue.cars[1], { paint: 'paint-lagoon-blue' });
+      scene.tried.set({ slug: 'bmw-m3-1986', choices: blue });
+      TestBed.tick();
+
+      bridge.attach(engine);
+      TestBed.tick();
+
+      expect(colours(engine.chosen.get('bmw-m3-1986') ?? [])).toBe(
+        'Body_Paint #0B4F8A, Light_Wall #0B4F8A',
+      );
     });
 
     it('hands over the name that the ?perf panel tries on the light wall of a car', () => {

@@ -33,12 +33,7 @@ export class PictureWords {
         return this.hall(Math.round(this.scene.hallPosition()));
       case 'car':
       case 'configure':
-        return this.car(
-          place.slug,
-          place.view.code,
-          this.build.choicesFor(place.slug),
-          this.turned(place),
-        );
+        return this.car(place.slug, place.view.code, this.shownOn(place.slug), this.turned(place));
       default:
         return '';
     }
@@ -91,6 +86,12 @@ export class PictureWords {
   private turned(place: Extract<Destination, { slug: string }>): Turned | undefined {
     const now = this.scene.turned();
     return !now ? place.turned : now.byHand ? now : undefined;
+  }
+
+  /** What the visitor has made of a car, or what somebody tries on it. */
+  private shownOn(slug: string): readonly Choice[] {
+    const tried = this.scene.tried();
+    return tried?.slug === slug ? tried.choices : this.build.choicesFor(slug);
   }
 
   private car(slug: string, view: string, choices: readonly Choice[], turned?: Turned): string {

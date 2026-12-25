@@ -29,13 +29,19 @@ const OF_THE_SITE: Preview = { tab: 'Longhall' };
 /** For an address that the app has no page for. */
 export const NOT_FOUND: Preview = { tab: 'Not found · Longhall' };
 
-/** The pages without a car, by the first part of their address. */
+/** The pages without a car, by their address. A short link has another code each time. */
 const PAGES: Record<string, Preview | undefined> = {
   hall: { tab: 'The hall · Longhall' },
   about: {
     tab: 'How it works · Longhall',
     title: 'How it works',
     words: 'Every paint, rim and price of this car showroom is a row in a database.',
+  },
+  'about/rows': {
+    tab: 'Change a row · Longhall',
+    title: 'Change a row, and the car changes',
+    words:
+      'Two rows of a database paint this car. Give them another colour, and it follows at once.',
   },
   credits: {
     tab: 'Credits · Longhall',
@@ -55,7 +61,7 @@ const PAGES: Record<string, Preview | undefined> = {
 export async function previewOf(url: URL, files: Env['ASSETS']): Promise<Preview> {
   const [, page, slug, configure] = url.pathname.split('/');
   if (page !== 'cars') {
-    return PAGES[page] ?? OF_THE_SITE;
+    return PAGES[page === 'b' ? page : url.pathname.replace(/^\/|\/$/g, '')] ?? OF_THE_SITE;
   }
   try {
     return previewOfCar(await readCars(files, url), slug, Boolean(configure), url.searchParams);

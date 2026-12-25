@@ -21,7 +21,7 @@ The Worker answers for every address inside the app already. On the way it chang
 | `/cars/<slug>` and `/cars/<slug>/configure` | The name of the car, the first sentence of its story, and the car in its standard paint |
 | The same with `?o=…`, when it names a paint of this car | "Porsche 911 Turbo in Lagoon blue", and the car in this paint |
 | `/b/<code>` | "Somebody made a car for you", and the hall |
-| `/about` and `/credits` | Their own title and sentence, and the hall |
+| `/about`, `/about/rows` and `/credits` | Their own title and sentence, and the hall |
 | Everything else, also a car or a paint that is not there | What `index.html` says for the whole site |
 
 - **The words come from the catalogue file** that is online with this Worker. It reads the file once and keeps it for as long as it runs. A new car or a new paint needs no line here, only its picture, and a test asks for that. When the file does not come, the page comes all the same, with the words of the whole site.

@@ -303,7 +303,7 @@ test.describe('without the hall', () => {
     const small: string[] = [];
     for (const size of [upright, { width: 320, height: 568 }, onItsSide, { width: 768, height: 1024 }]) {
       await page.setViewportSize(size);
-      for (const address of ['/', '/hall', ...everyTab, '/about', '/credits', '/garage']) {
+      for (const address of ['/', '/hall', ...everyTab, '/about', '/about/rows', '/credits', '/garage']) {
         await page.goto(address);
         await expect(page.getByRole('heading', { level: 1 })).toBeAttached();
         await page.evaluate(() => document.fonts.ready);
@@ -320,7 +320,7 @@ test.describe('without the hall', () => {
           if (menu) await page.locator(`[popovertarget=${menu}]`).click();
           const found = await page.evaluate((menu) => {
             const within = menu ? document.getElementById(menu)! : document;
-            return [...within.querySelectorAll('a, button, label, summary')]
+            return [...within.querySelectorAll('a, button, label, summary, input:not(label *)')]
               .filter((part) => part.checkVisibility() && getComputedStyle(part).display !== 'inline')
               .map((part) => ({ part, box: part.getBoundingClientRect() }))
               .filter(({ part, box }) => {

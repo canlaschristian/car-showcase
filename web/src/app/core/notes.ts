@@ -32,6 +32,8 @@ const PLACES: Readonly<Record<string, Shown['place']>> = {
   'cars/:slug': 'car',
   'cars/:slug/configure': 'configure',
   'b/:code': 'link',
+  // At a car the visitor waits for the same: the hall and this car.
+  'about/rows': 'car',
 };
 
 const FAILURES: Readonly<Record<Problem['kind'], Failure>> = {
