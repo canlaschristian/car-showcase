@@ -166,19 +166,21 @@ Since milestone 10 one address plays the same tour on every device ([how](#how-t
 | 2026-12-24 | `fe7f599`, live site, over LTE | iPhone 14, Brave, upright, ten minutes later | Medium, 585 × 1000 | 17 ms | 17 ms | 109 ms | 66 of 4,921 | 58.2 | 95 ms, 11 |
 | 2026-12-26 | `a75db61`, live site | Desktop | High, 1920 × 1080 | 5.6 ms | 5.7 ms | 33.3 ms | 9 of 11,711 | 179.8 | 5.7 ms, 0 |
 | 2026-12-26 | `a75db61`, live site | Desktop | Low, 1264 × 711 | 5.6 ms | 5.7 ms | 22.1 ms | 6 of 11,486 | 179.9 | 5.8 ms, 0 |
-| 2026-12-26 | `e656f6d` | Desktop | High, 1920 × 1080 | 5.6 ms | 5.7 ms | 38.9 ms | 32 of 13,800 | 179.2 | 5.8 ms, 0 |
-| 2026-12-26 | `e656f6d` | Desktop | Medium, 1632 × 918 | 5.6 ms | 5.7 ms | 44.4 ms | 33 of 13,796 | 179.3 | 5.8 ms, 0 |
-| 2026-12-26 | `e656f6d` | Desktop | Low, 1264 × 711 | 5.6 ms | 5.7 ms | 27.8 ms | 25 of 13,732 | 179.5 | 5.7 ms, 0 |
+| 2026-12-26 | `286a1b7` | Desktop | High, 1920 × 1080 | 5.6 ms | 5.7 ms | 27.7 ms | 31 of 13,801 | 179.4 | 11.0 ms, 1 |
+| 2026-12-26 | `286a1b7` | Desktop | Medium, 1632 × 918 | 5.6 ms | 5.7 ms | 27.7 ms | 33 of 13,799 | 179.4 | 5.7 ms, 0 |
+| 2026-12-26 | `286a1b7` | Desktop | Low, 1264 × 711 | 5.6 ms | 5.7 ms | 27.7 ms | 28 of 13,727 | 179.4 | 5.7 ms, 0 |
 
-Desktop: AMD Radeon RX 9060 XT, Edge 159 over the whole screen, 1920 × 1080 at 179 Hz, with nothing else on the graphics card. The heaviest place by draw calls is the street, with 143 on High and Medium and 128 on Low. By triangles it is the hall, with 497,032 on High and Medium and 320,949 on Low. In the tours of `e656f6d` it is the street too, with 374,146 and 268,145: they do not come back to the doorway, where all five cars are in the picture.
+Desktop: AMD Radeon RX 9060 XT, Edge 159 over the whole screen, 1920 × 1080 at 179 Hz, with nothing else on the graphics card. The heaviest place by draw calls is the street, with 143 on High and Medium and 128 on Low. By triangles it is the hall, with 497,032 on High and Medium and 320,949 on Low. In the tours of `286a1b7` it is the street too, with 374,146 and 268,145: they do not come back to the doorway, where all five cars are in the picture.
 
 **The desktop** met its goal in milestone 10: no frame took longer than 16.7 ms, neither in these tours nor in the three of `83f523e`, a few commits earlier. The longest one of a tour comes with the first *Configure* of a visit, as [milestone 7 found](#the-first-way-to-the-options), when the camera stands still.
 
-**Since the new look it misses that goal at three moments, and nothing moves in the picture at any of them.** The live site and `e656f6d` were played one after the other, High twice and three times, the rest once. The table has the middle one of the three tours; in the other two the worst frame took 38.8 and 44.5 ms. A trace of the browser named the reasons:
+**The site of today misses that goal at a few moments, and nothing moves in the picture at any of them.** The live site was played twice on High, `286a1b7` three times, the rest once. The table has the middle one of the three tours; in the other two the worst frame took 22.2 and 33.3 ms. These moments are:
 
-- **The street appears:** one frame of 33 to 45 ms at once, another one 0.1 s later, and some of 22 to 28 ms after 0.3 to 0.6 s. First the still picture melts into the 3D picture that shows the same, and the browser makes the graphics card's program for a picture that fades. Then the engine draws the names on the light walls of the other cars, which needs such a program too. The browser makes each of them once. The rest is work that the engine keeps for a camera that stands: the shadows of the cars. Up to `a75db61` all of this lay behind the loading screen, and the street came later for it.
-- **The first press on a car:** 28 to 33 ms, before the camera sets off, and 11 to 17 ms on the live site. The page of a car holds more than its card did, and the browser builds it for the first time: about 19 ms of that is the page's own program, and 13 ms the layout. The way on to the next car takes 11 ms.
-- **The first press on *Options*:** 22 ms, and 22 to 33 ms on the live site ([more](#the-first-way-to-the-options)).
+- **The street, 0.3 to 0.6 s after it appears:** 22 to 28 ms, for the shadows of the cars. The engine keeps this work for a camera that stands. Up to `a75db61` it lay behind the loading screen, and the street came later for it.
+- **The first press on a car:** 22 to 33 ms, before the camera sets off, and 11 to 17 ms on the live site. The page of a car holds more than its card did, and the browser builds it for the first time: about 19 ms of that is the page's own program, and 13 ms the layout. The way on to the next car takes 11 ms.
+- **The first press on *Open the hall* and on *Options*:** 17 to 22 ms and 17 to 28 ms, for the same reason. On the live site *Options* took 22 to 33 ms ([more](#the-first-way-to-the-options)).
+
+The first tours of the new look, at `e656f6d`, had a worst frame of 38.8 to 44.5 ms, as the street appeared. A trace of the browser named two programs that the graphics card needed then for the first time. One is for a whole picture that fades, as the still picture does when it goes: it is made while the hall loads since `7eb0d19`, because the still picture lets a hundredth through from the start. The other is for the letters on a flat canvas: since `286a1b7` the processor draws the names on the light walls.
 
 The last column of [the budget](#the-budget) is far away. What the frames do while the camera travels is in [Moves](#moves).
 
@@ -246,6 +248,8 @@ So there is something to see after 0.5 s at every place and on every line. The f
 | `/cars/porsche-911-turbo-1975` | Computer, 40 Mbit/s | 0.18 | 0.34 | 0.85 | 0.97 | 2.30 |
 | `/cars/porsche-911-turbo-1975` | Phone, 9 Mbit/s | 0.31 | 0.90 | 2.50 | 2.68 | 4.24 |
 | `/cars/porsche-911-turbo-1975` | Phone, 1.6 Mbit/s | 0.50 | 2.75 | 9.36 | 9.71 | 17.87 |
+
+At `7eb0d19` all of these times came out the same again, within 0.05 s.
 
 In two of 16 visits to `/hall` on the slowest line, one after the other and while other programs kept this computer busy, everything came 4 s later. In the 13 visits after them it did not happen again. That is as long as the page waits for its unpacking thread before it does the work itself, so the thread probably got no turn on the busy processor.
 
@@ -508,6 +512,8 @@ Since milestone 6 the camera flies from place to place. A move between two views
 | 2026-12-26 | `e656f6d` | 1920 × 1080, 179 Hz | High and Low | A step around the car with its buttons, and a step along the hall | 600 ms and 1672 ms | 5.8 ms | 0 | 73%, 0.6% and 71%, 0.0% |
 | 2026-12-26 | `e656f6d` | 1920 × 1080, 179 Hz | High | The flights to all five cars, detailed models 300 ms late, and back | 995 to 1133 ms | 5.8 ms, 11.1 ms in the first | 0, 1 in the first, at its start | 50%, 0.7% |
 | 2026-12-26 | `e656f6d` | 1920 × 1080, 179 Hz | Low | The same flights, four runs | 994 to 1139 ms | 5.7 ms, but 38.8 to 50.1 ms in the first flight of each run, right after its start | 0, 6 to 9 in the first | 50%, 0.7% |
+| 2026-12-26 | `7eb0d19` | 1920 × 1080, 179 Hz | Low | The same flights, three runs | 994 to 1139 ms | 5.8 ms, 11.1 ms once | 0, 1 once, on the way | 50%, 0.7% |
+| 2026-12-26 | `7eb0d19` | 1920 × 1080, 179 Hz | High | The same flights, one run | 1000 to 1139 ms | 5.8 ms, 11.0 ms three times | 0, 1 three times, at the start | 50%, 0.8% |
 
 **Milestone 6.** The first measurement, at `4beda58`, found one frame of 72 ms early in the first flight to a car on High, which showed 12 pictures twice. The main thread idled through it. A trace showed the graphics process waiting for Dawn, which compiled a shader for the raster of the page: the info card appears as the camera leaves, and the first large rounded border that a browser draws needs a shader of its own. Without the card's rounded border the frame came in time, with an opaque card or a radius of 2 px it did not. So the card and the panel of the configurator have square corners since `5eb9a3d`. Low showed no such frame only because it ran second in the same browser, which had already compiled the shader: in a fresh browser, with the rounded card put back, Low held a frame for 89 ms. Since then each level gets a browser of its own.
 
