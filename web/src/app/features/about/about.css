@@ -202,6 +202,28 @@ app-segmented-control {
   display: block;
 }
 
+/* From here on each paint keeps its name on one line. The narrower the row, the narrower are its letters, so that five
+   paints have room in it: a last one alone in a second row would need a place that nobody keeps free above. */
+@media (min-width: 48rem) {
+  @container (width < 29rem) {
+    app-segmented-control {
+      font-stretch: 92%;
+    }
+  }
+
+  @container (width < 26.5rem) {
+    app-segmented-control {
+      font-stretch: 84%;
+    }
+  }
+
+  @container (width < 23.75rem) {
+    app-segmented-control {
+      font-stretch: 75%;
+    }
+  }
+}
+
 /* Its columns keep their width, whatever the paint is called. */
 table {
   width: 100%;
@@ -291,6 +313,14 @@ th:last-child {
 /* On a small phone the letters are narrow too. */
 @container (width < 19.5rem) {
   table {
+    font-stretch: 85%;
+  }
+}
+
+/* The five paints stand in one row there too. A folded phone has two rows, of three and two, and so has one at a zoom
+   of 200%. */
+@container (width < 12rem) or (15.25rem <= width < 19.5rem) {
+  app-segmented-control {
     font-stretch: 85%;
   }
 }
