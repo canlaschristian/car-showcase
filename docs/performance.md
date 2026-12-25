@@ -114,7 +114,7 @@ The line alone needs 10.8 s for 2.16 MB, and 14.4 s for a third more. Five ways 
 
 ## Tours
 
-Since milestone 10 one address plays the same tour on every device ([how](#how-to-measure)): the street, the opening, every view of each of the five cars, and the hall again. Each car had five views in the lines up to `a75db61`, and has a sixth since then, the close one of its wheels, so later tours take about ten seconds longer. The lines of `25f8c10` show the site as it was before milestone 10, with only the tour added.
+Since milestone 10 one address plays the same tour on every device ([how](#how-to-measure)): the street, the opening, every view of each of the five cars, and the hall again. Each car had five views in the lines up to `a75db61`, and has a sixth since then, the close one of its wheels, so later tours take about ten seconds longer. Their last stop is the hall before the Lancia, because the hall opens at the car that the visitor comes from. In the lines up to `a75db61` it is the doorway, with all five cars in the picture. The lines of `25f8c10` show the site as it was before milestone 10, with only the tour added.
 
 | Date | Commit | Device | Level, picture | Median | Slowest 5% from | Worst | Late | Frames a second | While a car loads: worst, late |
 |---|---|---|---|---|---|---|---|---|---|
@@ -515,7 +515,7 @@ A page must not flash more than three times in a second ([WCAG 2.3.1](https://ww
 
 - **The opening** keeps both limits now. The camera had closed down only over the last 6 m before the doors, so the brick and the windows of the front swept past at their brightest. Now it closes down from its first metre on, has done so 10 m before the doors, and takes 5 s for its way in place of 4. In a window of 2560 × 1300 the strictest reading would still find about 35%. The picture gains by it as well: a red car stays red on the way in, and the hall does not look washed out.
 - **A held arrow key** ran past all five cars in a second, because a keyboard repeats it 30 times a second. Now it leads from car to car.
-- **The flights stay above the limit.** In the window of 1920 × 1080 three of the 20 flash four times, one time more than allowed: from the BMW to the Lancia, back, and from the Porsche to the Lancia. They pass other cars in their light, and a flight starts at full speed. Three times is what they come to when every flight takes half as long again, 1.5 to 2 s, and that is too slow for somebody who looks at one car after the other. So the way out is not to fly: whoever asks their system for less motion gets a short fade in place of each move, the opening included.
+- **The flights stay above the limit.** In the window of 1920 × 1080 three of the 20 flash four times, one time more than allowed: from the BMW to the Lancia, back, and from the Porsche to the Lancia. They pass other cars in their light, and a flight starts at full speed. Three times is what they come to when every flight takes half as long again, 1.5 to 2 s, and that is too slow for somebody who looks at one car after the other. So the way out is not to fly: whoever switches *Glide from place to place* off in *Settings*, or asks their system for less motion, gets a short fade in place of each move, the opening included.
 
 ## Light pictures
 
@@ -570,7 +570,7 @@ The second tour gave the same numbers at every place, and so did a third on Low.
 
 ## Waking up
 
-Saving and short links need the database, which sleeps when nobody uses it, and by then the API's container has gone to sleep too. `node e2e/measure-waking.mjs save|<share code> [site]` measures how long a visitor waits then, and says at its top how to see that both sleep. Each row began with a paused database and without a running container, in a fresh browser, and *Save* was pressed as soon as the configurator showed it. The first three times are from Azure: from the container's log, and from the moment when the database was resumed.
+Saving and short links need the database, which sleeps when nobody uses it, and by then the API's container has gone to sleep too. `node e2e/measure-waking.mjs save|<share code> [site]` measures how long a visitor waits then, and says at its top how to see that both sleep. Each row began with a paused database and without a running container, in a fresh browser, and *Save* was pressed as soon as the configurator showed it. That button is now *Make a short link* in the panel *Share*, and asks the API the same. The first three times are from Azure: from the container's log, and from the moment when the database was resumed.
 
 | Date | Page | What | The API runs after | Its first question to the database after | The database is awake after | Done after |
 |---|---|---|---|---|---|---|
@@ -587,4 +587,5 @@ The page of `2fdd72c` ran on this computer and asked the API online. No try show
 - **The API needs 4 to 13 s for its first question**, because it compiles its code while it runs, on a quarter of a processor. Compiled ahead of time (`PublishReadyToRun`), its first answer took 1.8 s instead of 4.2 s on a quarter of this computer's processor, for an image of 126 MB instead of 118 MB. That is not used, because it saves a few seconds of about a hundred.
 - **The database needs 40 to 46 s** from the first question on in four of the six rows, and 63 and 70 s in the other two. Azure holds each question for 13 to 16 s and then refuses it, often also when the database has woken up meanwhile. So the page asks again a second later, and has its answer 7 to 14 s after the database is awake.
 - **All of them at their slowest** would make about 140 s. The page asks for three minutes before it gives up.
-- **Most visitors wait less for *Save*:** opening the configurator already wakes both, so the time that somebody needs to choose a paint counts.
+- **Most visitors wait less for a short link of their own:** the options of a car already wake both, so the time that somebody needs to choose a paint counts.
+- **Nobody has to wait with nothing to do** since 25 December 2026: *Copy link* needs no database, and whoever makes or opens a short link can look around until it is here.

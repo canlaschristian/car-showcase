@@ -9,10 +9,10 @@ A 3D car showroom in the browser: walk into an old brick workshop at blue hour, 
 ## Try it in 60 seconds
 
 1. [Open the hall](https://longhall.dev) through its glass gate. The dial at the bottom names the cars.
-2. Stop at one and choose **Configure**.
+2. Stop at one and choose **See the car**, then **All options**.
 3. Change the paint. The wall behind the car changes with it, and the price follows.
-4. Press **Save**. When nobody has been there for a while, the free database first has to wake up. That takes one to two minutes, and the page says so.
-5. Open the short link on your phone, or send it to somebody.
+4. Press **Share** and **Copy link**. The link holds every choice, so it opens your car at once, on your phone or for somebody else.
+5. **Make a short link** keeps the car with its price of today in SQL Server. When nobody has been there for a while, the free database first has to wake up. That takes one to two minutes, and you can look around meanwhile.
 
 ## What it shows
 
@@ -50,7 +50,7 @@ No line of the program knows the paint *Lagoon blue*. It is an option with two e
 1. The [API](api/src/Showroom.Api/Catalogue/CatalogueEndpoints.cs) sends both rows with the car, and what the paint costs there: $650 on the Porsche, nothing on the Mazda, which wears it as its own.
 2. The page draws a [tile](web/src/app/ui/option-tiles.ts) for the option, in the colour that its row in `Options` holds, with its name and its price under it.
 3. A click hands the two rows to the engine. It knows six kinds of change, and no option by name. The [handler for colours](web/src/showroom/effects/color-handler.ts) finds the material `Body_Paint` in the car's model, and paint and wall glide to their new colours in 0.6 s.
-4. *Save* sends only the codes of the options. The API [adds up the price](api/src/Showroom.Api/Pricing/PriceCalculator.cs) itself.
+4. *Make a short link* sends only the codes of the options. The API [adds up the price](api/src/Showroom.Api/Pricing/PriceCalculator.cs) itself.
 
 So a new paint is an entry in [a seed file](api/src/Showroom.Api/Data/Seed/option-groups.json), and a line with its price at [each car](api/src/Showroom.Api/Data/Seed/cars) that offers it. No code changes.
 
