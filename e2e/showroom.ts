@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { BrowserContext, expect, Locator, Page, test as base } from '@playwright/test';
-import type { Catalogue, Option } from './catalogue';
+import type { Car, Catalogue, Option } from './catalogue';
 
 /** What blurCheaply writes into the page once it has replaced its line. */
 type Blurred = { blurredCheaply?: boolean };
@@ -266,6 +266,15 @@ export interface ShowroomState {
 /** Empty as long as no page has asked for the hall. */
 export const showroom = (page: Page): Promise<ShowroomState | undefined> =>
   page.evaluate(() => (window as { __showroom?: ShowroomState }).__showroom);
+
+/** The colour of a car's paint and of its light wall, as the engine shows them. A colour glides there in 0.6 s. */
+export async function looks(page: Page, { slug, bay }: Car): Promise<{ paint?: string; wall?: string }> {
+  const state = await showroom(page);
+  return {
+    paint: state?.colors[slug]?.['Body_Paint'],
+    wall: state?.walls.find((wall) => wall.bay === bay)?.color,
+  };
+}
 
 /** The 3D part is tested through its state and not through pictures. So a test waits here, and then asks. */
 export async function arrival(page: Page): Promise<ShowroomState> {

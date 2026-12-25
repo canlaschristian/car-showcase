@@ -7,6 +7,7 @@ import { CarPage } from './features/car/car-page';
 import { Credits } from './features/credits/credits';
 import { Entrance } from './features/entrance/entrance';
 import { Hall } from './features/hall/hall';
+import { PaintRows } from './features/paint-rows/paint-rows';
 import { SavedBuild } from './features/saved-build/saved-build';
 
 /**
@@ -46,6 +47,7 @@ export const routes: Routes = [
   { path: 'cars/:slug/configure', component: CarPage },
   { path: 'b/:code', component: SavedBuild, title: 'A car made for you · Longhall' },
   { path: 'about', component: About, title: 'How it works · Longhall' },
+  { path: 'about/rows', component: PaintRows, title: 'Change a row · Longhall' },
   { path: 'credits', component: Credits, title: 'Credits · Longhall' },
   { path: '**', component: NotFound, title: 'Not found · Longhall' },
 ];

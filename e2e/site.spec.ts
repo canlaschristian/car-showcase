@@ -439,6 +439,7 @@ test.describe('a link in a chat, whose program runs no JavaScript,', () => {
       ['/hall', {}],
       ['/cars/bmw-m1-1978', {}],
       ['/about', { 'og:title': 'How it works', 'og:description': expect.stringContaining('a row in a database') }],
+      ['/about/rows', { 'og:title': 'Change a row, and the car changes', 'og:description': expect.any(String) }],
       ['/credits', { 'og:title': 'Credits', 'og:description': expect.stringContaining('Who made the 3D models') }],
       [
         '/b/7kq2m9xt',
@@ -457,7 +458,7 @@ test.describe('a link in a chat, whose program runs no JavaScript,', () => {
     await page.route(/\/(models|api)\//, (route) => route.abort());
     const car = `/cars/${cars[0].slug}`;
     for (const address of [
-      ...['/', '/hall', '/about', '/credits', '/b/7kq2m9xt', '/garage'],
+      ...['/', '/hall', '/about', '/about/rows', '/credits', '/b/7kq2m9xt', '/garage'],
       ...[car, `${car}/configure`, '/cars/bmw-m1-1978', '/cars/bmw-m1-1978/configure'],
     ]) {
       const { tab } = await read(page, address);

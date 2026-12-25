@@ -164,6 +164,8 @@ describe('the notes about a visit', () => {
       ['/cars/bmw-m3-1986', 'car'],
       [CONFIGURATOR, 'configure'],
       ['/b/7kq2m9xt', 'link'],
+      // The picture shows a car there too.
+      ['/about/rows', 'car'],
     ])('say of a visit that began at %s: %s', async (address, place) => {
       await open(address);
       // Wherever the visitor has gone until it stands.

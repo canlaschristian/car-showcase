@@ -11,7 +11,7 @@ export interface Env {
 }
 
 /** The addresses that the app has a page for, as in src/app/app.routes.ts. A test compares the two. */
-const PAGES = /^\/(hall|about|credits|cars\/[^/]+(\/configure)?|b\/[^/]+)?\/?$/;
+const PAGES = /^\/(hall|about(\/rows)?|credits|cars\/[^/]+(\/configure)?|b\/[^/]+)?\/?$/;
 
 /** Cloudflare answers for every file that exists and asks this Worker only about the rest. */
 export default {
