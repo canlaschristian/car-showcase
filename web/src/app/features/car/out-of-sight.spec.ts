@@ -465,7 +465,7 @@ describe('What a visitor chooses and does not see from where they look', () => {
   });
 
   describe('is said to a screen reader', () => {
-    const status = () => site.text('app-car-views [role=status]');
+    const status = () => site.text('app-car-views .above [role=status]');
     const wait = (ms: number) => {
       vi.advanceTimersByTime(ms);
       TestBed.tick();

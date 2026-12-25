@@ -55,7 +55,7 @@ describe('PaintRows', () => {
     await site.settled();
   };
   const putBack = () => site.button('Put it back')!;
-  const spoken = () => site.text('[role=status]');
+  const spoken = () => site.text('.panel [role=status]');
   /** The colours that the car shows: its own, and that of its light wall. */
   const shown = () => {
     const colourOf = (part: string) =>
@@ -339,6 +339,47 @@ describe('PaintRows', () => {
       'Changing it for everybody takes one line in option-groups.json. The next deploy writes it into SQL Server, and ' +
         'no code changes.',
     );
+  });
+
+  describe('the car beside the rows', () => {
+    const turnButton = () => site.all('[aria-label="Turn and zoom"]')[0];
+    const pad = () => site.all('app-turn-pad')[0];
+
+    it('can be turned with buttons, for whoever cannot drag it', async () => {
+      await open();
+      const steps: unknown[] = [];
+      site.scene.turns.subscribe((step) => steps.push(step));
+
+      await site.click(turnButton());
+      await site.click(pad().querySelector<HTMLElement>('[aria-label="Turn left"]'));
+
+      expect(pad().hidden).toBe(false);
+      expect(steps).toEqual([{ way: 'left', share: 1 }]);
+    });
+
+    it('takes Escape for its open buttons first, and only then for the way out', async () => {
+      await open();
+      await site.click(turnButton());
+
+      await site.press('Escape', turnButton());
+      const first = [pad().hidden, site.router.url];
+      await site.press('Escape', turnButton());
+
+      expect(first).toEqual([true, PAGE]);
+      expect(site.router.url).toBe('/about');
+    });
+
+    it('says how to turn it by hand, until somebody has done so', async () => {
+      await open();
+      site.scene.arrived.set(site.scene.destination());
+      await site.settled();
+      const before = site.text('.hint .with-mouse');
+      site.scene.lookedAround.set(true);
+      await site.settled();
+
+      expect(before).toBe('Drag the car to turn it');
+      expect(site.text('.hint')).toBeUndefined();
+    });
   });
 
   describe('the same in SQL', () => {

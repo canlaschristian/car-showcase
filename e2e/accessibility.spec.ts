@@ -22,15 +22,15 @@ for (const [address, more] of [
     await page.goto(`${address}?${['quality=low', more].filter(Boolean).join('&')}`);
     await arrival(page);
     // In the doorway and at a car a line fades in, and half-way axe would find it too dark.
-    if (address === '/hall' || address.startsWith('/cars/')) {
-      await expect(page.locator('app-hall .hint, app-car-views .hint')).toHaveCSS('opacity', '1');
+    if (address !== '/') {
+      await expect(page.locator('app-hall .hint, app-picture-floor .hint')).toHaveCSS('opacity', '1');
     }
     expect(await brokenRules(page)).toEqual([]);
 
     await page.setViewportSize(phone);
     expect(await brokenRules(page)).toEqual([]);
 
-    if (address.startsWith('/cars/')) {
+    if (!['/', '/hall'].includes(address)) {
       await page.getByRole('button', { name: 'Turn and zoom', exact: true }).click();
       if (address.endsWith('/configure')) {
         await tab(page, 'Light').click();

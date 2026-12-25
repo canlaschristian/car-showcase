@@ -17,8 +17,8 @@ const turnButton = (page: Page) => page.getByRole('button', { name: 'Turn and zo
 const pad = (page: Page) => page.getByRole('group', { name: 'Turn and zoom the car' });
 const step = (page: Page, name: string) => pad(page).getByRole('button', { name, exact: true });
 /** What a screen reader hears after a press. */
-const seenFrom = (page: Page) => page.locator('app-car-views [role=status]');
-const hint = (page: Page) => page.locator('app-car-views .hint');
+const seenFrom = (page: Page) => page.locator('app-picture-floor > [role=status]');
+const hint = (page: Page) => page.locator('app-picture-floor .hint');
 /** What it says of a choice that does not show, and its button, which leads there and then back. */
 const line = (page: Page) => page.locator('app-car-views .line');
 const way = (page: Page, name: string) => line(page).getByRole('button', { name, exact: true });
@@ -39,7 +39,7 @@ const comesTo = async (page: Page, there: number[]) => {
 async function open(page: Page, address = `/cars/${first.slug}`): Promise<number[]> {
   await withOnly(page, [first, second]);
   await page.goto(`${address}?quality=low`);
-  await standsAt(page, { slug: address.split('/')[2] });
+  await standsAt(page, { slug: address.startsWith('/cars/') ? address.split('/')[2] : first.slug });
   await atRest(page);
   return eye(page);
 }
@@ -169,7 +169,7 @@ test('a choice that does not show gets a line, a way to it, and one back to the 
 
   await option(page, red).click();
   await expect(line(page)).toContainText(words);
-  await expect(seenFrom(page)).toHaveText(words);
+  await expect(page.locator('app-car-views .above [role=status]')).toHaveText(words);
   // It is only an offer. The choice itself moves nothing.
   await comesTo(page, mine);
 
@@ -200,6 +200,25 @@ test('a hint says how to turn the car until the visitor has done it, and never a
   await page.getByRole('link', { name: 'Next car' }).click();
   await standsAt(page, { slug: second.slug });
   await expect(hint(page)).toHaveCount(0);
+});
+
+test('the car beside the rows of a paint can be turned with the keyboard alone as well', async ({ page }) => {
+  const start = await open(page, '/about/rows');
+
+  await turnButton(page).focus();
+  await page.keyboard.press('Enter');
+  await expect(pad(page)).toBeVisible();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('ArrowRight');
+  await atRest(page);
+  expect(around(start, await eye(page))).toBeCloseTo(15, 1);
+
+  // The first Escape closes the buttons, and the next one leads back.
+  await page.keyboard.press('Escape');
+  await expect(pad(page)).toBeHidden();
+  await expect(page).toHaveURL('/about/rows?quality=low');
+  await page.keyboard.press('Escape');
+  await expect(page).toHaveURL('/about');
 });
 
 test.describe('on an upright phone', () => {

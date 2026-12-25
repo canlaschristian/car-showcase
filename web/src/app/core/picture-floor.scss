@@ -1,0 +1,160 @@
+@use 'layouts';
+
+/* Its width says how much of what stands on it has room. */
+:host {
+  position: absolute;
+  right: var(--panel-width);
+  bottom: calc(var(--last) + 0.125rem);
+  left: 0;
+  display: flex;
+  justify-content: center;
+  gap: var(--s2);
+  padding: 0 var(--s2);
+  container-type: inline-size;
+}
+
+/* A panel lies over it. What still looks out would only seem to be there for somebody to press. */
+:host([inert]) {
+  visibility: hidden;
+}
+
+/* As high as one row of views with its border, also where they need two. */
+.turn {
+  min-height: calc(2.75rem + 2px);
+  align-self: start;
+}
+
+.turn[aria-expanded='true'] {
+  border-color: var(--text);
+}
+
+/* Over the picture, on top of the row. What comes and goes here moves neither the row nor the car. */
+.above {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s2);
+}
+
+/*
+ * On top of the open buttons words would lie on the wheels, where the picture is small. There they go up to the edge of
+ * the picture, to which ".above" reaches only then.
+ */
+.turn[aria-expanded='true'] ~ .above {
+  --margin-below: var(--to-the-edge, auto);
+}
+
+/* A notice (showroom-canvas.ts) or the line about a shared car (shared-car-line.ts) has that place already. */
+:host-context(body:has(app-showroom-canvas .notice)),
+:host-context(body:has(app-shared-car-line.shows)) {
+  --to-the-edge: 0;
+}
+
+/* As in the hall. */
+.hint {
+  margin: 0;
+  padding: 0.375rem var(--s3);
+  background: rgb(from var(--night) r g b / 78%);
+  font-size: var(--type-small);
+  line-height: 1.5;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.with-mouse {
+  display: none;
+}
+
+@media (hover: hover) {
+  .with-mouse {
+    display: inline;
+  }
+
+  .with-finger {
+    display: none;
+  }
+}
+
+/* It comes when the camera has landed. */
+@media (prefers-reduced-motion: no-preference) {
+  .hint {
+    transition: opacity 0.6s;
+  }
+
+  @starting-style {
+    .hint {
+      opacity: 0;
+    }
+  }
+}
+
+/* Beside a group its sign says enough. */
+@container (width < 40rem) {
+  .turn:not(:first-child) {
+    width: 2.75rem;
+    flex: none;
+    padding: 0;
+  }
+
+  .turn:not(:first-child) .word {
+    display: none;
+  }
+}
+
+@include layouts.sheet {
+  :host {
+    --below: calc(var(--last) + var(--sheet) + 0.5rem);
+
+    right: 0;
+    bottom: var(--below);
+  }
+
+  /* So low that a hint stays clear of the wheels. */
+  .above {
+    padding-bottom: var(--s1);
+  }
+}
+
+@include layouts.phone {
+  .above {
+    top: calc(100% - 100dvh + var(--bar) + var(--below));
+  }
+}
+
+@include layouts.low {
+  :host {
+    --above: max(9rem, 100dvh - var(--bar) - 3.75rem);
+
+    position: relative;
+    right: auto;
+    bottom: auto;
+    margin-top: var(--above);
+    padding-block: var(--s2);
+  }
+
+  .above {
+    top: calc(-1 * var(--above));
+    padding-bottom: 0;
+  }
+}
+
+/* So low that words on top of the row would lie on the car, also without the buttons. */
+@include layouts.low-beside {
+  :host {
+    position: fixed;
+    right: var(--panel-width);
+    bottom: 0;
+    margin: 0;
+  }
+
+  .above {
+    --margin-below: var(--to-the-edge, auto);
+
+    top: calc(100% - 100dvh + var(--bar));
+  }
+}

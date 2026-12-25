@@ -59,7 +59,7 @@ const turnButton = (page: Page) => page.getByRole('button', { name: 'Turn and zo
  * does not show. On other pages it does nothing.
  */
 async function fillThePicture(page: Page, address: string): Promise<void> {
-  if (!address.startsWith(car)) return;
+  if (!address.startsWith(car) && address !== '/about/rows') return;
   await turnButton(page).click();
   if (address.startsWith(`${car}/configure`)) {
     // On an upright phone they have a tab of their own, which shows the car as it stands.
@@ -97,7 +97,8 @@ async function saves(page: Page, answer: 'saved' | 'refused'): Promise<void> {
           status: 201,
           headers: { 'X-Api-Commit': 'd5b1c86' },
           json: {
-            shareCode: '7kq2m9xt',
+            // Another one than that of the page that waits: a link of its own opens at once.
+            shareCode: 'h4v9n3cw',
             carSlug: slug,
             viewCode: views[0].code,
             lines: [],
@@ -345,7 +346,7 @@ test.describe('the places', () => {
   test.use({ viewport: laptop });
 
   test('the other tab of a car leaves its tabs, its views and its price where they are', async ({ page }) => {
-    const parts = ['.panel', '.panel .tabs', 'app-car-views', 'app-car-foot', '.total strong'];
+    const parts = ['.panel', '.panel .tabs', 'app-picture-floor', 'app-car-foot', '.total strong'];
     const places = () => Promise.all(parts.map((part) => page.locator(part).boundingBox()));
     for (const [other, viewport] of [
       ['Options', laptop],
@@ -635,7 +636,7 @@ test.describe('the places', () => {
           const wrong = await page.evaluate(() => {
             const list = document.querySelector('.panel .inside')!;
             const found = list.scrollWidth > list.clientWidth ? ['the options scroll sideways'] : [];
-            for (const name of ['.panel .tabs', '.panel .inside', 'app-car-foot', 'app-car-views']) {
+            for (const name of ['.panel .tabs', '.panel .inside', 'app-car-foot', 'app-picture-floor']) {
               const frame = document.querySelector(name)!;
               const { left, right } = frame.getBoundingClientRect();
               for (const part of frame.querySelectorAll('label, button, a, dt, dd, p, h1, .line')) {
@@ -1231,7 +1232,7 @@ test.describe('the signs', () => {
 
           // Every control has an edge that differs from the ground, or it is a word with a line under it. What stands
           // joined in a row has one around all of it.
-          const controls = `.button:not(.quiet, app-car-views .above *), .segments, app-option-tiles label, .boxed,
+          const controls = `.button:not(.quiet, app-picture-floor .above *), .segments, app-option-tiles label, .boxed,
             [role="switch"] .track, [aria-label="Views"], app-turn-pad [role="group"], app-car-views .line,
             #settings, #share, #cars`;
           for (const control of document.querySelectorAll(controls)) {

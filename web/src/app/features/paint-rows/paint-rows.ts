@@ -3,6 +3,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Covers } from '../../core/covers';
 import { CurrentPage } from '../../core/current-page';
 import { keyForThePage } from '../../core/keys';
+import { PictureFloor } from '../../core/picture-floor';
 import { GivesWay } from '../../core/side-panel';
 import { WayUp } from '../../core/way-up';
 import { OptionDto, OptionEffectDto } from '../../data/api/models';
@@ -41,7 +42,7 @@ function colourIn(text: string): string | null {
  */
 @Component({
   selector: 'app-paint-rows',
-  imports: [RouterLink, Covers, GivesWay, Icon, OptionTiles],
+  imports: [RouterLink, Covers, GivesWay, Icon, OptionTiles, PictureFloor],
   templateUrl: './paint-rows.html',
   styleUrl: './paint-rows.scss',
   host: { '(window:keydown.escape)': 'escape($event)' },

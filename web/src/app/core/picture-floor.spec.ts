@@ -1,12 +1,13 @@
 import { TestBed } from '@angular/core/testing';
-import { Turned, Turn } from '../../../showroom/contract';
-import { catalogue } from '../../data/catalogue.testing';
-import { openTheSite, Site } from './car-page.testing';
+import { Turned, Turn } from '../../showroom/contract';
+import { catalogue } from '../data/catalogue.testing';
+import { openTheSite, Site } from '../features/car/car-page.testing';
+import { SidePanels } from './side-panel';
 
 const BMW = '/cars/bmw-m3-1986';
 const PORSCHE = '/cars/porsche-911-turbo-1975';
 
-describe('The views of a car', () => {
+describe('PictureFloor', () => {
   let site: Site;
   const stored: Turned = { azimuthDeg: 34, elevationDeg: 5, zoom: 0 };
 
@@ -25,7 +26,7 @@ describe('The views of a car', () => {
     site = await openTheSite(catalogue);
   });
 
-  describe('have buttons that turn the car, for whoever cannot drag it', () => {
+  describe('has buttons that turn the car, for whoever cannot drag it', () => {
     it('which one more button beside the views opens and closes', async () => {
       await site.go(BMW);
       const before = isOpen();
@@ -140,17 +141,68 @@ describe('The views of a car', () => {
       ]);
     });
 
-    it('are none in a browser that cannot draw in 3D, whose picture nobody can turn', async () => {
+    it('and none in a browser that cannot draw in 3D, whose picture nobody can turn', async () => {
       site.scene.canDraw.set(false);
       await site.go(BMW);
       await arrive();
 
-      expect(site.all('app-car-views *')).toEqual([]);
+      expect(site.all('app-picture-floor *')).toEqual([]);
+    });
+
+    it('and which nobody hears any more once the visitor has left the car', async () => {
+      await site.go(BMW);
+      const atTheCar = site.scene.turns.observed;
+      await site.go('/hall');
+
+      expect([atTheCar, site.scene.turns.observed]).toEqual([true, false]);
     });
   });
 
-  describe('say quietly from where the car is seen', () => {
-    const status = () => site.text('app-car-views [role=status]');
+  describe('belongs to the picture', () => {
+    const root = document.documentElement;
+    /** The test lays the page out, because its browser does not: a window of 900 by 600, and the floor at its foot. */
+    beforeEach(() => {
+      Object.defineProperty(root, 'clientWidth', { value: 900, configurable: true });
+      Object.defineProperty(root, 'clientHeight', { value: 600, configurable: true });
+      HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
+        return this.matches('app-picture-floor') ? new DOMRect(0, 500, 900, 100) : new DOMRect();
+      };
+    });
+
+    afterEach(() => {
+      Reflect.deleteProperty(root, 'clientWidth');
+      Reflect.deleteProperty(root, 'clientHeight');
+      Reflect.deleteProperty(HTMLElement.prototype, 'getBoundingClientRect');
+    });
+
+    it('as a part of its lower edge, so that the car stands clear of it', async () => {
+      await site.go(BMW);
+
+      expect(site.scene.covered().bottom).toBe(100);
+    });
+
+    it('and gives way to a side panel that lies over it, as everything there does', async () => {
+      await site.go(BMW);
+      const panels = TestBed.inject(SidePanels);
+      const panel = document.createElement('div');
+      const gaveWay = [];
+      for (const [left, isOpen] of [
+        [600, true],
+        [900, true],
+        [600, false],
+      ] as const) {
+        panel.getBoundingClientRect = () => new DOMRect(left, 50, 300, 550);
+        panels.tell(panel, isOpen);
+        await site.settled();
+        gaveWay.push(site.all('app-picture-floor')[0].inert);
+      }
+
+      expect(gaveWay).toEqual([true, false, false]);
+    });
+  });
+
+  describe('says quietly from where the car is seen', () => {
+    const status = () => site.text('app-picture-floor > [role=status]');
 
     beforeEach(async () => {
       await site.go(BMW);
@@ -187,6 +239,14 @@ describe('The views of a car', () => {
       ]);
     });
 
+    it('with its wheels, where the view shows only these', () => {
+      site.view('Detail')!.click();
+      TestBed.tick();
+      step({ azimuthDeg: 10 });
+
+      expect(wait(1100)).toBe('From the side, close to its wheels.');
+    });
+
     it('again after the next press, also when the words are the same', () => {
       step({ azimuthDeg: 10 });
       const first = wait(1100);
@@ -218,8 +278,8 @@ describe('The views of a car', () => {
     });
   });
 
-  describe('say on the picture how to turn the car', () => {
-    const hint = () => site.text('app-car-views .hint');
+  describe('says on the picture how to turn the car', () => {
+    const hint = () => site.text('app-picture-floor .hint');
 
     it('with the words for a mouse and those for a finger, once the camera stands there', async () => {
       await site.go(BMW);
@@ -228,8 +288,8 @@ describe('The views of a car', () => {
 
       expect(onTheWay).toBeUndefined();
       expect([
-        site.text('app-car-views .with-mouse'),
-        site.text('app-car-views .with-finger'),
+        site.text('app-picture-floor .with-mouse'),
+        site.text('app-picture-floor .with-finger'),
       ]).toEqual(['Drag the car to turn it', 'Swipe to turn the car']);
     });
 
