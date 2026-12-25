@@ -8,7 +8,7 @@ import {
   untracked,
 } from '@angular/core';
 import { Router } from '@angular/router';
-import { BayCar, Destination, FileSizes, ShowroomEngine } from '../../showroom/contract';
+import { BayCar, Destination, FileSizes, ShowroomEngine, Turn } from '../../showroom/contract';
 import { hallPositionOf } from '../data/bays';
 import { BuildStore } from '../data/build-store';
 import { CatalogueStore } from '../data/catalogue-store';
@@ -22,6 +22,18 @@ import { SceneStore } from '../data/scene-store';
  * walk takes it back (camera/hall-walk.ts).
  */
 const STEP = 0.1;
+
+/** One step of a button that turns a car, in degrees, and of one that zooms it, in notches of the wheel: a fifth. */
+const TURN_DEG = 15;
+const ZOOM_NOTCHES = 2;
+const TURNS: Readonly<Record<Turn, (engine: ShowroomEngine, share: number) => void>> = {
+  left: (engine, share) => engine.turnBy(-TURN_DEG * share, 0),
+  right: (engine, share) => engine.turnBy(TURN_DEG * share, 0),
+  higher: (engine, share) => engine.turnBy(0, TURN_DEG * share),
+  lower: (engine, share) => engine.turnBy(0, -TURN_DEG * share),
+  closer: (engine, share) => engine.zoomBy(ZOOM_NOTCHES * share),
+  farther: (engine, share) => engine.zoomBy(-ZOOM_NOTCHES * share),
+};
 
 /**
  * The only class that talks to the 3D engine. It turns state into commands, and the engine's events into state:
@@ -43,6 +55,8 @@ export class SceneBridge {
   private before: Destination | null = null;
   /** The engine that knows the place already. Another one has just come. */
   private led: ShowroomEngine | null = null;
+  /** Whether the camera has arrived somewhere and the engine has not said yet how a car stands there. */
+  private hasLanded = false;
 
   /** Empty until the catalogue has come. */
   private readonly cars = computed<readonly BayCar[] | null>(() => {
@@ -92,6 +106,12 @@ export class SceneBridge {
       const step = this.scene.step();
       if (step) {
         untracked(() => this.engine()?.walkBy(step.by));
+      }
+    });
+    this.scene.turns.subscribe(({ way, share }) => {
+      const engine = this.engine();
+      if (engine) {
+        TURNS[way](engine, share);
       }
     });
     effect(() => {
@@ -157,7 +177,13 @@ export class SceneBridge {
       // The engine follows its rule for the light walls again after every move.
       this.scene.wallsLit.set(null);
     });
-    engine.on('turned', (turned) => this.scene.turned.set(turned));
+    engine.on('turned', (turned) => {
+      this.scene.turned.set(turned);
+      if (!this.hasLanded) {
+        this.scene.lookedAround.set(true);
+      }
+      this.hasLanded = false;
+    });
     engine.on('opening', (stage) => {
       this.scene.opening.set(stage !== 'over');
       if (stage === 'playing') {
@@ -170,6 +196,7 @@ export class SceneBridge {
       void this.router.navigate(thing.thing === 'car' ? ['/cars', thing.slug] : ['/hall']);
     });
     engine.on('arrived', (place) => {
+      this.hasLanded = true;
       this.scene.arrived.set(place);
       this.scene.ready.set(true);
     });

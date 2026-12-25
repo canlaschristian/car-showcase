@@ -6,6 +6,7 @@ import {
   EngineEvents,
   OptionEffect,
   Quality,
+  Turn,
 } from '../../showroom/contract';
 import { PREFERS_REDUCED_MOTION } from '../core/reduced-motion';
 import { Preferences } from './preferences';
@@ -137,6 +138,18 @@ export class SceneStore {
 
   /** From where the car is seen, once the camera has arrived at it, and in which directions it goes no further. */
   readonly turned = signal<EngineEvents['turned'] | null>(null);
+
+  /** A step by which a button turns or zooms the car, or a piece of one. Each of them counts, so they are events too. */
+  readonly turns = new Subject<{ way: Turn; share: number }>();
+
+  /**
+   * Whether the visitor has looked at a car from somewhere else since they opened the page: they have turned or zoomed
+   * it, pressed a view or opened the buttons that turn it. Until then the picture says how.
+   */
+  readonly lookedAround = signal(false);
+
+  /** Whether the buttons that turn a car are open beside its views. They stay so until the visitor closes them. */
+  readonly padIsOpen = signal(false);
 
   /**
    * How often a view button was pressed. A second press of the same view leaves the address as it is, and the

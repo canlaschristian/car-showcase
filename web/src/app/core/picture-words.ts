@@ -1,9 +1,11 @@
 import { computed, inject, Injectable } from '@angular/core';
+import { Destination, Turned } from '../../showroom/contract';
 import { hallPositionOf } from '../data/bays';
 import { BuildStore } from '../data/build-store';
 import { CatalogueStore } from '../data/catalogue-store';
 import { Choice, choicesOf } from '../data/choices';
 import { SceneStore } from '../data/scene-store';
+import { seenFrom } from './seen-from';
 
 /** "a", "a and b", "a, b and c". */
 const list = new Intl.ListFormat('en-GB');
@@ -31,7 +33,12 @@ export class PictureWords {
         return this.hall(Math.round(this.scene.hallPosition()));
       case 'car':
       case 'configure':
-        return this.car(place.slug, place.view.code, this.build.choicesFor(place.slug));
+        return this.car(
+          place.slug,
+          place.view.code,
+          this.build.choicesFor(place.slug),
+          this.turned(place),
+        );
       default:
         return '';
     }
@@ -86,14 +93,22 @@ export class PictureWords {
     return `The hall, before the ${make} ${model}, car ${index + 1} of ${bays.length}.`;
   }
 
-  private car(slug: string, view: string, choices: readonly Choice[]): string {
+  /** How somebody has turned the car there. On the way to it, it is as the page asks for it. */
+  private turned(place: Extract<Destination, { slug: string }>): Turned | undefined {
+    const now = this.scene.turned();
+    return !now ? place.turned : now.byHand ? now : undefined;
+  }
+
+  private car(slug: string, view: string, choices: readonly Choice[], turned?: Turned): string {
     const car = this.catalogue.find(slug);
     if (!car) {
       return '';
     }
     const { make, model } = car.card;
     const seen = car.views.find(({ code }) => code === view);
-    const from = seen?.alongM ? 'close view of its wheels' : `${seen?.label.toLowerCase()} view`;
+    const isAtTheWheels = !!seen?.alongM;
+    const stored = isAtTheWheels ? 'close view of its wheels' : `${seen?.label.toLowerCase()} view`;
+    const from = turned ? seenFrom(turned, isAtTheWheels) : stored;
     const shows = choices.map(({ group, option }) => ` ${group.label}: ${option.label}.`);
     return `${make} ${model}, ${from}, before its light wall.${shows.join('')}`;
   }

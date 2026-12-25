@@ -1,0 +1,47 @@
+/* Joined like the views below them, on one ground. */
+[role='group'] {
+  display: grid;
+  width: fit-content;
+  grid-template-columns: repeat(6, auto);
+  border: 1px solid var(--lines);
+  border-radius: 0.25rem;
+  background: var(--panel);
+}
+
+.button {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  /* A finger that rests on a button holds it, and marks no text. */
+  touch-action: manipulation;
+  user-select: none;
+}
+
+.button + .button {
+  border-left: 1px solid var(--hair);
+}
+
+:focus-visible {
+  z-index: 1;
+}
+
+@media (hover: hover) {
+  .button + .button:not([aria-disabled='true']):hover {
+    border-color: var(--hair);
+  }
+}
+
+/* A phone whose page somebody has enlarged. */
+@container (width < 17rem) {
+  [role='group'] {
+    grid-template-columns: repeat(3, auto);
+  }
+
+  .button:nth-child(4) {
+    border-left: 0;
+  }
+
+  .button:nth-child(n + 4) {
+    border-top: 1px solid var(--hair);
+  }
+}

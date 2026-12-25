@@ -76,6 +76,36 @@ describe('PictureWords', () => {
     expect(at(place)).toMatch(/^BMW M3, close view of its wheels, before its light wall\./);
   });
 
+  describe('of a car that the visitor has turned', () => {
+    const turned = { azimuthDeg: -47, elevationDeg: 33, zoom: 0.2 };
+    const place: Destination = { at: 'configure', slug: 'bmw-m3-1986', view: threeQuarter };
+    const seen =
+      'BMW M3, from the rear corner, from above, a little closer, before its light wall.';
+
+    it('say from where one sees it, and not the view from which they began', () => {
+      at(place);
+      scene.turned.set({ ...turned, byHand: true, ends: [] });
+      const byHand = words.now();
+      scene.turned.set({ ...turned, byHand: false, ends: [] });
+
+      expect(byHand).toBe(`${seen} Paint: Signal red.`);
+      expect(words.now()).toMatch(/^BMW M3, three-quarter view, before its light wall\./);
+    });
+
+    it('say it on the way back to it as well', () => {
+      expect(at({ ...place, turned })).toContain(seen);
+    });
+
+    it('say in the close view that one is at its wheels', () => {
+      at({ ...place, view: detail });
+      scene.turned.set({ ...turned, byHand: true, ends: [] });
+
+      expect(words.now()).toMatch(
+        /^BMW M3, from the rear corner, from above, close to its wheels, before its light wall\./,
+      );
+    });
+  });
+
   it('follow the choices of the visitor, also when they have left the configurator', () => {
     build.open('bmw-m3-1986', undefined);
     at({ at: 'configure', slug: 'bmw-m3-1986', view: side });
