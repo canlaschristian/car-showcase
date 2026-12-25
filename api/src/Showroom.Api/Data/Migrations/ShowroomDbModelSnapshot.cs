@@ -198,6 +198,12 @@ namespace Showroom.Api.Data.Migrations
                         .IsUnicode(false)
                         .HasColumnType("varchar(20)");
 
+                    b.Property<decimal>("AlongM")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(4, 2)
+                        .HasColumnType("decimal(4,2)")
+                        .HasDefaultValue(0m);
+
                     b.Property<decimal>("AzimuthDeg")
                         .HasPrecision(6, 2)
                         .HasColumnType("decimal(6,2)");
@@ -230,7 +236,7 @@ namespace Showroom.Api.Data.Migrations
 
                     b.ToTable("CameraPresets", t =>
                         {
-                            t.HasCheckConstraint("CK_CameraPresets_Range", "[ElevationDeg] BETWEEN 0 AND 89 AND [DistanceM] BETWEEN 1 AND 15 AND [FovDeg] BETWEEN 15 AND 75");
+                            t.HasCheckConstraint("CK_CameraPresets_Range", "[ElevationDeg] BETWEEN 0 AND 89 AND [DistanceM] BETWEEN 1 AND 15 AND [FovDeg] BETWEEN 15 AND 75 AND [AlongM] BETWEEN 0 AND 3");
                         });
                 });
 
@@ -540,10 +546,26 @@ namespace Showroom.Api.Data.Migrations
                         .IsUnicode(false)
                         .HasColumnType("varchar(12)");
 
+                    b.Property<string>("HiddenHint")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
                     b.Property<string>("Label")
                         .IsRequired()
                         .HasMaxLength(40)
                         .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("Part")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(10)");
+
+                    b.PrimitiveCollection<string>("ShownIn")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(200)");
 
                     b.Property<byte>("SortOrder")
                         .HasColumnType("tinyint");
@@ -557,6 +579,10 @@ namespace Showroom.Api.Data.Migrations
                     b.ToTable("OptionGroups", t =>
                         {
                             t.HasCheckConstraint("CK_OptionGroups_Control", "[Control] IN ('swatch','segmented','toggle')");
+
+                            t.HasCheckConstraint("CK_OptionGroups_Part", "[Part] IN ('paint','wheels','light')");
+
+                            t.HasCheckConstraint("CK_OptionGroups_ShownIn", "ISJSON([ShownIn]) = 1 AND [ShownIn] LIKE '[[]\"%\"]'");
                         });
                 });
 

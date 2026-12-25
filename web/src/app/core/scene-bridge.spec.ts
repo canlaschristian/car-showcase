@@ -32,6 +32,7 @@ describe('SceneBridge', () => {
     distanceM: 7,
     targetHeightM: 1.1,
     fovDeg: 42,
+    alongM: 0,
   };
 
   const start = (file = of(catalogue)) => {

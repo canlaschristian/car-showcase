@@ -4,6 +4,12 @@ import { Observable, tap } from 'rxjs';
 import { BayDto, CarDto, CreditDto } from './api/models';
 import { CatalogueRepository, LatestCar } from './catalogue-repository';
 
+/**
+ * The close view of the wheels, which the engine cannot show yet: where the picture is too narrow for both wheels, it
+ * has to look at the front one. Until it does, no part of the page gets this view, so it has no button and no key.
+ */
+const NOT_SHOWN_YET = 'detail';
+
 /** The cars of the showroom, with their options, prices, figures and views. */
 @Injectable({ providedIn: 'root' })
 export class CatalogueStore {
@@ -27,7 +33,8 @@ export class CatalogueStore {
     return cars.map((car) => {
       const { slug, assetFolder } = car.card;
       const latest = this.latest().get(slug);
-      return latest ? { ...latest, card: { ...latest.card, assetFolder } } : car;
+      const now = latest ? { ...latest, card: { ...latest.card, assetFolder } } : car;
+      return { ...now, views: now.views.filter(({ code }) => code !== NOT_SHOWN_YET) };
     });
   });
 
