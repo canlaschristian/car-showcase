@@ -14,11 +14,12 @@ const PORSCHE_CARD = {
   blurb: 'The first 911 you could buy with a 3.0 l turbo engine. Its tail kept it on the road.',
 };
 
-/** As much of a catalogue file as a preview reads. */
+/** As much of a catalogue file as the Worker reads. */
 const CATALOGUE = {
   cars: [
     {
       card: PORSCHE_CARD,
+      views: [{ code: 'three-quarter' }, { code: 'side' }],
       optionGroups: [
         {
           code: 'paint',
@@ -29,6 +30,7 @@ const CATALOGUE = {
         },
         {
           code: 'rims',
+          shownIn: ['three-quarter'],
           options: [option('rims-own', 'Own', true), option('rims-mesh', 'Mesh')],
         },
       ],
@@ -40,6 +42,7 @@ const CATALOGUE = {
         model: 'M3 $& $1',
         blurb: 'Built to race',
       },
+      views: [{ code: 'three-quarter' }],
       optionGroups: [
         { code: 'paint', options: [option('paint-paper-white', 'Paper white', true)] },
       ],
@@ -301,8 +304,12 @@ describe('the preview of a link', () => {
 
   it('changes nothing else in the page', async () => {
     const html = await (await open('/cars/porsche-911-turbo-1975')).text();
+    // The still picture of the car has tests of its own (still.spec.ts).
     const rest = (page: string) =>
-      page.replace(/<title>.*<\/title>/, '').replaceAll(/<meta\s[^>]*>/g, '');
+      page
+        .replace(/<title>.*<\/title>/, '')
+        .replaceAll(/<meta\s[^>]*>/g, '')
+        .replace(/<template id="car">[\s\S]*?<\/template>/, '');
 
     expect(rest(html)).toBe(rest(frame));
     expect(Object.keys(tagsOf(html))).toEqual(Object.keys(tagsOf(frame)));

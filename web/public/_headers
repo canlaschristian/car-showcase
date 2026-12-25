@@ -1,12 +1,12 @@
 # What the page may load, and from where. Everything else is forbidden.
-# - script-src: the program, the unpacking of the models (WebAssembly), and the lines in index.html that show the still
-#   picture of the street, and those that load a page again whose program is gone. tools/page-policy.spec.ts tells their
-#   new fingerprints when they change.
+# - script-src: the program, the unpacking of the models (WebAssembly), and the lines in index.html that show the first
+#   still picture, and those that load a page again whose program is gone. tools/page-policy.spec.ts tells their new
+#   fingerprints when they change.
 # - worker-src and the "blob:" of the others: the thread that unpacks the models, and the pictures in them.
 # - style-src: Angular puts the styles of its components into the page while it runs, so their text cannot be named here.
 # The API has a reference page of its own, /api/docs, which the Worker passes on as the API made it.
 /*
-  Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-LhEKo6ZVnqLCcaTaobWNkKYmz6LQkNHFUVeqLIB5Ui0=' 'sha256-Dand0hpUbhTQ2nPiFolekx/ffDGsHjHc7kXuQN4jZJE='; worker-src blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' blob:; connect-src 'self' blob:; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-SmM0l3EasFiwC8QT5BpCcOQwsaflv0L9jQuyRxbUC64=' 'sha256-sj/XAPcYhhKbhBqhrJYiVgQVpBQrXU0wk3ehxx79nAU='; worker-src blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' blob:; connect-src 'self' blob:; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin
@@ -20,6 +20,10 @@
 
 # Nor does a picture of the hall or of a car, because chats keep their copy for weeks: a new one gets a new name.
 /preview/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Nor does a still picture that a page shows until its 3D picture has come.
+/stills/*
   Cache-Control: public, max-age=31536000, immutable
 
 # The build puts the typeface here, and names its files after their content. The program and the styles too.

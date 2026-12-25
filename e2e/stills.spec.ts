@@ -1,6 +1,7 @@
 import { expect, Page, test } from '@playwright/test';
-import { Car, cars, extraOf, standardOf, totalOf } from './catalogue';
+import { Car, cars, extraOf, totalOf } from './catalogue';
 import { brokenRules, misplaced, option, radio, total, wordsTouchInTheHall } from './showroom';
+import { atRest, placeOfStill } from './still-pictures';
 
 /** A browser that may not draw in 3D, as one with a blocked graphics card. The page shows still pictures then. */
 test.use({
@@ -29,10 +30,20 @@ async function refuseTheCanvas(page: Page): Promise<void> {
   });
 }
 
-const note = 'This browser cannot draw in 3D (no WebGL 2). The picture does not follow your choices.';
+const note = 'This browser cannot draw in 3D (no WebGL 2). The picture follows only the paint.';
 const photoOf = (page: Page, { name, views }: Car) =>
   page.getByRole('img', { name: `${name}, ${views[0].label.toLowerCase()} view` });
 const street = (page: Page) => page.getByRole('img', { name: 'The street before the hall' });
+const hall = (page: Page) => page.getByRole('img', { name: 'The hall from its doorway' });
+
+/** What the bar, the panel and the last line leave free. In a low window the last line lies further down on the page. */
+const freePart = (page: Page) =>
+  page.evaluate(() => {
+    const parts = ['app-top-bar header', '.panel', 'footer.line'];
+    const [bar, panel, line] = parts.map((part) => document.querySelector(part)!.getBoundingClientRect());
+    const [right, end] = panel.left > 1 ? [panel.left, line.top] : [innerWidth, panel.top];
+    return { top: bar.bottom, right, bottom: Math.min(end, innerHeight) };
+  });
 
 for (const car of cars) {
   const { slug, name } = car;
@@ -47,26 +58,21 @@ for (const car of cars) {
       await expect(picture).toBeVisible();
       await expect(page.getByText(note)).toBeInViewport({ ratio: 1 });
 
-      // The car stands in the middle 70% of the picture. The page may cut off no more than the rest.
-      const seen = await picture.evaluate(async (image: HTMLImageElement) => {
-        await image.decode();
-        const { naturalWidth, naturalHeight, clientWidth, clientHeight } = image;
-        const [x, y] = [clientWidth / naturalWidth, clientHeight / naturalHeight];
-        const scale = getComputedStyle(image).objectFit === 'cover' ? Math.max(x, y) : Math.min(x, y);
-        return Math.min(x / scale, y / scale);
+      // How far the car reaches from the middle of the picture stands in the styles that lay it (web/src/index.html).
+      const { x, y, metre } = await atRest(page, () => placeOfStill(page));
+      const box = (await picture.locator('img').boundingBox())!;
+      const [across, up] = await picture.locator('img').evaluate((image) => {
+        const styles = getComputedStyle(image);
+        return ['--reaches', '--half-height'].map((name) => parseFloat(styles.getPropertyValue(name)));
       });
-      expect(seen, `${width} × ${height}`).toBeGreaterThan(0.7);
-      // It goes on behind the bar, and its middle is that of what the bar, the panel and the last line leave free. In a
-      // low window the last line lies further down on the page.
-      const off = await picture.evaluate((image) => {
-        const parts = ['app-top-bar header', '.panel', 'footer.line'];
-        const [bar, panel, line] = parts.map((part) => document.querySelector(part)!.getBoundingClientRect());
-        const [right, end] = panel.left > 1 ? [panel.left, line.top] : [innerWidth, panel.top];
-        const bottom = Math.min(end, innerHeight);
-        const box = image.getBoundingClientRect();
-        return [box.left + box.right - right, box.top + box.bottom - bar.bottom - bottom].map((by) => Math.abs(by) / 2);
-      });
-      expect(Math.max(...off), `${width} × ${height}`).toBeLessThan(10);
+      const free = await freePart(page);
+      const size = `${width} × ${height}`;
+      expect(Math.min(x - across * metre, free.right - x - across * metre), size).toBeGreaterThan(-1);
+      // Above and below the car there is room, and the upper 3 px of the last line are empty.
+      expect(Math.min(y - up * metre - free.top, free.bottom - y - up * metre), size).toBeGreaterThan(-4);
+      // And the picture goes on to every edge of it.
+      const beyond = [-box.x, free.top - box.y, box.x + box.width - free.right, box.y + box.height - free.bottom];
+      expect(Math.min(...beyond), size).toBeGreaterThan(-1);
     }
 
     expect(errors).toEqual([]);
@@ -75,7 +81,7 @@ for (const car of cars) {
 
 test('without 3D the configurator works as ever, except for the views', async ({ page }) => {
   const [car] = cars;
-  const [standard, paint] = [standardOf(car, 'paint'), extraOf(car, 'paint')];
+  const paint = extraOf(car, 'paint');
   await page.goto(`/cars/${car.slug}/configure`);
   await expect(total(page)).toContainText(totalOf(car));
 
@@ -84,13 +90,15 @@ test('without 3D the configurator works as ever, except for the views', async ({
   await expect(radio(page, paint)).toBeChecked();
   await expect(total(page)).toContainText(totalOf(car, paint));
   await expect(page).toHaveURL(new RegExp(paint.code));
-  // The words of the picture are those of the car that it shows.
-  await expect(page.getByRole('img', { name: `${standard.group.label}: ${standard.label}` })).toBeVisible();
+  // The picture is another one, and so are its words.
+  const picture = page.getByRole('img', { name: `${paint.group.label}: ${paint.label}` });
+  await expect(picture).toBeVisible();
+  await expect(picture.locator('img')).toHaveAttribute('src', new RegExp(paint.code));
   expect(await brokenRules(page)).toEqual([]);
   await expect(page.getByRole('group', { name: 'Views' })).toHaveCount(0);
 });
 
-test('without 3D the street has its picture, the hall says why it is dark, and both lead to the cars', async ({
+test('without 3D the street and the hall have their pictures, say why they do not move, and lead to the cars', async ({
   page,
 }) => {
   await page.goto('/');
@@ -100,6 +108,7 @@ test('without 3D the street has its picture, the hall says why it is dark, and b
   await page.getByRole('link', { name: 'Open the hall' }).click();
   await expect(page).toHaveURL('/hall');
   await expect(page.getByText('This browser cannot draw the hall in 3D')).toBeVisible();
+  await expect(hall(page)).toBeVisible();
   await expect(street(page)).toHaveCount(0);
 
   const last = cars.at(-1)!;
@@ -114,7 +123,7 @@ test('an engine that cannot start leaves a photo of the car, and the rest works 
   const paint = extraOf(car, 'paint');
   const words = page.getByRole('alert');
   await page.goto(`/cars/${car.slug}/configure`);
-  await expect(words).toContainText('There is no 3D picture right now. This is a photo of the standard car.');
+  await expect(words).toContainText('There is no 3D picture right now. This is a photo, and follows only the paint.');
   await expect(words).toContainText('Options, prices and sharing work as always.');
 
   await option(page, paint).click();
@@ -124,21 +133,21 @@ test('an engine that cannot start leaves a photo of the car, and the rest works 
   await expect(page).toHaveURL(new RegExp(paint.code));
   expect(await brokenRules(page)).toEqual([]);
 
-  // The words lie on the photo, and hide less than half of it.
+  // The words lie on the photo, and hide less than half of what shows of it.
   for (const [width, height] of [[1366, 650], [768, 1024], [360, 640], [750, 331]]) {
     await page.setViewportSize({ width, height });
     const size = `${width} × ${height}`;
     await expect(words, size).toBeInViewport({ ratio: 1 });
     const measure = async () => {
-      const [note, photo] = [(await words.boundingBox())!, (await photoOf(page, car).boundingBox())!];
-      return [note.x + note.width - photo.width, (note.y + note.height) / photo.height];
+      const [note, { top, right, bottom }] = [(await words.boundingBox())!, await freePart(page)];
+      return [note.x + note.width - right, (note.y + note.height - top) / (bottom - top)];
     };
     await expect.poll(async () => (await measure())[0], size).toBeLessThan(0);
     await expect.poll(async () => (await measure())[1], size).toBeLessThan(0.5);
   }
 });
 
-test('an engine that cannot start leaves the street its picture, and starts anew when the visitor asks', async ({
+test('an engine that cannot start leaves every place its picture, and starts anew when the visitor asks', async ({
   page,
 }) => {
   await refuseTheCanvas(page);
@@ -151,6 +160,7 @@ test('an engine that cannot start leaves the street its picture, and starts anew
   await page.getByRole('link', { name: 'Open the hall' }).click();
   await expect(page).toHaveURL('/hall');
   await expect(words).toContainText('There is no 3D picture right now.');
+  await expect(hall(page)).toBeVisible();
   expect(await brokenRules(page)).toEqual([]);
 
   const last = cars.at(-1)!;
@@ -224,12 +234,12 @@ test('a browser that refuses 3D after a graphics card that has given up keeps th
   const words = page.getByRole('alert');
 
   await page.goto(`/cars/${car.slug}`);
-  await expect(words).toContainText('This is a photo of the standard car.');
+  await expect(words).toContainText('This is a photo, and follows only the paint.');
   await expect(photoOf(page, car)).toBeVisible();
 
   const loaded = page.waitForEvent('load');
   await words.getByRole('button', { name: 'Try the 3D picture again' }).click();
   await loaded;
-  await expect(words).toContainText('This is a photo of the standard car.');
+  await expect(words).toContainText('This is a photo, and follows only the paint.');
   await expect(page.getByText('no WebGL 2')).toHaveCount(0);
 });

@@ -141,7 +141,7 @@ test.describe('on a computer', () => {
     expect((await page.screenshot()).equals(before)).toBe(true);
 
     await dropThePicture(page);
-    await expect(words).toContainText('There is no 3D picture right now. This is a photo of the standard car.');
+    await expect(words).toContainText('There is no 3D picture right now. This is a photo, and follows only the paint.');
     await expect(photo(page)).toBeVisible();
     await expect(page.locator('canvas')).toBeHidden();
   });

@@ -337,7 +337,7 @@ test('the Credits page names author, source, licence and changes of every model,
     const credit = page
       .getByRole('listitem')
       .filter({ has: page.getByRole('heading', { name: `${name}, ${card.year}`, exact: true }) });
-    await expect(credit.locator('img')).toHaveJSProperty('naturalWidth', 1600);
+    await expect(credit.locator('img')).toHaveJSProperty('naturalWidth', 1200);
     // The page writes a licence without hyphens.
     const terms = licence.replaceAll('-', ' ');
     await expect(credit).toContainText(`${title} by ${author}, ${terms}`);

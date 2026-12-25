@@ -325,6 +325,8 @@ export class ThreeShowroom implements ShowroomEngine {
   private sizeIsNew = false;
   private place: Destination | null = null;
   private arrived = false;
+  /** Whether the page has heard since then that the picture is complete. */
+  private completed = false;
   private hallPosition = 0;
   /** The state of the camera rig (section 2.4 of PLAN.md). The first address is shown at once. */
   private rig: RigState = 'entrance';
@@ -1793,10 +1795,29 @@ export class ThreeShowroom implements ShowroomEngine {
       return;
     }
     this.arrived = true;
+    this.completed = false;
     this.enter(stateAt(this.place));
     this.lightWalls(true, opened);
     this.events.emit('arrived', this.place);
     this.tellTurned();
+  }
+
+  /** Tells the page once after each arrival that the picture looks as it will stay. */
+  private tellComplete(): void {
+    const { stage, place } = this;
+    if (this.completed || !this.arrived || !stage || !place || this.endChanging) {
+      return;
+    }
+    // Through the gate nobody sees a detail.
+    const stop = place.at === 'entrance' ? null : this.stopNow(stage);
+    const bay = stop === null ? undefined : stage.hall.bays[stop - 1];
+    const car = bay && this.cars.find(({ anchor }) => anchor === bay.anchor);
+    const file = car && this.fileOf(car.assetFolder);
+    if (file && !this.failed.has(file) && this.parked.get(car.anchor)?.detailed?.file !== file) {
+      return;
+    }
+    this.completed = true;
+    this.events.emit('complete', place);
   }
 
   /** Changes the state of the camera rig, as far as the table of section 2.4 of PLAN.md allows. */
@@ -2573,6 +2594,7 @@ export class ThreeShowroom implements ShowroomEngine {
       this.flyOn(movesMs);
     }
     this.followPlan();
+    this.tellComplete();
     if (!draws || hidden) {
       return;
     }

@@ -91,6 +91,12 @@ export interface EngineEvents {
   waiting: boolean;
   departed: Destination;
   arrived: Destination;
+  /**
+   * The picture looks as it will stay, once after each arrival: the car at which the visitor stands is detailed, unless
+   * its detailed model did not come, and the light walls are as bright as they get. Until then a still picture may
+   * stand before the canvas, which shows the same from the start.
+   */
+  complete: Destination;
   /** The same unit as in Destination. It moves the needle on the dial. */
   hallPosition: number;
   /**

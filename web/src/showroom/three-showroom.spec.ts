@@ -1754,6 +1754,109 @@ describe('ThreeShowroom', () => {
       });
     });
 
+    describe('a picture that is complete', () => {
+      /** Keeps the detailed models back, until the test hands them over. */
+      let deliver: () => Promise<void>;
+      const holdTheDetailedOnes = () => {
+        const waiting: (() => void)[] = [];
+        fetchCar = (url) =>
+          url.endsWith('/far.glb')
+            ? Promise.resolve(madeUpCar())
+            : new Promise((resolve) => waiting.push(() => resolve(madeUpCar())));
+        deliver = async () => {
+          waiting.splice(0).forEach((handOver) => handOver());
+          await work();
+        };
+      };
+      const lit = () => window.__showroom!.walls.map(({ open }) => open === 1);
+
+      beforeEach(() => {
+        canvasIs(1280, 720);
+        listen('complete', place);
+      });
+
+      it('has the detailed car at the visitor’s stop, and its light walls are as bright as they get', async () => {
+        holdTheDetailedOnes();
+        let walls: boolean[] = [];
+        engine.on('complete', () => (walls = lit()));
+        engine.goTo({ at: 'hall', position: 0 });
+        await load([porsche, bmw]);
+        untilItRests();
+        const before = { heard: [...heard], lit: lit() };
+
+        await deliver();
+        untilItRests();
+
+        expect(before).toEqual({ heard: [], lit: [true, true] });
+        expect(heard).toEqual(['complete hall 0']);
+        expect(walls).toEqual([true, true]);
+      });
+
+      it('waits for the light walls when the detailed car is there first', async () => {
+        engine.goTo({ at: 'hall', position: 0 });
+        await load([porsche]);
+        const before = { heard: [...heard], lit: lit(), models: modelsAt('Bay_01') };
+
+        untilItRests();
+
+        expect(before).toEqual({ heard: [], lit: [false], models: ['stand-in/v1/hero.glb'] });
+        expect(heard).toEqual(['complete hall 0']);
+      });
+
+      it('waits for no detailed model that does not come', async () => {
+        fetchCar = blocked(HERO);
+        engine.goTo({ at: 'hall', position: 0 });
+
+        await load([porsche]);
+        untilItRests();
+
+        expect(heard).toEqual(['complete hall 0']);
+      });
+
+      it('waits for none of which it hears late that it does not come', async () => {
+        let fail!: () => void;
+        fetchCar = (url) =>
+          url === HERO
+            ? new Promise((_, reject) => (fail = () => reject(new Error('blocked'))))
+            : Promise.resolve(madeUpCar());
+        engine.goTo({ at: 'hall', position: 0 });
+        await load([porsche]);
+        untilItRests();
+        const before = [...heard];
+
+        fail();
+        await work();
+
+        expect([before, heard]).toEqual([[], ['complete hall 0']]);
+      });
+
+      it('needs no car on the street, through whose gate nobody sees a detail', async () => {
+        holdTheDetailedOnes();
+        engine.goTo({ at: 'entrance' });
+
+        await load([porsche]);
+        untilItRests();
+
+        expect(heard).toEqual(['complete entrance']);
+      });
+
+      it('is told of once at each place, and again when the visitor goes on', async () => {
+        engine.goTo({ at: 'hall', position: 1 });
+        await load([porsche, bmw]);
+        untilItRests();
+
+        engine.goTo({ at: 'hall', position: 2 }, 'cut');
+        const leaving = [...heard];
+        for (let tries = 0; tries < 3; tries++) {
+          untilItRests();
+          await work();
+        }
+
+        expect(leaving).toEqual(['complete hall 1']);
+        expect(heard).toEqual(['complete hall 1', 'complete hall 2']);
+      });
+    });
+
     describe('its two models', () => {
       beforeEach(() => canvasIs(1280, 720));
 

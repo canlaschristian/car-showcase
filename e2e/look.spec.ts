@@ -661,18 +661,24 @@ test.describe('the places', () => {
   });
 
   // On a slow line it stands there for a while.
-  test('the loading bar and its words touch nothing and leave no window, also below a notice', async ({ page }) => {
+  test('the loading bar with its words touches nothing and leaves no window, also below a notice', async ({ page }) => {
     // One car cannot come, and the hall and the others are on their way for ever.
     await page.route('**/models/**', () => undefined);
     await page.route(`**/models/${first.slug}/**`, (route) => route.abort());
-    const loading = { 'The loading bar': 'app-loading-screen .bar', 'its words': 'app-loading-screen p' };
-    const around = {
+    const loading = { 'The loading bar': 'app-loading-screen' };
+    const around: Record<string, Record<string, string>> = {
       // No car is fetched there before the hall has come.
       '/': { 'the button': 'app-entrance a.button', 'the line about the maker': 'app-entrance .maker' },
       '/hall': {
         'the bar on top': 'app-top-bar header',
         'the notice': 'app-showroom-canvas .notice',
         'the card': 'app-nearest-car article',
+      },
+      [`/cars/${first.slug}`]: {
+        'the bar on top': 'app-top-bar header',
+        'the notice': 'app-showroom-canvas .notice',
+        'the row of views': '[aria-label=Views]',
+        'the panel': '.panel',
       },
     };
     const found: string[] = [];
