@@ -3,7 +3,7 @@ import { Router } from '@angular/router';
 import { Quality } from '../../showroom/contract';
 import { CarDto, CarViewDto, OptionDto } from '../data/api/models';
 import { CatalogueStore } from '../data/catalogue-store';
-import { effectsOf } from '../data/choices';
+import { choicesOf } from '../data/choices';
 import { SceneStore } from '../data/scene-store';
 
 /**
@@ -177,7 +177,7 @@ export class PerfPanel {
 
   /** Shows the car in a paint, with the default options of its other groups. */
   protected tryPaint(car: CarDto, paint: OptionDto): void {
-    this.scene.tried.set({ slug: car.card.slug, effects: effectsOf(car, { paint: paint.code }) });
+    this.scene.tried.set({ slug: car.card.slug, choices: choicesOf(car, { paint: paint.code }) });
   }
 
   /** Shows a name on the light wall of a car, to see that it fits. */

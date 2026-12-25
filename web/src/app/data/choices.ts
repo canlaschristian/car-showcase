@@ -21,15 +21,9 @@ export function choicesOf(car: CarDto, chosen: Readonly<Record<string, string>> 
   });
 }
 
-/**
- * What a car shows: the effects of the chosen option of each group, and of the default option where nothing is
- * chosen. No two groups change the same setting, so their order does not matter.
- */
-export function effectsOf(
-  car: CarDto,
-  chosen: Readonly<Record<string, string>> = {},
-): OptionEffectDto[] {
-  return choicesOf(car, chosen).flatMap(({ option }) => option.effects);
+/** What these choices do to a car. No two groups change the same setting, so their order does not matter. */
+export function effectsOf(choices: readonly Choice[]): OptionEffectDto[] {
+  return choices.flatMap(({ option }) => option.effects);
 }
 
 /**

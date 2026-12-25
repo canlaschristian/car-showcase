@@ -2,7 +2,7 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { BuildDto, OptionEffectDto } from './api/models';
 import { codesOf, linkOf, readLink, UnknownCode, withChoice } from './build-link';
 import { CatalogueStore } from './catalogue-store';
-import { Choice, choicesOf, priceOf } from './choices';
+import { Choice, choicesOf, effectsOf, priceOf } from './choices';
 import { OwnCars } from './own-cars';
 import { ShortLink, ShortLinks } from './short-links';
 
@@ -121,9 +121,7 @@ export class BuildStore {
   });
 
   /** What the engine shows on the car. */
-  readonly effects = computed<readonly OptionEffectDto[]>(() =>
-    this.choices().flatMap(({ option }) => option.effects),
-  );
+  readonly effects = computed<readonly OptionEffectDto[]>(() => effectsOf(this.choices()));
 
   /** The choices for the address, "paint-lagoon-blue.finish-gloss…". Empty without a car. */
   readonly link = computed(() => linkOf(this.choices()));

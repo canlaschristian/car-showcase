@@ -1,13 +1,8 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { Subject } from 'rxjs';
-import {
-  CoveredArea,
-  Destination,
-  EngineEvents,
-  OptionEffect,
-  Quality,
-} from '../../showroom/contract';
+import { CoveredArea, Destination, EngineEvents, Quality } from '../../showroom/contract';
 import { PREFERS_REDUCED_MOTION } from '../core/reduced-motion';
+import { Choice } from './choices';
 import { Preferences } from './preferences';
 
 /** What the engine reports, and that it did not come itself or broke off, which only the page can say. */
@@ -98,10 +93,11 @@ export class SceneStore {
   readonly chosenQuality = signal<Quality | 'auto' | null>(null);
 
   /**
-   * The options that the ?perf panel tries on a car, such as a test paint: all effects that the car shows then.
-   * From milestone 7 on, the BuildStore holds what the visitor chooses.
+   * What somebody tries on a car, one choice for each of its groups: a paint in the ?perf panel, or a colour that no
+   * paint has. The car shows it until this is empty again, and nothing keeps it. What the visitor makes of a car stands
+   * in the BuildStore.
    */
-  readonly tried = signal<{ slug: string; effects: readonly OptionEffect[] } | null>(null);
+  readonly tried = signal<{ slug: string; choices: readonly Choice[] } | null>(null);
   /** A name that the ?perf panel tries on the light wall of a car, such as the widest that a wall must hold. */
   readonly triedWallText = signal<{ slug: string; text: string } | null>(null);
   /**

@@ -50,7 +50,7 @@ const colours = (effects: readonly OptionEffectDto[]) =>
 
 describe('effectsOf', () => {
   it('gives the effects of the default option of every group', () => {
-    expect(colours(effectsOf(porsche))).toEqual([
+    expect(colours(effectsOf(choicesOf(porsche)))).toEqual([
       'Body_Paint #B5121B',
       'Light_Wall #B5121B',
       'Caliper_Paint #1A1B1E',
@@ -58,7 +58,7 @@ describe('effectsOf', () => {
   });
 
   it('gives those of the chosen option instead, and keeps the defaults of the other groups', () => {
-    expect(colours(effectsOf(porsche, { paint: 'paint-lagoon-blue' }))).toEqual([
+    expect(colours(effectsOf(choicesOf(porsche, { paint: 'paint-lagoon-blue' })))).toEqual([
       'Body_Paint #0B4F8A',
       'Light_Wall #0B4F8A',
       'Caliper_Paint #1A1B1E',
@@ -66,7 +66,7 @@ describe('effectsOf', () => {
   });
 
   it('keeps the default of a group whose chosen option the car does not have', () => {
-    expect(colours(effectsOf(porsche, { caliper: 'caliper-gold' }))).toContain(
+    expect(colours(effectsOf(choicesOf(porsche, { caliper: 'caliper-gold' })))).toContain(
       'Caliper_Paint #1A1B1E',
     );
   });
@@ -77,7 +77,7 @@ describe('effectsOf', () => {
       options: caliper.options.map((option) => ({ ...option, isDefault: false })),
     };
 
-    expect(colours(effectsOf({ ...first, optionGroups: [noDefault] }))).toEqual([]);
+    expect(colours(effectsOf(choicesOf({ ...first, optionGroups: [noDefault] })))).toEqual([]);
   });
 });
 

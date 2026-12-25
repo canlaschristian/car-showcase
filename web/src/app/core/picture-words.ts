@@ -31,7 +31,7 @@ export class PictureWords {
         return this.hall(Math.round(this.scene.hallPosition()));
       case 'car':
       case 'configure':
-        return this.car(place.slug, place.view.code, this.build.choicesFor(place.slug));
+        return this.car(place.slug, place.view.code, this.shownOn(place.slug));
       default:
         return '';
     }
@@ -78,6 +78,12 @@ export class PictureWords {
     }
     const { make, model } = bays[index].car;
     return `The hall, before the ${make} ${model}, car ${index + 1} of ${bays.length}.`;
+  }
+
+  /** What the visitor has made of a car, or what somebody tries on it. */
+  private shownOn(slug: string): readonly Choice[] {
+    const tried = this.scene.tried();
+    return tried?.slug === slug ? tried.choices : this.build.choicesFor(slug);
   }
 
   private car(slug: string, view: string, choices: readonly Choice[]): string {
