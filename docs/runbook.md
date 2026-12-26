@@ -104,7 +104,7 @@ The first time it opens the browser to sign in to Cloudflare. Do not take `--for
 
 **What the numbers leave out:** visits that end before the first picture, unless something failed. Whoever asks not to be tracked, which Brave does for everybody. Robots that say so, and our own tests and tours. Brave calls itself Chrome or Safari, an iPad mostly calls itself a Mac, and a browser with a name of its own, such as Opera, is `other`. And anybody can send made-up notes, so take the numbers as hints.
 
-**After the first deploy with these notes**, look at one stored line under **Events**. Cloudflare adds a few fields to each, such as the number of the call. Its documentation names the visitor's address only in the automatic line of a call, which is off, but does not say in so many words that no other line has it. If one does, switch the counting off.
+**No line has the visitor's address.** Cloudflare adds a few fields to each note: the name and version of the Worker, the method and address of the call, and numbers of the call and its time. Its documentation names the visitor's address only in the automatic line of a call, which is off, but does not say in so many words that no other line has it. So two stored lines were read field by field on 26 December 2026, and neither has it. The traces and the issues, which Cloudflare offers beside the lines, are off too. After a change under `observability` in `web/wrangler.jsonc`, look at one line under **Events** again. If it has the address, switch the counting off.
 
 **The settings and the limits**, as Cloudflare's documentation gave them on 25 December 2026. Under `observability.logs` in `web/wrangler.jsonc`, `enabled` stores the lines that the Worker writes, and `invocation_logs` would add one with the headers of each call, so it is `false`. Lines stay for [seven days](https://developers.cloudflare.com/workers/observability/logs/workers-logs/). The free plan takes [0.5 GB a day](https://developers.cloudflare.com/observability/pricing/) for all Workers together. After that it stores nothing until 00:00 UTC, and costs nothing. It counts [about 5 KB a line](https://developers.cloudflare.com/observability/logs/datasets/), so that is about 100,000 lines. The Worker answers [100,000 calls a day](https://developers.cloudflare.com/workers/platform/limits/#daily-requests), and each note is one of them. Files are [free and without a limit](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/). Whoever wants to compare months writes the numbers down.
 
@@ -368,17 +368,31 @@ Azure's own test message does not work in a free account. To try the e-mails, cr
 
 To connect the domain to the Worker, open **Workers & Pages**, then `longhall` and its tab **Domains**, and choose **Add Domain** and `longhall.dev`. Leave the subdomain empty, keep **Production** and choose **Add domain**. Cloudflare makes the DNS records and a certificate, and renews the certificate by itself. On 22 December 2026 the site answered at the new address within two minutes.
 
-No deploy changes this. `web/wrangler.jsonc` names no routes and no domains, and `wrangler deploy` touches them only when its file names some, and then replaces all of them. The deploy ends by checking both addresses, the Worker's own and `longhall.dev`. Browsers open a `.dev` address only over HTTPS, because the whole ending is on their HSTS preload list, so the domain needs no redirect from `http`.
+No deploy changes this. `web/wrangler.jsonc` names no routes and no domains, and `wrangler deploy` touches them only when its file names some, and then replaces all of them. The deploy ends by checking both addresses, the Worker's own and `longhall.dev`. Browsers open a `.dev` address only over HTTPS, because the whole ending is on their HSTS preload list. Robots and tools that test a site can still ask over `http`, and since 26 December 2026 Cloudflare leads them on to `https`, with the status 301. The switch is [**Always Use HTTPS**](https://developers.cloudflare.com/ssl/edge-certificates/additional-options/always-use-https/): open `longhall.dev` in the dashboard, then **SSL/TLS** and **Edge Certificates**.
 
-**`www.longhall.dev` leads nowhere yet**, and some people type it out of habit. Two entries in the dashboard change that, once and in about five minutes. Nothing else depends on them, and no deploy touches them:
+**`www.longhall.dev` leads to `longhall.dev`** since 26 December 2026, because some people type it out of habit. Two entries in the dashboard do that. Nothing else depends on them, and no deploy touches them. To make them again:
 
 1. Under **DNS**, **Records**, choose **Add record**: type `AAAA`, name `www`, content `100::`, proxied. This is [Cloudflare's placeholder](https://developers.cloudflare.com/dns/manage-dns-records/how-to/create-dns-records/) for a name that has no server of its own.
-2. Under **Rules**, **Overview**, open **Templates** and choose [**Redirect from WWW to root**](https://developers.cloudflare.com/rules/url-forwarding/). It sends `https://www.*` on to `https://${1}`, with the status 301 and whatever stands behind the `?`. Then **Deploy**. The free plan allows ten such rules.
+2. Under **Rules**, **Overview**, find the template [**Redirect from WWW to root**](https://developers.cloudflare.com/rules/url-forwarding/examples/redirect-www-to-root/) and choose **Create from template**, then **Deploy**. It sends `https://www.*` on to `https://${1}`, with the status 301. The `*` also holds whatever stands behind the `?`, so **Preserve query string** can stay off. When Cloudflare asks whether `www` is proxied, keep **Ignore and deploy rule anyway**: the record from step 1 is. The free plan allows ten such rules.
 
 This must print `301 https://longhall.dev/hall?quality=low`:
 
 ```powershell
 curl.exe -s -o NUL -w "%{http_code} %{redirect_url}" "https://www.longhall.dev/hall?quality=low"
+```
+
+**`longhall.dev` sends no e-mail**, and three text records say so since 26 December 2026. Mail servers that check them refuse e-mail with a forged sender of this domain. They are [the ones that Cloudflare names](https://blog.cloudflare.com/tackling-email-spoofing/) for a domain without e-mail, and stand under **DNS**, **Records**, with the type `TXT`:
+
+| Name | Content | What it says |
+|---|---|---|
+| `@` | `v=spf1 -all` | No server may send e-mail for this domain |
+| `*._domainkey` | `v=DKIM1; p=` | No signature of this domain is valid |
+| `_dmarc` | `v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s;` | Refuse what fails these checks, also from the names below this domain |
+
+Whoever wants to send e-mail from `longhall.dev` changes them first. This must print the three contents:
+
+```powershell
+'longhall.dev', 'x._domainkey.longhall.dev', '_dmarc.longhall.dev' | ForEach-Object { (Resolve-DnsName $_ -Type TXT).Strings }
 ```
 
 **Cloudflare's own script.** Cloudflare adds a script to every page of a new domain on its way to the visitor: *Web Analytics*, which counts the visits. It has been off since 24 December 2026, because the page loads nothing from other companies: the rules in `web/public/_headers` refuse the script, and each refusal is an error in the browser's console, which costs the page 8 of 100 points for best practices in Lighthouse. To switch it off, or to see that it is off, open **Observability**, **Analytics** and **Web analytics** in the dashboard, then the three dots beside `longhall.dev`, **Manage site**, **Disable** and **Update**. The script leaves the pages within a few minutes. No test on this computer sees it, so after a change at Cloudflare look at the page itself, which must print 0:
