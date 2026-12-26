@@ -53,6 +53,7 @@ export class SceneStore {
     skips: signal(0),
     hallPosition: signal(0),
     step: signal<{ by: 1 | -1 } | null>(null),
+    stepAhead: signal<1 | -1 | null>(null),
     walked: signal(false),
     quality: signal<Quality | null>(null),
     chosenQuality: signal<Quality | 'auto' | null>(null),
@@ -129,6 +130,12 @@ export class SceneStore {
   /** The last step through the hall that a button asked for. Each press is a new one. */
   readonly step = this.state.step.asReadonly();
 
+  /**
+   * The step that the visitor asked for while there was no hall to walk through: it still loads, or the camera is on its
+   * way back. It waits until they stand there.
+   */
+  readonly stepAhead = this.state.stepAhead.asReadonly();
+
   /** Whether the visitor has taken a step in the hall since they opened the page. Until then the hall says how. */
   readonly walked = this.state.walked.asReadonly();
 
@@ -204,6 +211,11 @@ export class SceneStore {
     this.hasLanded = true;
     this.state.arrived.set(place);
     this.state.ready.set(true);
+    const by = this.state.stepAhead();
+    if (by) {
+      this.state.stepAhead.set(null);
+      this.state.step.set({ by });
+    }
   }
 
   /** The picture looks as it will stay. */
@@ -265,9 +277,21 @@ export class SceneStore {
 
   // What the visitor does, and what somebody tries.
 
-  /** One step through the hall: on to the next car, or back to the one before. */
+  /**
+   * One step through the hall: on to the next car, or back to the one before. The buttons show before the hall is there.
+   * Whoever presses one then, and perhaps again because nothing happens, still means one step.
+   */
   walk(by: 1 | -1): void {
-    this.state.step.set({ by });
+    if (this.arrived()?.at === 'hall') {
+      this.state.step.set({ by });
+    } else {
+      this.state.stepAhead.set(by);
+    }
+  }
+
+  /** The visitor goes to a car or to the street, so a step that still waits for the hall is not wanted any more. */
+  forgetStep(): void {
+    this.state.stepAhead.set(null);
   }
 
   /** One step of a button that turns or zooms the car, or a share of one while it is held. */

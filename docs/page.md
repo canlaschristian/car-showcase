@@ -98,6 +98,8 @@ The values are in [`styles.css`](../web/src/styles.css), and [`look.spec.ts`](..
 
 Whoever comes in sees the street, the hall or their car at once, before the program has come ([ADR 24](adr/0024-a-still-picture-until-the-3d-picture-is-complete.md)). A few lines of script and style in [`index.html`](../web/src/index.html) lay a still picture exactly where the engine draws the same later. The Worker writes the car of the address into the page (`web/worker/still.ts`), and `core/still-pictures.ts` takes over. The picture gets brighter with the files that come, and stays until the 3D picture is complete, or until the visitor turns the car or walks on.
 
+The buttons of the hall show before the hall is there. A press on *Walk in* or on an arrow of the dial counts all the same: the card says so, and the visitor takes one step as soon as they stand in the hall (`stepAhead` in `data/scene-store.ts`).
+
 Whoever changes a camera point of the hall, the first view of a car, the lens, `camera/street-view.ts` or what the page covers changes the numbers in `index.html` and in `data/stills.ts` too. `street.spec.ts` and `first-picture.spec.ts` fail otherwise. The script is named by its fingerprint in `web/public/_headers`, and a test tells the new one.
 
 ## More ways to see it

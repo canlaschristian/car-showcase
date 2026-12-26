@@ -10,6 +10,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { WALKS_IN_LATER } from '../../core/page-focus';
 import { hallPositionOf } from '../../data/bays';
 import { CarCardDto } from '../../data/api/models';
 import { CatalogueStore } from '../../data/catalogue-store';
@@ -88,7 +89,7 @@ export class NearestCar {
       const cars = bays.length === 1 ? 'car is' : 'cars are';
       return {
         title: `${inWordsFirst(bays.length)} ${cars} waiting`,
-        line: `The first is ${called(bays[0].car)}`,
+        line: this.scene.stepAhead() ? WALKS_IN_LATER : `The first is ${called(bays[0].car)}`,
         way: 'Walk in',
         by: 1,
       };

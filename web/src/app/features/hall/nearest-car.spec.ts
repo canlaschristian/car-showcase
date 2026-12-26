@@ -42,9 +42,27 @@ describe('NearestCar', () => {
       'Walk in',
     ]);
 
+    scene.arriveAt({ at: 'hall', position: 0 });
     way().click();
 
     expect(scene.step()).toEqual({ by: 1 });
+  });
+
+  it('says that a press counts while the hall still loads', async () => {
+    await show();
+
+    way().click();
+    await card.whenStable();
+    const waits = says();
+    scene.arriveAt({ at: 'hall', position: 0 });
+    await card.whenStable();
+
+    expect(waits).toEqual([
+      'Three cars are waiting',
+      'You will walk in after the hall has loaded.',
+      'Walk in',
+    ]);
+    expect(says()[1]).toBe('The first is the Porsche 911 Turbo of 1975');
   });
 
   it('names the car before which the visitor stands, with what it costs at least, and leads to it', async () => {
@@ -85,6 +103,7 @@ describe('NearestCar', () => {
       'The next car is the Mazda RX-7 of 1992',
       'Walk on',
     ]);
+    scene.arriveAt({ at: 'hall', position: 2 });
     way().click();
 
     expect(scene.step()).toEqual({ by: 1 });
@@ -104,6 +123,7 @@ describe('NearestCar', () => {
       'The last car is the BMW M3 of 1986',
       'Walk back',
     ]);
+    scene.arriveAt({ at: 'hall', position: 3 });
     way().click();
 
     expect(scene.step()).toEqual({ by: -1 });

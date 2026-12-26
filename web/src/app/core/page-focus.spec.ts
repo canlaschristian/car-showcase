@@ -192,6 +192,15 @@ describe('PageFocus', () => {
     expect(focused()).toBe('h1 The hall');
   });
 
+  it('says that a press on "Walk in" counts while the hall still loads', async () => {
+    await open('/hall');
+    const before = says();
+
+    await enter(page.querySelector<HTMLElement>('app-nearest-car button'));
+
+    expect([before, says()]).toEqual(['', 'You will walk in after the hall has loaded.']);
+  });
+
   it('says in the hall before which car the visitor stands, and nothing while they walk', async () => {
     await open('/hall', withoutTheBmw);
     scene.arriveAt({ at: 'hall', position: 0 });

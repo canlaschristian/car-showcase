@@ -44,10 +44,12 @@ describe('HallDial', () => {
 
   it('hands a step to the engine, which knows where the visitor stands', async () => {
     const dial = await show(catalogue);
+    const scene = TestBed.inject(SceneStore);
+    scene.arriveAt({ at: 'hall', position: 0 });
 
     dial.querySelector<HTMLElement>('[aria-label="Walk on"]')?.click();
 
-    expect(TestBed.inject(SceneStore).step()).toEqual({ by: 1 });
+    expect(scene.step()).toEqual({ by: 1 });
   });
 
   it('shows nothing while there are no cars to walk to', async () => {

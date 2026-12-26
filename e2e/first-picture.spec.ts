@@ -119,6 +119,23 @@ test.describe('the still picture of the hall and of a car', () => {
     await expect(still(page)).toHaveCount(0);
   });
 
+  // On a slow line the hall takes seconds, and everything on the still picture looks ready.
+  test('takes a press on "Walk in", and the visitor walks in as soon as the hall is there', async ({ page }) => {
+    await withOnly(page, [first]);
+    const letTheModelsCome = await hold(page, /\/models\//);
+    await page.goto('/hall?quality=low');
+    const card = page.locator('app-nearest-car');
+    await expect(still(page, 'hall')).toBeVisible();
+    await expect(card).toContainText('The first is');
+
+    await card.getByRole('button', { name: 'Walk in' }).click();
+    await expect(card).toContainText('You will walk in after the hall has loaded.');
+
+    letTheModelsCome();
+    await expect(card.getByRole('link', { name: 'See the car' })).toBeVisible();
+    await standsAt(page, { at: 'hall', position: 1 });
+  });
+
   test('is not there on a page to read', async ({ page }) => {
     await page.route(/\/main[-.][^/]*$/, () => {}); // Only what index.html does by itself.
 

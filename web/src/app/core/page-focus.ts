@@ -14,6 +14,9 @@ import { CatalogueStore } from '../data/catalogue-store';
 import { SceneStore } from '../data/scene-store';
 import { CurrentPage } from './current-page';
 
+/** What a press on "Walk in" brings while the hall still loads. The card on its floor shows the same words. */
+export const WALKS_IN_LATER = 'You will walk in after the hall has loaded.';
+
 /** The camera is this close to a stop of the hall when the words for a screen reader name it. */
 const AT_A_STOP = 0.1;
 
@@ -116,6 +119,9 @@ export class PageFocus {
     const bays = this.catalogue.bays();
     const position = this.scene.hallPosition();
     const stop = Math.round(position);
+    if (this.scene.stepAhead() && stop === 0) {
+      return WALKS_IN_LATER;
+    }
     if (
       this.scene.arrived()?.at !== 'hall' ||
       bays.length === 0 ||

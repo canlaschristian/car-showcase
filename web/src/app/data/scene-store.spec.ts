@@ -76,6 +76,49 @@ describe('SceneStore', () => {
     expect(scene.attempts()).toBe(0);
   });
 
+  describe('a step through the hall', () => {
+    const inTheHall = { at: 'hall', position: 0 } as const;
+
+    it('is taken at once by a visitor who stands there', () => {
+      scene.arriveAt(inTheHall);
+
+      scene.walk(1);
+
+      expect([scene.step(), scene.stepAhead()]).toEqual([{ by: 1 }, null]);
+    });
+
+    // The still picture and the button "Walk in" show long before there is a hall to walk through.
+    it('waits for the hall while that still loads, and is one step however often they press', () => {
+      scene.walk(1);
+      scene.walk(1);
+      const before = [scene.step(), scene.stepAhead()];
+
+      scene.arriveAt(inTheHall);
+
+      expect(before).toEqual([null, 1]);
+      expect([scene.step(), scene.stepAhead()]).toEqual([{ by: 1 }, null]);
+    });
+
+    it('is taken once: the next arrival brings none', () => {
+      scene.walk(1);
+      scene.arriveAt(inTheHall);
+      const step = scene.step();
+
+      scene.arriveAt({ at: 'hall', position: 1 });
+
+      expect(scene.step()).toBe(step);
+    });
+
+    it('is forgotten when the visitor goes elsewhere instead', () => {
+      scene.walk(1);
+
+      scene.forgetStep();
+      scene.arriveAt(inTheHall);
+
+      expect([scene.step(), scene.stepAhead()]).toEqual([null, null]);
+    });
+  });
+
   it('flies, and cuts with a short fade for a visitor who asked the system for less motion', () => {
     const styles = [scene.moveStyle()];
 

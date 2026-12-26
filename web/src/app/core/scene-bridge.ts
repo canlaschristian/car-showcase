@@ -243,6 +243,9 @@ export class SceneBridge {
     if (to !== this.to) {
       this.before = this.to;
       this.to = to;
+      if (to.at !== 'hall') {
+        this.scene.forgetStep();
+      }
     }
     const how = this.scene.moveStyle();
     const opens = this.before?.at === 'entrance' && to.at === 'hall' && how === 'fly';

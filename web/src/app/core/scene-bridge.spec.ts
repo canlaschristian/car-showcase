@@ -320,18 +320,48 @@ describe('SceneBridge', () => {
 
     it('takes a step through the hall each time that a button asks for one, and none twice', () => {
       start();
-      scene.walk(1);
-      TestBed.tick();
       bridge.attach(engine);
+      engine.say('arrived', { at: 'hall', position: 0 });
       TestBed.tick();
-      const early = told('walk');
 
       for (const by of [1, 1, -1] as const) {
         scene.walk(by);
         TestBed.tick();
       }
 
-      expect([early, told('walk')]).toEqual([[], ['walk 1', 'walk 1', 'walk -1']]);
+      expect(told('walk')).toEqual(['walk 1', 'walk 1', 'walk -1']);
+    });
+
+    it('takes a step that the visitor asked for before the engine was there, once they stand in the hall', () => {
+      start();
+      scene.walk(1);
+      TestBed.tick();
+      bridge.attach(engine);
+      TestBed.tick();
+      const early = told('walk');
+
+      engine.say('arrived', { at: 'hall', position: 0 });
+      TestBed.tick();
+
+      expect([early, told('walk')]).toEqual([[], ['walk 1']]);
+    });
+
+    it('forgets that step when the visitor goes to a car instead, also before anything has loaded', () => {
+      start();
+      page.set({ at: 'hall', position: 0 });
+      bridge.attach(engine);
+      TestBed.tick();
+      scene.walk(1);
+
+      page.set({ at: 'car', slug: 'bmw-m3-1986', view: side });
+      TestBed.tick();
+      // Back at the bay of that car, from where the step would lead on to the next one.
+      page.set({ at: 'hall', position: 2 });
+      TestBed.tick();
+      engine.say('arrived', { at: 'hall', position: 2 });
+      TestBed.tick();
+
+      expect(told('walk')).toEqual([]);
     });
 
     it('turns and zooms the car by every step of a button, also when two come at once', () => {
