@@ -180,6 +180,8 @@ Desktop: AMD Radeon RX 9060 XT, Edge 159 over the whole screen, 1920 × 1080 at 
 - **The first press on a car:** 22 to 33 ms, before the camera sets off, and 11 to 17 ms on the live site. The page of a car holds more than its card did, and the browser builds it for the first time: about 19 ms of that is the page's own program, and 13 ms the layout. The way on to the next car takes 11 ms.
 - **The first press on *Open the hall* and on *Options*:** 17 to 22 ms and 17 to 28 ms, for the same reason. On the live site *Options* took 22 to 33 ms ([more](#the-first-way-to-the-options)).
 
+No tour meets the longest frame that is left. When the light of the hall does not come at first and comes after *Try again*, its first picture takes 139 to 167 ms, also while the visitor walks (three visits on High, at `4720499`). A file has to fail for that, so nothing gets it ready.
+
 The first tours of the new look, at `e656f6d`, had a worst frame of 38.8 to 44.5 ms, as the street appeared. A trace of the browser named two programs that the graphics card needed then for the first time. One is for a whole picture that fades, as the still picture does when it goes: it is made while the hall loads since `7eb0d19`, because the still picture lets a hundredth through from the start. The other is for the letters on a flat canvas: since `286a1b7` the processor draws the names on the light walls.
 
 The last column of [the budget](#the-budget) is far away. What the frames do while the camera travels is in [Moves](#moves).

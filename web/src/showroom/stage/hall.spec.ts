@@ -387,6 +387,20 @@ describe('Hall', () => {
       expect(shownAs(hall, 'Hall_Outside')).toBe(shownAs(hall, 'Hall_Shell_1'));
     });
 
+    // It can come after "Try again", when the cars stand in their bays already.
+    it('gives the light to the parts of the hall alone, and to no car that stands in it', () => {
+      const hall = build();
+      const paint = new MeshStandardMaterial();
+      const car = new Mesh(new BoxGeometry(), paint);
+      car.geometry.setAttribute('uv1', car.geometry.getAttribute('uv'));
+      hall.root.getObjectByName('Bay_01')!.add(car);
+
+      hall.useBakedLight(new Texture());
+
+      expect(car.material).toBe(paint);
+      expect(hall.bakedParts).not.toContain(car);
+    });
+
     it('takes the number of the file for a part that names none, or none that it can use', () => {
       const file = madeUpHall();
       delete (file.getObjectByName('Hall_Ceiling') as Mesh).userData['light_scale'];

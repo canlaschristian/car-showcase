@@ -162,6 +162,17 @@ const areaOf = (corners: readonly Vector3[]): number => {
 /** The materials of a mesh: one, or one for each part of its shape. */
 const materialsOf = (mesh: Mesh): Material[] => [mesh.material].flat();
 
+/** The parts with a place in a picture of light: bake.py gives it to them as second coordinates. */
+const placedInLight = (root: Object3D): Mesh[] => {
+  const found: Mesh[] = [];
+  root.traverse((part) => {
+    if (part instanceof Mesh && part.geometry.getAttribute('uv1')) {
+      found.push(part);
+    }
+  });
+  return found;
+};
+
 /**
  * Whether a part of the file has a shape: a mesh, or a group of meshes, which is what the loader makes of a part
  * with several materials.
@@ -236,7 +247,9 @@ export class Hall {
   /** How far the camera opens up outside and inside, as the file says. Empty when it says nothing. */
   readonly exposure: Exposure | null;
 
-  /** The parts that show their baked light, once its picture has come. */
+  /** The parts that have a place in the picture of light. */
+  private readonly toLight: readonly Mesh[];
+  /** Those of them that show their baked light, once its picture has come. */
   private readonly lit: Mesh[] = [];
   /** The picture of light, once it has come. */
   private light: Texture | null = null;
@@ -260,6 +273,8 @@ export class Hall {
   ) {
     this.root = file;
     file.updateWorldMatrix(true, true);
+    // Now, while no car stands in the hall: a part of one may have second coordinates too, and keeps its own light.
+    this.toLight = placedInLight(file);
     this.baked = pictureOf(file.userData, 'light_map', 'light_scale');
     if (!this.baked) {
       // Without it the parts show the materials of the file, lit by the picture of the lamps alone.
@@ -572,10 +587,7 @@ export class Hall {
         lightMapIntensity: Math.PI * scale,
       });
     };
-    this.root.traverse((part) => {
-      if (!(part instanceof Mesh) || !part.geometry.getAttribute('uv1')) {
-        return;
-      }
+    for (const part of this.toLight) {
       // Parts that share a material and a number go on sharing one.
       const scale = scaleOf(part, file);
       const shown = materialsOf(part).map((was) => {
@@ -586,7 +598,7 @@ export class Hall {
       });
       part.material = Array.isArray(part.material) ? shown : shown[0];
       this.lit.push(part);
-    });
+    }
     // The photos stay: the new materials show them.
     for (const was of made.keys()) {
       was.dispose();
