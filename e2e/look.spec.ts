@@ -535,6 +535,23 @@ test.describe('the places', () => {
       const [asItComes] = Object.values(found);
       expect(found, size).toEqual(Object.fromEntries(Object.keys(found).map((words) => [words, asItComes])));
     }
+
+    // "30 May" is wider than "30 Nov", and each system draws the letters a little wider or narrower.
+    for (const [size, viewport] of Object.entries(sizes)) {
+      await page.setViewportSize(viewport);
+      const tooLong = await page.locator('.sum').evaluate((line) => {
+        const words = line.textContent!;
+        const foot = line.closest('app-car-foot')!;
+        const height = foot.clientHeight;
+        const months = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ').filter((month) => {
+          line.textContent = words.replace('Nov', month);
+          return foot.clientHeight !== height;
+        });
+        line.textContent = words;
+        return months;
+      });
+      expect(tooLong, size).toEqual([]);
+    }
   });
 
   // A click gives the option the focus as well, and the browser may scroll what gets the focus clear of the edges of
