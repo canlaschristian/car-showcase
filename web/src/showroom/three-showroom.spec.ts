@@ -5727,6 +5727,36 @@ describe('ThreeShowroom', () => {
         expect(window.__showroom!.problems).toEqual([]);
       });
 
+      it('gets a car ready as fast as behind the loading screen while a cut waits for it, and draws the dark once', async () => {
+        const next = cars[1];
+        engine.setMoveStyle('cut');
+        await begin(configuring());
+        await come(farOf(porsche));
+        engine.goTo(atBmw());
+        passes(300);
+        const dark = { exposure: painter.exposure, painted: painter.painted };
+        heard = [];
+
+        passes(1000);
+        painter.pieces = 40;
+        coming.get(farOf(next))!.come();
+        const done: number[] = [];
+        while (!standing().includes(`${next.assetFolder}/far.glb`) && done.length < 100) {
+          await settle();
+          const before = painter.piecesDone;
+          clock.tick(10);
+          done.push(painter.piecesDone - before);
+        }
+
+        expect(dark.exposure).toBe(0);
+        expect(painter.painted).toBe(dark.painted);
+        expect(Math.max(...done)).toBe(8);
+        await work();
+        passes(400);
+        expect(heard).toEqual(['waiting false', 'arrived car']);
+        expect(painter.exposure).toBe(1);
+      });
+
       it('opens the gate only when every car stands behind it with its shadows, and says that it waits', async () => {
         await begin({ at: 'entrance' });
         engine.on('opening', (stage) => heard.push(`opening ${stage}`));

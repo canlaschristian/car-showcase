@@ -73,13 +73,13 @@ One object moves the camera, and it is always in exactly one state. There is no 
 - **`camera.setViewOffset` shifts the picture**, so that the car sits in the middle of what the page leaves free. What the page covers counts up to 60% of the width and 75% of the height (`camera/lens.ts`): beyond that the car would be a dot.
 - **Which wheels** the close view shows depends on what the panel leaves free of the window (`camera/wheels.ts`): both, or the front one where that is too narrow.
 
-With less motion asked for, `moveStyle` is `'cut'`, and the camera jumps behind a short fade.
+With less motion asked for, `moveStyle` is `'cut'`, and the camera jumps behind a short fade. When the car that it goes to does not stand in the hall yet, the picture stays dark until it does.
 
 ## Which cars are detailed
 
 Each car has three files: `hero`, `lite` for touch devices and the level Low, and `far`, which looks clean only from 10 m away ([ADR 19](adr/0019-detailed-models-for-the-nearest-cars-prepared-in-pieces.md)). The car at the visitor's stop is detailed at once, its two neighbours once the hall is quiet (`stage/detail-plan.ts`). A download that nobody needs any more is given up, and a model two bays away leaves the memory.
 
-Whatever a new model needs is done in small pieces, one in a frame. Work that does not come in pieces holds a frame, and `node e2e/measure-moves.mjs --late` shows it.
+Whatever a new model needs is done in small pieces, one in a frame. Where nobody sees a picture wait, behind the loading screen and in the dark of a cut, each frame does eight of them and draws nothing. Work that does not come in pieces holds a frame, and `node e2e/measure-moves.mjs --late` shows it.
 
 The first 3D picture waits for the hall and for the cars that it shows: none on the street, one on the page of a car, all in the doorway. Until it is complete a [still picture](page.md#the-first-seconds) stands before it, and the event `complete` tells the page when that can go.
 

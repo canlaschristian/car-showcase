@@ -46,7 +46,7 @@ const HALL_FILE = 'hall/v3/hall.glb';
 const LIGHT_TO_COME = '/light of the hall';
 /**
  * So many pieces of work each frame does: a single one, so that a fast screen shows no picture twice, and many behind
- * the loading screen, where nothing moves.
+ * the loading screen and in the dark of a cut that waits for cars, where nothing moves.
  */
 const PIECES = { shown: 1, loading: 8 };
 
@@ -620,9 +620,13 @@ export class ThreeShowroom implements ShowroomEngine {
     }
     const movesMs = this.pace.stepOf(elapsedMs);
     const works = this.chores.waiting > 0;
+    const wasDark = this.camera.waitsInTheDark;
     // First, so that work for a camera that stands begins after the picture where it came to rest. Behind the loading
     // screen nobody sees the camera move, and the work for the first picture waits for nothing.
-    this.chores.go(this.ready ? PIECES.shown : PIECES.loading, !this.ready || this.camera.stands);
+    this.chores.go(
+      this.ready && !wasDark ? PIECES.shown : PIECES.loading,
+      !this.ready || this.camera.stands,
+    );
     // Behind the loading screen nothing is drawn: a picture would hold the browser until the graphics card has
     // everything. And nothing fades that nobody sees.
     const hidden = this.bays.hall !== null && !this.ready;
@@ -632,7 +636,10 @@ export class ThreeShowroom implements ShowroomEngine {
     this.camera.advance(movesMs);
     this.followVisitor();
     this.tellComplete();
-    if (!draws || hidden) {
+    // The dark picture of a cut stays until the cars have come. To draw it again would only make them come later: without
+    // a graphics card a picture takes a good part of a second.
+    const staysDark = wasDark && this.camera.waitsInTheDark;
+    if (!draws || hidden || staysDark) {
       return;
     }
     const drew = this.draw();
