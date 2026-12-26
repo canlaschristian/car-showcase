@@ -6,7 +6,7 @@ const apiProject = '../api/src/Showroom.Api';
 
 /** Not the port for development, so that a running "dotnet run" is never in the way. */
 export const apiAddress = 'http://localhost:5081';
-const siteAddress = 'http://localhost:8787';
+export const siteAddress = 'http://localhost:8787';
 
 /** Page and API are both built from this commit. */
 export const commit = execSync('git rev-parse HEAD', { encoding: 'utf8' }).trim();
@@ -24,6 +24,7 @@ const secret = 'only-for-these-tests';
  * the Worker's secret. So these tests also prove that both sides agree on that secret.
  */
 export default defineConfig({
+  testMatch: ['*.spec.ts', 'live.ts'],
   forbidOnly: !!process.env['CI'],
   // The tests of one file run at the same time too: each is a visitor of its own. GitHub shares them out over several
   // machines (ci.yml).

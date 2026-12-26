@@ -33,7 +33,7 @@ Every push runs all of it ([ci.yml](../.github/workflows/ci.yml)). Five machines
 **Every Monday** two checks look at what is online ([weekly.yml](../.github/workflows/weekly.yml), [runbook](runbook.md#when-the-weekly-check-writes-an-e-mail)). Neither wakes the database:
 
 - `node web/tools/check-links.mjs --outside` asks the pages of others that a visitor can reach. With names of files behind it, it asks those of these files. Without `--outside` it looks at the links inside the repository and at the pages of the site, as `npm test` does.
-- `npx playwright test --config live.config.ts --project chromium` in `e2e/` opens the live hall, a car and the pages to read, and fails when the files of the hall take longer than 16 s on a slow line.
+- `npx playwright test --config live.config.ts --project chromium` in `e2e/` opens the live hall, a car and the pages to read, and fails when the files of the hall take longer than 16 s on a slow line. The same file, `live.ts`, also runs with all other browser tests on every push, without the slow line. So a page that it does not expect shows before the merge.
 
 ## The browser tests
 
