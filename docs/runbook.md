@@ -116,7 +116,26 @@ The first time it opens the browser to sign in to Cloudflare. Do not take `--for
 
 ## When Dependabot opens pull requests
 
-Once a month Dependabot looks for newer versions of the npm packages, the NuGet packages and GitHub's actions, and opens at most four pull requests ([dependabot.yml](../.github/dependabot.yml)). GitHub runs every test on each of them, and merging one deploys it, like every change. But no test sees the picture: a new Three.js, which comes together with `postprocessing`, needs [pictures from before and after](#compare-two-versions-of-the-picture).
+Once a month Dependabot looks for newer versions of the npm packages, the NuGet packages and GitHub's actions, and opens at most four pull requests ([dependabot.yml](../.github/dependabot.yml)). GitHub runs every test on each of them, and merging one deploys it, like every change. Two things no test sees:
+
+- **The picture.** A new `postprocessing` or Three.js needs [pictures from before and after](#compare-two-versions-of-the-picture).
+- **What only the deploy uses:** `azure/login` and `actions/download-artifact`. If a new one fails, the deploy stops there, before anything online changes.
+
+Of the packages only small steps come: the first number of the version stays, and for TypeScript and Three.js the second one too. A larger step mostly has to wait until another package takes it, and in one pull request with the others it would stop them as well. So look for the larger ones by hand a few times a year, with the first line also for `e2e` and `assets/pipeline`:
+
+```powershell
+npm outdated --prefix web
+dotnet package list --project api/Showroom.slnx --outdated
+```
+
+| What waits | When and how it goes up |
+|---|---|
+| Angular | With `npx ng update @angular/core @angular/cli` in `web/`, which also changes the code where it has to. TypeScript takes the version that Angular names, and `angular-eslint` has the same first number as Angular |
+| Three.js | When `postprocessing` takes it, which `npm view postprocessing peerDependencies` tells. `three`, `@types/three` and `postprocessing` then go up in one change, with pictures |
+| The packages that begin with `Microsoft.`, and `dotnet-ef` | With .NET itself: the SDK in `global.json` and `net10.0` in `api/Directory.Build.props` |
+| All others | One at a time, after a look at what has changed in it |
+
+A fix for a security hole is not held back, however large its step is. GitHub brings such fixes only while **Dependabot security updates** is on in the **Settings** of the repository, under **Advanced Security**.
 
 ## Look into the database online
 

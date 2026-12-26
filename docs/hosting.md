@@ -96,12 +96,16 @@ az containerapp logs show --name longhall-api --resource-group longhall --tail 1
 
 ## Versions
 
-The versions are fixed in [`global.json`](../global.json) (.NET SDK), [`.nvmrc`](../.nvmrc) (Node.js) and the lock files. Three of them have a reason to stay where they are:
+The versions are fixed in [`global.json`](../global.json) (.NET SDK), [`.nvmrc`](../.nvmrc) (Node.js) and the lock files. Five of them have a reason to stay where they are:
 
 | Part | Why |
 |---|---|
 | `three`, one exact version | An upgrade can change how light looks. [Compare the pictures](runbook.md#compare-two-versions-of-the-picture) before and after |
 | `postprocessing` | It names the highest version of Three.js that it takes, so both go up together |
+| `typescript` | Angular takes one version of it only, so it goes up with Angular |
+| The packages that begin with `Microsoft.`, and `dotnet-ef` | They go up with the .NET SDK. Version 11 of the one that writes the description of the API does not build here with .NET 10 |
 | Blender 5.2 LTS | The scripts were written for it. It has updates until July 2028 |
+
+Small steps come once a month as pull requests, the larger ones are made by hand ([runbook](runbook.md#when-dependabot-opens-pull-requests)).
 
 .NET 10 has support until 14 November 2028, Node.js 26 until 30 April 2029, Angular 22 until June 2028.

@@ -1,13 +1,28 @@
 # Once a month Dependabot looks for newer versions and opens one pull request for each group. CI runs every test on it.
 # Nothing is merged by itself, because a merge into main deploys (docs/runbook.md).
+#
+# Of the packages only small steps come. A large one mostly has to wait until another package takes it, and one that
+# does not fit stops its whole group. The runbook says how to find the large ones.
 version: 2
 updates:
   - package-ecosystem: npm
     directories: [/web, /e2e, /assets/pipeline]
     schedule:
       interval: monthly
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
+      # Angular takes one TypeScript only, for example 6.0 and not 6.1.
+      - dependency-name: typescript
+        update-types: ['version-update:semver-minor']
+      # postprocessing names the highest Three.js that it takes, so a newer one waits for it. From 0.187 to 0.188 is a
+      # small step to Dependabot.
+      - dependency-name: three
+        update-types: ['version-update:semver-minor']
+      - dependency-name: '@types/three'
+        update-types: ['version-update:semver-minor']
     groups:
-      # postprocessing says which versions of Three.js it accepts, so these three come together. They stand first,
+      # What draws the picture gets a pull request of its own, because no test sees the picture. It stands first,
       # because a package goes into the first group that it fits.
       three:
         patterns: [three, '@types/three', postprocessing]
@@ -19,6 +34,10 @@ updates:
     directory: /api
     schedule:
       interval: monthly
+    ignore:
+      # The packages of .NET itself go up together with the SDK (global.json).
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
     groups:
       nuget:
         patterns: ['*']
