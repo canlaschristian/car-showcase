@@ -13,7 +13,8 @@ Nobody has started any of these. The most value for the least work comes first. 
 
 ## Not known yet
 
-- **No laptop has been measured**, and nobody has listened to the page with a real screen reader. The tests check roles, names and the order of the focus, not how it sounds.
+- **Nobody has watched a visitor use the site, or listened to it with a real screen reader.** [How both go](testing.md#what-only-a-person-can-find-out). The tests check roles, names and the order of the focus, not how it sounds.
+- **No laptop has been measured.**
 - **Three of twenty flights** from car to car flash four times in a second on a large screen, one more than the rule for flashing light allows ([numbers](performance.md#flashes)). *Glide* in *Settings*, or less motion in the system, turns the flights off.
 
 ## To tidy up

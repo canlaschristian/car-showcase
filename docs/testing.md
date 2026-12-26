@@ -65,6 +65,24 @@ They are in `e2e/`, with their helpers in [`showroom.ts`](../e2e/showroom.ts).
 - When it waits for something: a place in the two tests of `look.spec.ts` that let nothing jump when it comes.
 - A title and words for a chat in `web/worker/preview.ts`.
 
+## What only a person can find out
+
+No program does these two, and nobody has done them yet. Write what they show, with the date, into [what is not known yet](next.md#not-known-yet).
+
+**Watch somebody use the site.** Three to five people, up to half an hour each. One of them should not be a friend, and one should have an Android phone.
+
+1. They open <https://longhall.dev> on their own device. Say one sentence: "Show me a black M3 with red calipers, and send it to me."
+2. Say nothing more, also when they get stuck.
+3. Write down where they stop, what they press first, and what they say.
+
+**Listen to the site with a screen reader**, in about 20 minutes. On an iPhone that is VoiceOver (*Settings*, *Accessibility*), and on Windows Narrator, which Windows + Ctrl + Enter starts and stops. Go these ways without looking at the screen, and write down every word that is missing, wrong or said twice:
+
+1. The street, *Open the hall*, and what is said on arrival.
+2. From car to car with the arrows beside the names, then *See the car*.
+3. *All options*: a paint, a rim, and the new price.
+4. *Share*, and the short link.
+5. *How it works*, and the way back to the car.
+
 ## Measuring
 
 `docs/performance.md` says [how to measure](performance.md#how-to-measure) and what the words mean. Write every run there: date, commit, device, level and the Hz of the screen.

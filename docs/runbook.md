@@ -349,7 +349,18 @@ Azure's own test message does not work in a free account. To try the e-mails, cr
 
 To connect the domain to the Worker, open **Workers & Pages**, then `longhall` and its tab **Domains**, and choose **Add Domain** and `longhall.dev`. Leave the subdomain empty, keep **Production** and choose **Add domain**. Cloudflare makes the DNS records and a certificate, and renews the certificate by itself. On 22 December 2026 the site answered at the new address within two minutes.
 
-No deploy changes this. `web/wrangler.jsonc` names no routes and no domains, and `wrangler deploy` touches them only when its file names some, and then replaces all of them. The deploy ends by checking both addresses, the Worker's own and `longhall.dev`. Browsers open a `.dev` address only over HTTPS, because the whole ending is on their HSTS preload list, so the domain needs no redirect from `http`. There is no `www.longhall.dev`: it would be a second domain of the same kind.
+No deploy changes this. `web/wrangler.jsonc` names no routes and no domains, and `wrangler deploy` touches them only when its file names some, and then replaces all of them. The deploy ends by checking both addresses, the Worker's own and `longhall.dev`. Browsers open a `.dev` address only over HTTPS, because the whole ending is on their HSTS preload list, so the domain needs no redirect from `http`.
+
+**`www.longhall.dev` leads nowhere yet**, and some people type it out of habit. Two entries in the dashboard change that, once and in about five minutes. Nothing else depends on them, and no deploy touches them:
+
+1. Under **DNS**, **Records**, choose **Add record**: type `AAAA`, name `www`, content `100::`, proxied. This is [Cloudflare's placeholder](https://developers.cloudflare.com/dns/manage-dns-records/how-to/create-dns-records/) for a name that has no server of its own.
+2. Under **Rules**, **Overview**, open **Templates** and choose [**Redirect from WWW to root**](https://developers.cloudflare.com/rules/url-forwarding/). It sends `https://www.*` on to `https://${1}`, with the status 301 and whatever stands behind the `?`. Then **Deploy**. The free plan allows ten such rules.
+
+This must print `301 https://longhall.dev/hall?quality=low`:
+
+```powershell
+curl.exe -s -o NUL -w "%{http_code} %{redirect_url}" "https://www.longhall.dev/hall?quality=low"
+```
 
 **Cloudflare's own script.** Cloudflare adds a script to every page of a new domain on its way to the visitor: *Web Analytics*, which counts the visits. It has been off since 24 December 2026, because the page loads nothing from other companies: the rules in `web/public/_headers` refuse the script, and each refusal is an error in the browser's console, which costs the page 8 of 100 points for best practices in Lighthouse. To switch it off, or to see that it is off, open **Observability**, **Analytics** and **Web analytics** in the dashboard, then the three dots beside `longhall.dev`, **Manage site**, **Disable** and **Update**. The script leaves the pages within a few minutes. No test on this computer sees it, so after a change at Cloudflare look at the page itself, which must print 0:
 
