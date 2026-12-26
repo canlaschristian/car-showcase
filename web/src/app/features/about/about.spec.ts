@@ -320,7 +320,7 @@ describe('About', () => {
     expect(terms.map(words)).toEqual([
       '180 frames a second',
       '55 to 58 frames a second',
-      '1.1 MB for the first picture',
+      '1.2 MB for the first 3D picture',
       '2,000+ automated tests',
       '$0 a month',
     ]);

@@ -60,11 +60,11 @@ So a new paint is an entry in [a seed file](api/src/Showroom.Api/Data/Seed/optio
 
 | Where, or what | Number |
 |---|---|
-| Desktop with a Radeon RX 9060 XT, 1920 × 1080, level High | 180 frames a second, as many as its screen shows. The slowest frame of a whole tour took 16.6 ms |
+| Desktop with a Radeon RX 9060 XT, 1920 × 1080, level High | 180 frames a second, as many as its screen shows. The slowest frame of a whole tour took 28 ms, while nothing moved |
 | iPhone 14, level Medium | 55 to 58 frames a second. Its screen shows 60 |
 | First words on that iPhone over LTE | after 0.5 s |
 | First view, with the hall and all five cars | 2.2 MB |
-| Every car seen in full detail | 8.2 MB, and 5.7 MB on a phone |
+| Every car seen in full detail | 8.3 MB, and 5.8 MB on a phone |
 | Lighthouse, on seven pages | 100 for accessibility, best practices and SEO |
 | Words over the 3D picture | A contrast of at least 4.5:1, whatever the picture shows, in twelve sizes of windows |
 

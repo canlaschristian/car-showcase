@@ -117,17 +117,17 @@ Made by `assets/pipeline/build-car.mjs`. The last column is [the budget](#the-bu
 
 Since milestone 5 the hall also loads one file of the typeface, for the names on the light walls: `mona-sans-latin-wdth-normal.woff2`, 98,124 bytes (0.10 MB) of the first view's 4.5 MB. Since milestone 7 it is the typeface of the whole page. Measured on 2026-12-22 in Chromium: each page loads this file and no other font, as long as its letters are Latin, and a browser keeps it for a year. A frame costs the same as before, because the wall's picture keeps its size and is drawn once.
 
-**What a visitor downloads**, added up on 2026-12-25 with packed models (`199b815`) by the browser test `weight.spec.ts`, which fails above the budget. It compresses the code with gzip, and Cloudflare sends about as much: at `25f8c10` it was 0.35 MB with gzip and Brotli, and 0.36 MB with zstd, which Edge asks for. The first view is the street and the hall behind it with its five cars. Since `57f89bc` its first picture does not wait for the cars, and needs 1.08 MB: the hall, the code and the typeface. The detailed models of the first two cars follow while the visitor looks at it, 2.77 MB on High and 1.60 MB on Low.
+**What a visitor downloads**, added up on 2026-12-26 with packed models (`86c71de`) by the browser test `weight.spec.ts`, which fails above the budget. It compresses the code with gzip, and Cloudflare sends about as much: at `25f8c10` it was 0.35 MB with gzip and Brotli, and 0.36 MB with zstd, which Edge asks for. The first view is the street and the hall behind it with its five cars. Since `57f89bc` its first 3D picture does not wait for the cars, and needs 1.16 MB: the hall, the code, the still picture that shows before it, and the typeface. The detailed models of the first two cars follow while the visitor looks at it, 2.77 MB on High and 1.60 MB on Low.
 
-| | Hall | Five `far` cars | Code and page | Typeface | Detailed models | Together | Budget |
+| | Hall | Five `far` cars | Code, page and still picture | Typeface | Detailed models | Together | Budget |
 |---|---|---|---|---|---|---|---|
-| First view | 0.62 MB | 1.08 MB | 0.36 MB | 0.10 MB | | 2.15 MB | 4.5 MB |
-| Every car visited, High | 0.62 MB | 1.08 MB | 0.36 MB | 0.10 MB | 6.08 MB | 8.23 MB | 26 MB |
-| Every car visited, Medium on a phone, or Low | 0.62 MB | 1.08 MB | 0.36 MB | 0.10 MB | 3.59 MB | 5.74 MB | 26 MB |
+| First view | 0.62 MB | 1.08 MB | 0.44 MB | 0.10 MB | | 2.24 MB | 4.5 MB |
+| Every car visited, High | 0.62 MB | 1.08 MB | 0.44 MB | 0.10 MB | 6.08 MB | 8.32 MB | 26 MB |
+| Every car visited, Medium on a phone, or Low | 0.62 MB | 1.08 MB | 0.44 MB | 0.10 MB | 3.59 MB | 5.83 MB | 26 MB |
 
 Do not measure this on `ng serve`, also not with the production configuration: it writes its source maps into the code, which then looks three times as large, and it has no packed models.
 
-**Packed models.** Until 2026-12-24 the models came as `build-car.mjs` writes them, and the three sums above were 2.68, 10.31 and 7.24 MB (`b2e6ed4`). Now the build packs each with gzip, which makes all 18 of them 11.38 MB instead of 14.49. How long the street took to show, in Edge without a window on the desktop, as an iPhone 14 with an empty profile, on 2026-12-25 (`199b815`):
+**Packed models.** Until 2026-12-24 the models came as `build-car.mjs` writes them, and the three sums were 2.68, 10.31 and 7.24 MB (`b2e6ed4`), and 2.15, 8.23 and 5.74 MB with packed ones (`199b815`). The build packs each with gzip, which makes all 18 of them 11.38 MB instead of 14.49. How long the street took to show, in Edge without a window on the desktop, as an iPhone 14 with an empty profile, on 2026-12-25 (`199b815`):
 
 | Line | Processor | Plain | Packed |
 |---|---|---|---|
@@ -218,7 +218,7 @@ How long somebody waits on a first visit, with nothing of the page in the browse
 
 *After* is the commit that brings this table. Three changes make the difference:
 
-- **The first picture waits only for what it shows** ([ADR 19](adr/0019-detailed-models-for-the-nearest-cars-prepared-in-pieces.md)): on the street the hall alone, so 1.1 MB come before it in place of 2.2 MB with all five cars, and on the page of a car that car. The hall itself shows all five from its doorway, so `/hall` takes as long as before: 14.2 s on the slowest line.
+- **The first picture waits only for what it shows** ([ADR 19](adr/0019-detailed-models-for-the-nearest-cars-prepared-in-pieces.md)): on the street the hall alone, so 1.2 MB come before it in place of 2.2 MB with all five cars, and on the page of a car that car. The hall itself shows all five from its doorway, so `/hall` takes as long as before: 14.2 s on the slowest line.
 - **The shaders that need no file are made while the files come,** and not one after another at the end. From the last file to the 3D picture of the street it took 0.30 to 1.13 s, and now 0.04 to 0.20 s.
 - **The street has a still picture of itself** in `index.html`, 43 kB, and 28 kB for an upright phone. It is there after 0.5 s on the slowest line. The first words come 0.2 s later there, because they share the line with it.
 

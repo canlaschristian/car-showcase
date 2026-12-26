@@ -29,7 +29,7 @@ There is a second limit, time. A detailed model that has arrived is not ready to
 ## Consequences
 
 - **No flight showed a picture twice while a detailed model came,** to any of the five cars. What is left is one late frame at the start of some first flights, when the page of the car appears. After a landing no frame takes longer than 11.2 ms.
-- **The first view is 2.2 MB,** and a visitor who sees all five cars downloads 8.2 MB on High. Before the models travelled packed ([ADR 11](0011-own-model-script-meshopt-and-webp.md)) it was 2.7 MB and 10.3 MB. A second tour of the hall uses exactly the memory of the first.
+- **The first view is 2.2 MB,** and a visitor who sees all five cars downloads 8.3 MB on High. Before the models travelled packed ([ADR 11](0011-own-model-script-meshopt-and-webp.md)) it was 2.7 MB and 10.3 MB. A second tour of the hall uses exactly the memory of the first.
 - **A detailed model takes longer** to stand in its bay: about 0.2 s after its file has come, on this computer. On a slow screen each piece still waits for a frame, so there it takes longer.
 - **Whoever adds work for a new model** must cut it into pieces (`render/chores.ts`), or a frame waits again. `node e2e/measure-moves.mjs --late` shows it.
 - **An option that shows or hides a part of a car** would need the shadows worked out again. None does today.
