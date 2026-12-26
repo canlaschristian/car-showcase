@@ -119,10 +119,7 @@ export class SceneBridge {
       // After "Try again" the same call fetches only what is still missing.
       this.scene.attempts();
       if (engine && cars) {
-        untracked(() => {
-          this.scene.askForFiles();
-          void this.load(engine, cars, sizes);
-        });
+        untracked(() => void this.load(engine, cars, sizes));
       }
     });
     effect(() => {
@@ -192,6 +189,7 @@ export class SceneBridge {
         this.lostCard.gaveUp();
       }
     });
+    engine.on('solved', ({ file }) => scene.solve(file));
     engine.on('measured', (second) => tools.measure(second));
     engine.on('frame', (frame) => tools.count(frame));
     this.engine.set(engine);

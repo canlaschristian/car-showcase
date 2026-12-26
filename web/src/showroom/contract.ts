@@ -134,6 +134,11 @@ export interface EngineEvents {
     /** What it is about, and why. After "model-failed" the file comes first: "bmw-m3-1986/v1/far.glb: Error: 404". */
     detail: string;
   };
+  /**
+   * A file that a "model-failed" had named has come after all, because somebody asked for it again: the visitor with
+   * "Try again", or the page with newer prices of a car. Once for each file.
+   */
+  solved: { file: string };
   /** Only for the ?perf panel, from an engine started to measure: what the frames of the last second cost. */
   measured: {
     /** The middle frame time and the longest, in ms. */

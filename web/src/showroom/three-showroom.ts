@@ -82,7 +82,10 @@ interface HallLight {
  */
 export class ThreeShowroom implements ShowroomEngine {
   private readonly events = new Emitter<EngineEvents>();
-  private readonly problems = new Problems((problem) => this.events.emit('problem', problem));
+  private readonly problems = new Problems(
+    (problem) => this.events.emit('problem', problem),
+    (file) => this.events.emit('solved', { file }),
+  );
   private readonly scene = new Scene();
   /** The camera as Three.js draws with it. The eye is 1.9 m above the floor (docs/models.md). */
   private readonly eye = new PerspectiveCamera(HALL_LENS, 1, 0.1, 200);

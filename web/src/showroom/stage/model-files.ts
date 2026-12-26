@@ -16,7 +16,7 @@ export const farOf = (folder: string) => `${folder}/far.glb`;
 
 /**
  * Fetches files below /models/, and counts them for the loading screen. One that does not come is reported, and the
- * answer is empty.
+ * answer is empty. When it comes later, that is told too.
  */
 export class ModelFiles {
   constructor(
@@ -29,10 +29,12 @@ export class ModelFiles {
   /** @param signal Gives the model up. Nobody reports that it did not come then. */
   async model(file: string, signal?: AbortSignal): Promise<Object3D | null> {
     try {
-      return await this.loadModel(MODELS + file, this.countOf(file), signal);
+      const model = await this.loadModel(MODELS + file, this.countOf(file), signal);
+      this.problems.here(file);
+      return model;
     } catch (cause) {
       if (!signal?.aborted) {
-        this.problems.report('model-failed', `${file}: ${cause}`);
+        this.problems.notHere(file, cause);
       }
       return null;
     }
@@ -40,9 +42,11 @@ export class ModelFiles {
 
   async picture(file: string): Promise<Texture | null> {
     try {
-      return await this.loadPicture(MODELS + file, this.countOf(file));
+      const picture = await this.loadPicture(MODELS + file, this.countOf(file));
+      this.problems.here(file);
+      return picture;
     } catch (cause) {
-      this.problems.report('model-failed', `${file}: ${cause}`);
+      this.problems.notHere(file, cause);
       return null;
     }
   }

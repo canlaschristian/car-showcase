@@ -24,7 +24,7 @@ Everything comes through data: which car stands in which bay, what its options c
 | `effects/` | One handler for each kind of change |
 | `probe.ts` | `window.__showroom`, which tells the tests the state. It can only be read |
 
-What the engine cannot find or load becomes a `problem` event with its cause. A `flaw` is one of which the visitor hears nothing, because the picture stands all the same. `window.__showroom` lists both.
+What the engine cannot find or load becomes a `problem` event with its cause. A `flaw` is one of which the visitor hears nothing, because the picture stands all the same. `window.__showroom` lists both. When a file comes later after all, the event `solved` names it, and the page takes its notice away.
 
 ## The hall and its light
 

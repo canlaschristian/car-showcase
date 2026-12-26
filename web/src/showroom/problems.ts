@@ -8,12 +8,30 @@ export class Problems {
   readonly list: string[] = [];
   /** What the hall lacks, and what the options looked for in vain. */
   private readonly missing = new Set<string>();
+  /** The files that have not come yet, although somebody asked for them. */
+  private readonly lost = new Set<string>();
 
-  constructor(private readonly tell: (problem: Problem) => void) {}
+  /** @param tellSolved Hears of each file that has come after all. */
+  constructor(
+    private readonly tell: (problem: Problem) => void,
+    private readonly tellSolved: (file: string) => void,
+  ) {}
 
   report(kind: Problem['kind'], detail: string): void {
     this.list.push(`${kind}: ${detail}`);
     this.tell({ kind, detail });
+  }
+
+  /** A file did not come. The next time that somebody asks for it, it may. */
+  notHere(file: string, cause: unknown): void {
+    this.lost.add(file);
+    this.report('model-failed', `${file}: ${cause}`);
+  }
+
+  here(file: string): void {
+    if (this.lost.delete(file)) {
+      this.tellSolved(file);
+    }
   }
 
   /** Something without which the picture still stands went wrong. Only the report hears of it. */

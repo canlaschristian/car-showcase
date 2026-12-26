@@ -65,15 +65,17 @@ describe('SceneStore', () => {
     expect(scene.attempts()).toBe(1);
   });
 
-  it('forgets the files that did not come when all are asked for again, and nothing else', () => {
-    scene.report({ kind: 'missing-target', detail: 'Body_Paint' });
-    scene.report({ kind: 'model-failed', detail: 'hall/v3/light.webp' });
-    scene.report({ kind: 'engine-failed', detail: 'It broke off' });
+  it('forgets a file that had not come once it is there, however often it had failed, and no other', () => {
+    const [far, lite] = ['bmw-m3-1986/v1/far.glb', 'bmw-m3-1986/v1/lite.glb'];
+    for (const file of [far, lite, far]) {
+      scene.report({ kind: 'model-failed', detail: `${file}: TypeError: Failed to fetch` });
+    }
 
-    scene.askForFiles();
+    scene.solve(far);
 
-    expect(scene.problems().map(({ kind }) => kind)).toEqual(['missing-target', 'engine-failed']);
-    expect(scene.attempts()).toBe(0);
+    expect(scene.notLoaded().map(({ detail }) => detail)).toEqual([
+      `${lite}: TypeError: Failed to fetch`,
+    ]);
   });
 
   describe('a step through the hall', () => {

@@ -115,7 +115,7 @@ Whoever changes a camera point of the hall, the first view of a car, the lens, `
 |---|---|
 | No WebGL 2, an engine that cannot start, or a graphics card that has given up | The still picture of the car in its paint, of the hall or of the street, beside the same panel. *Try the 3D picture again* loads the page again. The tab remembers a card that has given up (`longhall.lost-card` in `sessionStorage`): the next load starts on Low, and after the second time no engine starts until the visitor asks for it |
 | The files of the hall do not come | *Try again*: without them there is no picture |
-| The files of a car do not come, or the light of the hall | The hall goes on, and a notice says what is missing, with *Try again* |
+| The files of a car do not come, or the light of the hall | The hall goes on, and a notice says what is missing, with *Try again*. It goes when they are there, also when newer prices of a car made the page ask for them by itself |
 | The catalogue file does not come, or lacks something | *The cars did not load*, with *Try again* |
 | A mistake in the page itself | *Something went wrong*, with two ways on (`core/unexpected-errors.ts`) |
 | The program is gone, as after a deploy | The page loads itself again: the script in `index.html` every 3 s for half a minute, and `core/reload.ts` once for what comes later |

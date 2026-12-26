@@ -317,6 +317,8 @@ test.describe('the hall', () => {
     const [here, missing] = cars;
     await withOnly(page, [here, missing]);
     await page.route(`**/models/${missing.files}/**`, (route) => route.abort());
+    // With newer prices the page would ask for the files by itself, before the click.
+    await page.route('**/api/**', () => {});
     await page.goto('/hall?quality=low');
     await arrival(page);
 
@@ -337,6 +339,21 @@ test.describe('the hall', () => {
     await page.getByRole('button', { name: 'Try again' }).click();
 
     await expect.poll(async () => (await showroom(page))?.models).toEqual(modelsAt(2, 'lite', [here, missing]));
+    await expect(page.getByRole('alert')).toHaveCount(0);
+  });
+
+  test('takes the notice back when the files of a car come with its newest prices', async ({ page }) => {
+    await withOnly(page, [first]);
+    const files = `**/models/${first.files}/**`;
+    await page.route(files, (route) => route.abort());
+    await page.goto(`/cars/${first.slug}?quality=low`);
+    await expect(page.getByRole('alert')).toContainText(`The ${first.name} did not load completely.`);
+
+    // The options ask the API for the prices of today.
+    await page.unroute(files);
+    await page.getByRole('link', { name: 'All options' }).click();
+
+    await expect.poll(async () => (await showroom(page))?.models).toEqual(modelsAt(1, 'lite', [first]));
     await expect(page.getByRole('alert')).toHaveCount(0);
   });
 

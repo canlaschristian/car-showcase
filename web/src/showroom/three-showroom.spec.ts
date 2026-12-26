@@ -960,6 +960,7 @@ describe('ThreeShowroom', () => {
             ? Promise.reject(new Error('offline'))
             : Promise.resolve(url === LIGHT ? light : wallsLight);
         await inTheFactory();
+        listen('solved', ({ file }) => file);
         online = true;
         asked = [];
         await load([]);
@@ -977,6 +978,12 @@ describe('ThreeShowroom', () => {
         }
         // The shadows of the lamps take away from all the light that lies on the floor, so they come last.
         expect(programOf('Floor')).toBe('walls-light+lamp-shadows');
+      });
+
+      it('says that this picture has come now', async () => {
+        await again(LIGHT);
+
+        expect(heard).toEqual(['solved hall/v3/light.webp']);
       });
 
       it('fetches only that of the light walls when that one is missing', async () => {
@@ -3484,6 +3491,22 @@ describe('ThreeShowroom', () => {
 
       expect(asked).toEqual([HALL_FILE, FAR, LIGHT, WALLS, HERO, FAR, HERO]);
       expect(window.__showroom?.models).toEqual(['hall/v3/hall.glb', 'stand-in/v1/hero.glb']);
+    });
+
+    it('says of each file that had not come when it has, once, and nothing of one that comes at once', async () => {
+      let online = false;
+      fetchCar = () =>
+        online ? Promise.resolve(madeUpCar()) : Promise.reject(new Error('offline'));
+      listen('solved', ({ file }) => file);
+      await load([porsche]);
+      const early = [...heard];
+
+      online = true;
+      await load([porsche]);
+      await load([porsche]);
+
+      expect(early).toEqual([]);
+      expect(heard).toEqual(['solved stand-in/v1/far.glb', 'solved stand-in/v1/hero.glb']);
     });
 
     it('fetches each file once when the second call comes before the files', async () => {

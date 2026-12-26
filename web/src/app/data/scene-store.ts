@@ -265,6 +265,15 @@ export class SceneStore {
     }
   }
 
+  /** A file that had not come is here after all. */
+  solve(file: string): void {
+    this.state.problems.update((problems) =>
+      problems.filter(
+        (problem) => !(isNotLoaded(problem) && problem.detail.startsWith(`${file}: `)),
+      ),
+    );
+  }
+
   /** There will be no 3D picture any more. */
   giveUp(): void {
     this.state.picture.set('gone');
@@ -324,13 +333,6 @@ export class SceneStore {
   /** Empty: the car is again what the visitor has made of it. */
   tryOn(tried: Tried | null): void {
     this.state.tried.set(tried);
-  }
-
-  /** The engine is asked for all files, also after new prices of a car. It says again which of them do not come. */
-  askForFiles(): void {
-    this.state.problems.update((problems) =>
-      problems.filter(({ kind }) => kind !== 'model-failed'),
-    );
   }
 
   /** Whoever loads files watches "attempts" and then asks for the missing ones once more. */

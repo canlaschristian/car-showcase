@@ -523,17 +523,19 @@ describe('SceneBridge', () => {
       expect(told('load')).toEqual([threeCars, threeCars]);
     });
 
-    it('takes back which files did not come whenever it asks for them again, as after new prices of a car', () => {
+    it('says that a file did not come until the engine has it, also when new prices let it ask again', () => {
       start();
       bridge.attach(engine);
       TestBed.tick();
-      engine.say('problem', { kind: 'model-failed', detail: 'hall/v3/light.webp' });
+      engine.say('problem', { kind: 'model-failed', detail: 'hall/v3/light.webp: Error: 404' });
 
       tools.tryWallText('bmw-m3-1986', 'M3');
       TestBed.tick();
+      const meanwhile = [told('load').length, scene.notLoaded().length];
+      engine.say('solved', { file: 'hall/v3/light.webp' });
 
-      // The engine says again what is still missing.
-      expect([told('load').length, scene.notLoaded()]).toEqual([2, []]);
+      expect(meanwhile).toEqual([2, 1]);
+      expect(scene.notLoaded()).toEqual([]);
     });
 
     describe('when the engine breaks off', () => {
