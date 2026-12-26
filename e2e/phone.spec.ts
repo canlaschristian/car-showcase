@@ -410,8 +410,11 @@ test('the hall looks as it did before a page to read, and fits a phone that was 
     await page.getByRole('link', { name: 'How it works' }).tap();
     await expect(toRead).toBeVisible();
     await page.setViewportSize(window);
+    const { frames } = (await showroom(page))!;
     await page.goBack();
     await expect(toRead).toBeHidden();
+    // Only a new picture has the lens of this window.
+    await expect.poll(async () => (await showroom(page))!.frames).toBeGreaterThan(frames);
     await atRest(page);
     lenses.push(await lensNow());
   }
