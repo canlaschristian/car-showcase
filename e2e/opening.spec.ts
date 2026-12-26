@@ -155,9 +155,10 @@ test('the opening waits while the visitor looks at another browser tab, and goes
   await tab('visible');
 
   expect(await state(page)).toMatchObject({ rig: 'opening', eye, gate });
-  await pass(7_500);
-  expect(await state(page)).toMatchObject({ rig: 'hall', arrived: true, gate: 1 });
-  expect((await state(page)).walls.map(({ open }) => open)).toEqual(allLit);
+  await page.clock.resume();
+  await standsAt(page, { at: 'hall', position: 0 });
+  expect(await state(page)).toMatchObject({ rig: 'hall', gate: 1 });
+  await expect.poll(async () => (await state(page)).walls.map(({ open }) => open)).toEqual(allLit);
   expect(errors).toEqual([]);
 });
 
@@ -171,7 +172,6 @@ test('a visitor who opens the hall before the engine has come sees the opening o
     if ((await response.text()).includes('WebGLRenderer')) await late;
     await route.fulfill({ response });
   });
-  await page.clock.install();
   await page.goto('/?quality=low');
 
   await openTheHall(page).click();
@@ -180,25 +180,20 @@ test('a visitor who opens the hall before the engine has come sees the opening o
   await expect(skip(page)).toBeVisible();
   await expect(dial(page)).toBeHidden();
   expect(await showroom(page)).toBeFalsy();
-  const pass = await stopTheClock(page);
+  const frames = await recordFrames(page);
   come();
-  // The engine loads the hall, a little with every frame, and then the gate begins to open.
-  await expect(async () => {
-    await pass(100);
-    expect((await showroom(page))?.gate).toBeGreaterThan(0);
-  }).toPass({ intervals: [50] });
+  await standsAt(page, { at: 'hall', position: 0 });
 
-  // The camera comes in from the street. Without an opening it would stand in the doorway at once.
-  expect(await state(page)).toMatchObject({ rig: 'opening', arrived: false, eye: [0, expect.any(Number), 30] });
-  await pass(2_200);
-  const comes = await state(page);
-  expect(comes).toMatchObject({ rig: 'opening', gate: 1, arrived: false });
-  expect(comes.eye?.[2]).toBeGreaterThan(3);
-  expect(comes.eye?.[2]).toBeLessThan(25);
-  await pass(6_200);
-  const stands = await state(page);
-  expect(stands).toMatchObject({ rig: 'hall', arrived: true, eye: [0, 1.9, 0] });
-  expect(stands.walls.map(({ open }) => open)).toEqual(allLit);
+  // Once the hall is there, the camera comes in from the street, and the gate opens before it. Without an opening the
+  // camera would stand in the doorway at once.
+  const opening = (await frames()).filter(({ rig, eye }) => rig === 'opening' && eye);
+  expect(opening[0]).toMatchObject({ arrived: false, eye: [0, expect.any(Number), 30] });
+  expect(opening[0].gate).toBeLessThan(0.1);
+  const way = opening.map(({ eye }) => eye![2]);
+  expect(way).toEqual([...way].sort((one, other) => other - one));
+  expect(opening.filter(({ gate, eye }) => gate === 1 && eye![2] > 3 && eye![2] < 25)).not.toEqual([]);
+  expect(await state(page)).toMatchObject({ rig: 'hall', gate: 1, eye: [0, 1.9, 0] });
+  await expect.poll(async () => (await state(page)).walls.map(({ open }) => open)).toEqual(allLit);
   await expect(skip(page)).toHaveCount(0);
   await expect(dial(page)).toBeVisible();
   expect(errors).toEqual([]);

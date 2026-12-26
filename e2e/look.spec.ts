@@ -218,7 +218,7 @@ test.describe('the places', () => {
           return { ...footer, strip: await page.locator('.light-strip').isVisible() };
         };
         await page.goto(address);
-        const first = address === madeForYou ? page.getByText('Fetching it now.') : page.getByRole('progressbar');
+        const first = address === madeForYou ? page.locator('#made-for-you') : page.getByRole('progressbar');
         await expect(first, address).toBeVisible();
         const early = await frame();
 
@@ -443,23 +443,40 @@ test.describe('the places', () => {
       await new Promise<void>((resolve) => (answer = resolve));
       await route.fulfill(asleep);
     });
+    // Two seconds without an answer, and the page changes these words by itself. A slow computer may look later than
+    // that, so the page writes down in each frame where things stand.
+    await page.addInitScript(() => {
+      const places = new Map<string, number[]>();
+      const look = () => {
+        const words = document.querySelector('app-saved-build p')?.textContent?.trim();
+        if (words) {
+          const things = [...document.querySelectorAll('app-saved-build :is(h1, .ways)')];
+          places.set(words, things.map((each) => Math.round(each.getBoundingClientRect().top)));
+        }
+        requestAnimationFrame(look);
+      };
+      look();
+      Object.assign(window, { __places: () => [...places] });
+    });
     const parts = { 'The box': 'app-saved-build section', 'the bar': 'app-top-bar header', 'the last line': '.line' };
     for (const [width, height] of [[1366, 650], [390, 664], [768, 1024], [320, 568], [750, 331]]) {
       const size = `${width} × ${height}`;
       await page.setViewportSize({ width, height });
       await open(page, madeForYou);
       expect(await misplaced(page, parts, height <= 512), size).toEqual([]);
-      const places = () =>
-        page.locator('app-saved-build :is(h1, .ways)').evaluateAll((all) =>
-          all.map((each) => Math.round(each.getBoundingClientRect().top)),
-        );
-      const before = await places();
-      await expect(page.getByText('Fetching it now.')).toBeVisible();
 
       answer();
 
       await expect(page.getByText('It is stored in a database that sleeps')).toBeVisible();
-      if (height > 512) expect(await places(), size).toEqual(before);
+      const places = await page.evaluate(async () => {
+        await new Promise(requestAnimationFrame);
+        return (window as unknown as { __places: () => [words: string, tops: number[]][] }).__places();
+      });
+      const [fetching, sleeps] = ['Fetching it now.', 'It is stored in a database that sleeps'].map((begin) =>
+        places.find(([words]) => words.startsWith(begin)),
+      );
+      expect(fetching?.[1], size).toHaveLength(2);
+      if (height > 512) expect(sleeps?.[1], size).toEqual(fetching?.[1]);
     }
   });
 

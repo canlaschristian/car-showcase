@@ -301,11 +301,8 @@ export async function hallAtRest(page: Page, models: string[]): Promise<Showroom
   return (await showroom(page)) as ShowroomState;
 }
 
-/** What the engine showed in a frame: whether it stood at its place, and where the camera was. */
-export interface Frame {
-  arrived: boolean;
-  eye: number[] | null;
-}
+/** What the engine showed in a frame: whether it stood at its place, its camera, and how far the gate was open. */
+export type Frame = Pick<ShowroomState, 'arrived' | 'rig' | 'eye' | 'gate'>;
 
 /**
  * From now on writes down every frame of the page, and returns what it wrote. A frame of the page reads the state
@@ -317,7 +314,8 @@ export async function recordFrames(page: Page): Promise<() => Promise<Frame[]>> 
     const record = () => {
       const state = (window as { __showroom?: ShowroomState }).__showroom;
       if (state) {
-        frames.push({ arrived: state.arrived, eye: state.eye });
+        const { arrived, rig, eye, gate } = state;
+        frames.push({ arrived, rig, eye, gate });
       }
       requestAnimationFrame(record);
     };

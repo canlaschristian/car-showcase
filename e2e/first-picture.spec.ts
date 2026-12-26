@@ -8,49 +8,50 @@ const image = (page: Page) => still(page).locator('img');
 const fileOf = ({ slug }: Car, { code }: { code: string }) => `/stills/v1/${slug}-${code}.webp`;
 
 test.describe('the still picture of the hall and of a car', () => {
-  test('lies where the engine draws the same then, also where a car needs a wider lens', async ({ page }) => {
-    // Then the way to the next car is a short fade.
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    // In the second one it is its width that decides how large each car is.
-    const some = [windows[0], [900, 760]] as const;
-    const stops: { car: Car | null; sizes: readonly (readonly [number, number])[] }[] = [
-      { car: null, sizes: windows },
-      ...cars.map((car) => ({ car, sizes: car === first ? windows : some })),
-    ];
-    const goTo = async (car: Car | null) => {
-      const [width, height] = windows[0];
-      await page.setViewportSize({ width, height });
-      if (car) await openCar(page, car);
-    };
-    const letTheModelsCome = await hold(page, /\/models\//);
-    await page.goto('/hall?quality=low');
-    const pictures: Place[] = [];
-    for (const { car, sizes } of stops) {
-      await goTo(car);
-      await expect(still(page, car ? 'car' : 'hall')).toBeVisible();
-      for (const [width, height] of sizes) {
+  // Two tests, which can run at the same time: without a graphics card each of them takes a minute or more.
+  const places = { 'the hall and the first car': [null, first], 'the other cars': cars.slice(1) };
+  for (const [names, asked] of Object.entries(places)) {
+    test(`lies where the engine draws the same then, also where a car needs a wider lens: ${names}`, async ({ page }) => {
+      // Then the way to the next car is a short fade.
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      // In the second one it is its width that decides how large each car is.
+      const some = [windows[0], [900, 760]] as const;
+      const stops = asked.map((car) => ({ car, sizes: !car || car === first ? windows : some }));
+      const goTo = async (car: Car | null) => {
+        const [width, height] = windows[0];
         await page.setViewportSize({ width, height });
-        const { shape, ...place } = await atRest(page, () => placeOfStill(page));
-        const what = `${car?.name ?? 'the hall'} in ${width} × ${height}`;
-        for (const part of shape) expect(part, what).toBeCloseTo(1, 2);
-        pictures.push(place);
+        if (car) await openCar(page, car);
+      };
+      const letTheModelsCome = await hold(page, /\/models\//);
+      await page.goto('/hall?quality=low');
+      const pictures: Place[] = [];
+      for (const { car, sizes } of stops) {
+        await goTo(car);
+        await expect(still(page, car ? 'car' : 'hall')).toBeVisible();
+        for (const [width, height] of sizes) {
+          await page.setViewportSize({ width, height });
+          const { shape, ...place } = await atRest(page, () => placeOfStill(page));
+          const what = `${car?.name ?? 'the hall'} in ${width} × ${height}`;
+          for (const part of shape) expect(part, what).toBeCloseTo(1, 2);
+          pictures.push(place);
+        }
       }
-    }
 
-    letTheModelsCome();
-    await page.goto('/hall?quality=low');
-    for (const { car, sizes } of stops) {
-      await goTo(car);
-      await standsAt(page, car ? { at: 'car', slug: car.slug } : { at: 'hall', position: 0 });
-      for (const [width, height] of sizes) {
-        await page.setViewportSize({ width, height });
-        const place = pictures.shift()!;
-        const what = `${car?.name ?? 'the hall'} in ${width} × ${height}`;
-        // Less than a pixel, and less than 1%.
-        await expect.poll(async () => apart(await placeInPicture(page), place), what).toBeLessThan(1);
+      letTheModelsCome();
+      await page.goto('/hall?quality=low');
+      for (const { car, sizes } of stops) {
+        await goTo(car);
+        await standsAt(page, car ? { at: 'car', slug: car.slug } : { at: 'hall', position: 0 });
+        for (const [width, height] of sizes) {
+          await page.setViewportSize({ width, height });
+          const place = pictures.shift()!;
+          const what = `${car?.name ?? 'the hall'} in ${width} × ${height}`;
+          // Less than a pixel, and less than 1%.
+          await expect.poll(async () => apart(await placeInPicture(page), place), what).toBeLessThan(1);
+        }
       }
-    }
-  });
+    });
+  }
 
   test('is there before the program, and does not move when the page is there', async ({ page }) => {
     await page.route('**/models/**', () => {}); // The 3D picture never comes.
