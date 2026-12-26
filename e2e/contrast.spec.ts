@@ -70,9 +70,16 @@ test('the words on the street have a ground as dark as the forecourt, and as hig
       app-showroom-canvas, .invitation > * { visibility: hidden !important }
       body { background: white !important }`,
   });
+  const pale: string[] = [];
   for (const [width, height] of windows) {
     await page.setViewportSize({ width, height });
     const { contrast, brightest } = await contrastOver(page, page.locator('.invitation'), [236, 238, 241]);
-    expect(contrast, `${width} × ${height}, at ${brightest}`).toBeGreaterThan(15);
+    if (contrast > 15) continue;
+    const ground = await page.locator('.invitation').evaluate((words) => {
+      const { top, height, backgroundImage } = getComputedStyle(words, '::before');
+      return `from ${top}, ${height} high, ${backgroundImage}`;
+    });
+    pale.push(`${width} × ${height}: ${contrast.toFixed(2)} at ${brightest}, over a ground ${ground}`);
   }
+  expect(pale).toEqual([]);
 });
