@@ -185,7 +185,7 @@ async function measure([sources, words]: readonly [string[], Words[]]): Promise<
 /**
  * How well a colour stands out from the brightest point behind a part of the page, as WCAG 2 works it out: 4.5 is
  * enough for small text. The test makes the words there transparent first. It says too where in the window that point
- * is, and where the part begins.
+ * is, how bright it is below and beside it, and where the part begins.
  */
 export async function contrastOver(
   page: Page,
@@ -200,7 +200,7 @@ export async function contrastOver(
   const picture = await page.screenshot({ clip });
   // The page itself may load no picture from an address like this one.
   const reader = await page.context().newPage();
-  const { contrast, place } = await reader.evaluate(
+  const { contrast, place, levels } = await reader.evaluate(
     async ([source, colour]) => {
       const image = new Image();
       image.src = source;
@@ -219,10 +219,12 @@ export async function contrastOver(
         const here = light(points.subarray(k, k + 3));
         if (here > brightest) [brightest, place] = [here, k / 4];
       }
-      return { contrast: light(colour) / brightest, place: [place % image.width, Math.floor(place / image.width)] };
+      const levels = [image.width, 1].map((step) => [0, 1, 2, 3, 4, 5, 6, 7].map((k) => points[4 * (place + k * step)]));
+      return { contrast: light(colour) / brightest, place: [place % image.width, Math.floor(place / image.width)], levels };
     },
     [`data:image/png;base64,${picture.toString('base64')}`, colour] as const,
   );
   await reader.close();
-  return { contrast, brightest: `${left + place[0]}, ${top + place[1]} in a part that begins at ${x}, ${y}` };
+  const red = `red ${levels[0].join(' ')} down and ${levels[1].join(' ')} across`;
+  return { contrast, brightest: `${left + place[0]}, ${top + place[1]} (${red}) in a part that begins at ${x}, ${y}` };
 }
