@@ -302,6 +302,13 @@ export class SceneStore {
     this.state.tried.set(tried);
   }
 
+  /** The engine is asked for all files, also after new prices of a car. It says again which of them do not come. */
+  askForFiles(): void {
+    this.state.problems.update((problems) =>
+      problems.filter(({ kind }) => kind !== 'model-failed'),
+    );
+  }
+
   /** Whoever loads files watches "attempts" and then asks for the missing ones once more. */
   tryAgain(): void {
     this.state.problems.update((problems) => problems.filter((problem) => !isNotLoaded(problem)));

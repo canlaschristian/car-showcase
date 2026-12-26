@@ -493,6 +493,19 @@ describe('SceneBridge', () => {
       expect(told('load')).toEqual([threeCars, threeCars]);
     });
 
+    it('takes back which files did not come whenever it asks for them again, as after new prices of a car', () => {
+      start();
+      bridge.attach(engine);
+      TestBed.tick();
+      engine.say('problem', { kind: 'model-failed', detail: 'hall/v3/light.webp' });
+
+      tools.tryWallText('bmw-m3-1986', 'M3');
+      TestBed.tick();
+
+      // The engine says again what is still missing.
+      expect([told('load').length, scene.notLoaded()]).toEqual([2, []]);
+    });
+
     describe('when the engine breaks off', () => {
       const mistake = new TypeError("Cannot read properties of null (reading 'wall')");
       const breakOff = async () => {

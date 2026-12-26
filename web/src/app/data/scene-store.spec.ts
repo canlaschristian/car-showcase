@@ -65,6 +65,17 @@ describe('SceneStore', () => {
     expect(scene.attempts()).toBe(1);
   });
 
+  it('forgets the files that did not come when all are asked for again, and nothing else', () => {
+    scene.report({ kind: 'missing-target', detail: 'Body_Paint' });
+    scene.report({ kind: 'model-failed', detail: 'hall/v3/light.webp' });
+    scene.report({ kind: 'engine-failed', detail: 'It broke off' });
+
+    scene.askForFiles();
+
+    expect(scene.problems().map(({ kind }) => kind)).toEqual(['missing-target', 'engine-failed']);
+    expect(scene.attempts()).toBe(0);
+  });
+
   it('flies, and cuts with a short fade for a visitor who asked the system for less motion', () => {
     const styles = [scene.moveStyle()];
 

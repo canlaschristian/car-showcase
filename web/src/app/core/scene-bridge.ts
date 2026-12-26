@@ -119,7 +119,10 @@ export class SceneBridge {
       // After "Try again" the same call fetches only what is still missing.
       this.scene.attempts();
       if (engine && cars) {
-        untracked(() => void this.load(engine, cars, sizes));
+        untracked(() => {
+          this.scene.askForFiles();
+          void this.load(engine, cars, sizes);
+        });
       }
     });
     effect(() => {
