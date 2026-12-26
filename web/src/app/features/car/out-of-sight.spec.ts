@@ -19,9 +19,9 @@ describe('What a visitor chooses and does not see from where they look', () => {
     // The engine sets off as soon as the page asks for another place, and says from where the car is seen when it lands.
     TestBed.runInInjectionContext(() =>
       effect(() => {
-        site.place.now();
+        const place = site.place.now();
         site.place.repeats();
-        untracked(() => site.scene.depart());
+        untracked(() => site.scene.depart(place ?? { at: 'entrance' }));
       }),
     );
   });
@@ -529,7 +529,7 @@ describe('What a visitor chooses and does not see from where they look', () => {
   });
 
   it('takes the place of the hint, which comes back when the line has gone', async () => {
-    const hint = () => site.text('app-car-views .hint') !== undefined;
+    const hint = () => site.text('app-car-views app-hint p') !== undefined;
     await open('three-quarter');
     const before = hint();
 

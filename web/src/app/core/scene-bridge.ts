@@ -158,16 +158,17 @@ export class SceneBridge {
     const { scene, tools } = this;
     engine.on('progress', (progress) => scene.showProgress(progress));
     engine.on('waiting', (waits) => scene.letWait(waits));
-    engine.on('departed', () => {
-      scene.depart();
+    engine.on('departed', (place) => {
+      scene.depart(place);
       tools.leaveWalls();
     });
     engine.on('turned', (turned) => scene.seeFrom(turned));
     engine.on('opening', (stage) => scene.playOpening(stage));
-    engine.on('clicked', (thing) => {
+    engine.on('clicked', (goal) => {
       // The gate leads into the hall, as the button on the street does.
-      void this.router.navigate(thing.thing === 'car' ? ['/cars', thing.slug] : ['/hall']);
+      void this.router.navigate(goal.thing === 'car' ? ['/cars', goal.slug] : ['/hall']);
     });
+    engine.on('pointed', (goal) => scene.pointAt(goal));
     engine.on('arrived', (place) => scene.arriveAt(place));
     engine.on('complete', () => scene.settle());
     engine.on('hallPosition', (position) => {

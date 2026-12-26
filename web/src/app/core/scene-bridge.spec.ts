@@ -760,7 +760,7 @@ describe('SceneBridge', () => {
       expect(heard).toEqual([undefined, false, true, undefined]);
     });
 
-    it('knows when the visitor has turned or zoomed a car, and takes no arrival for that', () => {
+    it('knows when the visitor has turned a car, and takes no arrival for that', () => {
       const place: Destination = { at: 'car', slug: 'bmw-m3-1986', view: side };
       const turned = { azimuthDeg: 20, elevationDeg: 5, zoom: 0, ends: [] };
       engine.say('arrived', { at: 'hall', position: 2 });
@@ -774,13 +774,23 @@ describe('SceneBridge', () => {
       engine.say('problem', { kind: 'context-lost', detail: 'high' });
       engine.say('arrived', place);
       engine.say('turned', { ...turned, byHand: true });
-      const arrived = [scene.lookedAround(), scene.ownTurns()];
+      const arrived = [scene.hint(), scene.ownTurns()];
 
-      engine.say('turned', { ...turned, zoom: 0.1, byHand: true });
-      engine.say('turned', { ...turned, zoom: 0.2, byHand: true });
+      engine.say('turned', { ...turned, azimuthDeg: 30, byHand: true });
+      engine.say('turned', { ...turned, azimuthDeg: 40, byHand: true });
 
-      expect(arrived).toEqual([false, 0]);
-      expect([scene.lookedAround(), scene.ownTurns()]).toEqual([true, 2]);
+      expect(arrived).toEqual(['turn', 0]);
+      expect([scene.hint(), scene.ownTurns()]).toEqual(['zoom', 2]);
+    });
+
+    it('knows what the mouse points at', () => {
+      const bmw = { thing: 'car', slug: 'bmw-m3-1986' } as const;
+      const before = scene.pointed();
+      engine.say('pointed', bmw);
+      const there = scene.pointed();
+      engine.say('pointed', null);
+
+      expect([before, there, scene.pointed()]).toEqual([null, bmw, null]);
     });
 
     it('knows of the first step in the hall, and takes no flight for one', () => {
@@ -791,15 +801,15 @@ describe('SceneBridge', () => {
       engine.say('departed', { at: 'hall', position: 0 });
       engine.say('hallPosition', 0);
       engine.say('arrived', { at: 'hall', position: 0 });
-      const flown = scene.walked();
+      const flown = scene.hint();
 
       // A hand that rests on a touchpad moves the camera a little, and it goes back.
       [0.02, 0.04, 0.02, 0].forEach((position) => engine.say('hallPosition', position));
-      const rested = scene.walked();
+      const rested = scene.hint();
 
       engine.say('hallPosition', 0.1);
 
-      expect([flown, rested, scene.walked()]).toEqual([false, false, true]);
+      expect([flown, rested, scene.hint()]).toEqual(['walk', 'walk', null]);
     });
 
     it('writes down the quality level', () => {

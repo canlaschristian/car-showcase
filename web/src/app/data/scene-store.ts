@@ -1,6 +1,13 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { Subject } from 'rxjs';
-import { CoveredArea, Destination, EngineEvents, Quality, Turn } from '../../showroom/contract';
+import {
+  CoveredArea,
+  Destination,
+  EngineEvents,
+  Goal,
+  Quality,
+  Turn,
+} from '../../showroom/contract';
 import { PREFERS_REDUCED_MOTION } from '../core/reduced-motion';
 import { Choice } from './choices';
 import { Preferences } from './preferences';
@@ -16,6 +23,19 @@ export interface Tried {
   slug: string;
   choices: readonly Choice[];
 }
+
+/** What a hint on the picture teaches: to walk through the hall, to open a car, to turn it, and to come closer to it. */
+export type Gesture = 'walk' | 'view' | 'turn' | 'zoom';
+
+/** What there is to teach at a place, in this order. */
+const LESSONS: Readonly<Record<Destination['at'], readonly Gesture[]>> = {
+  entrance: [],
+  hall: ['walk', 'view'],
+  car: ['turn', 'zoom'],
+  configure: ['turn', 'zoom'],
+};
+
+const carAt = (place: Destination | null) => (place && 'slug' in place ? place.slug : null);
 
 /** The visitor can try again to get it. */
 const isNotLoaded = ({ kind }: Problem) => kind === 'model-failed' || kind === 'engine-failed';
@@ -54,12 +74,12 @@ export class SceneStore {
     hallPosition: signal(0),
     step: signal<{ by: 1 | -1 } | null>(null),
     stepAhead: signal<1 | -1 | null>(null),
-    walked: signal(false),
+    pointed: signal<Goal | null>(null),
+    learnt: signal<ReadonlySet<Gesture>>(new Set()),
     quality: signal<Quality | null>(null),
     chosenQuality: signal<Quality | 'auto' | null>(null),
     tried: signal<Tried | null>(null),
     turned: signal<EngineEvents['turned'] | null>(null),
-    lookedAround: signal(false),
     ownTurns: signal(0),
     padIsOpen: signal(false),
     panels: signal<ReadonlyMap<symbol, CoveredArea>>(new Map()),
@@ -67,6 +87,8 @@ export class SceneStore {
   private readonly turnSteps = new Subject<{ way: Turn; share: number }>();
   /** Whether the camera has arrived somewhere and the engine has not said yet how a car stands there. */
   private hasLanded = false;
+  /** Whether the last place where the visitor stood is the hall. */
+  private wasInTheHall = false;
 
   /**
    * Whether the visitor waits for the picture of the place where they are, or are going: from the start until the first
@@ -136,8 +158,21 @@ export class SceneStore {
    */
   readonly stepAhead = this.state.stepAhead.asReadonly();
 
-  /** Whether the visitor has taken a step in the hall since they opened the page. Until then the hall says how. */
-  readonly walked = this.state.walked.asReadonly();
+  /** Whether it waits for the loading. That can take so long that the page says so. */
+  readonly stepWaitsForTheHall = computed(() => this.stepAhead() !== null && !this.ready());
+
+  /** What a click on the picture would open where the mouse is. */
+  readonly pointed = this.state.pointed.asReadonly();
+
+  /**
+   * The gesture that the picture teaches now: the first of this place that the visitor has not used since they opened the
+   * page. So there is never more than one, and a clock takes none from a slow reader.
+   */
+  readonly hint = computed<Gesture | null>(() => {
+    const place = this.canDraw() ? this.arrived() : null;
+    const learnt = this.state.learnt();
+    return (place && LESSONS[place.at].find((gesture) => !learnt.has(gesture))) ?? null;
+  });
 
   /** The level that the engine is on. */
   readonly quality = this.state.quality.asReadonly();
@@ -168,12 +203,6 @@ export class SceneStore {
   /** The steps by which a button turns or zooms the car, or pieces of one. Each of them counts, so they are events. */
   readonly turns = this.turnSteps.asObservable();
 
-  /**
-   * Whether the visitor has looked at a car from somewhere else since they opened the page: they have turned or zoomed
-   * it, pressed a view or opened the buttons that turn it. Until then the picture says how.
-   */
-  readonly lookedAround = this.state.lookedAround.asReadonly();
-
   /** How often the visitor has turned or zoomed a car themselves, by hand or with a button. A drag counts many times. */
   readonly ownTurns = this.state.ownTurns.asReadonly();
 
@@ -200,8 +229,12 @@ export class SceneStore {
     this.state.progress.set(progress);
   }
 
-  /** The camera sets off. */
-  depart(): void {
+  /** The camera sets off to another place, or to another view of the same car. */
+  depart(to: Destination): void {
+    if (this.hint() === 'zoom' && carAt(to) !== carAt(this.arrived())) {
+      // They have turned this car and go on. At the next one it would only be in the way.
+      this.learn('zoom');
+    }
     this.state.arrived.set(null);
     this.state.complete.set(false);
     this.state.turned.set(null);
@@ -211,6 +244,10 @@ export class SceneStore {
     this.hasLanded = true;
     this.state.arrived.set(place);
     this.state.ready.set(true);
+    if (this.wasInTheHall && carAt(place)) {
+      this.learn('view');
+    }
+    this.wasInTheHall = place.at === 'hall';
     const by = this.state.stepAhead();
     if (by) {
       this.state.stepAhead.set(null);
@@ -223,12 +260,19 @@ export class SceneStore {
     this.state.complete.set(true);
   }
 
-  /** How the car stands after an arrival, and after that how the visitor has turned or zoomed it. */
+  /**
+   * How the car stands after an arrival, and after that how the visitor has turned or zoomed it. A turn of the wheel that
+   * zooms no further out than the view changes nothing, and so it teaches nothing.
+   */
   seeFrom(turned: EngineEvents['turned']): void {
+    const before = this.state.turned();
     this.state.turned.set(turned);
-    if (!this.hasLanded) {
-      this.lookAround();
-      this.state.ownTurns.update((turns) => turns + 1);
+    const zooms = turned.zoom !== before?.zoom;
+    const turns =
+      turned.azimuthDeg !== before?.azimuthDeg || turned.elevationDeg !== before.elevationDeg;
+    if (!this.hasLanded && (zooms || turns)) {
+      this.learn(zooms ? 'zoom' : 'turn');
+      this.state.ownTurns.update((times) => times + 1);
     }
     this.hasLanded = false;
   }
@@ -244,9 +288,15 @@ export class SceneStore {
   /** In a flight the needle goes on alone. Only where the visitor stands in the hall is it a step of theirs. */
   moveNeedle(position: number): void {
     this.state.hallPosition.set(position);
-    if (this.arrived()?.at === 'hall' && position >= STEP) {
-      this.state.walked.set(true);
+    const from = this.arrived();
+    if (from?.at === 'hall' && Math.abs(position - from.position) >= STEP) {
+      this.learn('walk');
     }
+  }
+
+  /** The mouse points at something that a click opens, or no longer at anything. */
+  pointAt(goal: Goal | null): void {
+    this.state.pointed.set(goal);
   }
 
   drawOn({ level, reason }: EngineEvents['quality']): void {
@@ -308,9 +358,9 @@ export class SceneStore {
     this.turnSteps.next(step);
   }
 
-  /** They have found out how to see the car from somewhere else. */
+  /** They have found another way to see the car from somewhere else: a view, or the buttons that turn and zoom it. */
   lookAround(): void {
-    this.state.lookedAround.set(true);
+    this.learn('turn', 'zoom');
   }
 
   openPad(): void {
@@ -353,5 +403,12 @@ export class SceneStore {
       left.delete(panel);
       return left;
     });
+  }
+
+  /** Nobody needs to teach them these any more. */
+  private learn(...gestures: Gesture[]): void {
+    this.state.learnt.update((learnt) =>
+      gestures.every((gesture) => learnt.has(gesture)) ? learnt : new Set([...learnt, ...gestures]),
+    );
   }
 }

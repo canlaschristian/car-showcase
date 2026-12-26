@@ -2,6 +2,7 @@ import { expect, Locator, Page } from '@playwright/test';
 import { anotherOf, cars, codesOf, extraOf, groupOf, money, optionsOf, standardOf, totalOf } from './catalogue';
 import {
   asleep,
+  fades,
   makeShortLink,
   misplaced,
   option,
@@ -799,6 +800,7 @@ test.describe('the places', () => {
       await open(page, address);
       await expect(page.locator('app-loading-screen p')).toContainText(' MB');
       await expect(page.getByRole('alert')).toHaveCount('the notice' in parts ? 1 : 0);
+      if (address === '/hall') await page.getByRole('button', { name: 'Walk on' }).click();
       for (const [width, height] of [
         ...[[1366, 650], [390, 664], [320, 568], [568, 320], [400, 300]],
         ...[[240, 426], [195, 332], [180, 320]], // at a zoom of 200%
@@ -808,7 +810,11 @@ test.describe('the places', () => {
         found.push(...wrong.map((words) => `${address} at ${width} × ${height}: ${words}`));
       }
     };
-    const inTheHall = { 'the bar on top': 'app-top-bar header', 'the card': 'app-nearest-car article' };
+    const inTheHall = {
+      'the bar on top': 'app-top-bar header',
+      'the words about that step': 'app-hint p',
+      'the dial': 'app-dial',
+    };
     const atACar = {
       'the bar on top': 'app-top-bar header',
       'the row of views': '[aria-label=Views]',
@@ -830,8 +836,8 @@ test.describe('the places', () => {
     expect(found).toEqual([]);
   });
 
-  // The names of all cars need a wide window. In a narrower one each car has a piece of the line, which says its name
-  // under the mouse, and the card beside it names the car ahead.
+  // The names of all cars need some width. In a narrower window each car has a piece of the line, and a row above it
+  // says the name of the one under the mouse.
   test('the names on the dial never touch or leave the window, and each car can be reached', async ({ page }) => {
     await open(page, '/hall');
     // The cars come with the catalogue file.
@@ -841,6 +847,8 @@ test.describe('the places', () => {
       await page.setViewportSize({ width, height: 700 });
       const shown: { name: string; left: number; right: number }[] = [];
       const wrong: string[] = [];
+      // The names fade from one kind of dial to the other.
+      await expect.poll(() => fades(page)).toBe(false);
       let beside = 0;
       for (const way of await ways.all()) {
         await page.mouse.move(1, 1);
@@ -859,15 +867,15 @@ test.describe('the places', () => {
               );
             const tops = Array.from({ length: Math.max(0, Math.floor(box.height - 23)) }, (_, k) => box.top + k);
             const name = words.textContent!.trim();
-            const visible = getComputedStyle(words).clipPath === 'none';
+            const visible = getComputedStyle(words).opacity === '1';
             return { name, visible, left, right, room: tops.some(free), window: innerWidth };
           });
         const { visible, room, name } = await read();
         if (visible) beside++;
         if (!room) wrong.push(`${name} has no 24 px to hit`);
         await way.hover();
+        await expect(way.locator('.words'), `${name} under the mouse, at ${width} px`).toHaveCSS('opacity', '1');
         const under = await read();
-        if (!under.visible) wrong.push(`${name} stays hidden under the mouse`);
         if (under.left < 0 || under.right > under.window) wrong.push(`${name} leaves the window`);
         shown.push(under);
       }
@@ -876,8 +884,8 @@ test.describe('the places', () => {
         if (next && next.left - right < 8) wrong.push(`${name} touches ${next.name}`);
       }
       expect(wrong, `${width} px`).toEqual([]);
-      // All of them stand there or none. On a wide screen all of them do, beside the card too.
-      expect(width < 1280 ? [0, cars.length] : [cars.length], `${width} px`).toContain(beside);
+      // At the doors no car is ahead. So a narrow dial says no name until the mouse asks for one.
+      expect(beside, `${width} px`).toBe(width < 640 ? 0 : cars.length);
     }
   });
 
@@ -1071,7 +1079,6 @@ test.describe('the signs', () => {
       'the list of cars': inTheBar(page, 'button', 'All cars'),
       'How it works': inTheBar(page, 'link', 'How it works'),
       Settings: inTheBar(page, 'button', 'Settings'),
-      'Walk in': page.getByRole('button', { name: 'Walk in' }),
       'a name on the dial': page.locator('app-dial').getByRole('link', { name: cars.at(-1)!.name }),
       'one step on': page.getByRole('button', { name: 'Walk on' }),
       'the maker': inFooter(page, 'Christian Canlas'),
@@ -1496,5 +1503,33 @@ test.describe('the signs', () => {
       expect(steps, address).toBeGreaterThanOrEqual(1);
       expect(steps, address).toBeLessThanOrEqual(5);
     }
+  });
+
+  // And for the first thing that moves, with one more for a thing that moves and fades. That held the picture for 11 to
+  // 22 ms, a second after the visitor had come. So the drawing of a hint moves as soon as it is there, hardly to be seen.
+  test('the drawing of a hint settles at once, and its parts only move', async ({ page }) => {
+    await open(page, '/hall');
+
+    const { first, changes, start } = await page.evaluate(() => {
+      type Rule = CSSRule & { cssRules?: CSSRuleList; style?: CSSStyleDeclaration };
+      /** A rule and all that it holds. */
+      const whole = (rule: Rule): Rule[] => [rule, ...[...(rule.cssRules ?? [])].flatMap(whole)];
+      const rules = [...document.styleSheets]
+        .map(({ cssRules }) => [...cssRules].flatMap(whole))
+        .find((rules) => rules.some(({ style }) => style?.animationName?.includes('roll-both')))!;
+      const movements = rules.flatMap(({ style }) => (style?.animationName ? [style.animationName.split(', ')] : []));
+      const starts = rules.filter((rule) => rule.constructor.name === 'CSSStartingStyleRule').flatMap(whole);
+      return {
+        // Angular puts a name of its own before each.
+        first: [...new Set(movements.map(([name]) => name.split('_').at(-1)).filter((name) => name !== 'none'))],
+        changes: [...new Set(rules.filter((rule) => rule instanceof CSSKeyframeRule).flatMap(({ style }) => [...style!]))],
+        start: Number(starts.find(({ style }) => style?.opacity)?.style?.opacity),
+      };
+    });
+
+    expect(first).toEqual(['settle']);
+    expect(changes).toEqual(['transform']);
+    expect(255 * start).toBeGreaterThan(1);
+    expect(255 * start).toBeLessThan(5);
   });
 });

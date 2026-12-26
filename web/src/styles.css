@@ -127,7 +127,7 @@ a {
   cursor: pointer;
 }
 
-/* The one thing that a page is for, such as "See the car" in the hall. The border has the colour of the ground, so that
+/* The one thing that a page is for, such as "All options" at a car. The border has the colour of the ground, so that
    the mouse can turn it white without moving anything. */
 .button.main {
   border-color: var(--accent);

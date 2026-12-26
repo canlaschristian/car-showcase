@@ -74,6 +74,9 @@ export type Destination =
   | { at: 'car'; slug: string; view: CarView; turned?: Turned }
   | { at: 'configure'; slug: string; view: CarView; turned?: Turned };
 
+/** What a click in the picture opens: a car, or from the street the hall. */
+export type Goal = { thing: 'doors' } | { thing: 'car'; slug: string };
+
 /** How many bytes of a file come over the line, by its name below /models/, such as "hall/v3/hall.glb". */
 export type FileSizes = Readonly<Record<string, number>>;
 
@@ -115,7 +118,12 @@ export interface EngineEvents {
     ends: readonly Turn[];
   };
   /** The engine reports, Angular decides. */
-  clicked: { thing: 'doors' } | { thing: 'car'; slug: string };
+  clicked: Goal;
+  /**
+   * What a click would open where the mouse is now, so that the page can say it there. Empty where it opens nothing,
+   * while the visitor drags, and while the hall only passes by. A finger points at nothing before it taps.
+   */
+  pointed: Goal | null;
   /**
    * The engine is on this level now: "slow" when it changed it by itself because of its frames, to a lower level or,
    * when none was faster, back to the one that it came from (docs/engine.md). "lost" after the graphics card

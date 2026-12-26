@@ -263,12 +263,12 @@ const levels: readonly Quality[] = ['high', 'medium', 'low'];
     }
 
     /*
-     * In the hall the card about the car ahead and the dial stand on the floor. They take up to 14rem, which in a window
-     * with little height is the middle too. At least 7.75rem above them are always free (hall.scss).
+     * In the hall a hint and the dial stand on the floor. They take up to 10.5rem, which in a window with little height
+     * is the middle too. At least 7.75rem above them are always free (hall.scss).
      */
     @media (max-height: 36rem) {
       :host(.above-the-dial) {
-        grid-template-rows: max(7.75rem, 100% - 14rem);
+        grid-template-rows: max(7.75rem, 100% - 10.5rem);
       }
 
       /* Below a notice there is room for the bar, but not for its words. */

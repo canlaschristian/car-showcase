@@ -44,6 +44,11 @@ for (const [place, address] of Object.entries({
     // What the page of that car says changes after two seconds. These words stay for three minutes.
     if (address.startsWith('/b/')) await expect(page.getByText('a database that sleeps')).toBeVisible();
     else await expect(page.locator('app-loading-screen')).toHaveCSS('opacity', '1');
+    // What the hall says then lies on the picture, without a ground of its own.
+    if (address === '/hall') {
+      await page.getByRole('button', { name: 'Walk on' }).click();
+      await expect(page.locator('app-hint p')).toHaveCSS('opacity', '1');
+    }
 
     expect(await paleInAnyWindow(page)).toEqual([]);
   });

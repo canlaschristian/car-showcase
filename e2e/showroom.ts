@@ -114,10 +114,12 @@ const isDecided = (rule: string, { html }: { html: string }) =>
   rule === 'label-content-name-mismatch' && html.includes('role="switch"');
 
 /**
- * The rules of accessibility that the page breaks now: of all those that axe can check, also where axe itself cannot
- * decide, names with a stray space, and words that are too pale.
+ * The rules of accessibility that the page breaks once nothing on it fades any more: of all those that axe can check,
+ * also where axe itself cannot decide, names with a stray space, and words that are too pale. Half-way through a fade
+ * every word is too pale, or it goes while this looks at it.
  */
 export async function brokenRules(page: Page): Promise<string[]> {
+  await expect.poll(() => fades(page, 'opacity')).toBe(false);
   const { violations, incomplete } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
     .analyze();
@@ -194,7 +196,6 @@ export async function wordsTouchInTheHall(page: Page): Promise<string[]> {
   const parts = {
     'The words': 'app-showroom-canvas p',
     'the bar': 'app-top-bar header',
-    'the card': 'app-nearest-car article',
     'the dial': 'app-dial',
   };
   const found: string[] = [];
@@ -383,14 +384,22 @@ export async function atRest(page: Page): Promise<void> {
 /**
  * Whether something on the page still moves or fades. Two things never end, so they do not count: the sign for waiting,
  * which turns for ever, and what goes with the scrolling and not with the time.
+ *
+ * @param only One property, such as `opacity`, when nothing counts that leaves it alone.
  */
-const fades = (page: Page) =>
-  page.evaluate(() =>
-    document
+export const fades = (page: Page, only?: string) =>
+  page.evaluate(async (only) => {
+    // Asked within a frame. Between two of them Safari's engine calls a fade over as soon as its time is up, while its
+    // style is still what the last frame made of it. Without a graphics card the next one can take a second and more.
+    await new Promise(requestAnimationFrame);
+    // In a new window, what goes by the size of its container gets its styles only with the layout.
+    document.body.getBoundingClientRect();
+    return document
       .getAnimations()
       .filter(({ timeline }) => timeline === document.timeline)
-      .some(({ playState, effect }) => playState === 'running' && effect?.getComputedTiming().endTime !== Infinity),
-  );
+      .filter(({ effect }) => !only || (effect as KeyframeEffect).getKeyframes().some((frame) => only in frame))
+      .some(({ playState, effect }) => playState === 'running' && effect?.getComputedTiming().endTime !== Infinity);
+  }, only);
 
 /** Collects what goes wrong on a page, so that a test can expect nothing. */
 export function errorsOf(page: Page): string[] {

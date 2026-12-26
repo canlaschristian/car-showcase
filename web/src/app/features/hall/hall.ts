@@ -9,34 +9,30 @@ import {
 } from '@angular/core';
 import { HallDial } from '../../core/hall-dial';
 import { keyForThePage } from '../../core/keys';
-import { PageFocus } from '../../core/page-focus';
+import { PageFocus, WALKS_IN_LATER } from '../../core/page-focus';
 import { GivesWay } from '../../core/side-panel';
 import { Place } from '../../data/place';
 import { SceneStore } from '../../data/scene-store';
 import { Visits } from '../../data/visits';
-import { NearestCar } from './nearest-car';
+import { Hint } from '../../ui/hint';
 
 /**
  * The page of the hall. The picture itself is the canvas behind every page, so this page asks for it, and shows on its
- * floor a card about the car ahead and the dial, whose names lead to the cars. A line says how to walk until the visitor
- * has taken the first step. While the opening plays there is only the way to skip it.
+ * floor the dial, whose names lead to the cars. Above it a hint teaches one gesture at a time. While the opening plays
+ * there is only the way to skip it.
  */
 @Component({
   selector: 'app-hall',
-  imports: [GivesWay, HallDial, NearestCar],
+  imports: [GivesWay, HallDial, Hint],
   host: { '(window:keydown.escape)': 'escape($event)' },
   template: `
     <h1 class="for-screen-readers">The hall</h1>
     <div class="walk" appGivesWay [class.later]="scene.opens()">
-      @if (saysHowToWalk()) {
-        <p class="hint">
-          <span class="with-mouse"
-            >Scroll, drag or press <kbd>←</kbd>&ngsp;<kbd>→</kbd> to walk</span
-          >
-          <span class="with-finger">Swipe to walk through the hall</span>
-        </p>
-      }
-      <app-nearest-car />
+      <app-hint
+        [gesture]="standsInTheHall() ? scene.hint() : null"
+        [words]="scene.stepWaitsForTheHall() ? walksInLater : ''"
+        [still]="scene.moveStyle() === 'cut'"
+      />
       <app-hall-dial />
     </div>
     @if (scene.opens()) {
@@ -54,18 +50,16 @@ import { NearestCar } from './nearest-car';
   styleUrl: './hall.scss',
 })
 export class Hall {
+  protected readonly walksInLater = WALKS_IN_LATER;
   protected readonly scene = inject(SceneStore);
   private readonly visits = inject(Visits);
   private readonly focus = inject(PageFocus);
   private readonly skipButton = viewChild<ElementRef<HTMLButtonElement>>('skipButton');
 
   /** Without a 3D picture the page reports the same place, but nobody sees the hall. */
-  private readonly standsInTheHall = computed(
+  protected readonly standsInTheHall = computed(
     () => this.scene.canDraw() && this.scene.arrived()?.at === 'hall',
   );
-
-  /** Once the visitor stands in the hall, and until they have taken a step: a clock would take it from slow readers. */
-  protected readonly saysHowToWalk = computed(() => this.standsInTheHall() && !this.scene.walked());
 
   constructor() {
     const place = inject(Place);

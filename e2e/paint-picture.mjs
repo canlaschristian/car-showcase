@@ -108,6 +108,11 @@ async function picture() {
 await point(...swatches.at(-1));
 await page.mouse.click(...swatches.at(-1));
 await rest();
+// The drawing of the hint moves for a few seconds and then stands still, as it does at the end of the film.
+await page.evaluate(() => {
+  const moves = document.getAnimations().filter(({ timeline }) => timeline === document.timeline);
+  return Promise.all(moves.map(({ finished }) => finished)).then(() => undefined);
+});
 await page.clock.pauseAt(await page.evaluate(() => Date.now() + 10_000));
 
 const ease = (t) => t * t * (3 - 2 * t);

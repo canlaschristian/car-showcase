@@ -141,12 +141,14 @@ describe('Settings', () => {
       [...panel().querySelectorAll(`${list} div`)].map((line) => words(line));
 
     expect(lines('.with-mouse')).toEqual([
+      'Click View a car',
       'Drag Turn the car, or walk through the hall',
       'Wheel Come closer, or walk on',
       '← → The next car',
       'Esc Back to the car, then to the hall',
     ]);
     expect(lines('.with-finger')).toEqual([
+      'Tap View a car',
       'Swipe Turn the car, or walk through the hall',
       'Two fingers Come closer',
     ]);

@@ -18,7 +18,7 @@ const pad = (page: Page) => page.getByRole('group', { name: 'Turn and zoom the c
 const step = (page: Page, name: string) => pad(page).getByRole('button', { name, exact: true });
 /** What a screen reader hears after a press. */
 const seenFrom = (page: Page) => page.locator('app-picture-floor > [role=status]');
-const hint = (page: Page) => page.locator('app-picture-floor .hint');
+const hint = (page: Page) => page.locator('app-picture-floor app-hint p');
 /** What it says of a choice that does not show, and its button, which leads there and then back. */
 const line = (page: Page) => page.locator('app-car-views .line');
 const way = (page: Page, name: string) => line(page).getByRole('button', { name, exact: true });
@@ -185,17 +185,21 @@ test('a choice that does not show gets a line, a way to it, and one back to the 
   await expect(way(page, 'Look closer')).toBeFocused();
 });
 
-test('a hint says how to turn the car until the visitor has done it, and never again', async ({ page }) => {
+test('a hint teaches to turn the car, then to come closer, and neither comes again', async ({ page }) => {
   const start = await open(page);
-  await expect(hint(page)).toHaveText(/Drag the car to turn it/);
+  await expect(page.getByText('Drag to rotate')).toBeVisible();
 
   // Left of the panel, and above the hint, which lets the mouse through as well.
   await page.mouse.move(80, 150);
   await page.mouse.down();
   await page.mouse.move(200, 150, { steps: 4 });
   await page.mouse.up();
-  await expect(hint(page)).toHaveCount(0);
+  await expect(page.getByText('Drag to rotate')).toHaveCount(0);
+  await expect(page.getByText('Scroll to zoom')).toBeVisible();
   await expect.poll(() => eye(page)).not.toEqual(start);
+
+  await page.mouse.wheel(0, -100);
+  await expect(hint(page)).toHaveCount(0);
 
   await page.getByRole('link', { name: 'Next car' }).click();
   await standsAt(page, { slug: second.slug });
@@ -227,8 +231,8 @@ test.describe('on an upright phone', () => {
 
   test('a tap is one step, and the hint speaks of a finger', async ({ page }) => {
     const start = await open(page, `/cars/${first.slug}/configure`);
-    await expect(hint(page).locator('.with-finger')).toBeVisible();
-    await expect(hint(page).locator('.with-mouse')).toBeHidden();
+    await expect(page.getByText('Swipe to rotate')).toBeVisible();
+    await expect(page.getByText('Drag to rotate')).toBeHidden();
 
     await turnButton(page).tap();
     await step(page, 'Turn right').tap();

@@ -113,19 +113,25 @@ a:not([aria-current]):active::before {
   }
 }
 
-/* Nor do the models here. Each car has a piece of the line, as high as a finger, and the card above names the one
-   ahead. The name of another one shows while the mouse or the keyboard is on its piece. */
+/* Nor do the models here. Each car has a piece of the line, as high as a finger. A row above it names the car ahead, or
+   the one whose piece is under the mouse or has the keyboard. */
 @container (width < 38rem) {
+  /* At the doors no car is ahead. The row keeps its place all the same, so that nothing jumps at the first step. */
+  nav {
+    padding-top: 1.75rem;
+  }
+
   a {
+    position: static;
     min-height: 2.75rem;
+    align-content: center;
     padding: 0;
   }
 
   a::before {
-    top: calc(50% - 2px);
-    right: 0.125rem;
-    left: 0.125rem;
+    position: static;
     height: 4px;
+    margin-inline: 0.125rem;
   }
 
   .track {
@@ -133,30 +139,23 @@ a:not([aria-current]):active::before {
     height: 6px;
   }
 
+  /* In the middle of the row, at most as wide as the whole dial. A finger can take the name for the car too, so the
+     room above the letters belongs to it, up to the height of a finger. */
   .words {
     position: absolute;
     bottom: 100%;
     left: 50%;
+    box-sizing: border-box;
     width: max-content;
-    max-width: 9rem;
-    padding: var(--s1) var(--s2);
-    border: 1px solid var(--lines);
-    background: var(--panel);
-    clip-path: inset(50%);
+    max-width: calc(100% + 5.5rem);
+    padding: 1.375rem var(--s3) var(--s1);
+    color: var(--text);
+    font-size: var(--type-body);
+    font-weight: 700;
+    opacity: 0;
     pointer-events: none;
     transform: translateX(-50%);
-  }
-
-  /* The outer ones stay in the window. */
-  li:first-child .words {
-    left: 0;
-    transform: none;
-  }
-
-  li:last-child .words {
-    right: 0;
-    left: auto;
-    transform: none;
+    transition: opacity 0.2s;
   }
 
   .make {
@@ -170,14 +169,36 @@ a:not([aria-current]):active::before {
     display: inline;
   }
 
+  /* The name that shows can be clicked, and no other one. */
+  [aria-current] .words,
   a:focus-visible .words {
-    clip-path: none;
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  ol:has(a:not([aria-current]):focus-visible) [aria-current] .words {
+    opacity: 0;
+    pointer-events: none;
   }
 
   @media (hover: hover) {
-    a:hover .words {
-      clip-path: none;
+    ol:has(a:not([aria-current]):hover) .words {
+      opacity: 0;
+      pointer-events: none;
     }
+
+    ol a:hover .words {
+      opacity: 1;
+      pointer-events: auto;
+    }
+  }
+}
+
+/* A long name needs two lines here, and a hint lies right above them. */
+@container (width < 17rem) {
+  .words {
+    padding-top: 0.875rem;
+    font-size: var(--type-small);
   }
 }
 

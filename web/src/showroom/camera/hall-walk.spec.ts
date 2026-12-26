@@ -74,6 +74,24 @@ describe('HallWalk', () => {
     expect(walk.advance(16)).toBe(false);
   });
 
+  it('passes by what it shows until it is almost there, and not while it stands', () => {
+    const standing = walk.passes;
+    const passing: number[] = [];
+    const landing: number[] = [];
+
+    walk.step(1);
+    for (let frame = 0; frame < 600 && walk.moving; frame++) {
+      (walk.passes ? passing : landing).push(walk.position);
+      walk.advance(FRAME_MS);
+    }
+
+    expect(standing).toBe(false);
+    expect(passing[0]).toBe(0);
+    expect(passing.at(-1)).toBeLessThan(0.9);
+    expect(landing[0]).toBeGreaterThanOrEqual(0.9);
+    expect(landing.length).toBeGreaterThan(5);
+  });
+
   describe('the wheel and the finger', () => {
     it('pull the camera along like a spring: it starts in the next frame, and nothing jumps', () => {
       walk.push(1);

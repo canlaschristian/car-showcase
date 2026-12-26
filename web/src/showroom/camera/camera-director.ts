@@ -159,6 +159,14 @@ export class CameraDirector {
     return this.isOpening || this.flight !== null;
   }
 
+  /**
+   * Whether the hall only passes by under a mouse at rest: on a walk until the visitor is almost there, and during a cut,
+   * which can stay dark until the cars have come.
+   */
+  get passes(): boolean {
+    return this.fade.runs || (this.walks && !!this.stage?.walk.passes);
+  }
+
   /** Whether something moves the picture, so that it needs the next frame. */
   get busy(): boolean {
     return this.moving || this.walks;

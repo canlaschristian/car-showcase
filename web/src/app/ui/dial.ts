@@ -18,7 +18,8 @@ const inPercent = (share: number) => `${Math.round(share * 10_000) / 100}%`;
 /**
  * The dial along the bottom of the hall: the cars in the order of their bays, with a mark that
  * goes along with the visitor, and a button at each end for one step. Each name leads to its car. Where five names do
- * not fit beside each other, each car has a piece of the line, which says its name under the mouse and to the keyboard.
+ * not fit beside each other, each car has a piece of the line. A row above it names the car ahead, or the one whose piece
+ * is under the mouse or has the keyboard.
  */
 @Component({
   selector: 'app-dial',

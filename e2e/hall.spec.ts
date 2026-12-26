@@ -185,16 +185,13 @@ test.describe('the hall', () => {
     await expect.poll(place).toEqual({ at: 'hall', position: 2 });
   });
 
-  test('says in the doorway how to walk, until the first step', async ({ page }) => {
+  test('teaches in the doorway how to walk, and after the first step how to open a car', async ({ page }) => {
     const place = async () => (await showroom(page))?.place;
-    const line = page.getByText('Scroll, drag or press ← → to walk');
-    // A lower window has no room for it.
-    await page.setViewportSize({ width: 640, height: 520 });
+    const [walk, view] = ['Scroll to walk', 'Click a car to view it'].map((words) => page.getByText(words));
     await page.goto('/hall?quality=low');
     await arrival(page);
-    await expect(line).toBeInViewport({ ratio: 1 });
-    // Safari's engine writes the name without the quotes.
-    await expect(line.locator('kbd').first()).toHaveCSS('font-family', /^"?Mona Sans Variable/);
+    await expect(walk).toBeInViewport({ ratio: 1 });
+    await expect(view).toHaveCount(0);
 
     // A hand that rests on a touchpad moves the camera a little, and it goes back: that is no step.
     const eye = async () => (await showroom(page))?.eye;
@@ -204,46 +201,64 @@ test.describe('the hall', () => {
     await page.mouse.wheel(0, 8);
     await expect.poll(async () => new Set((await frames()).map(({ eye }) => String(eye))).size).toBeGreaterThan(1);
     await expect.poll(eye).toEqual(atTheDoors);
-    await expect(line).toBeInViewport({ ratio: 1 });
+    await expect(walk).toBeInViewport({ ratio: 1 });
 
     await page.keyboard.press('ArrowRight');
-    await expect(line).toHaveCount(0);
+    await expect(walk).toHaveCount(0);
+    await expect(view).toBeInViewport({ ratio: 1 });
     await expect.poll(place).toEqual({ at: 'hall', position: 1 });
-    // Whoever has walked knows how. Back in the doorway, the line does not come again.
+    // Whoever has walked knows how. Back in the doorway, the first hint does not come again.
     await page.keyboard.press('ArrowLeft');
     await expect.poll(place).toEqual({ at: 'hall', position: 0 });
-    await expect(line).toHaveCount(0);
+    await expect(walk).toHaveCount(0);
+    await expect(view).toBeInViewport({ ratio: 1 });
   });
 
-  test('that line and what stands below it touch nothing on every screen', async ({ page }) => {
-    await page.goto('/hall?quality=low');
-    await arrival(page);
+  // A style of the first picture once moved the hint into the corner, only for whoever wants less motion.
+  for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+    test(`a hint and what stands around it touch nothing on every screen (motion: ${reducedMotion})`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion });
+      await page.goto('/hall?quality=low');
+      await arrival(page);
+      await expect(page.locator('app-hint p')).toHaveCount(1);
+      const wrong: string[] = [];
 
-    // The first one is a phone at a zoom of 200%.
-    for (const [width, height] of [[195, 332], [320, 568], [390, 664], [768, 954], [568, 320], [750, 331], [1366, 650]]) {
-      const size = `${width} × ${height}`;
-      await page.setViewportSize({ width, height });
-      await atRest(page);
-      const parts = {
-        'the name of the showroom': '.wordmark',
-        'the way to the cars': '[popovertarget=cars]',
-        'the way to the settings': '.tools [popovertarget=settings]',
-        'the title of the card': 'app-nearest-car h2',
-        'its button': 'app-nearest-car .button',
-        'the dial': 'app-dial',
-        'the legal text': 'body footer p',
-      };
-      if (height <= 512) {
-        // A low window has no room for that line, and the page scrolls to the last one.
-        expect(await misplaced(page, parts, true), size).toEqual([]);
-        await expect(page.locator('app-hall .hint'), size).toBeHidden();
-        continue;
+      for (const position of [0, 1]) {
+        if (position === 1) {
+          await page.keyboard.press('ArrowRight');
+          await standsAt(page, { at: 'hall', position });
+          await expect(page.getByText('Click a car to view it')).toBeVisible();
+          // For a moment the last hint fades out behind this one.
+          await expect(page.locator('app-hint p')).toHaveCount(1);
+        }
+        // The first two are a phone at a zoom of 200%.
+        for (const [width, height] of [
+          ...[[180, 320], [195, 332], [320, 568], [390, 664], [768, 954]],
+          ...[[568, 320], [750, 331], [640, 520], [1366, 650]],
+        ]) {
+          await page.setViewportSize({ width, height });
+          await atRest(page);
+          const around = {
+            'the hint': 'app-hint p',
+            'the name of the showroom': '.wordmark',
+            'the way to the cars': '[popovertarget=cars]',
+            'the way to the settings': '.tools [popovertarget=settings]',
+            'the legal text': 'body footer p',
+          };
+          // A low window scrolls to the last line. On a narrow dial the name of the car ahead stands above the line.
+          const low = height <= 512;
+          const found = [
+            ...(await misplaced(page, { ...around, 'the dial': 'app-dial' }, low)),
+            ...(position === 0 ? [] : await misplaced(page, { ...around, 'the name': 'app-dial [aria-current] .model' }, low)),
+          ];
+          wrong.push(...found.map((words) => `${words} at ${width} × ${height}, at stop ${position}`));
+        }
       }
-      expect(await misplaced(page, { ...parts, 'the line about walking': 'app-hall .hint' }), size).toEqual([]);
-    }
-  });
+      expect(wrong).toEqual([]);
+    });
+  }
 
-  test('opens the page of a car that the visitor clicks in the picture', async ({ page }) => {
+  test('says beside the mouse which car a click opens, and opens it', async ({ page }) => {
     await page.goto('/hall?quality=low');
     await arrival(page);
     await page.keyboard.press('ArrowUp');
@@ -255,13 +270,50 @@ test.describe('the hall', () => {
     // on the dial, a link of its own, lies lower.
     const words = `The hall, before the ${first.name}, car 1 of ${cars.length}.`;
     const canvas = page.getByRole('img', { name: words });
-    await page.mouse.move(320, 20);
+    const label = page.locator('app-pointer-label');
+    await page.mouse.move(320, 70);
     await expect(canvas).toHaveCSS('cursor', 'grab');
+    await expect(label).toHaveText('');
     await page.mouse.move(320, 190);
     await expect(canvas).toHaveCSS('cursor', 'pointer');
+    await expect(label).toHaveText(`View ${first.name}`);
+    const { x, y } = (await label.boundingBox())!;
+    expect([x, y]).toEqual([336, 206]);
+    // A drag opens nothing. This one ends where it began, so the visitor stays before this car.
+    await page.mouse.down();
+    await page.mouse.move(308, 190, { steps: 2 });
+    await expect(label).toHaveText('');
+    await page.mouse.move(320, 190, { steps: 2 });
+    await page.mouse.up();
+    await expect(label).toHaveText(`View ${first.name}`);
     await page.mouse.click(320, 190);
 
     await expect(page).toHaveURL(`/cars/${first.slug}`);
+    await expect(label).toHaveText('');
+  });
+
+  // One row above the line of a narrow dial names the car ahead, or the one that has the keyboard.
+  test('opens from a narrow dial the car whose name shows, and never the one whose name has made room', async ({
+    page,
+  }) => {
+    const [ahead, other] = cars;
+    await page.setViewportSize({ width: 480, height: 480 });
+    await withOnly(page, [ahead, other]);
+    await page.goto('/hall?quality=low');
+    await arrival(page);
+    await page.keyboard.press('ArrowUp');
+    await standsAt(page, { at: 'hall', position: 1 });
+    const [wayAhead, way] = [ahead, other].map(({ slug }) => dial(page).locator(`a[href="/cars/${slug}"]`));
+    const name = way.locator('.words');
+    await expect(wayAhead.locator('.words')).toHaveCSS('opacity', '1');
+
+    await way.focus();
+
+    await expect(wayAhead.locator('.words')).toHaveCSS('opacity', '0');
+    await expect(name).toHaveCSS('opacity', '1');
+    const { x, y, width, height } = (await name.boundingBox())!;
+    await page.mouse.click(x + width / 2, y + height / 2);
+    await expect(page).toHaveURL(`/cars/${other.slug}`);
   });
 
   test('opens the page of a car also with a click on its light wall', async ({ page }) => {
