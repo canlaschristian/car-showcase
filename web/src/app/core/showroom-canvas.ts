@@ -164,6 +164,13 @@ const levels: readonly Quality[] = ['high', 'medium', 'low'];
       }
     }
 
+    /* Its border takes the colour of the words there, and on a page to read nothing lies over it. */
+    @media (forced-colors: active) {
+      :host::before {
+        display: none;
+      }
+    }
+
     /* One finger belongs to the engine, and two enlarge the page as everywhere. At a car they bring the car closer. */
     canvas {
       position: absolute;

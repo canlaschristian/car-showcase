@@ -1367,6 +1367,12 @@ test.describe('the signs', () => {
         ];
         return { before: all('app-showroom-canvas').sort(), tiles: all('app-car-page *').sort() };
       });
+    /** What nobody sees at all is not drawn, and then the graphics card has made nothing. */
+    const box = () =>
+      page.locator('app-showroom-canvas').evaluate((element) => {
+        const { display, visibility, width, height } = getComputedStyle(element, '::before');
+        return { display, visibility, width, height };
+      });
 
     for (const { slug } of cars) {
       await open(page, `/cars/${slug}/configure`);
@@ -1374,7 +1380,14 @@ test.describe('the signs', () => {
       const { before, tiles } = await kinds();
       expect(tiles, slug).toEqual(['linear-gradient', 'radial-gradient']);
       expect(before, slug).toEqual(tiles);
+      await expect
+        .poll(box, slug)
+        .toEqual({ display: 'block', visibility: 'visible', width: '8px', height: '8px' });
     }
+
+    // There the frame of the box takes the colour of the words, and on a page to read nothing lies over it.
+    await page.emulateMedia({ forcedColors: 'active' });
+    expect((await box()).display).toBe('none');
   });
 
   // And for a whole picture that fades, as the still picture does when it goes. That held the picture for 33 to 50 ms, in
