@@ -10,7 +10,7 @@ import { BuildDto } from '../../data/api/models';
 import { BuildRepository, Opening } from '../../data/build-repository';
 import { BuildStore } from '../../data/build-store';
 import { Catalogue, CatalogueRepository } from '../../data/catalogue-repository';
-import { SceneStore } from '../../data/scene-store';
+import { Place } from '../../data/place';
 import { SEED_CATALOGUE } from '../../data/seed.testing';
 
 const CODES =
@@ -40,6 +40,7 @@ describe('The page of a short link', () => {
   let file: Subject<Catalogue>;
 
   beforeEach(async () => {
+    localStorage.clear();
     questions = [];
     file = new Subject();
     TestBed.configureTestingModule({
@@ -67,6 +68,8 @@ describe('The page of a short link', () => {
     await harness.navigateByUrl('/b/7kq2m9xt');
   });
 
+  afterEach(() => localStorage.clear());
+
   const settled = () => harness.fixture.whenStable();
   const page = () => harness.routeNativeElement as HTMLElement;
   const words = (selector: string) =>
@@ -81,28 +84,56 @@ describe('The page of a short link', () => {
     await settled();
   };
 
-  it('shows the hall while it asks the database for the build', async () => {
+  const heading = 'Somebody made a car for you';
+  const said = () => [...page().querySelectorAll('[aria-live] p')].map((line) => line.textContent);
+
+  it('says in the hall what is coming, while it asks the database for it', async () => {
     await catalogue();
 
     expect(questions.map(({ code }) => code)).toEqual(['7kq2m9xt']);
-    expect(TestBed.inject(SceneStore).destination()).toEqual({ at: 'hall', position: 0 });
-    expect(words('h1')).toBe('Opening a saved build');
-    expect(TestBed.inject(Title).getTitle()).toBe('A saved build · Longhall');
-    // The visitor can go on to the cars meanwhile.
-    expect(words('app-hall-dial')).toContain('BMW M3');
+    expect(TestBed.inject(Place).now()).toEqual({ at: 'hall', position: 0 });
+    expect(words('h1')).toBe(heading);
+    expect(said()).toEqual(['Fetching it now.', 'This usually takes a second.']);
+    expect(TestBed.inject(Title).getTitle()).toBe('A car made for you · Longhall');
+    // The visitor can go on to the hall meanwhile.
+    expect(words('a.button')).toBe('Look around the hall meanwhile');
+    expect(page().querySelector('a.button')?.getAttribute('href')).toBe('/hall');
   });
 
+  const sleeps = [
+    'It is stored in a database that sleeps when nobody needs it, and is waking up now.',
+    'That takes one to two minutes. The car opens by itself.',
+  ];
   it.each([
-    [{ state: 'waking' }, 'Waking the database, this can take two minutes.'],
-    [{ state: 'database-waking' }, 'Waking the database, this can take two minutes.'],
-    [{ state: 'unreachable' }, 'The API does not answer yet. Trying again.'],
-  ] as [Opening, string][])('says what it waits for: %o', async (opening, expected) => {
+    [{ state: 'waking' }, sleeps],
+    [{ state: 'database-waking' }, sleeps],
+    [
+      { state: 'unreachable' },
+      ['The database does not answer yet. Trying again.', 'The car opens by itself.'],
+    ],
+  ] as [Opening, string[]][])('says what it waits for: %o', async (opening, expected) => {
     await catalogue();
 
     await answer(opening);
 
-    expect(words('[aria-live]')).toBe(expected);
-    expect(words('h1')).toBe('Opening a saved build');
+    expect(said()).toEqual(expected);
+    expect(words('h1')).toBe(heading);
+    expect(page().querySelector('.time')).not.toBeNull();
+  });
+
+  it('goes on with the bar where it was for whoever comes back to the page', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-25T10:00:00Z') });
+    await harness.navigateByUrl('/b/other234');
+    const runs = () =>
+      page().querySelector<HTMLElement>('.time')?.style.getPropertyValue('--since');
+    expect(runs()).toBe('0s');
+
+    await harness.navigateByUrl('/about');
+    vi.setSystemTime(new Date('2026-12-25T10:00:42Z'));
+    await harness.navigateByUrl('/b/other234');
+
+    expect(runs()).toBe('42s');
+    vi.useRealTimers();
   });
 
   it('opens the configurator with the build, at the price of its day and under the long address', async () => {
@@ -114,7 +145,7 @@ describe('The page of a short link', () => {
     expect(router.url).toBe(`/cars/porsche-911-turbo-1975/configure?v=side&o=${CODES}`);
     // Back leads to where the visitor came from, and not to the short link again.
     expect(navigate.mock.calls[0][1]).toEqual(expect.objectContaining({ replaceUrl: true }));
-    expect(words('.total')).toBe('Total $140,600');
+    expect(words('.total [aria-live]')).toBe('Total $140,600');
     expect(TestBed.inject(BuildStore).saved()).toEqual(saved);
   });
 
@@ -123,7 +154,7 @@ describe('The page of a short link', () => {
     questions[0].answer.next({ state: 'here', build: saved });
     TestBed.tick(); // the page is not at rest before the file has come
     expect(navigate).not.toHaveBeenCalled();
-    expect(words('h1')).toBe('Opening a saved build');
+    expect(words('h1')).toBe(heading);
 
     await catalogue();
 
@@ -136,21 +167,21 @@ describe('The page of a short link', () => {
 
     await answer({ state: 'here', build: saved });
 
-    expect(words('h1')).toBe('The car of this saved build is no longer in the showroom');
+    expect(words('h1')).toBe('The car behind this link is no longer in the showroom');
     expect(TestBed.inject(Title).getTitle()).toBe('No such car · Longhall');
     expect(page().querySelector('a.button')?.getAttribute('href')).toBe('/hall');
     expect(router.url).toBe('/b/7kq2m9xt');
-    expect(TestBed.inject(SceneStore).destination()).toBeNull();
+    expect(TestBed.inject(Place).now()).toBeNull();
   });
 
-  it('says so when no build has this code', async () => {
+  it('says so when no car has this code', async () => {
     await catalogue();
 
     await answer({ state: 'unknown' });
 
-    expect(words('h1')).toBe('There is no saved build behind this link');
-    expect(TestBed.inject(Title).getTitle()).toBe('No saved build · Longhall');
-    expect(TestBed.inject(SceneStore).destination()).toBeNull();
+    expect(words('h1')).toBe('There is no car behind this link');
+    expect(TestBed.inject(Title).getTitle()).toBe('No such car · Longhall');
+    expect(TestBed.inject(Place).now()).toBeNull();
   });
 
   it('tells a screen reader that the link leads nowhere, in a line that was there before', async () => {
@@ -162,7 +193,7 @@ describe('The page of a short link', () => {
 
     // A line that came together with its words would not be read out.
     expect(line.isConnected).toBe(true);
-    expect(line.textContent).toBe('There is no saved build behind this link');
+    expect(line.textContent).toBe('There is no car behind this link');
   });
 
   it('says when the database is back, once its free month is used up', async () => {
@@ -171,18 +202,24 @@ describe('The page of a short link', () => {
 
     await answer({ state: 'used-up' });
 
-    expect(words('h1')).toBe('This build cannot be opened now');
-    expect(words('[aria-live]')).toBe(
-      'The database is off until 1 January, because its free month is used up. The link works again then.',
-    );
+    expect(words('h1')).toBe(heading);
+    expect(said()).toEqual([
+      'The database that keeps it is closed until 1\u00a0January, because its free month is used up.',
+      'Ask the sender for the long link. It works without the database.',
+    ]);
+    // Nothing comes any more.
+    expect(page().querySelector('.time, button')).toBeNull();
+    expect(words('a.button')).toBe('Look around the hall');
     vi.useRealTimers();
   });
 
   it('asks again when the visitor wants to, after nobody answered', async () => {
     await catalogue();
     await answer({ state: 'gave-up' });
-    expect(words('h1')).toBe('This build cannot be opened now');
-    expect(words('[aria-live]')).toBe('The API does not answer.');
+    expect(said()).toEqual([
+      'The database does not answer.',
+      'You can also ask the sender for the long link. It works without the database.',
+    ]);
 
     const button = page().querySelector('button')!;
     button.focus();
@@ -191,20 +228,12 @@ describe('The page of a short link', () => {
 
     expect(questions).toHaveLength(2);
     await answer({ state: 'waking' });
-    expect(words('h1')).toBe('Opening a saved build');
+    expect(said()).toEqual(sleeps);
     // It keeps its place and the focus, and has nothing to do meanwhile.
     expect(document.activeElement).toBe(button);
     expect(button.getAttribute('aria-disabled')).toBe('true');
     button.click();
     await settled();
     expect(questions).toHaveLength(2);
-  });
-
-  it('stops asking when the visitor goes somewhere else', async () => {
-    await catalogue();
-
-    await harness.navigateByUrl('/cars/bmw-m3-1986');
-
-    expect(questions[0].answer.observed).toBe(false);
   });
 });

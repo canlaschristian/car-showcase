@@ -1,4 +1,4 @@
-"""Writes the file that is open in Blender as export.glb into the same folder (section 3.5 of PLAN.md).
+"""Writes the file that is open in Blender as export.glb into the same folder (docs/models.md).
 
     blender --background assets/source/hall/work.blend --python-exit-code 1 --python assets/blender/export.py
 

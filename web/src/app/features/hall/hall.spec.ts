@@ -6,12 +6,14 @@ import { of } from 'rxjs';
 import { routes } from '../../app.routes';
 import { catalogue } from '../../data/catalogue.testing';
 import { CatalogueRepository } from '../../data/catalogue-repository';
+import { Place } from '../../data/place';
 import { SceneStore } from '../../data/scene-store';
 import { Visits } from '../../data/visits';
 
 describe('Hall', () => {
   let harness: RouterTestingHarness;
   let scene: SceneStore;
+  let place: Place;
 
   beforeEach(async () => {
     localStorage.clear();
@@ -23,6 +25,7 @@ describe('Hall', () => {
     });
     harness = await RouterTestingHarness.create();
     scene = TestBed.inject(SceneStore);
+    place = TestBed.inject(Place);
   });
 
   afterEach(() => localStorage.clear());
@@ -42,20 +45,20 @@ describe('Hall', () => {
   it('asks for the hall, and starts in the doorway', async () => {
     await go('/hall');
 
-    expect(scene.destination()).toEqual({ at: 'hall', position: 0 });
+    expect(place.now()).toEqual({ at: 'hall', position: 0 });
     expect(TestBed.inject(Title).getTitle()).toBe('The hall · Longhall');
     expect(page().querySelector('h1')?.textContent).toBe('The hall');
   });
 
   it('comes back to where the visitor stood in the hall, not to where the needle went with them', async () => {
     await go('/hall');
-    scene.standingInHall.set(2);
-    scene.hallPosition.set(4);
+    place.standAt(2);
+    scene.moveNeedle(4);
 
     await go('/credits');
     await go('/hall');
 
-    expect(scene.destination()).toEqual({ at: 'hall', position: 2 });
+    expect(place.now()).toEqual({ at: 'hall', position: 2 });
   });
 
   it('asks for no hall any more when another page opens', async () => {
@@ -63,19 +66,22 @@ describe('Hall', () => {
 
     await go('/credits');
 
-    expect(scene.destination()).toBeNull();
+    expect(place.now()).toBeNull();
   });
 
-  it('shows the dial with every car, each leading to its page', async () => {
+  it('shows the dial with every car, and above it a card about the place where the visitor stands', async () => {
     await go('/hall');
+    const title = () => page().querySelector('app-nearest-car h2')?.textContent;
+    const titles = [title()];
 
-    const links = [...page().querySelectorAll('app-dial a')];
-    expect(links.map((link) => link.textContent.trim())).toEqual([
-      'Porsche 911 Turbo',
-      'BMW M3',
-      'Mazda RX-7',
-    ]);
-    expect(links[1].getAttribute('href')).toBe('/cars/bmw-m3-1986');
+    scene.moveNeedle(2);
+    await harness.fixture.whenStable();
+    titles.push(title());
+
+    expect(
+      [...page().querySelectorAll('app-dial a')].map((link) => link.getAttribute('href')),
+    ).toEqual(['/cars/porsche-911-turbo-1975', '/cars/bmw-m3-1986', '/cars/mazda-rx7-1992']);
+    expect(titles).toEqual(['Three cars are waiting', 'BMW M3']);
   });
 
   it('remembers that the visitor has been here, once they stand in the hall and not while it loads', async () => {
@@ -83,22 +89,32 @@ describe('Hall', () => {
 
     await go('/hall');
     const loading = visits.beenInTheHall();
-    scene.arrived.set({ at: 'hall', position: 0 });
+    scene.arriveAt({ at: 'hall', position: 0 });
     TestBed.tick();
 
     expect([loading, visits.beenInTheHall()]).toEqual([false, true]);
   });
 
+  it('remembers no visit without a picture of the hall, so that the next one begins on the street again', async () => {
+    await go('/hall');
+
+    scene.drawNothing();
+    scene.arriveAt({ at: 'hall', position: 0 });
+    TestBed.tick();
+
+    expect(TestBed.inject(Visits).beenInTheHall()).toBe(false);
+  });
+
   it('says how to walk once the visitor stands in the hall, and no more after the first step', async () => {
     const hint = () =>
-      [...page().querySelectorAll('.how-to-walk span')].map(({ textContent }) => textContent);
+      [...page().querySelectorAll('.hint > span')].map(({ textContent }) => textContent);
     await go('/hall');
     const loading = hint();
 
-    scene.arrived.set({ at: 'hall', position: 0 });
+    scene.arriveAt({ at: 'hall', position: 0 });
     await harness.fixture.whenStable();
     const there = hint();
-    scene.walked.set(true);
+    scene.moveNeedle(1);
     await harness.fixture.whenStable();
 
     // Which of the two shows is a matter of the screen: one for a mouse and keys, and one for a finger.
@@ -107,23 +123,32 @@ describe('Hall', () => {
     expect(hint()).toEqual([]);
   });
 
+  it('says nothing about walking when there is no picture to walk through', async () => {
+    await go('/hall');
+
+    scene.drawNothing();
+    scene.arriveAt({ at: 'hall', position: 0 });
+    await harness.fixture.whenStable();
+
+    expect(page().querySelector('.hint')).toBeNull();
+  });
+
   describe('while the opening plays', () => {
     beforeEach(async () => {
       await go('/hall');
-      scene.opening.set(true);
+      scene.playOpening('waiting');
       await harness.fixture.whenStable();
     });
 
-    it('shows only the way to skip it, and the dial and the way out again once it is over', async () => {
-      const later = () =>
-        [...page().querySelectorAll('.later')].map(({ localName }) => localName).sort();
-      const playing = [later(), skip()?.textContent.trim()];
+    it('shows only the way to skip it, and the card and the dial once it is over', async () => {
+      const waits = () => page().querySelector('.walk')?.classList.contains('later');
+      const playing = [waits(), skip()?.textContent.trim()];
 
-      scene.opening.set(false);
+      scene.playOpening('over');
       await harness.fixture.whenStable();
 
-      expect(playing).toEqual([['a', 'app-hall-dial'], 'Skip the opening']);
-      expect([later(), skip()]).toEqual([[], null]);
+      expect(playing).toEqual([true, 'Skip the opening']);
+      expect([waits(), skip()]).toEqual([false, null]);
     });
 
     it('shows the dial instead when the hall did not load, and waits for the opening again after "Try again"', async () => {
@@ -136,11 +161,11 @@ describe('Hall', () => {
       await harness.fixture.whenStable();
 
       expect(failed).toEqual([false, 0]);
-      expect(shown()).toEqual([true, 2]);
+      expect(shown()).toEqual([true, 1]);
     });
 
     it('goes on when only a part of the hall did not load', async () => {
-      scene.ready.set(true);
+      scene.playOpening('playing');
       scene.report({ kind: 'model-failed', detail: 'bmw/v1/far.glb' });
       await harness.fixture.whenStable();
 
@@ -150,19 +175,20 @@ describe('Hall', () => {
     it('gives the focus to the heading when its button goes, and leaves it alone elsewhere', async () => {
       const endsWithTheFocusOn = async (element: HTMLElement | null) => {
         element?.focus();
-        scene.opening.set(false);
+        scene.playOpening('over');
         await harness.fixture.whenStable();
         const { activeElement } = document;
-        scene.opening.set(true);
+        scene.playOpening('waiting');
         await harness.fixture.whenStable();
         return activeElement;
       };
       const heading = page().querySelector('h1');
-      const out = page().querySelector<HTMLElement>('.outside');
+      const elsewhere = document.body.appendChild(document.createElement('button'));
 
       // By itself the browser would drop it, and the next Tab would go to the last line, past all cars.
       expect(await endsWithTheFocusOn(skip())).toBe(heading);
-      expect(await endsWithTheFocusOn(out)).toBe(out);
+      expect(await endsWithTheFocusOn(elsewhere)).toBe(elsewhere);
+      elsewhere.remove();
     });
 
     it('skips it on a click, and on Escape', () => {
@@ -178,7 +204,7 @@ describe('Hall', () => {
 
     it('leaves Escape to the browser when nothing plays, or with another key', async () => {
       const withAlt = press('Escape', { altKey: true });
-      scene.opening.set(false);
+      scene.playOpening('over');
       await harness.fixture.whenStable();
       const later = press('Escape');
 

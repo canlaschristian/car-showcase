@@ -27,24 +27,30 @@ const NARROWEST_FOR_BOTH_DEG = 21;
  * A view of the wheels (CarView.alongM), as the visitor has turned it, in a free picture of this size. It shows both
  * wheels of the near side as large as they fit, and where they would come out small, as on a phone, the front one through
  * the lens of the view. Which of the two hangs on the picture alone: while the visitor turns the car nothing jumps.
+ *
+ * @param free The free picture now, for the lens.
+ * @param settled The free picture once it has followed the panel of the page. It says which wheels show, so that the
+ *   camera does not change its mind while the panel comes.
  */
 export function closeTo(
   view: CarView,
   orbit: Orbit,
   place: CarPlace,
   free: { width: number; height: number },
+  settled = free,
 ): Orbit {
-  const lens = (axles: number[], seen: Orbit) =>
+  const lens = (axles: number[], seen: Orbit, { width, height } = free) =>
     lensToFit(
       axles.flatMap((axle) => aroundAxle(place, axle)),
       orbitShot(place, seen),
-      free.width / free.height,
+      width / height,
       MARGIN,
     );
   const both = [-view.alongM, view.alongM];
-  const stored = lens(both, orbitOf(view));
+  const stored = lens(both, orbitOf(view), settled);
   const half = Math.tan(MathUtils.degToRad(stored) / 2) * (view.distanceM - FACE_M);
-  if (stored <= WIDEST_FOR_BOTH_DEG && (free.height * WHEEL_M) / (2 * half) >= LEAST_FOR_BOTH_PX) {
+  const wheelPx = (settled.height * WHEEL_M) / (2 * half);
+  if (stored <= WIDEST_FOR_BOTH_DEG && wheelPx >= LEAST_FOR_BOTH_PX) {
     return { ...orbit, lensDeg: Math.max(NARROWEST_FOR_BOTH_DEG, lens(both, orbit)) };
   }
   // The camera turns around the middle of the car, and the wheel stands beside it.

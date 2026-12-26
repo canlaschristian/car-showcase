@@ -4,7 +4,7 @@ using Showroom.Tests;
 
 namespace Showroom.UnitTests;
 
-/// <summary>Rules for the seed files that SQL Server cannot check (sections 2.6 and 2.8 of the plan).</summary>
+/// <summary>Rules for the seed files that SQL Server cannot check (docs/catalogue.md).</summary>
 public class SeedDataTests
 {
     private static readonly SeedFiles Files = SeedFiles.Read(ApiProject.SeedFolder);
@@ -57,6 +57,19 @@ public class SeedDataTests
         (group.HiddenHint is not null).ShouldBe(hiding.Any());
     }
 
+    [Theory]
+    [MemberData(nameof(Groups))]
+    public void A_group_that_a_view_hides_offers_first_one_that_a_button_can_name(string code)
+    {
+        // The button says "Look closer" for the close view, and "See the rear" for another one. "See the three-quarter" is no English.
+        var group = Files.OptionGroups.Single(group => group.Code == code);
+
+        if (group.HiddenHint is not null)
+        {
+            group.ShownIn[0].ShouldBeOneOf("front", "side", "rear", "detail");
+        }
+    }
+
     [Fact]
     public void A_short_name_is_shorter_than_the_whole_one()
     {
@@ -84,6 +97,18 @@ public class SeedDataTests
         var defaults = Car(slug).Options.Where(option => option.IsDefault).Select(option => GroupOf[option.Code]);
 
         defaults.Order().ShouldBe(Files.OptionGroups.Select(group => group.Code).Order());
+    }
+
+    [Theory]
+    [MemberData(nameof(Cars))]
+    public void Every_car_has_a_paint_that_no_other_car_has(string slug)
+    {
+        // With the same paints on every car, choosing one would be the same five times.
+        var ofOthers = Files.Cars.Where(car => car.Slug != slug).SelectMany(Paints);
+
+        Paints(Car(slug)).Except(ofOthers).ShouldNotBeEmpty();
+
+        static IEnumerable<string> Paints(CarSeed car) => car.Options.Select(option => option.Code).Where(code => GroupOf[code] == "paint");
     }
 
     [Theory]
@@ -132,9 +157,9 @@ public class SeedDataTests
 
     [Theory]
     [MemberData(nameof(Cars))]
-    public void A_car_shows_four_figures_on_its_card(string slug)
+    public void The_page_of_a_car_shows_three_figures_large(string slug)
     {
-        Car(slug).Specs.Where(spec => spec.IsHeadline).Select(spec => spec.Key).ShouldBe(["power", "zero-to-100", "top-speed", "weight"]);
+        Car(slug).Specs.Where(spec => spec.IsHeadline).Select(spec => spec.Key).ShouldBe(["power", "zero-to-100", "weight"]);
     }
 
     [Theory]

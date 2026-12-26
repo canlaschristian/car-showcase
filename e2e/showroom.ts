@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
-import { BrowserContext, expect, Locator, Page, test as base } from '@playwright/test';
-import type { Catalogue, Option } from './catalogue';
+import { BrowserContext, expect, Page, test as base } from '@playwright/test';
+import type { Car, Catalogue, Option } from './catalogue';
+import { paleWords } from './contrast';
 
 /** What blurCheaply writes into the page once it has replaced its line. */
 type Blurred = { blurredCheaply?: boolean };
@@ -45,23 +46,40 @@ export async function withOnly(page: Page, shown: { slug: string }[]): Promise<v
   });
 }
 
-/** The dial along the bottom of the hall, whose names and ticks lead to the cars. */
+/** The dial along the bottom of the hall, whose names lead to the cars. */
 export const dial = (page: Page) => page.getByRole('navigation', { name: 'Cars in the hall' });
+
+/** Opens a car from the list in the bar, which leads from every page to every car. */
+export async function openCar(page: Page, { name }: { name: string }): Promise<void> {
+  const list = page.locator('#cars');
+  await page.locator('[popovertarget=cars]').click();
+  await list.getByRole('link', { name }).click();
+  await expect(list).toBeHidden();
+}
 
 /** What a screen reader reads out when something has changed that no heading says. */
 export const spoken = (page: Page) => page.locator('main > .for-screen-readers[aria-live]');
 
+/**
+ * A tab of the panel of a car: "The car" and "Options", and on an upright phone in place of the second one its parts,
+ * "Paint", "Wheels" and "Light".
+ */
+export const tab = (page: Page, name: string) => page.locator('.panel .tabs').getByRole('link', { name });
+
 /** The options of a group, such as the paints. */
 export const choices = (page: Page, { label }: { label: string }) =>
-  page.getByRole('group', { name: label, exact: true });
-/** The radio button of an option, in its own group: the accent light can be white, and the light wall too. */
+  page.getByRole('radiogroup', { name: label, exact: true });
+/** The radio button of an option, in its own group: the light around the car can be white, and the light wall too. */
 export const radio = (page: Page, { group, name }: Option) =>
   choices(page, group).getByRole('radio', { name, exact: true });
-/** What a mouse clicks to choose an option: the label around its radio button, which only a screen reader sees. */
+/** The tile of an option, with its look, its name and its price. */
 export const option = (page: Page, { group, name }: Option) =>
   choices(page, group).locator('label', { has: page.getByRole('radio', { name, exact: true }) });
-/** The same on the page "How it works", which names the paints without their prices. */
-export const paintByName = (page: Page, paint: Option) => option(page, { ...paint, name: paint.label });
+/** A paint on the page "How it works", which names them without their prices. */
+export const paintByName = (page: Page, { group, label }: Option) =>
+  page
+    .getByRole('group', { name: group.label, exact: true })
+    .locator('label', { has: page.getByRole('radio', { name: label, exact: true }) });
 /** The switch of a group that is only on or off, such as the headlights. */
 export const toggle = (page: Page, { label }: { label: string }) => page.getByRole('switch', { name: label });
 /** The button that shows a car from one of its views. */
@@ -70,31 +88,76 @@ export const viewButton = (page: Page, { label }: { label: string }) =>
 /** The total, which a screen reader reads out each time it changes. */
 export const total = (page: Page) => page.locator('[aria-live="polite"]', { hasText: 'Total' });
 
-export const save = (page: Page) => page.getByRole('button', { name: 'Save', exact: true });
-/** What the page says about the saved build, with its link. */
-export const saved = (page: Page) => page.locator('app-save-status');
+/** The button in the foot of the panel that opens "Share". Its name also says when a short link has come meanwhile. */
+export const share = (page: Page) => page.locator('[popovertarget=share]');
+/** The panel "Share", with the links to the car that shows. */
+export const sharing = (page: Page) => page.getByRole('dialog', { name: /^Share this / });
+/** Opens it and asks for a short link, which saves the car in the database. */
+export async function makeShortLink(page: Page): Promise<void> {
+  await share(page).click();
+  await sharing(page).getByRole('button', { name: 'Make a short link' }).click();
+}
+/** The part about the short link: the button that makes it, what it waits for, and then the link itself. */
+export const short = (page: Page) => sharing(page).locator('.short');
+export const shortLink = (page: Page) => short(page).getByRole('link');
+/** What a line says on every page about the car that somebody has made for the visitor, with its buttons. */
+export const sharedCar = (page: Page) => page.locator('app-shared-car-line');
 
-/** The rules of accessibility that the page breaks now, of all those that axe can check. */
+/**
+ * A name with a space before a comma or a full stop, such as "Wheels , changed". Hidden words in a box of their own
+ * bring it, and a screen reader stops there twice.
+ */
+const STRAY_SPACE = /"[^"]*\s[,.:;!?](?=\s|")[^"]*"/;
+
+/** The line about a switch lies in its button and describes it. axe asks whether it belongs to the name (ui/switch.ts). */
+const isDecided = (rule: string, { html }: { html: string }) =>
+  rule === 'label-content-name-mismatch' && html.includes('role="switch"');
+
+/**
+ * The rules of accessibility that the page breaks now: of all those that axe can check, also where axe itself cannot
+ * decide, names with a stray space, and words that are too pale.
+ */
 export async function brokenRules(page: Page): Promise<string[]> {
-  const { violations } = await new AxeBuilder({ page })
+  const { violations, incomplete } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
     .analyze();
-  return violations.map(({ id, nodes }) => `${id}: ${nodes.map(({ target }) => target.join(' ')).join(', ')}`);
+  const places = (nodes: { target: unknown[] }[]) => nodes.map(({ target }) => target.join(' '));
+  const unsure = incomplete.map(({ id, nodes }) => ({ id, nodes: nodes.filter((node) => !isDecided(id, node)) }));
+  const isAboutColour = ({ id }: { id: string }) => id === 'color-contrast';
+  const controls = (await page.locator('body').ariaSnapshot()).split('\n');
+  return [
+    ...violations.map(({ id, nodes }) => `${id}: ${places(nodes).join(', ')}`),
+    ...unsure
+      .filter((rule) => !isAboutColour(rule) && rule.nodes.length > 0)
+      .map(({ id, nodes }) => `axe cannot decide ${id}: ${places(nodes).join(', ')}`),
+    ...controls.filter((line) => STRAY_SPACE.test(line)).map((line) => `a stray space in ${line.trim()}`),
+    ...(await paleWords(page, unsure.filter(isAboutColour).flatMap(({ nodes }) => places(nodes)))),
+  ];
+}
+
+/**
+ * Keeps the models away, for a test that needs no hall. On every page with a car they stay on their way for ever: where
+ * the hall did not load, nothing turns the car.
+ */
+export async function withoutModels(page: Page): Promise<void> {
+  await page.route('**/models/**', (route) => (/\/(cars|rows)\b/.test(page.url()) ? undefined : route.abort()));
 }
 
 /**
  * Which of these parts of the page leave the window, and which lie on one another, in words.
  *
  * @param parts The name of each part, and what finds it.
+ * @param scrolls Whether the page may scroll down to them, as it does in a low window.
  */
-export const misplaced = (page: Page, parts: Record<string, string>): Promise<string[]> =>
-  page.evaluate((parts) => {
+export const misplaced = (page: Page, parts: Record<string, string>, scrolls = false): Promise<string[]> =>
+  page.evaluate(([parts, scrolls]) => {
+    const lowest = scrolls ? document.documentElement.scrollHeight : innerHeight;
     const boxes = Object.entries(parts).map(([name, selector]) => ({
       name,
       box: document.querySelector(selector)!.getBoundingClientRect(),
     }));
     const found = boxes
-      .filter(({ box }) => box.left < 0 || box.top < 0 || box.right > innerWidth || box.bottom > innerHeight)
+      .filter(({ box }) => box.left < 0 || box.top < 0 || box.right > innerWidth || box.bottom > lowest)
       .map(({ name }) => `${name} leaves the window`);
     for (const [k, one] of boxes.entries()) {
       for (const other of boxes.slice(k + 1)) {
@@ -107,52 +170,36 @@ export const misplaced = (page: Page, parts: Record<string, string>): Promise<st
       }
     }
     return found;
-  }, parts);
+  }, [parts, scrolls] as const);
 
 /**
- * How well a colour stands out from the brightest point behind a part of the page, as WCAG 2 works it out: 4.5 is
- * enough for small text. The test makes the words there transparent first.
+ * What the words in the place of the 3D picture touch in the hall, on a laptop, on phones and in the smallest windows:
+ * the last two are phones at a zoom of 200%. A low window scrolls down to the dial, but the words stay where they are.
  */
-export async function contrastOver(page: Page, words: Locator, colour: readonly number[]): Promise<number> {
-  // Only the whole pixels inside the box. Safari's engine rounds a cut down to whole pixels, and where a box begins in
-  // the second half of one, that takes in a row of the picture above the ground that the words lie on.
-  const { x, y, width, height } = (await words.boundingBox())!;
-  const [left, top] = [Math.ceil(x), Math.ceil(y)];
-  const clip = { x: left, y: top, width: Math.floor(x + width) - left, height: Math.floor(y + height) - top };
-  const picture = await page.screenshot({ clip });
-  // The page itself may load no picture from an address like this one.
-  const reader = await page.context().newPage();
-  const contrast = await reader.evaluate(
-    async ([source, colour]) => {
-      const image = new Image();
-      image.src = source;
-      await image.decode();
-      const canvas = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height });
-      const draw = canvas.getContext('2d')!;
-      draw.drawImage(image, 0, 0);
-      const points = draw.getImageData(0, 0, image.width, image.height).data;
-      const light = (colour: ArrayLike<number>) =>
-        [0.2126, 0.7152, 0.0722].reduce((sum, share, k) => {
-          const value = colour[k] / 255;
-          return sum + share * (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
-        }, 0.05);
-      let brightest = 0;
-      for (let k = 0; k < points.length; k += 4) {
-        brightest = Math.max(brightest, light(points.subarray(k, k + 3)));
-      }
-      return light(colour) / brightest;
-    },
-    [`data:image/png;base64,${picture.toString('base64')}`, colour] as const,
-  );
-  await reader.close();
-  return contrast;
+export async function wordsTouchInTheHall(page: Page): Promise<string[]> {
+  const parts = {
+    'The words': 'app-showroom-canvas p',
+    'the bar': 'app-top-bar header',
+    'the card': 'app-nearest-car article',
+    'the dial': 'app-dial',
+  };
+  const found: string[] = [];
+  for (const [width, height] of [
+    ...[[1366, 650], [390, 664], [320, 568], [320, 420]],
+    ...[[750, 331], [568, 232], [240, 426], [195, 332], [180, 320]],
+  ]) {
+    await page.setViewportSize({ width, height });
+    const wrong = await misplaced(page, parts, height <= 512);
+    found.push(...wrong.map((words) => `${words} at ${width} × ${height}`));
+  }
+  return found;
 }
 
-/** What the 3D engine tells about itself as window.__showroom (section 2.10 of PLAN.md). */
+/** What the 3D engine tells about itself as window.__showroom (docs/testing.md). */
 export interface ShowroomState {
   place: { at: string; position?: number; slug?: string; view?: { code: string } } | null;
   arrived: boolean;
-  /** The state of the camera rig, as section 2.4 of PLAN.md names them. */
+  /** The state of the camera rig, as docs/engine.md names them. */
   rig: string;
   /** Where the camera is, in metres, to the millimetre. */
   eye: number[] | null;
@@ -163,10 +210,10 @@ export interface ShowroomState {
   /** How far the camera opens: 8 outside, 2 in the hall, 1 at a car. */
   exposure: number;
   /**
-   * The part of the canvas that the camera keeps free of the car, in pixels from its right and from its bottom edge:
-   * what the panels of the page cover, at most 60% of each side.
+   * The part of the canvas that the camera keeps free of the car, in pixels from its edges: what the bar and the
+   * panels of the page cover, at most 60% of its width and three quarters of its height.
    */
-  covered: { right: number; bottom: number };
+  covered: { top: number; right: number; bottom: number };
   hallPosition: number;
   quality: string;
   /** Frames drawn since the start. */
@@ -203,6 +250,15 @@ export interface ShowroomState {
 /** Empty as long as no page has asked for the hall. */
 export const showroom = (page: Page): Promise<ShowroomState | undefined> =>
   page.evaluate(() => (window as { __showroom?: ShowroomState }).__showroom);
+
+/** The colour of a car's paint and of its light wall, as the engine shows them. A colour glides there in 0.6 s. */
+export async function looks(page: Page, { slug, bay }: Car): Promise<{ paint?: string; wall?: string }> {
+  const state = await showroom(page);
+  return {
+    paint: state?.colors[slug]?.['Body_Paint'],
+    wall: state?.walls.find((wall) => wall.bay === bay)?.color,
+  };
+}
 
 /** The 3D part is tested through its state and not through pictures. So a test waits here, and then asks. */
 export async function arrival(page: Page): Promise<ShowroomState> {
@@ -245,11 +301,8 @@ export async function hallAtRest(page: Page, models: string[]): Promise<Showroom
   return (await showroom(page)) as ShowroomState;
 }
 
-/** What the engine showed in a frame: whether it stood at its place, and where the camera was. */
-export interface Frame {
-  arrived: boolean;
-  eye: number[] | null;
-}
+/** What the engine showed in a frame: whether it stood at its place, its camera, and how far the gate was open. */
+export type Frame = Pick<ShowroomState, 'arrived' | 'rig' | 'eye' | 'gate'>;
 
 /**
  * From now on writes down every frame of the page, and returns what it wrote. A frame of the page reads the state
@@ -261,7 +314,8 @@ export async function recordFrames(page: Page): Promise<() => Promise<Frame[]>> 
     const record = () => {
       const state = (window as { __showroom?: ShowroomState }).__showroom;
       if (state) {
-        frames.push({ arrived: state.arrived, eye: state.eye });
+        const { arrived, rig, eye, gate } = state;
+        frames.push({ arrived, rig, eye, gate });
       }
       requestAnimationFrame(record);
     };
@@ -293,14 +347,17 @@ export async function stopTheClock(page: Page): Promise<(ms: number) => Promise<
   };
 }
 
-/** Waits until the engine draws no more frames: everything has loaded and stands still. */
+/**
+ * Waits until everything has loaded and stands still: the engine draws no more frames, and nothing on the page fades in
+ * or out.
+ */
 export async function atRest(page: Page): Promise<void> {
   let last = -1;
   await expect
     .poll(
       async () => {
         const frames = (await showroom(page))?.frames ?? -1;
-        const resting = frames === last;
+        const resting = frames === last && !(await fades(page));
         last = frames;
         return resting;
       },
@@ -308,6 +365,18 @@ export async function atRest(page: Page): Promise<void> {
     )
     .toBe(true);
 }
+
+/**
+ * Whether something on the page still moves or fades. Two things never end, so they do not count: the sign for waiting,
+ * which turns for ever, and what goes with the scrolling and not with the time.
+ */
+const fades = (page: Page) =>
+  page.evaluate(() =>
+    document
+      .getAnimations()
+      .filter(({ timeline }) => timeline === document.timeline)
+      .some(({ playState, effect }) => playState === 'running' && effect?.getComputedTiming().endTime !== Infinity),
+  );
 
 /** Collects what goes wrong on a page, so that a test can expect nothing. */
 export function errorsOf(page: Page): string[] {

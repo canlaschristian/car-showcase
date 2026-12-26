@@ -21,6 +21,13 @@ describe('NullShowroom', () => {
   ) => engine.on(type, (event) => heard.push(`${type} ${words(event)}`));
   const place = (destination: Destination) =>
     destination.at === 'hall' ? `hall ${destination.position}` : destination.at;
+  const car = (slug: string, anchor: string) => ({
+    slug,
+    anchor,
+    assetFolder: '',
+    wallText: '',
+    effects: [],
+  });
 
   beforeEach(() => {
     engine = new NullShowroom();
@@ -46,23 +53,31 @@ describe('NullShowroom', () => {
   });
 
   it('says at which bay a car stands, also when the cars come after the visitor', async () => {
-    const car = (slug: string) => ({
-      slug,
-      anchor: '',
-      assetFolder: '',
-      wallText: '',
-      effects: [],
-    });
     listen('hallPosition', String);
 
     engine.goTo({ at: 'car', slug: 'mazda', view: VIEW });
     expect(heard).toEqual([]);
 
-    await engine.load([car('porsche'), car('bmw'), car('mazda')]);
+    // The bay between them is empty.
+    await engine.load([car('porsche', 'Bay_01'), car('mazda', 'Bay_03')]);
     expect(heard).toEqual(['hallPosition 3']);
 
-    engine.goTo({ at: 'configure', slug: 'bmw', view: VIEW });
-    expect(heard).toEqual(['hallPosition 3', 'hallPosition 2']);
+    engine.goTo({ at: 'configure', slug: 'porsche', view: VIEW });
+    expect(heard).toEqual(['hallPosition 3', 'hallPosition 1']);
+  });
+
+  it('takes a step in the hall all the same, from the doors to the last car, and none at a car', async () => {
+    await engine.load([car('porsche', 'Bay_01'), car('mazda', 'Bay_03')]);
+    engine.goTo({ at: 'hall', position: 0 });
+    listen('hallPosition', String);
+
+    for (const by of [-1, 1, 1, 1, 1, -1] as const) {
+      engine.walkBy(by);
+    }
+    engine.goTo({ at: 'car', slug: 'porsche', view: VIEW });
+    engine.walkBy(1);
+
+    expect(heard).toEqual([1, 2, 3, 2, 1].map((position) => `hallPosition ${position}`));
   });
 
   it('has nothing to load, and does not make anybody wait for it', async () => {

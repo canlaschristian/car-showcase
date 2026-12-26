@@ -29,7 +29,7 @@ describe('FrontSign', () => {
     expect(sign.mesh.getWorldDirection(new Vector3()).z).toBeCloseTo(1, 5);
   });
 
-  it('takes its size from the file, and that of the plan where it says none', () => {
+  it('takes its size from the file, and the usual one where it says none', () => {
     expect(signSpec(point({ width_m: 5, height_m: 0.8 }))).toEqual({ widthM: 5, heightM: 0.8 });
     expect(signSpec(point({}))).toEqual({ widthM: 7, heightM: 1 });
     expect(signSpec(point({ width_m: 'wide', height_m: 0 }))).toEqual({ widthM: 7, heightM: 1 });

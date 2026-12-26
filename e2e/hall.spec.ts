@@ -1,17 +1,20 @@
 import { expect } from '@playwright/test';
-import { cars, coloursOf, modelsAt, onLow, standardOf } from './catalogue';
+import { cars, coloursOf, modelsAt, onLow, standardOf, totalOf } from './catalogue';
 import {
   arrival,
   atRest,
   blursCheaply,
-  contrastOver,
+  dial,
   errorsOf,
   hallAtRest,
   misplaced,
   recordFrames,
   showroom,
+  standsAt,
   test,
+  total,
   withOnly,
+  wordsTouchInTheHall,
 } from './showroom';
 
 // CI machines draw without a graphics card. A small picture on the Low level keeps that quick.
@@ -74,13 +77,34 @@ test.describe('the hall', () => {
     expect(wall.nameShare).toBeLessThanOrEqual(0.8);
   });
 
+  // On the graphics card the browser would make a program for each new kind of shape first, and no frame comes then.
+  test('lets the processor draw the names on the walls and the sign over the doors', async ({ page }) => {
+    await page.addInitScript(() => {
+      const { getContext } = HTMLCanvasElement.prototype;
+      const asked: unknown[] = Object.assign(window, { asked: [] }).asked;
+      HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, options?: unknown) {
+        if (kind === '2d') asked.push(options ?? 'nothing');
+        return getContext.call(this, kind, options);
+      } as typeof getContext;
+    });
+    await page.goto('/hall?quality=low');
+    await arrival(page);
+    await hallAtRest(page, onLow);
+
+    const asked = await page.evaluate(() => (window as unknown as { asked: unknown[] }).asked);
+
+    expect(asked).toEqual(Array(cars.length + 1).fill({ willReadFrequently: true }));
+  });
+
   test('takes the visitor to the first car with an arrow key, and stands still there', async ({
     page,
   }) => {
     await page.goto('/hall?quality=low');
     await arrival(page);
-    // Behind an open menu an arrow does nothing, or the next one would lead to the second car.
+    // An open panel keeps the arrows that scroll it while the focus is in it, or the next one would lead to the second
+    // car.
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Settings' })).toBeFocused();
     await page.keyboard.press('ArrowUp');
     await page.keyboard.press('Escape');
 
@@ -164,6 +188,8 @@ test.describe('the hall', () => {
   test('says in the doorway how to walk, until the first step', async ({ page }) => {
     const place = async () => (await showroom(page))?.place;
     const line = page.getByText('Scroll, drag or press ← → to walk');
+    // A lower window has no room for it.
+    await page.setViewportSize({ width: 640, height: 520 });
     await page.goto('/hall?quality=low');
     await arrival(page);
     await expect(line).toBeInViewport({ ratio: 1 });
@@ -189,29 +215,31 @@ test.describe('the hall', () => {
     await expect(line).toHaveCount(0);
   });
 
-  test('that line touches nothing and can be read on every screen, also where a car stands in its light', async ({
-    page,
-  }) => {
+  test('that line and what stands below it touch nothing on every screen', async ({ page }) => {
     await page.goto('/hall?quality=low');
     await arrival(page);
-    await page.addStyleTag({ content: 'app-hall .how-to-walk, kbd { color: transparent !important; border: 0 !important }' });
-    const white = [236, 238, 241];
 
     // The first one is a phone at a zoom of 200%.
     for (const [width, height] of [[195, 332], [320, 568], [390, 664], [768, 954], [568, 320], [750, 331], [1366, 650]]) {
       const size = `${width} × ${height}`;
       await page.setViewportSize({ width, height });
       await atRest(page);
-      const short = width < 768 || height <= 512;
       const parts = {
-        'the way out': 'app-hall .outside',
-        'the line about walking': '.how-to-walk',
-        'the name of the first car': 'app-dial .named span',
-        'the way to About': 'body footer [href="/about"]',
-        'the legal text': `body footer ${short ? '.short' : '.long'}`,
+        'the name of the showroom': '.wordmark',
+        'the way to the cars': '[popovertarget=cars]',
+        'the way to the settings': '.tools [popovertarget=settings]',
+        'the title of the card': 'app-nearest-car h2',
+        'its button': 'app-nearest-car .button',
+        'the dial': 'app-dial',
+        'the legal text': 'body footer p',
       };
-      expect(await misplaced(page, parts), size).toEqual([]);
-      expect(await contrastOver(page, page.locator('.how-to-walk'), white), size).toBeGreaterThan(4.5);
+      if (height <= 512) {
+        // A low window has no room for that line, and the page scrolls to the last one.
+        expect(await misplaced(page, parts, true), size).toEqual([]);
+        await expect(page.locator('app-hall .hint'), size).toBeHidden();
+        continue;
+      }
+      expect(await misplaced(page, { ...parts, 'the line about walking': 'app-hall .hint' }), size).toEqual([]);
     }
   });
 
@@ -269,7 +297,7 @@ test.describe('the hall', () => {
     await page.goto('/hall?quality=high');
     await arrival(page);
 
-    await expect(page.getByRole('alert')).toContainText('Part of the showroom did not load.');
+    await expect(page.getByRole('alert')).toContainText(`The ${first.name} did not load completely.`);
     await expect
       .poll(async () => (await showroom(page))?.models)
       .toEqual(modelsAt(1, 'hero').map((file) => (file === detailed ? light : file)));
@@ -282,6 +310,50 @@ test.describe('the hall', () => {
     await expect
       .poll(async () => (await showroom(page))?.models)
       .toEqual(modelsAt(1, 'hero'));
+    await expect(page.getByRole('alert')).toHaveCount(0);
+  });
+
+  test('comes without a car whose files do not come, names it, and fetches it again on a click', async ({ page }) => {
+    const [here, missing] = cars;
+    await withOnly(page, [here, missing]);
+    await page.route(`**/models/${missing.files}/**`, (route) => route.abort());
+    // With newer prices the page would ask for the files by itself, before the click.
+    await page.route('**/api/**', () => {});
+    await page.goto('/hall?quality=low');
+    await arrival(page);
+
+    await expect(page.getByRole('alert')).toContainText(`The ${missing.name} did not load completely.`);
+    const withoutIt = ['hall/v3/hall.glb', `${here.files}/lite.glb`].sort();
+    await expect.poll(async () => (await showroom(page))?.models).toEqual(withoutIt);
+    const size = page.viewportSize()!;
+    expect(await wordsTouchInTheHall(page)).toEqual([]);
+    await page.setViewportSize(size);
+
+    // Its page is there all the same, with its options.
+    await dial(page).getByRole('link', { name: missing.name }).click();
+    await standsAt(page, { at: 'car', slug: missing.slug });
+    await page.getByRole('link', { name: 'All options' }).click();
+    await expect(total(page)).toContainText(totalOf(missing));
+
+    await page.unroute(`**/models/${missing.files}/**`);
+    await page.getByRole('button', { name: 'Try again' }).click();
+
+    await expect.poll(async () => (await showroom(page))?.models).toEqual(modelsAt(2, 'lite', [here, missing]));
+    await expect(page.getByRole('alert')).toHaveCount(0);
+  });
+
+  test('takes the notice back when the files of a car come with its newest prices', async ({ page }) => {
+    await withOnly(page, [first]);
+    const files = `**/models/${first.files}/**`;
+    await page.route(files, (route) => route.abort());
+    await page.goto(`/cars/${first.slug}?quality=low`);
+    await expect(page.getByRole('alert')).toContainText(`The ${first.name} did not load completely.`);
+
+    // The options ask the API for the prices of today.
+    await page.unroute(files);
+    await page.getByRole('link', { name: 'All options' }).click();
+
+    await expect.poll(async () => (await showroom(page))?.models).toEqual(modelsAt(1, 'lite', [first]));
     await expect(page.getByRole('alert')).toHaveCount(0);
   });
 
@@ -302,13 +374,15 @@ test.describe('the hall', () => {
   test('says when the 3D engine did not come, and fetches it again on a click', async ({
     page,
   }) => {
-    await page.goto('/credits');
-    await page.route('**/*.js', (route) => route.abort());
+    const programs = /\.js(\?|$)/;
+    await page.goto('/credits?quality=low');
+    await page.route(programs, (route) => route.abort());
 
-    await page.getByRole('link', { name: 'Back to the hall' }).click();
+    await page.getByRole('link', { name: 'Longhall, to the hall' }).click();
     await expect(page.getByRole('alert')).toContainText('The hall did not load.');
+    expect(await wordsTouchInTheHall(page)).toEqual([]);
 
-    await page.unroute('**/*.js');
+    await page.unroute(programs);
     await page.getByRole('button', { name: 'Try again' }).click();
 
     expect((await arrival(page)).place).toEqual({ at: 'hall', position: 0 });

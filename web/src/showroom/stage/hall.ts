@@ -62,7 +62,7 @@ const GLOWING_PARTS = ['Sky', 'Trees'];
 /** The name of a picture of light: a plain file next to hall.glb, so that the engine fetches nothing else. */
 const PICTURE_NAME = /^[a-z0-9-]+\.webp$/;
 
-/** Where the camera stands when the file does not say it: the numbers of section 3.3 of PLAN.md. */
+/** Where the camera stands when the file does not say it: the numbers in docs/models.md. */
 const CAMERA_OF_THE_PLAN = {
   Cam_Doors: [0, 1.9, 0],
   Cam_Hall_Start: [0, 1.9, -6],
@@ -162,6 +162,17 @@ const areaOf = (corners: readonly Vector3[]): number => {
 /** The materials of a mesh: one, or one for each part of its shape. */
 const materialsOf = (mesh: Mesh): Material[] => [mesh.material].flat();
 
+/** The parts with a place in a picture of light: bake.py gives it to them as second coordinates. */
+const placedInLight = (root: Object3D): Mesh[] => {
+  const found: Mesh[] = [];
+  root.traverse((part) => {
+    if (part instanceof Mesh && part.geometry.getAttribute('uv1')) {
+      found.push(part);
+    }
+  });
+  return found;
+};
+
 /**
  * Whether a part of the file has a shape: a mesh, or a group of meshes, which is what the loader makes of a part
  * with several materials.
@@ -236,7 +247,9 @@ export class Hall {
   /** How far the camera opens up outside and inside, as the file says. Empty when it says nothing. */
   readonly exposure: Exposure | null;
 
-  /** The parts that show their baked light, once its picture has come. */
+  /** The parts that have a place in the picture of light. */
+  private readonly toLight: readonly Mesh[];
+  /** Those of them that show their baked light, once its picture has come. */
   private readonly lit: Mesh[] = [];
   /** The picture of light, once it has come. */
   private light: Texture | null = null;
@@ -260,6 +273,8 @@ export class Hall {
   ) {
     this.root = file;
     file.updateWorldMatrix(true, true);
+    // Now, while no car stands in the hall: a part of one may have second coordinates too, and keeps its own light.
+    this.toLight = placedInLight(file);
     this.baked = pictureOf(file.userData, 'light_map', 'light_scale');
     if (!this.baked) {
       // Without it the parts show the materials of the file, lit by the picture of the lamps alone.
@@ -409,7 +424,7 @@ export class Hall {
   }
 
   /**
-   * The lamps whose shadows the car of a bay casts on the floor (section 2.4 of PLAN.md): its two spotlights and
+   * The lamps whose shadows the car of a bay casts on the floor (docs/engine.md): its two spotlights and
    * the pendant over it, as hall.glb names them, each as bake.py lit the hall with it. A lamp that the file gives
    * no watts is left out, and a bay without such lamps has none.
    */
@@ -519,6 +534,17 @@ export class Hall {
     return exposureAt(this.root.worldToLocal(camera.clone()).z, this.exposure);
   }
 
+  /**
+   * The pictures that the hall still lacks, as the file names them: that of its light, and that of its light walls'
+   * light, which needs the first one. Null for one that it has, or that the file does not name.
+   */
+  get lacks(): { light: string | null; wallsLight: string | null } {
+    return {
+      light: this.light ? null : (this.baked?.picture ?? null),
+      wallsLight: this.walls ? null : (this.wallsLight?.picture ?? null),
+    };
+  }
+
   /** The parts that show their baked light. Empty until its picture has come. */
   get bakedParts(): readonly Mesh[] {
     return this.lit;
@@ -561,10 +587,7 @@ export class Hall {
         lightMapIntensity: Math.PI * scale,
       });
     };
-    this.root.traverse((part) => {
-      if (!(part instanceof Mesh) || !part.geometry.getAttribute('uv1')) {
-        return;
-      }
+    for (const part of this.toLight) {
       // Parts that share a material and a number go on sharing one.
       const scale = scaleOf(part, file);
       const shown = materialsOf(part).map((was) => {
@@ -575,7 +598,7 @@ export class Hall {
       });
       part.material = Array.isArray(part.material) ? shown : shown[0];
       this.lit.push(part);
-    });
+    }
     // The photos stay: the new materials show them.
     for (const was of made.keys()) {
       was.dispose();
@@ -612,7 +635,7 @@ export class Hall {
   }
 
   /**
-   * Lets the floor take the shadows that a car casts under its bay's lamps (section 2.4 of PLAN.md). Without its
+   * Lets the floor take the shadows that a car casts under its bay's lamps (docs/engine.md). Without its
    * picture of light, the floor holds no light of those lamps to take away.
    */
   useLampShadows(shadows: LampShadows): void {

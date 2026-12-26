@@ -4,15 +4,15 @@ A 3D car showroom in the browser: walk into an old brick workshop at blue hour, 
 
 **Open it: [longhall.dev](https://longhall.dev)** · [Case study, one page](docs/case-study.md)
 
-![A visitor tries the four paints of a Porsche 911 Turbo. The car glides from red to blue, white and black, the light wall behind it changes with each paint, and the price follows.](docs/pictures/paint.gif)
+![A visitor tries the five paints of a Porsche 911 Turbo. The car glides from red to blue, green, white and black, the light wall behind it changes with each paint, and the price follows.](docs/pictures/paint.gif)
 
 ## Try it in 60 seconds
 
 1. [Open the hall](https://longhall.dev) through its glass gate. The dial at the bottom names the cars.
-2. Stop at one and choose **Configure**.
+2. Stop at one and choose **See the car**, then **All options**.
 3. Change the paint. The wall behind the car changes with it, and the price follows.
-4. Press **Save**. When nobody has been there for a while, the free database first has to wake up. That takes one to two minutes, and the page says so.
-5. Open the short link on your phone, or send it to somebody.
+4. Press **Share** and **Copy link**. The link holds every choice, so it opens your car at once, on your phone or for somebody else.
+5. **Make a short link** keeps the car with its price of today in SQL Server. When nobody has been there for a while, the free database first has to wake up. That takes one to two minutes, and you can look around meanwhile.
 
 ## What it shows
 
@@ -48,9 +48,11 @@ No line of the program knows the paint *Lagoon blue*. It is an option with two e
 | `paint-lagoon-blue` | `wall` | `Light_Wall` | `color` | `#1E78D2` |
 
 1. The [API](api/src/Showroom.Api/Catalogue/CatalogueEndpoints.cs) sends both rows with the car, and what the paint costs there: $650 on the Porsche, nothing on the Mazda, which wears it as its own.
-2. The page draws a [swatch](web/src/app/ui/swatch-group.ts) for the option, in the colour that its row in `Options` holds, with its name and its price under it.
+2. The page draws a [tile](web/src/app/ui/option-tiles.ts) for the option, in the colour that its row in `Options` holds, with its name and its price under it.
 3. A click hands the two rows to the engine. It knows six kinds of change, and no option by name. The [handler for colours](web/src/showroom/effects/color-handler.ts) finds the material `Body_Paint` in the car's model, and paint and wall glide to their new colours in 0.6 s.
-4. *Save* sends only the codes of the options. The API [adds up the price](api/src/Showroom.Api/Pricing/PriceCalculator.cs) itself.
+4. *Make a short link* sends only the codes of the options. The API [adds up the price](api/src/Showroom.Api/Pricing/PriceCalculator.cs) itself.
+
+[Change one of these rows yourself](https://longhall.dev/about/rows), and the car follows. Only you see it.
 
 So a new paint is an entry in [a seed file](api/src/Showroom.Api/Data/Seed/option-groups.json), and a line with its price at [each car](api/src/Showroom.Api/Data/Seed/cars) that offers it. No code changes.
 
@@ -58,12 +60,13 @@ So a new paint is an entry in [a seed file](api/src/Showroom.Api/Data/Seed/optio
 
 | Where, or what | Number |
 |---|---|
-| Desktop with a Radeon RX 9060 XT, 1920 × 1080, level High | 180 frames a second, as many as its screen shows. The slowest frame of a whole tour took 16.6 ms |
+| Desktop with a Radeon RX 9060 XT, 1920 × 1080, level High | 180 frames a second, as many as its screen shows. The slowest frame of a whole tour took 28 ms, while nothing moved |
 | iPhone 14, level Medium | 55 to 58 frames a second. Its screen shows 60 |
 | First words on that iPhone over LTE | after 0.5 s |
 | First view, with the hall and all five cars | 2.2 MB |
-| Every car seen in full detail | 8.2 MB, and 5.7 MB on a phone |
+| Every car seen in full detail | 8.3 MB, and 5.8 MB on a phone |
 | Lighthouse, on seven pages | 100 for accessibility, best practices and SEO |
+| Words over the 3D picture | A contrast of at least 4.5:1, whatever the picture shows, in twelve sizes of windows |
 
 [docs/performance.md](docs/performance.md) says how each number was measured. No laptop has been measured yet.
 
@@ -84,7 +87,7 @@ npm ci --prefix web
 npm start --prefix web
 ```
 
-The showroom then runs on <http://localhost:4200>, and the API describes itself on <http://localhost:5080/api/docs>. [CLAUDE.md](CLAUDE.md) tells the rest: the tests, the models and the deploy.
+The showroom then runs on <http://localhost:4200>, and the API describes itself on <http://localhost:5080/api/docs>. [CLAUDE.md](CLAUDE.md) has the other commands, such as those of the tests.
 
 Another SQL Server does as well, for example the LocalDB that comes with Visual Studio. Name it before the second line:
 
@@ -94,7 +97,7 @@ $env:ConnectionStrings__Showroom = 'Server=(localdb)\MSSQLLocalDB;Database=Longh
 
 ## Decisions
 
-The reasons are written down, one short page for each of [twenty decisions](docs/adr). Good ones to start with:
+The reasons are written down, one short page for each of [twenty-four decisions](docs/adr). Good ones to start with:
 
 - [Options describe their effects as rows](docs/adr/0005-options-describe-their-effects-as-rows.md)
 - [EF Core used directly](docs/adr/0004-ef-core-used-directly.md), without a repository layer
@@ -102,7 +105,9 @@ The reasons are written down, one short page for each of [twenty decisions](docs
 - [The browser makes the id of a saved car](docs/adr/0018-two-kinds-of-share-link-and-build-ids-made-by-the-browser.md), so that a second try saves nothing twice
 - [Light worked out once, in Blender](docs/adr/0012-factory-hall-in-baked-light-on-a-matte-floor.md), and checked against physics
 
-[PLAN.md](PLAN.md) is the plan that it was built by, in eleven milestones. [docs/runbook.md](docs/runbook.md) says what to do by hand.
+## How it works
+
+[Architecture](docs/architecture.md) tells it in two pages: the parts and their borders, who owns what, and the life of a frame, of a choice and of a save. Behind it are pages about [the page](docs/page.md), [the 3D engine](docs/engine.md), [the catalogue and the API](docs/catalogue.md), [the models](docs/models.md), [hosting](docs/hosting.md) and [testing](docs/testing.md), and a [runbook](docs/runbook.md) for what is done by hand. [PLAN.md](PLAN.md) is history: the plan by which version 1.0 was built, in eleven milestones.
 
 ## Credits and licences
 

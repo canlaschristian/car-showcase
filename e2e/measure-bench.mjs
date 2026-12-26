@@ -1,10 +1,10 @@
 /**
- * Plays the tour of /?bench in Edge on the graphics card and prints its report (section 3.6 of PLAN.md): the street,
+ * Plays the tour of /?bench in Edge on the graphics card and prints its report (docs/performance.md): the street,
  * the opening, every view of every car and the hall again, with the median, the slowest 5% and the worst frame.
  *
  *   node e2e/measure-bench.mjs [site] [high|medium|low] [--runs=3]
  *
- * Without a site it measures http://localhost:4201, where CLAUDE.md says to serve a production build: the development
+ * Without a site it measures http://localhost:4201, where docs/testing.md serves a production build: the development
  * build adds work to every frame. Without a level it plays High. A run takes about a minute. Each gets a fresh browser,
  * as a first visit has, whose window fills the screen that it opens on. Leave the mouse and the keys alone meanwhile,
  * and close every other program that uses the graphics card, such as a game.

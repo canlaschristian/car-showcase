@@ -1,5 +1,5 @@
 /**
- * Everything that Angular and the 3D engine share (section 2.5 of PLAN.md). Angular sends commands, the engine
+ * Everything that Angular and the 3D engine share (docs/engine.md). Angular sends commands, the engine
  * answers with events. Neither side imports the other's code, and ESLint checks that.
  */
 
@@ -56,6 +56,16 @@ export interface BayCar {
   effects: readonly OptionEffect[];
 }
 
+/**
+ * The space that the page takes of the picture, in CSS pixels from the edges: a bar on top, a panel on the right, or one
+ * along the bottom. The car stands in the middle of the rest.
+ */
+export interface CoveredArea {
+  top: number;
+  right: number;
+  bottom: number;
+}
+
 export type Destination =
   | { at: 'entrance' }
   /** 0 = doors, 1 = first bay, 2 = second bay. 1.5 lies halfway between them. */
@@ -81,6 +91,12 @@ export interface EngineEvents {
   waiting: boolean;
   departed: Destination;
   arrived: Destination;
+  /**
+   * The picture looks as it will stay, once after each arrival: the car at which the visitor stands is detailed, unless
+   * its detailed model did not come, and the light walls are as bright as they get. Until then a still picture may
+   * stand before the canvas, which shows the same from the start.
+   */
+  complete: Destination;
   /** The same unit as in Destination. It moves the needle on the dial. */
   hallPosition: number;
   /**
@@ -102,7 +118,7 @@ export interface EngineEvents {
   clicked: { thing: 'doors' } | { thing: 'car'; slug: string };
   /**
    * The engine is on this level now: "slow" when it changed it by itself because of its frames, to a lower level or,
-   * when none was faster, back to the one that it came from (section 2.4 of PLAN.md). "lost" after the graphics card
+   * when none was faster, back to the one that it came from (docs/engine.md). "lost" after the graphics card
    * had dropped everything: there is a picture again, or the loading goes on if there was none yet.
    */
   quality: { level: Quality; reason: 'start' | 'slow' | 'visitor' | 'lost' };
@@ -115,9 +131,14 @@ export interface EngineEvents {
    */
   problem: {
     kind: 'missing-target' | 'model-failed' | 'context-lost' | 'context-gone' | 'flaw';
-    /** What it is about, such as a file, and why. */
+    /** What it is about, and why. After "model-failed" the file comes first: "bmw-m3-1986/v1/far.glb: Error: 404". */
     detail: string;
   };
+  /**
+   * A file that a "model-failed" had named has come after all, because somebody asked for it again: the visitor with
+   * "Try again", or the page with newer prices of a car. Once for each file.
+   */
+  solved: { file: string };
   /** Only for the ?perf panel, from an engine started to measure: what the frames of the last second cost. */
   measured: {
     /** The middle frame time and the longest, in ms. */
@@ -147,6 +168,10 @@ export interface EngineEvents {
  */
 export const MARKS = { files: 'longhall files', shown: 'longhall shown' } as const;
 
+/**
+ * It draws on a canvas of the page, whose style "touch-action" stays with the page: that says which fingers the browser
+ * keeps for itself, to enlarge the page or to scroll it. The engine hears only that they are gone.
+ */
 export interface ShowroomEngine {
   /**
    * Called again with the same cars, it fetches only what is missing. First comes what the place needs where the visitor
@@ -160,6 +185,11 @@ export interface ShowroomEngine {
   /** Ends the opening at its last picture, at any moment. Without an opening it does nothing. */
   skipOpening(): void;
   /**
+   * Takes one step through the hall, for buttons beside the wheel, the finger and the arrow keys: on to the next car, or
+   * back to the one before. Anywhere else it does nothing.
+   */
+  walkBy(step: 1 | -1): void;
+  /**
    * Turns the car at which the camera stands, for buttons beside the drag, in degrees: positive to the right, as a
    * finger that goes to the right turns it, and up, so that the camera looks from higher. It glides there, or is there
    * at once for a visitor who asked for less motion. Anywhere else it does nothing.
@@ -168,8 +198,7 @@ export interface ShowroomEngine {
   /** Zooms there, for buttons beside the wheel, in its notches: ten go all the way, and positive ones come closer. */
   zoomBy(notches: number): void;
   applyEffects(slug: string, effects: readonly OptionEffect[]): void;
-  /** The space that the panel takes. */
-  setCoveredArea(pixels: { right: number; bottom: number }): void;
+  setCoveredArea(pixels: CoveredArea): void;
   /** On "auto" the engine chooses: the level of the device, and a lower one when that is too slow. */
   setQuality(level: Quality | 'auto'): void;
   /**
@@ -178,8 +207,8 @@ export interface ShowroomEngine {
    */
   setMoveStyle(how: 'fly' | 'cut'): void;
   /**
-   * Fades every light wall up or down, for the ?perf panel. From milestone 6 on the engine also fades them by
-   * itself, as the visitor goes from car to car (section 2.4 of PLAN.md).
+   * Fades every light wall up or down, for the ?perf panel. The engine also fades them by
+   * itself, as the visitor goes from car to car (docs/engine.md).
    */
   setLightWalls(lit: boolean): void;
   /** The answer is a function that stops the listening. */

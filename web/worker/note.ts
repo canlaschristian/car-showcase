@@ -22,7 +22,7 @@ export type Note =
 const PLACES = ['street', 'hall', 'car', 'configure', 'link', 'page'] as const;
 const LEVELS = ['high', 'medium', 'low'] as const;
 const FAILURES = [
-  /** The program that draws the hall did not come, or broke off. */
+  /** The program that draws the hall did not come, did not start, or broke off. */
   'engine',
   /** This browser has no WebGL 2. */
   'webgl',

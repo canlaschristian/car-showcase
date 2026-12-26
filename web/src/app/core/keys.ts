@@ -28,29 +28,34 @@ const ARROW_ROLES = [
 ];
 const USES_ARROWS = ARROW_ROLES.map((role) => `[role='${role}']`).join(', ');
 
-/** The keys of the page that a radio button has no use for: the views, and the way back. */
-const NOT_FOR_RADIO_BUTTONS = /^([1-9]|Escape)$/;
-
-/** A menu that lies open over the page, such as the settings. */
-const OPEN_MENU = ':popover-open';
+/**
+ * Whether something that lies open over the page has this key: a menu has all of them, and a panel at the side, such as
+ * the settings, only Escape, which closes it. The car beside it stays the visitor's to change.
+ */
+const isTakenByWhatIsOpen = (key: string) =>
+  [...document.querySelectorAll('[popover]')].some(
+    (each) =>
+      each.matches(':popover-open') &&
+      (key === 'Escape' || each.getAttribute('popover') !== 'manual'),
+  );
 
 /**
  * Whether a key is the page's to take: not the browser's, which takes it with Alt, Ctrl or the command key (Alt and
- * the left arrow mean "back"), and which closes an open menu with Escape, not a held key's, which would run from car to
- * car, and not a control's that has the focus and uses the key itself, such as a text field or a slider in the panel.
- * An option of the panel is a radio button and keeps the focus after a click. It uses the arrows, but neither the
- * numbers nor Escape.
+ * the left arrow mean "back"), not a held key's, which would run from car to car, not that of a menu or a panel which
+ * lies open over the page, and not a control's that has the focus and uses the key itself, such as a text field.
+ * An option of the panel is a radio button and keeps the focus after a click. It uses the arrows, but not Escape, and
+ * neither does a field for a colour: the browser's window for the colours has its own keys.
  */
 export function keyForThePage(event: KeyboardEvent): boolean {
   if (event.defaultPrevented || event.repeat || event.altKey || event.ctrlKey || event.metaKey) {
     return false;
   }
-  if (document.querySelector(OPEN_MENU) !== null) {
+  if (isTakenByWhatIsOpen(event.key)) {
     return false;
   }
   const target = event.target;
-  if (target instanceof HTMLInputElement && target.type === 'radio') {
-    return NOT_FOR_RADIO_BUTTONS.test(event.key);
+  if (target instanceof HTMLInputElement && ['radio', 'color'].includes(target.type)) {
+    return event.key === 'Escape';
   }
   return !(
     target instanceof HTMLElement &&
@@ -60,10 +65,5 @@ export function keyForThePage(event: KeyboardEvent): boolean {
   );
 }
 
-/** The arrow keys that lead to the next car, and those that lead to the one before, as in the hall. */
-export const CAR_STEPS: Readonly<Record<string, 1 | -1>> = {
-  ArrowRight: 1,
-  ArrowUp: 1,
-  ArrowLeft: -1,
-  ArrowDown: -1,
-};
+/** The arrow keys that lead to the next car and to the one before. Up and down scroll the panel beside the car. */
+export const CAR_STEPS: Readonly<Record<string, 1 | -1>> = { ArrowRight: 1, ArrowLeft: -1 };

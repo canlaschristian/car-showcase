@@ -1,12 +1,12 @@
-import { expect, Locator, Page } from '@playwright/test';
+import { expect, Locator, Page, Route } from '@playwright/test';
 import type { CarDto, OptionDto } from '../web/src/app/data/api/models';
 import {
   anotherOf,
-  Car,
   cars,
   codesOf,
   coloursOf,
   extraOf,
+  money,
   onLow,
   Option,
   optionsOf,
@@ -19,10 +19,11 @@ import {
   blurCheaply,
   brokenRules,
   errorsOf,
+  looks,
+  makeShortLink,
   option,
   radio,
-  save,
-  saved,
+  shortLink,
   showroom,
   standsAt,
   standsInDetail,
@@ -30,6 +31,7 @@ import {
   toggle,
   total,
   viewButton,
+  withOnly,
 } from './showroom';
 
 // CI machines draw without a graphics card. A small picture on the Low level keeps that quick.
@@ -40,25 +42,13 @@ const address = `/cars/${car.slug}/configure`;
 /** The first car from its side, where most tests open its configurator. */
 const side = { at: 'configure', slug: car.slug, view: { code: 'side' } };
 
-/** The colour of a car's paint and of its light wall, as the engine shows them. A colour glides there in 0.6 s. */
-async function looks(page: Page, { slug, bay }: Car = car): Promise<{ paint?: string; wall?: string }> {
-  const state = await showroom(page);
-  return {
-    paint: state?.colors[slug]?.['Body_Paint'],
-    wall: state?.walls.find((wall) => wall.bay === bay)?.color,
-  };
-}
-
 /**
  * Waits until the first car and its light wall have the colours of this paint. On CI's processor the page can be
  * busy for seconds after the camera arrives, while it gets the car's shaders ready without a graphics card.
  */
 async function looksLike(page: Page, paint: Option): Promise<void> {
-  await expect.poll(() => looks(page)).toEqual(coloursOf(paint));
+  await expect.poll(() => looks(page, car)).toEqual(coloursOf(paint));
 }
-
-/** The page's words about its prices. */
-const news = (page: Page) => page.getByRole('status');
 
 /** Presses Tab until the target has the focus, as someone without a mouse does. */
 async function tabTo(page: Page, target: Locator): Promise<void> {
@@ -179,8 +169,28 @@ test('going to the next car and back keeps the choices of both', async ({ page }
     `/cars/${next.slug}/configure?v=side&o=${codesOf(next, paintOfTheNext)}`,
   );
   await expect
-    .poll(async () => [await looks(page), await looks(page, next)])
+    .poll(async () => [await looks(page, car), await looks(page, next)])
     .toEqual([coloursOf(paint), coloursOf(paintOfTheNext)]);
+});
+
+test('the browser keeps a car as the visitor has made it, in the hall and on its page', async ({ page }) => {
+  const paint = extraOf(car, 'paint');
+  await withOnly(page, [car]);
+  await page.goto(`${address}?quality=low&v=side`);
+  await standsAt(page, side);
+  await option(page, paint).click();
+  await expect(total(page)).toHaveText(`Total ${totalOf(car, paint)}`);
+
+  // Each of these loads the page anew.
+  await page.goto('/hall?quality=low');
+  await standsAt(page, { at: 'hall' });
+  await expect
+    .poll(async () => (await showroom(page))?.colors[car.slug]?.['Body_Paint'])
+    .toBe(coloursOf(paint).paint);
+
+  await page.goto(`/cars/${car.slug}?quality=low`);
+  await expect(radio(page, paint)).toBeChecked();
+  await expect(total(page)).toHaveText(`Total ${totalOf(car, paint)}`);
 });
 
 test('everything in the configurator works by keyboard, and a screen reader hears the new total', async ({
@@ -191,6 +201,10 @@ test('everything in the configurator works by keyboard, and a screen reader hear
   await standsAt(page, side);
   const announced = total(page);
   await expect(announced).toHaveAttribute('aria-atomic', 'true');
+
+  await tabTo(page, viewButton(page, viewOf(car, 'rear')));
+  await page.keyboard.press('Enter');
+  await standsAt(page, { ...side, view: { code: 'rear' } });
 
   // Tab goes to the chosen option of a group, and the arrows choose another, as in every group of radio buttons.
   // They stay in the group: they do not take the visitor to the neighbouring car.
@@ -203,44 +217,40 @@ test('everything in the configurator works by keyboard, and a screen reader hear
   await arrowTo(page, finish);
   await expect(radio(page, finish)).toBeChecked();
   await expect(announced).toHaveText(`Total ${totalOf(car, paint, finish)}`);
-  await expect(page).toHaveURL(`${address}?quality=low&v=side&o=${codesOf(car, paint, finish)}`);
-
-  // An option has the focus now, and the numbers still show the views.
-  for (const key of [2, 3]) {
-    await page.keyboard.press(`${key}`);
-    await expect(viewButton(page, car.views[key - 1])).toHaveAttribute('aria-pressed', 'true');
-  }
-  await expect(radio(page, finish)).toBeFocused();
+  await expect(page).toHaveURL(`${address}?quality=low&v=rear&o=${codesOf(car, paint, finish)}`);
 
   const headlights = toggle(page, standardOf(car, 'headlights').group);
   await tabTo(page, headlights);
   await page.keyboard.press('Space');
   await expect(headlights).toHaveAttribute('aria-checked', 'false');
 
-  const reset = page.getByRole('button', { name: 'Standard options' });
-  await tabTo(page, reset);
+  await tabTo(page, page.getByRole('button', { name: 'Reset' }));
   await page.keyboard.press('Enter');
   await expect(announced).toHaveText(`Total ${totalOf(car)}`);
-  await expect(page).toHaveURL(`${address}?quality=low&v=${car.views[2].code}&o=${codesOf(car)}`);
-  // The button keeps the focus, so that the next Tab goes on from there and not from the top of the page.
-  await expect(reset).toBeFocused();
-
-  await tabTo(page, viewButton(page, viewOf(car, 'rear')));
+  await expect(page).toHaveURL(`${address}?quality=low&v=rear&o=${codesOf(car)}`);
+  // The same button takes that back, and keeps the focus, so that the next Tab goes on from there.
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeFocused();
   await page.keyboard.press('Enter');
-  await standsAt(page, { ...side, view: { code: 'rear' } });
+  await expect(announced).toHaveText(`Total ${totalOf(car, paint, finish)}`);
+  await expect(headlights).toHaveAttribute('aria-checked', 'false');
+  await expect(page.getByRole('button', { name: 'Reset' })).toBeFocused();
+
+  // Behind the last link of the page the bar on top comes again.
   await tabTo(page, page.getByRole('link', { name: 'Next car' }));
   await page.keyboard.press('Enter');
   await standsAt(page, { ...side, slug: next.slug, view: { code: 'rear' } });
 });
 
 test('the configurator breaks none of the rules of accessibility that axe checks', async ({ page }) => {
+  const answer = page.waitForResponse(`**/api/v1/cars/${car.slug}`);
   await page.goto(`${address}?quality=low&v=side`);
   await standsInDetail(page, side, onLow);
-  await expect(news(page)).toContainText('These are the prices of today.');
-  // With all that it can show.
-  await save(page).click();
-  await expect(saved(page)).toContainText('Saved on');
+  await answer;
+  expect(await brokenRules(page)).toEqual([]);
 
+  // With the panel "Share" over it, and all that this one can show.
+  await makeShortLink(page);
+  await expect(shortLink(page)).toBeVisible();
   expect(await brokenRules(page)).toEqual([]);
 });
 
@@ -269,7 +279,6 @@ test('a paint that the data adds shows in the panel and paints the car, without 
     await route.fulfill({ response, json: answer });
   });
   await page.goto(`${address}?quality=low&v=side`);
-  await expect(news(page)).toContainText('These are the prices of today.');
 
   await option(page, paint).click();
 
@@ -280,9 +289,8 @@ test('a paint that the data adds shows in the panel and paints the car, without 
 });
 
 test.describe('the prices of today', () => {
-  // These tests are about the API's words, not the hall. Readying the models in software blocks the page for seconds,
-  // and no timer of the page fires meanwhile: the switch to "waking up" came after 6.7 s instead of 2 s on this
-  // computer, and after more than 20 s on CI. Without the models the page's timers keep their time.
+  // These tests are about the API, not the hall. Readying the models in software blocks the page for seconds, and no
+  // timer of the page fires meanwhile. Without the models the page's timers keep their time.
   test.beforeEach(async ({ page }) => {
     await page.route('**/models/**', (route) => route.abort());
   });
@@ -305,46 +313,52 @@ test.describe('the prices of today', () => {
     await expect(page.locator('label', { hasText: 'Lagoon blue' })).toHaveText('Lagoon blue + $650');
   });
 
-  test('without the API the configurator works from the file, and says so', async ({ page }) => {
-    const paint = extraOf(car, 'paint');
-    await page.route('**/api/**', (route) => route.abort());
-    await page.goto(`${address}?quality=low&v=side`);
+  // What the page says about the car, its options and its price. An answer that does not come changes none of it.
+  const words = (page: Page) => page.locator('.panel').innerText();
 
-    await expect(news(page)).toHaveText('Prices of the last update. Trying to reach the API.');
-    await expect(total(page)).toHaveText(`Total ${totalOf(car)}`);
-    await option(page, paint).click();
-    await expect(total(page)).toHaveText(`Total ${totalOf(car, paint)}`);
-  });
+  for (const [answer, reply] of [
+    ['no answer of the API', (route: Route) => route.abort()],
+    [
+      'another page in place of an answer',
+      (route: Route) => route.fulfill({ contentType: 'text/html', body: '<h1>Hello</h1>' }),
+    ],
+  ] as const) {
+    test(`with ${answer} the configurator works from the file, and makes no words about it`, async ({ page }) => {
+      const paint = extraOf(car, 'paint');
+      const asked = page.waitForRequest(`**/api/v1/cars/${car.slug}`);
+      await page.route('**/api/**', reply);
+      await page.goto(`${address}?quality=low&v=side`);
+      await expect(total(page)).toHaveText(`Total ${totalOf(car)}`);
+      const before = await words(page);
 
-  test('the configurator does not mistake another page for an answer of the API', async ({ page }) => {
-    await page.route(`**/api/v1/cars/${car.slug}`, (route) =>
-      route.fulfill({ contentType: 'text/html', body: '<h1>Hello</h1>' }),
-    );
-    await page.goto(`${address}?quality=low&v=side`);
+      await asked;
+      // Longer than the page waits before it calls an API slow.
+      await page.waitForTimeout(2500);
+      expect(await words(page)).toBe(before);
+      await option(page, paint).click();
+      await expect(total(page)).toHaveText(`Total ${totalOf(car, paint)}`);
+    });
+  }
 
-    await expect(news(page)).toHaveText('Prices of the last update. Trying to reach the API.');
-    await expect(total(page)).toHaveText(`Total ${totalOf(car)}`);
-  });
-
-  test('the configurator says when API and database are waking up, and then shows the prices of today', async ({
+  test('the prices of today come when the API and its database have woken up, and the total follows', async ({
     page,
   }) => {
-    // Each of the two calls waits until the test has read the words before its answer.
-    const read = [Promise.withResolvers<void>(), Promise.withResolvers<void>()];
     let calls = 0;
     await page.route(`**/api/v1/cars/${car.slug}`, async (route) => {
-      const call = calls++;
-      await read[call]?.promise;
-      await (call === 0 ? route.fulfill(asleep) : route.continue());
+      if (calls++ === 0) return route.fulfill(asleep);
+      const response = await route.fetch();
+      const answer: CarDto = await response.json();
+      answer.card.basePrice += 650;
+      return route.fulfill({ response, json: answer });
     });
+    await page.clock.install();
 
     await page.goto(`${address}?quality=low&v=side`);
-    // After 2 s without an answer. Until then it says "Asking", which e2e/look.spec.ts reads with a clock that stands.
-    await expect(news(page)).toHaveText('Prices of the last update. The API is waking up.');
-    read[0].resolve();
-    await expect(news(page)).toHaveText('Prices of the last update. The database is waking up.');
-    // The second call comes 10 s after the first one, and reaches the API.
-    read[1].resolve();
-    await expect(news(page)).toContainText('These are the prices of today.');
+    await expect(total(page)).toHaveText(`Total ${totalOf(car)}`);
+    // The second call comes 10 s after the first one.
+    await expect.poll(() => calls).toBe(1);
+    await page.clock.runFor(10_000);
+
+    await expect(total(page)).toHaveText(`Total ${money(car.card.basePrice + 650)}`);
   });
 });

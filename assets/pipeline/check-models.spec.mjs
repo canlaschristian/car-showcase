@@ -1,4 +1,4 @@
-// The check of the finished models (section 3.7 of PLAN.md): a made-up car that keeps every rule passes, and a
+// The check of the finished models (docs/models.md): a made-up car that keeps every rule passes, and a
 // copy of it that breaks one rule fails with a line that names the file and the rule.
 import { Document, NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';

@@ -1,4 +1,4 @@
-// Checks the finished models of the website by the rules of section 3.7 of PLAN.md:
+// Checks the finished models of the website by the rules in docs/models.md:
 //
 //   node assets/pipeline/check-models.mjs
 //
@@ -28,7 +28,7 @@ export const CAR_FILES = Object.keys(LEVELS).map((level) => `${level}.glb`);
 /** The two files in which the website looks for parts by name. "far" is one piece without names. */
 const NAMED = ['hero.glb', 'lite.glb'];
 const WHEELS = ['Wheel_FL', 'Wheel_FR', 'Wheel_RL', 'Wheel_RR'];
-/** What every car needs (section 3.3): its paint, its glass, its calipers and the two materials of its lamps. */
+/** What every car needs (docs/models.md): its paint, its glass, its calipers and the two materials of its lamps. */
 const EVERY_CAR = ['Body_Paint', 'Glass', 'Caliper_Paint', 'Headlight_Glow', 'Taillight_Glow'];
 /** What options change, but the website makes itself. No file has them. */
 const MADE_BY_CODE = new Set(['Light_Wall', 'Accent_Glow', 'Wheel_Slots']);
@@ -442,5 +442,5 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     console.error(problems.join('\n'));
     process.exit(1);
   }
-  console.log(`${files.length} files keep the rules of section 3.7 of PLAN.md.`);
+  console.log(`${files.length} files keep the rules in docs/models.md.`);
 }

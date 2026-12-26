@@ -8,6 +8,20 @@ export const figureText = ({ number, text, unit }: SpecDto): string => {
   return unit ? `${value}\u00a0${unit}` : `${value}`;
 };
 
+/** What one of a unit is in the one that many visitors know better. */
+const OTHER_UNITS: Readonly<Record<string, readonly [string, number]>> = {
+  PS: ['hp', 0.98632],
+  'km/h': ['mph', 0.621371],
+};
+
+/** The same figure as "256 hp". Empty for one that needs no other unit. */
+export const otherUnit = ({ number, unit }: SpecDto): string => {
+  const [name, one] = OTHER_UNITS[unit ?? ''] ?? [];
+  return number === null || !one
+    ? ''
+    : `${formatNumber(number * one, 'en-US', '1.0-0')}\u00a0${name}`;
+};
+
 @Pipe({ name: 'figure' })
 export class FigurePipe implements PipeTransform {
   transform(figure: SpecDto): string {

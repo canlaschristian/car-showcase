@@ -6,7 +6,7 @@ const LOOK_AHEAD_M = 30;
 
 /**
  * What the camera shows: where it stands, the point it looks at, and its lens. The lens is the height of the
- * free picture in degrees, the part of the canvas that no panel covers (section 2.4 of PLAN.md).
+ * free picture in degrees, the part of the canvas that no panel covers (docs/engine.md).
  */
 export interface Shot {
   at: Vector3;

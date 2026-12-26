@@ -1,7 +1,7 @@
 /* 'Mona Sans Variable', the typeface of the page, from 75% to 125% wide (OFL 1.1, assets/SOURCES.md). */
 @import '@fontsource-variable/mona-sans/wdth.css';
 
-/* The colours of section 2.3 of PLAN.md. The contrast values there are measured. */
+/* The colours of the page (docs/page.md). The contrast values there are measured. */
 :root {
   color-scheme: dark;
 
@@ -11,8 +11,11 @@
   --muted: #9aa3ad;
   --lines: #5f6873;
   --accent: #ff7a3d;
-  /* The ground of what lies under the mouse. */
+  /* The ground of what lies under the mouse, and of what is chosen. */
   --raised: color-mix(in srgb, var(--panel), var(--text) 8%);
+  /* The ground of what is pressed, a step darker. */
+  --pressed: var(--night);
+  --chosen: color-mix(in srgb, var(--panel), var(--accent) 16%);
   /* A quiet line between two parts of a panel or a page. */
   --hair: rgb(from var(--lines) r g b / 45%);
 
@@ -35,7 +38,7 @@
 }
 
 /*
- * The wide cut of Mona Sans as a family of its own, for the names on the light walls (section 2.4 of PLAN.md).
+ * The wide cut of Mona Sans as a family of its own, for the names on the light walls (docs/engine.md).
  * Safari has not released the canvas setting for wide type, so the canvas asks for this family: it offers only the
  * widest width, 125%, and every text in it is drawn that wide. The files are those of the family above, so a browser
  * loads them only once: one for each group of letters, and only those that a text needs.
@@ -103,30 +106,48 @@ a {
   outline-offset: 3px;
 }
 
+/* As high as a finger. */
 .button {
-  padding: 0.5rem 0.75rem;
+  display: inline-flex;
+  box-sizing: border-box;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s2);
+  padding: 0 var(--s4);
   border: 1px solid var(--lines);
   border-radius: 0.25rem;
   background: var(--panel);
   color: var(--text);
   font: inherit;
-  font-size: 0.875rem;
+  font-size: var(--type-body);
+  font-weight: 600;
   text-decoration: none;
+  white-space: nowrap;
   cursor: pointer;
 }
 
-/* What a page is for: "Configure" at a car, and "Save" in its configurator. The border has the colour of the ground,
-   so that the mouse can turn it white without moving anything. */
+/* The one thing that a page is for, such as "See the car" in the hall. The border has the colour of the ground, so that
+   the mouse can turn it white without moving anything. */
 .button.main {
   border-color: var(--accent);
   background: var(--accent);
   color: var(--night);
-  font-weight: 700;
+  font-weight: 750;
 }
 
-.button[aria-pressed='true'] {
-  border-color: var(--accent);
-  box-shadow: inset 0 -2px 0 var(--accent);
+/* It stands on a ground that is made for buttons, such as the bar on top. */
+.button.quiet {
+  border-color: transparent;
+  background: none;
+  font-weight: 500;
+}
+
+/* Only a sign. A screen reader gets its words. */
+.button.icon {
+  width: 2.75rem;
+  flex: none;
+  padding: 0;
 }
 
 /* It has nothing to do now, such as at the ends of the hall, but keeps its place and the focus. */
@@ -143,17 +164,32 @@ a {
   }
 
   .button:not([aria-disabled='true']):hover {
+    border-color: var(--text);
     background: var(--raised);
+    text-decoration-line: none;
   }
 
-  .button:not([aria-disabled='true'], [aria-pressed='true']):hover {
-    border-color: var(--text);
+  .button.quiet:not([aria-disabled='true']):hover {
+    border-color: var(--lines);
   }
 
   .button.main:not([aria-disabled='true']):hover {
     background: color-mix(in srgb, var(--accent), white 15%);
     color: var(--night);
   }
+}
+
+/* At once, and also under a finger, which has nothing else that says "I have got you". */
+a:not([aria-disabled='true']):active {
+  text-decoration-thickness: 2px;
+}
+
+.button:not([aria-disabled='true']):active {
+  background: var(--pressed);
+}
+
+.button.main:not([aria-disabled='true']):active {
+  background: color-mix(in srgb, var(--accent), black 18%);
 }
 
 /*
@@ -164,14 +200,6 @@ a {
 @media (forced-colors: active) {
   :focus-visible {
     outline-color: CanvasText;
-  }
-
-  .button[aria-pressed='true'] {
-    border-color: Highlight;
-    background: Highlight;
-    box-shadow: none;
-    color: HighlightText;
-    forced-color-adjust: none;
   }
 
   .button[aria-disabled='true'] {
@@ -202,40 +230,6 @@ a {
   text-transform: uppercase;
 }
 
-/*
- * The name of a car on its card and in the configurator. It has the same place and size on both, so that "Configure"
- * does not move it: the maker, with the year at the end of the same line, and the model below.
- */
-.car-name {
-  margin: 0;
-  font-size: clamp(1.375rem, 2vw, 1.75rem);
-  font-stretch: 125%;
-  font-weight: 800;
-  line-height: 1.15;
-  /* Without some air the wide letters touch on a screen with one pixel per point. */
-  letter-spacing: 0.02em;
-}
-
-.car-make,
-.car-year {
-  font-size: 0.75rem;
-  font-stretch: 100%;
-  font-weight: 500;
-  line-height: 1.5;
-  letter-spacing: 0.06em;
-}
-
-.car-make {
-  display: block;
-  text-transform: uppercase;
-}
-
-.car-year {
-  float: right;
-  margin: 0;
-  color: var(--muted);
-}
-
 /* Not on the screen, but a screen reader reads it. */
 .for-screen-readers {
   position: absolute;
@@ -244,6 +238,23 @@ a {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* The bar on top lies over a page that scrolls, so what the keyboard reaches stops below it. */
+:root:has(.reads) {
+  scroll-padding-top: 4.25rem;
+}
+
+@media (max-height: 32rem) {
+  :root:has(.reads) {
+    scroll-padding-top: 0;
+  }
+}
+
+/* The radio button of a tile is smaller than the tile, and the ring lies around that. Only for the keyboard, as in the
+   panel of a car (styles/_panel.scss). */
+:root:has(.reads :focus-visible) {
+  scroll-padding-bottom: 2.25rem;
 }
 
 /* Over the hall a finger moves the picture or a list, and never pulls the whole page along. */

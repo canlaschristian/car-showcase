@@ -39,7 +39,7 @@ describe('LightWall', () => {
     expect(round(wall.mesh.getWorldDirection(new Vector3()))).toEqual([-1, 0, 0]);
   });
 
-  it('takes its size and brightness from the file, and those of the plan where it says none', () => {
+  it('takes its size and brightness from the file, and the usual ones where it says none', () => {
     const planned = { widthM: 8.8, heightM: 4.7, brightness: 0.5 };
 
     expect(wallSpec(pointOnTheRight({ width_m: 6, height_m: 4, brightness: 0.7 }))).toEqual({

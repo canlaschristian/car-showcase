@@ -2,7 +2,7 @@ using Showroom.Api.Data;
 
 namespace Showroom.Api.Builds;
 
-/// <summary>What a car can be saved with (section 2.7 of the plan). The database refuses the same, but cannot say it as clearly.</summary>
+/// <summary>What a car can be saved with (docs/catalogue.md). The database refuses the same, but cannot say it as clearly.</summary>
 public static class BuildRules
 {
     /// <summary>What is wrong with a request, by the part of it. Each line names the wrong code. Empty when all is well.</summary>

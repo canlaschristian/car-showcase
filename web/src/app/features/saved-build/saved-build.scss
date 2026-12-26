@@ -1,0 +1,134 @@
+@use 'layouts';
+
+/* In the middle of the hall, which is darker than elsewhere: nobody has come for it. The last line needs it darker still. */
+:host(.waits) {
+  flex: 1;
+  display: grid;
+  box-sizing: border-box;
+  place-content: center;
+  padding: var(--s4);
+  background: linear-gradient(
+    to top,
+    rgb(from var(--night) r g b / 82%),
+    rgb(from var(--night) r g b / 74%) 1.75rem,
+    rgb(from var(--night) r g b / 45%) 6rem
+  );
+}
+
+section {
+  box-sizing: border-box;
+  width: min(30rem, 100vw - 2rem);
+  padding: var(--s6);
+  border: 1px solid var(--hair);
+  background: var(--panel);
+  font-size: var(--type-body);
+  line-height: 1.45;
+  /* The page over the hall lets clicks through to the picture. */
+  pointer-events: auto;
+}
+
+h1 {
+  margin: 0;
+  font-size: var(--type-heading);
+  font-stretch: 125%;
+  font-weight: 800;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+/* As high as the longest words of a wait, so that nothing moves when they change. */
+[aria-live] {
+  min-height: 7.5rem;
+}
+
+p {
+  margin: var(--s3) 0 0;
+  text-wrap: pretty;
+}
+
+.more {
+  color: var(--muted);
+}
+
+/* It tells how long a sleeping database usually takes, and not how far it is: nobody knows that. */
+.time {
+  height: 0.375rem;
+  margin-top: var(--s3);
+  overflow: hidden;
+  background: var(--hair);
+}
+
+.time::before {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  animation: fills 120s calc(-1 * var(--since)) linear both;
+  content: '';
+  transform-origin: left;
+}
+
+@keyframes fills {
+  from {
+    transform: scaleX(0.02);
+  }
+
+  to {
+    transform: scaleX(0.98);
+  }
+}
+
+.ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  margin-top: var(--s4);
+}
+
+.ways .button {
+  white-space: normal;
+}
+
+/* Each of the two sentences takes a row more there. */
+@media (max-width: 23.99rem) {
+  [aria-live] {
+    min-height: 9rem;
+  }
+}
+
+@include layouts.phone {
+  section {
+    padding: var(--s5) var(--s4);
+  }
+}
+
+@include layouts.low {
+  section {
+    width: min(36rem, 100vw - 2rem);
+    padding: var(--s4);
+  }
+
+  [aria-live] {
+    min-height: 0;
+  }
+}
+
+@include layouts.narrowest {
+  section {
+    padding: var(--s3);
+  }
+
+  h1 {
+    font-size: var(--type-part);
+  }
+}
+
+@media (forced-colors: active) {
+  .time {
+    border: 1px solid CanvasText;
+  }
+
+  .time::before {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+}

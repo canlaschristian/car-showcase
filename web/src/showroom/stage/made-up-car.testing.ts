@@ -10,7 +10,7 @@ import {
 } from 'three';
 
 /**
- * A car as the loader hands it over after reading a car file (section 3.3 of PLAN.md): a body and a mirror that
+ * A car as the loader hands it over after reading a car file (docs/models.md): a body and a mirror that
  * share their paint, which has a picture, and a wheel that holds its tyre. Its middle is at 0, its nose at +Z.
  */
 export function madeUpCar(): Group {
@@ -92,7 +92,7 @@ export function madeUpCarOnRims(): Group {
 }
 
 /**
- * A rim's file as the loader hands it over (section 3.4 of PLAN.md): the object Rim around the middle of its hub,
+ * A rim's file as the loader hands it over (docs/models.md): the object Rim around the middle of its hub,
  * with its outer face along +X, its shape in a node that scales it. 434 mm across, from 120 mm inside to 127 mm
  * outside, so that a rim that is put on the wrong way round shows. Its material Rim_Metal has a picture.
  */

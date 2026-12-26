@@ -1,5 +1,6 @@
 import {
   BayCar,
+  CoveredArea,
   Destination,
   EngineEvents,
   FileSizes,
@@ -46,6 +47,10 @@ export class ScriptedShowroom implements ShowroomEngine {
     this.told.push('skip the opening');
   }
 
+  walkBy(step: 1 | -1): void {
+    this.told.push(`walk ${step}`);
+  }
+
   turnBy(right: number, up: number): void {
     this.told.push(`turn ${right} right, ${up} up`);
   }
@@ -59,8 +64,8 @@ export class ScriptedShowroom implements ShowroomEngine {
     this.told.push(`change ${slug}`);
   }
 
-  setCoveredArea({ right, bottom }: { right: number; bottom: number }): void {
-    this.told.push(`cover ${right} right, ${bottom} bottom`);
+  setCoveredArea({ top, right, bottom }: CoveredArea): void {
+    this.told.push(`cover ${top} top, ${right} right, ${bottom} bottom`);
   }
 
   setQuality(level: Quality | 'auto'): void {

@@ -1,4 +1,13 @@
-import { computed, DestroyRef, effect, inject, Injectable, Injector, signal } from '@angular/core';
+import {
+  computed,
+  DestroyRef,
+  effect,
+  inject,
+  Injectable,
+  Injector,
+  linkedSignal,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
 import { filter, fromEvent, take } from 'rxjs';
@@ -6,8 +15,12 @@ import type { Note } from '../../../worker/note';
 import { MARKS } from '../../showroom/contract';
 import { BuildStore } from '../data/build-store';
 import { CatalogueStore } from '../data/catalogue-store';
+import { DeveloperTools } from '../data/developer-tools';
+import { Place } from '../data/place';
 import { Problem, SceneStore } from '../data/scene-store';
+import { ShortLinks } from '../data/short-links';
 import { Visits } from '../data/visits';
+import { CAR_OPTIONS, CurrentPage } from './current-page';
 import { UnexpectedErrors } from './unexpected-errors';
 
 type Shown = Extract<Note, { kind: 'shown' }>;
@@ -21,6 +34,8 @@ const PLACES: Readonly<Record<string, Shown['place']>> = {
   'cars/:slug': 'car',
   'cars/:slug/configure': 'configure',
   'b/:code': 'link',
+  // At a car the visitor waits for the same: the hall and this car.
+  'about/rows': 'car',
 };
 
 const FAILURES: Readonly<Record<Problem['kind'], Failure>> = {
@@ -54,9 +69,13 @@ const OWN_COMPUTER = ['localhost', '127.0.0.1', '[::1]'];
 @Injectable({ providedIn: 'root' })
 export class Notes {
   private readonly scene = inject(SceneStore);
+  private readonly destination = inject(Place).now;
+  private readonly tools = inject(DeveloperTools);
   private readonly build = inject(BuildStore);
+  private readonly links = inject(ShortLinks);
   private readonly catalogue = inject(CatalogueStore);
   private readonly errors = inject(UnexpectedErrors);
+  private readonly page = inject(CurrentPage).now;
   private readonly router = inject(Router);
   private readonly visits = inject(Visits);
   private readonly injector = inject(Injector);
@@ -65,16 +84,22 @@ export class Notes {
   /** Whether the first picture is still on its way. Nothing is sent meanwhile that could hold it up. */
   private readonly loading = computed(() => {
     const { scene } = this;
-    const mayCome = scene.canDraw() && !scene.failed() && scene.picture() !== 'gone';
+    const mayCome = scene.canDraw() && !scene.failed();
     return (
-      scene.destination() !== null &&
+      this.destination() !== null &&
       !scene.ready() &&
       mayCome &&
       this.catalogue.state() !== 'failed'
     );
   });
-  /** Whether it has stood. Without it a visit does not count, and only its failures are told. */
-  private readonly stood = computed(() => this.scene.ready() && this.scene.canDraw());
+  /**
+   * Whether it has stood, also when the graphics card has given up since. Without it a visit does not count, and only
+   * its failures are told.
+   */
+  private readonly stood = linkedSignal<boolean, boolean>({
+    source: () => this.scene.ready() && this.scene.canDraw(),
+    computation: (stands, before) => stands || before?.value === true,
+  });
   private readonly shared = signal(false);
 
   private place: Shown['place'] = 'page';
@@ -134,9 +159,9 @@ export class Notes {
       }
     });
     const steps: readonly (readonly [Step, () => boolean])[] = [
-      ['configure', () => this.build.slug() !== null],
+      ['configure', () => this.page()?.kind === CAR_OPTIONS],
       ['chosen', this.build.hasChosen],
-      ['saved', this.build.hasSavedOne],
+      ['saved', this.links.hasMadeOne],
       ['shared', this.shared],
     ];
     for (const [kind, taken] of steps) {
@@ -155,7 +180,8 @@ export class Notes {
       }
     });
     this.follow(() => {
-      if (!this.scene.canDraw()) {
+      // An engine that did not start or gave up has told why.
+      if (!this.scene.canDraw() && this.scene.picture() !== 'gone') {
         this.fail('webgl', '');
       }
     });
@@ -217,7 +243,7 @@ export class Notes {
 
   private send(): void {
     const notes = this.waiting.splice(0);
-    if (this.scene.measuring() || this.scene.benching()) {
+    if (this.tools.measuring() || this.tools.benching()) {
       return;
     }
     for (const note of notes) {

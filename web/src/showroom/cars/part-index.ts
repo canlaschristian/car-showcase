@@ -2,7 +2,7 @@ import { Material, Mesh, Object3D } from 'three';
 import { TargetKind } from '../contract';
 
 /**
- * Finds the parts of one loaded car by the names of section 3.3 of PLAN.md: its materials and its objects. The
+ * Finds the parts of one loaded car by the names in docs/models.md: its materials and its objects. The
  * options of the car name what they change, and the effect handlers look it up here.
  */
 export class PartIndex {

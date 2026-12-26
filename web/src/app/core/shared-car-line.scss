@@ -1,0 +1,107 @@
+@use 'layouts';
+
+/* Below the bar, in the middle of the picture. Beside its box it lets clicks through. */
+:host {
+  position: fixed;
+  z-index: 2;
+  top: calc(var(--bar) + var(--s3));
+  left: 0;
+  display: grid;
+  justify-items: center;
+  padding: 0 var(--s2);
+  pointer-events: none;
+}
+
+/* A notice about the picture can stand there already (showroom-canvas.ts). Then the line lies below it. */
+@supports (top: anchor(--picture-notice bottom, 0px)) {
+  :host {
+    top: #{'max(calc(var(--bar) + var(--s3)), calc(anchor(--picture-notice bottom, 0px) + var(--s2)))'};
+  }
+}
+
+/* The heading of a page to read stands there, so it lies at the lower edge. */
+:host(.on-a-page) {
+  top: auto;
+  bottom: var(--s3);
+}
+
+.box {
+  display: flex;
+  box-sizing: border-box;
+  max-width: 100%;
+  align-items: center;
+  gap: var(--s3);
+  font-size: var(--type-small);
+  line-height: 1.35;
+}
+
+:host(.shows) .box {
+  --icon: 1.125rem;
+
+  min-height: 3.25rem;
+  padding: var(--s1) var(--s1) var(--s1) var(--s3);
+  border: 1px solid var(--lines);
+  background: var(--panel);
+  pointer-events: auto;
+}
+
+p {
+  min-width: 0;
+  margin: 0;
+  text-wrap: pretty;
+}
+
+.button {
+  flex: none;
+}
+
+.button.icon {
+  margin-left: calc(-1 * var(--s2));
+}
+
+/* The name of the hall hangs in the middle there. */
+@media (orientation: landscape) and (min-width: 34rem) {
+  :host(.on-the-street) {
+    justify-items: start;
+    padding-left: var(--s4);
+  }
+
+  :host(.on-the-street) .box {
+    max-width: min(50% - 17dvh - 3.5rem, 22rem);
+  }
+}
+
+/* The page scrolls there, and the line with it, or it would cover what comes. The main part begins below the bar. */
+@media (max-height: 32rem) and (max-width: 39.99rem) {
+  :host(:not(.on-a-page)) {
+    position: absolute;
+    top: var(--s2);
+  }
+}
+
+/* The words of the street begin at the upper edge there, and make room for it. */
+@media (max-height: 32rem) and (max-width: 33.99rem) {
+  :host(.on-the-street) {
+    position: static;
+  }
+
+  :host(.on-the-street.shows) {
+    padding-block: var(--s2);
+  }
+}
+
+@include layouts.narrowest {
+  :host(.shows) .box {
+    flex-wrap: wrap;
+    gap: var(--s1) var(--s3);
+    padding: var(--s2);
+  }
+
+  p {
+    flex: 1 1 100%;
+  }
+
+  .turns {
+    display: none;
+  }
+}

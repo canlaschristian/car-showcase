@@ -24,16 +24,19 @@ import { FloorArea } from './car-footprint';
 import { insert, patchShader } from './shader-patch';
 
 /**
- * The shadows that a car casts on the floor under its bay's two spotlights and the pendant over it (section 2.4
- * of PLAN.md). The baked light of the floor holds the light of those lamps as if no car stood there. So the
+ * The shadows that a car casts on the floor under its bay's two spotlights and the pendant over it (docs/engine.md).
+ * The baked light of the floor holds the light of those lamps as if no car stood there. So the
  * graphics card works out once, when the car arrives, how much of each lamp the car hides from each point of the
  * floor around it, and the floor's shader takes that share of the lamp's light away again, worked out as bake.py
  * worked it out. All other light stays baked. It costs a few sums per pixel of the floor near a car.
  *
  * For the picture, the car is cast onto the floor from points across each lamp: each point adds its share where
- * the car hides it, so the shadows grow soft where the lamp is wide, as the pendant's disc is. Each bay keeps the
- * picture of the car that came to it last, beside those of the other bays: the floor's shader finds the patch of
- * floor of each bay. A part that an option shows or hides (milestone 7) needs the shadows cast again.
+ * the car hides it, so the shadows grow soft where the lamp is wide, as the pendant's disc is. Close to the floor the
+ * points of a small lens all hide the same texels, and the edge would run in steps. So each cast lies a fraction of a
+ * texel beside the others.
+ *
+ * Each bay keeps the picture of the car that came to it last, beside those of the other bays: the floor's shader finds
+ * the patch of floor of each bay. A part that an option shows or hides needs the shadows cast again.
  */
 
 /**
@@ -72,15 +75,20 @@ export interface ShadowPicture {
 
 /** One lamp in each channel of the picture: red, green and blue. */
 const LAMPS = 3;
-/** The bays whose floor takes shadows, each with a picture of its own: the hall has five (section 3.3 of PLAN.md). */
+/** The bays whose floor takes shadows, each with a picture of its own: the hall has five (docs/models.md). */
 const BAYS = 5;
 /** Points of light across each lamp. Their shares make the soft edge of its shadow. */
 const POINTS = 16;
+/**
+ * The casts of a lamp lie apart over a square as wide as this, in texels. Over a single one the steps would still show in
+ * the closest view of a car, where a texel is 9 pixels wide.
+ */
+const SPREAD_TEXELS = 2;
 /** The side of one texel, in metres: the spotlights' shadows are sharp, a centimetre or two at their edge. */
 const TEXEL_M = 0.02;
 /** At most this many texels along a side of the picture. */
 const MOST_TEXELS = 1024;
-/** Empty texels around the shadows, so that the picture's edge never shows. */
+/** Empty texels around the shadows, so that the picture's edge never shows. The spread takes half of them. */
 const EDGE_TEXELS = 2;
 /** The turn between two points of light on the disc, in radians: the golden angle spreads them evenly. */
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
@@ -94,6 +102,7 @@ const NEEDS = "The lamps' shadows";
  */
 const CAST_VERTEX = /* glsl */ `
 attribute vec3 lampPoint;
+attribute vec2 aside;
 attribute vec4 lampShare;
 attribute float sampleDepth;
 uniform vec4 area;
@@ -102,7 +111,7 @@ varying vec4 vShare;
 void main() {
 	vShare = lampShare;
 	float down = max( lampPoint.y - position.y, 0.01 );
-	vec2 onFloor = lampPoint.xz + ( position.xz - lampPoint.xz ) * ( lampPoint.y / down );
+	vec2 onFloor = lampPoint.xz + ( position.xz - lampPoint.xz ) * ( lampPoint.y / down ) + aside;
 	gl_Position = vec4( ( onFloor - area.xy ) * area.zw * 2.0 - 1.0, sampleDepth, 1.0 );
 }`;
 
@@ -384,6 +393,18 @@ function pointsAcross(at: Vector3, axis: Vector3, radius: number): Vector3[] {
 }
 
 /**
+ * How far the cast of a point of light lies beside its place on the floor, in metres. The 16 of a lamp stand 4 by 4 in a
+ * square that is turned a little, so that each has a row and a column of its own.
+ */
+function asideOf(point: number): [number, number] {
+  const side = Math.sqrt(POINTS);
+  const across = Math.floor(point / side);
+  const along = point % side;
+  const place = (step: number) => ((step + 0.5) / POINTS - 0.5) * SPREAD_TEXELS * TEXEL_M;
+  return [place(side * across + along), place(side * along + side - 1 - across)];
+}
+
+/**
  * The patch of floor where the car can cast a shadow: its own box, and where each corner of that box falls from
  * each point of light. A box cast from a point is the hull of its cast corners, so nothing falls outside.
  */
@@ -421,12 +442,14 @@ function castShape(
 ): InstancedBufferGeometry {
   const count = points.reduce((sum, own) => sum + own.length, 0);
   const at = new Float32Array(count * 3);
+  const aside = new Float32Array(count * 2);
   const shares = new Float32Array(count * 4);
   const depths = new Float32Array(count);
   let sample = 0;
   points.forEach((own, lamp) => {
-    for (const point of own) {
+    for (const [index, point] of own.entries()) {
       point.toArray(at, sample * 3);
+      aside.set(asideOf(index), sample * 2);
       shares[sample * 4 + lamp] = 1 / own.length;
       // From the back of the picture's depth to its front, each point in front of the last.
       depths[sample] = 1 - (2 * (sample + 1)) / (count + 1);
@@ -437,6 +460,7 @@ function castShape(
   geometry.setAttribute('position', new BufferAttribute(positions, 3));
   geometry.setIndex(new BufferAttribute(indices, 1));
   geometry.setAttribute('lampPoint', new InstancedBufferAttribute(at, 3));
+  geometry.setAttribute('aside', new InstancedBufferAttribute(aside, 2));
   geometry.setAttribute('lampShare', new InstancedBufferAttribute(shares, 4));
   geometry.setAttribute('sampleDepth', new InstancedBufferAttribute(depths, 1));
   geometry.instanceCount = count;
@@ -467,7 +491,7 @@ const castMaterial = () =>
   });
 
 /**
- * Whether a material hides no light: whatever is see-through, and glass by its name (section 3.3 of PLAN.md), because
+ * Whether a material hides no light: whatever is see-through, and glass by its name (docs/models.md), because
  * the light model of a car shows its glass as opaque.
  */
 const letsLightThrough = (material: Material | undefined): boolean =>

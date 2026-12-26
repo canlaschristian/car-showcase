@@ -7,7 +7,7 @@ import { closeTo } from './wheels';
 const screen = (width: number, height: number, right = 0, bottom = 0): Screen => ({
   width,
   height,
-  covered: { right, bottom },
+  covered: { top: 0, right, bottom },
 });
 
 /** The configurator on common screens: the panel at the right, or at the bottom. */

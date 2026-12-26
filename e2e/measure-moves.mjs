@@ -1,12 +1,12 @@
 /**
- * Measures the moves of the camera in Edge on the graphics card, as a visitor makes them (sections 2.3 and 3.6 of
- * PLAN.md): from the doorway to the first car, from car to car, from view to view, and back to the hall. For each
+ * Measures the moves of the camera in Edge on the graphics card, as a visitor makes them
+ * (docs/performance.md): from the doorway to the first car, from car to car, from view to view, and back to the hall. For each
  * move it gives how long the picture changed, how much of the way the camera went in the first and in the last
  * fifth of that time, and how often the screen showed a picture twice: for each of its refreshes the engine must
- * draw a new picture, and in time. It counts the same for the 1.2 s after the camera has landed, in which the light
- * walls still fade and the counter on the card still rolls, so that a frame that comes late there holds them. Where
- * the camera stays, as between a car's page and its configurator, it counts the late frames of the 1.2 s after the
- * click: the page changes then, and what it draws for the first time can hold the picture.
+ * draw a new picture, and in time. It counts the same for the 1.2 s after the camera has landed, in which the light of
+ * the place still fades, so that a frame that comes late there holds it. Where the camera stays, as between a car and
+ * its options, it counts the late frames of the 1.2 s after the click: the page changes then, and what it draws for
+ * the first time can hold the picture.
  *
  *   node e2e/measure-moves.mjs [site] [high|low] [--late | --opening]
  *
@@ -27,30 +27,39 @@ const [site = "http://localhost:4200", level] = process.argv.slice(2).filter((ar
 const levels = level ? [level] : ["high", "low"];
 /** How long after the click on the first car its detailed model comes, with --late. */
 const LATE_MS = 300;
-/** How long after landing the light walls and the counter on the card still move. */
+/** How long after landing the light of the place still fades. */
 const AFTER_LANDING_MS = 1200;
 /** How long after a click that leaves the camera where it is the page still changes. */
 const AFTER_CLICK_MS = 1200;
 
-const VIEWS = "app-configurator [role=group] button";
+const DIAL = "app-hall-dial a";
+const NEXT = "app-top-bar a[rel=next]";
+const PREVIOUS = "app-top-bar a[rel=prev]";
+const TABS = "app-car-page nav.tabs a";
+const VIEWS = "app-car-views [aria-label=Views] button";
+/** The name of the site leads from a car to the hall, and from the hall to the street. */
+const UP = "app-top-bar a.wordmark";
 
 /**
  * The moves in the order that a visitor makes them: an element to click, found by its selector and how its text
  * begins, or a key.
  */
 const ALL_MOVES = [
-  { name: "doorway to the Porsche", click: ["app-hall-dial a", "Porsche"] },
-  { name: "Porsche to the BMW", click: ["app-car-page a[rel=next]"] },
-  { name: "BMW to the Porsche", click: ["app-car-page a[rel=prev]"] },
-  { name: "car page to configurator", click: ["app-car-page a.configure"] },
+  { name: "doorway to the Porsche", click: [DIAL, "Porsche"] },
+  { name: "Porsche to the BMW", click: [NEXT] },
+  { name: "BMW to the Porsche", click: [PREVIOUS] },
+  { name: "the car to its options", click: [TABS, "Options"] },
   { name: "three-quarter to front", click: [VIEWS, "Front"] },
   { name: "front to side", click: [VIEWS, "Side"] },
   { name: "side to rear", click: [VIEWS, "Rear"] },
   { name: "rear to top", click: [VIEWS, "Top"] },
-  { name: "top to three-quarter", click: [VIEWS, "Three-quarter"] },
-  { name: "Porsche to the BMW, configuring", click: ["app-configurator a[rel=next]"] },
-  { name: "configurator to car page", click: ["app-configurator a.back"] },
-  { name: "BMW to the doorway", click: ["app-car-page a.back"] },
+  { name: "top to detail", click: [VIEWS, "Detail"] },
+  { name: "detail to three-quarter", click: [VIEWS, "Three-quarter"] },
+  { name: "the buttons that turn it", click: ["app-picture-floor button.turn"] },
+  { name: "a step around the car", click: ['app-turn-pad [aria-label="Turn right"]'] },
+  { name: "Porsche to the BMW, with options", click: [NEXT] },
+  { name: "the options to the car", click: [TABS, "The car"] },
+  { name: "BMW to the hall", click: [UP] },
   { name: "a step along the hall", key: "ArrowUp" },
 ];
 /**
@@ -58,20 +67,20 @@ const ALL_MOVES = [
  * at a car those of its neighbours. So the first is held back, and the BMW comes after the Audi.
  */
 const LATE_MOVES = [
-  { name: "hall to the Porsche", click: ["app-hall-dial a", "Porsche"] },
-  { name: "back to the hall", click: ["app-car-page a.back"] },
-  { name: "hall to the Audi", click: ["app-hall-dial a", "Audi"] },
-  { name: "Audi to the BMW", click: ["app-hall-dial a", "BMW"] },
-  { name: "back to the hall", click: ["app-car-page a.back"] },
-  { name: "hall to the Lancia", click: ["app-hall-dial a", "Lancia"] },
-  { name: "Lancia to the Mazda", click: ["app-hall-dial a", "Mazda"] },
+  { name: "hall to the Porsche", click: [DIAL, "Porsche"] },
+  { name: "back to the hall", click: [UP] },
+  { name: "hall to the Audi", click: [DIAL, "Audi"] },
+  { name: "Audi to the BMW", click: ["#cars a", "BMW"] },
+  { name: "back to the hall", click: [UP] },
+  { name: "hall to the Lancia", click: [DIAL, "Lancia"] },
+  { name: "Lancia to the Mazda", click: ["#cars a", "Mazda"] },
 ];
 /** With the time after the click in which every frame counts. The opening takes 8 s. */
 const OPENING_MOVES = [
   { name: "the opening", click: ["app-entrance a.button"], countMs: 8200 },
-  { name: "back to the street", click: ["app-hall a.outside"], countMs: 600 },
+  { name: "back to the street", click: [UP], countMs: 600 },
   { name: "the opening again", click: ["app-entrance a.button"], countMs: 8200 },
-  { name: "back to the street again", click: ["app-hall a.outside"], countMs: 600 },
+  { name: "back to the street again", click: [UP], countMs: 600 },
 ];
 const MOVES = opening ? OPENING_MOVES : late ? LATE_MOVES : ALL_MOVES;
 
@@ -202,7 +211,7 @@ function analyse(frames, from, to, refresh) {
     }
     way.push(way[k - 1] + distance(shown[k].eye, shown[k - 1].eye));
   }
-  // After landing the camera stands, but the light walls fade and the counter rolls: a late frame holds them.
+  // After landing the camera stands, but the light still fades: a late frame holds it.
   const landed = run[arrival]?.t ?? Infinity;
   const landing = lateFrames(
     run.filter((frame) => frame.t >= landed && frame.t <= landed + AFTER_LANDING_MS),
@@ -287,7 +296,7 @@ for (const level of levels) {
       await page.waitForTimeout(LATE_MS);
       letModelsCome();
     }
-    // The rolling counter and the light walls go on for 1.1 s after the camera has arrived.
+    // The light goes on for 1.1 s after the camera has arrived.
     await page.waitForTimeout(300);
     await rest(page);
   }

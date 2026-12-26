@@ -232,6 +232,29 @@ describe('LampShadows', () => {
     });
   });
 
+  it('lays each cast a little beside the others, spread over two texels, so that a sharp shadow gets no steps', () => {
+    const { bay, car } = bayWithCar();
+    const { shapes, paint } = painting();
+
+    new LampShadows().cast(car, bay, [KEY, PENDANT], paint);
+
+    const aside = itemsOf(shapes[0], 'aside');
+    expect(aside.length).toBe(32);
+    expect(aside.slice(16)).toEqual(aside.slice(0, 16));
+    // Each of the 16 has a row and a column of its own in the square of 4 cm around the place where it belongs.
+    for (const along of [0, 1]) {
+      const places = aside.slice(0, 16).map((shift) => shift[along]);
+      expect(round(places.sort((one, other) => one - other).map((place) => place * 1000))).toEqual(
+        Array.from({ length: 16 }, (_, row) => (row - 7.5) * 2.5),
+      );
+    }
+    // They do not lie along a diagonal, or an edge across it would keep its steps.
+    const together = aside.slice(0, 16).reduce((sum, [x, z]) => sum + x * z, 0) / 16;
+    expect(Math.abs(together)).toBeLessThan(0.2 * 0.0115 ** 2);
+    // The shader moves what has fallen on the floor: a shift of the lamp would do nothing close to it.
+    expect(shapes[0].material.vertexShader).toMatch(/onFloor = .* \+ aside;/);
+  });
+
   it('keeps each lamp in a colour of its own, and draws each point of light in front of the last, so that it counts once where the car hides it', () => {
     const { bay, car } = bayWithCar();
     const { shapes, paint } = painting();

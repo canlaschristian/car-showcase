@@ -1,7 +1,7 @@
 import { Destination } from '../contract';
 
 /**
- * The states of the camera rig (section 2.4 of PLAN.md). One object moves the camera, and it is always in
+ * The states of the camera rig (docs/engine.md). One object moves the camera, and it is always in
  * exactly one of them.
  */
 export type RigState = 'entrance' | 'opening' | 'hall' | 'travelling' | 'at-car' | 'configuring';
@@ -20,6 +20,9 @@ const LEADS_TO: Readonly<Record<RigState, readonly RigState[]>> = {
 export function mayFollow(from: RigState, to: RigState): boolean {
   return LEADS_TO[from].includes(to);
 }
+
+/** Whether the camera stands at a car, on its page or in the configurator: then a drag turns the car. */
+export const standsAtCar = (rig: RigState): boolean => rig === 'at-car' || rig === 'configuring';
 
 /** The state that the rig is in once it has arrived at a place. */
 export function stateAt(place: Destination): RigState {

@@ -3,7 +3,8 @@ import { Quality, ShowroomEngine } from '../../showroom/contract';
 
 /**
  * Makes the engine for a canvas: on a quality level that it keeps, or on one where it starts to look for the right one,
- * and measuring the frames for the ?perf panel if asked to. The answer is empty when this browser cannot draw 3D.
+ * and measuring the frames for the ?perf panel if asked to. The answer is empty when this browser cannot draw 3D. It
+ * fails with EngineDidNotStart when the engine cannot start, and with any other error when its program did not come.
  */
 export type StartEngine = (
   canvas: HTMLCanvasElement,
@@ -14,6 +15,16 @@ export type StartEngine = (
   },
 ) => Promise<ShowroomEngine | null>;
 
+/**
+ * The program of the engine has come, but it cannot start here, as when the browser refuses the canvas its way to the
+ * graphics card. Fetched again, it would end the same way.
+ */
+export class EngineDidNotStart extends Error {
+  constructor(cause: unknown) {
+    super(`${cause}`, { cause });
+  }
+}
+
 export const START_ENGINE = new InjectionToken<StartEngine>('START_ENGINE', {
   providedIn: 'root',
   factory: () => async (canvas, start) => {
@@ -23,7 +34,11 @@ export const START_ENGINE = new InjectionToken<StartEngine>('START_ENGINE', {
     // Three.js is by far the largest part of the page. Asked for here, it is a file of its own
     // that the browser fetches only when a page shows the hall.
     const { ThreeShowroom } = await import('../../showroom/three-showroom');
-    return new ThreeShowroom(canvas, start);
+    try {
+      return new ThreeShowroom(canvas, start);
+    } catch (cause) {
+      throw new EngineDidNotStart(cause);
+    }
   },
 });
 

@@ -258,7 +258,7 @@ describe('the level "far"', () => {
   it('removes triangles down to the limit of the level', async () => {
     const triangles = countTriangles(built);
 
-    // 58,336 are left without the seats. The aim is 30,000, and the budget of section 3.6 allows 32,000.
+    // 58,336 are left without the seats. The aim is 30,000, and the budget in docs/performance.md allows 32,000.
     expect(triangles).toBeLessThanOrEqual(32_000);
     expect(triangles).toBeGreaterThan(25_000);
   });

@@ -12,9 +12,10 @@ import { BuildRepository } from '../data/build-repository';
 import { BuildStore } from '../data/build-store';
 import { catalogue } from '../data/catalogue.testing';
 import { Catalogue, CatalogueRepository } from '../data/catalogue-repository';
+import { LostCard } from '../data/lost-card';
 import { Notes } from './notes';
 import { Reload } from './reload';
-import { START_ENGINE, StartEngine } from './showroom-engine';
+import { EngineDidNotStart, START_ENGINE, StartEngine } from './showroom-engine';
 import { UnexpectedErrors } from './unexpected-errors';
 
 const CONFIGURATOR = '/cars/bmw-m3-1986/configure';
@@ -68,6 +69,7 @@ describe('the notes about a visit', () => {
 
   beforeEach(() => {
     localStorage.clear();
+    sessionStorage.clear();
     performance.clearMarks();
     engine = new ScriptedShowroom();
     sent = [];
@@ -84,6 +86,7 @@ describe('the notes about a visit', () => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
     localStorage.clear();
+    sessionStorage.clear();
     performance.clearMarks();
     // Whatever the page sends, the Worker knows it.
     const statuses = (await Promise.all(answers)).map(({ status }) => status);
@@ -161,6 +164,8 @@ describe('the notes about a visit', () => {
       ['/cars/bmw-m3-1986', 'car'],
       [CONFIGURATOR, 'configure'],
       ['/b/7kq2m9xt', 'link'],
+      // The picture shows a car there too.
+      ['/about/rows', 'car'],
     ])('say of a visit that began at %s: %s', async (address, place) => {
       await open(address);
       // Wherever the visitor has gone until it stands.
@@ -236,7 +241,7 @@ describe('the notes about a visit', () => {
       const build = TestBed.inject(BuildStore);
       await go(CONFIGURATOR);
       build.choose('paint', 'paint-lagoon-blue');
-      build.save('side');
+      build.makeShortLink('side');
       TestBed.inject(Notes).linkShared();
       await app.whenStable();
     };
@@ -273,6 +278,25 @@ describe('the notes about a visit', () => {
       look(true);
 
       expect(sent).toEqual([]);
+    });
+
+    it('go on after a graphics card that has given up, because the visit counts already', async () => {
+      await open('/hall');
+      await firstPicture();
+      await say('problem', { kind: 'context-lost', detail: 'high' });
+      await say('problem', { kind: 'context-gone', detail: 'high' });
+      await configure();
+      idle();
+
+      expect(sent).toEqual([
+        shown,
+        { kind: 'failed', failure: 'card-lost', detail: 'high' },
+        { kind: 'failed', failure: 'card-gone', detail: 'high' },
+        { kind: 'configure' },
+        { kind: 'chosen' },
+        { kind: 'saved' },
+        { kind: 'shared' },
+      ]);
     });
 
     it('do not come from a browser that cannot draw the hall, which is told instead', async () => {
@@ -316,6 +340,50 @@ describe('the notes about a visit', () => {
 
       const detail = 'It did not come: TypeError: Failed to fetch';
       expect(sent).toEqual([{ kind: 'failed', failure: 'engine', detail }]);
+    });
+
+    it('say that the engine did not start, and nothing of a browser without WebGL 2', async () => {
+      const refused = new EngineDidNotStart(new Error('Error creating WebGL context.'));
+      await open('/hall', () => Promise.reject(refused));
+      idle();
+
+      const detail = 'It did not start: Error: Error creating WebGL context.';
+      expect(sent).toEqual([{ kind: 'failed', failure: 'engine', detail }]);
+    });
+
+    it.each([
+      [
+        'once, and the browser gives no WebGL 2 since',
+        1,
+        'no WebGL 2 since the graphics card gave up',
+      ],
+      ['twice', 2, 'the graphics card gave up twice'],
+    ])(
+      'say why no engine starts after the graphics card has given up %s',
+      async (_, losses, why) => {
+        for (let loss = 0; loss < losses; loss++) {
+          new LostCard().gaveUp();
+        }
+
+        await open('/hall', () => Promise.resolve(null));
+        idle();
+
+        const detail = `It did not start: ${why}`;
+        expect(sent).toEqual([{ kind: 'failed', failure: 'engine', detail }]);
+      },
+    );
+
+    it('wait for the first picture although a car did not come, because the hall goes on', async () => {
+      await open('/hall');
+      const detail = 'cars/bmw-m3-1986/v1/far.glb: Error: 404';
+      await say('problem', { kind: 'model-failed', detail });
+      const waited = forLater.length;
+
+      await firstPicture();
+      idle();
+
+      expect(waited).toBe(0);
+      expect(sent).toEqual([{ kind: 'failed', failure: 'model', detail }, shown]);
     });
 
     it('say that the cars did not come', async () => {
@@ -381,11 +449,12 @@ describe('the notes about a visit', () => {
 
     it('are short enough for the Worker, however long the words of the browser are', async () => {
       await open('/hall');
+      await firstPicture();
       await say('problem', { kind: 'model-failed', detail: '\u0001'.repeat(5000) });
       idle();
 
       // The Worker has taken it, as after every test.
-      expect(sent).toHaveLength(1);
+      expect(sent).toHaveLength(2);
     });
   });
 

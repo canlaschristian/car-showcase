@@ -1,0 +1,43 @@
+@let card = car().card;
+<h1>
+  {{ card.make }} {{ card.model }}
+  <small>{{ card.year }}{{ card.variant ? ', ' + card.variant : '' }}</small>
+</h1>
+<!-- On a phone the story begins with the name, and the heading is only for a screen reader. -->
+<p class="story">
+  <b aria-hidden="true">{{ card.make }} {{ card.model }}, {{ card.year }}. </b>{{ card.blurb }}
+</p>
+<dl class="figures">
+  @for (figure of card.headline; track figure.key) {
+    <div>
+      <dt>{{ figure.label }}</dt>
+      <dd>
+        {{ figure | figure }}
+        @if (otherUnit(figure); as other) {
+          <small>{{ other }}</small>
+        }
+      </dd>
+    </div>
+  }
+</dl>
+@for (group of first(); track group.code) {
+  <app-option-group [group]="group" named />
+}
+<dl class="rows">
+  @for (figure of rows(); track figure.key) {
+    <div>
+      <dt>{{ figure.label }}</dt>
+      <dd>{{ figure | figure }}{{ otherUnit(figure) ? ', ' + otherUnit(figure) : '' }}</dd>
+    </div>
+  }
+</dl>
+<p class="sources">
+  Figures:
+  @for (source of sources(); track source.url) {
+    <a [href]="source.url">{{ source.name }}</a>{{ $last ? '.' : ', ' }}
+  }
+  @for (model of models(); track model.sourceUrl) {
+    3D model: <a [href]="model.sourceUrl">{{ model.title }}</a> by {{ model.author }},
+    <a [href]="model.licenceUrl">{{ model.licence }}</a>.
+  }
+</p>

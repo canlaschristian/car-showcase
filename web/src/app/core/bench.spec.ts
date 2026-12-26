@@ -8,7 +8,7 @@ import { routes } from '../app.routes';
 import { catalogue } from '../data/catalogue.testing';
 import { CatalogueRepository } from '../data/catalogue-repository';
 import { PAGE_COMMIT } from '../data/page-commit';
-import { SceneStore } from '../data/scene-store';
+import { Place } from '../data/place';
 import { DEVICE } from './bench';
 import { START_ENGINE } from './showroom-engine';
 
@@ -64,7 +64,10 @@ describe('Bench', () => {
     });
   });
 
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    localStorage.clear();
+  });
 
   const open = async (address: string) => {
     app = TestBed.createComponent(App);
@@ -80,7 +83,7 @@ describe('Bench', () => {
 
   /** The engine arrives where it was sent, and shows frames for a second. */
   const arrive = async () => {
-    engine.say('arrived', TestBed.inject(SceneStore).destination()!);
+    engine.say('arrived', TestBed.inject(Place).now()!);
     engine.say('measured', second);
     for (let frame = 0; frame < 10 + covered; frame++) {
       engine.say('frame', { ms: 100, loading: false });
@@ -109,7 +112,8 @@ describe('Bench', () => {
       `go to configure ${porsche} rear`,
       `go to configure ${porsche} top`,
       `go to configure ${porsche} detail`,
-      'go to hall 0',
+      // The hall opens where the visitor has left it, and that is at the car now.
+      'go to hall 1',
     ]);
   });
 

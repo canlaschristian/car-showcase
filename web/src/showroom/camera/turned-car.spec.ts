@@ -90,7 +90,7 @@ describe('TurnedCar', () => {
     expect(turned.advance(16)).toBe(false);
   });
 
-  it('keeps the limits of section 2.4 of PLAN.md: 100° to either side, 3° to 80° up, the whole zoom', () => {
+  it('keeps the limits in docs/engine.md: 100° to either side, 3° to 80° up, the whole zoom', () => {
     const turned = car();
     turned.turn(500, 500, 'at once');
     turned.zoomIn(9, 'at once');
@@ -118,6 +118,21 @@ describe('TurnedCar', () => {
     expect(turned.ends(1)).toEqual(['right', 'higher', 'closer']);
     turned.turn(100, -80, 'glide');
     expect(turned.ends(1)).toEqual(['lower', 'closer']);
+  });
+
+  it('counts the last bit before a limit as its end, because a step of a button would show nothing there', () => {
+    // The three-quarter view of every car stands only half a degree above the lowest.
+    const turned = new TurnedCar(SLUG, { ...side, elevationDeg: 3.5 }, null);
+    const low = turned.ends(1);
+    turned.turn(99.2 - side.azimuthDeg, 0, 'at once');
+    turned.zoomIn(0.99, 'at once');
+    const far = turned.ends(1);
+    turned.turn(-2, 2, 'at once');
+    turned.zoomIn(-0.9, 'at once');
+
+    expect(low).toEqual(['lower', 'farther']);
+    expect(far).toEqual(['left', 'lower', 'closer']);
+    expect(turned.ends(1)).toEqual([]);
   });
 
   it('stands as the visitor had left it, when the page brings that back', () => {

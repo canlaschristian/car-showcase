@@ -5,11 +5,13 @@ import { of } from 'rxjs';
 import { routes } from '../../app.routes';
 import { catalogue } from '../../data/catalogue.testing';
 import { CatalogueRepository } from '../../data/catalogue-repository';
+import { Place } from '../../data/place';
 import { SceneStore } from '../../data/scene-store';
 
 describe('Entrance', () => {
   let harness: RouterTestingHarness;
   let scene: SceneStore;
+  let place: Place;
 
   beforeEach(async () => {
     localStorage.clear();
@@ -21,6 +23,7 @@ describe('Entrance', () => {
     });
     harness = await RouterTestingHarness.create();
     scene = TestBed.inject(SceneStore);
+    place = TestBed.inject(Place);
   });
 
   afterEach(() => localStorage.clear());
@@ -34,7 +37,7 @@ describe('Entrance', () => {
   it('asks for the street before the hall', async () => {
     await go('/');
 
-    expect(scene.destination()).toEqual({ at: 'entrance' });
+    expect(place.now()).toEqual({ at: 'entrance' });
     expect(page().querySelector('h1')?.textContent.replaceAll('\u00a0', ' ')).toBe(
       'Walk in, pick a car, make it yours.',
     );
@@ -62,11 +65,11 @@ describe('Entrance', () => {
         ({ textContent }) => textContent,
       );
     await go('/');
-    scene.progress.set({ loaded: 512_345, total: 812_345 });
+    scene.showProgress({ loaded: 512_345, total: 812_345 });
     await harness.fixture.whenStable();
     const loading = line();
 
-    scene.waiting.set(false);
+    scene.letWait(false);
     await harness.fixture.whenStable();
 
     expect(loading).toEqual(['Loading the hall', '0.5 of 0.8 MB']);
@@ -75,14 +78,14 @@ describe('Entrance', () => {
 
   it('leads into the doorway of the hall, wherever the visitor left it', async () => {
     await go('/hall');
-    scene.standingInHall.set(3);
+    place.standAt(3);
     await go('/');
 
     page().querySelector<HTMLAnchorElement>('a.button')?.click();
     await harness.fixture.whenStable();
 
     expect(TestBed.inject(Router).url).toBe('/hall');
-    expect(scene.destination()).toEqual({ at: 'hall', position: 0 });
+    expect(place.now()).toEqual({ at: 'hall', position: 0 });
   });
 
   it('asks for no street any more when a page without the hall opens', async () => {
@@ -90,6 +93,6 @@ describe('Entrance', () => {
 
     await go('/credits');
 
-    expect(scene.destination()).toBeNull();
+    expect(place.now()).toBeNull();
   });
 });

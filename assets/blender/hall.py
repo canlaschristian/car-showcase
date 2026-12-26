@@ -1,4 +1,4 @@
-"""Builds the hall of the website from its design file, assets/blender/hall.json (milestone 4 of PLAN.md and
+"""Builds the hall of the website from its design file, assets/blender/hall.json (docs/models.md and
 docs/hall-brief.md): a brick workshop of about 1930, turned into a showroom for classic cars, at blue hour.
 
 From a terminal it makes the hall's Blender file from nothing:
@@ -9,7 +9,7 @@ assets/pipeline/build-hall.mjs does that, bakes the light with bake.py, exports 
 compresses it for the website. The script replaces the collection "Hall", so running it twice gives the same hall, not
 two halls.
 
-The hall keeps what section 3.3 fixes, and that is written here: a room of 16 by 68 m, five places for
+The hall keeps what every design has to keep, and that is written here: a room of 16 by 68 m, five places for
 cars, a point behind each car for its light wall, the points of the camera, and a steel frame every 10 m. The
 design file says the rest: the brick, the steel, the windows, the lamps, the front, the street and the sky.
 
@@ -56,7 +56,7 @@ COLLECTION = "Hall"
 HERE = os.path.dirname(os.path.abspath(__file__))
 TEXTURES = os.path.normpath(os.path.join(HERE, "..", "source", "textures"))
 
-# What every design keeps (section 3.3 of PLAN.md and docs/hall-brief.md). All measures in metres.
+# What every design keeps (docs/models.md and docs/hall-brief.md). All measures in metres.
 WIDTH, LENGTH = 16.0, 68.0
 HALF = WIDTH / 2
 BAY_COUNT, BAY_FIRST, BAY_EVERY, BAY_FROM_MIDDLE = 5, 18.0, 10.0, 3.5
@@ -101,7 +101,7 @@ def bays():
 
 
 def covered(side, start, end):
-    """Whether a light wall of milestone 5 covers part of the side wall from `start` to `end`."""
+    """Whether a light wall covers part of the side wall from `start` to `end`."""
     half = LIGHT_WALL[0] / 2
     return any(own == side and y - half < end and y + half > start for _, y, own in bays())
 
@@ -1527,7 +1527,7 @@ def girders(steel, material, design, spans):
 
 
 def build_doors(hall, design, materials):
-    """The doors: leaves of steel and glass, each with its point at its outer edge, where milestone 9 turns it
+    """The doors: leaves of steel and glass, each with its point at its outer edge, where the engine turns it
     open."""
     front = design["front"]
     gate, depth = front["gate"], front["depth_m"]
@@ -1790,7 +1790,7 @@ def street_lamps(hall, design, materials, shades, lamps):
 
 
 def light_walls(hall, design):
-    """The light walls of milestone 5 as Blender lamps, each a flat lamp of white light as big as its wall. They are
+    """The light walls as Blender lamps, each a flat lamp of white light as big as its wall. They are
     off while the hall's light is baked; bake.py lights them one layer at a time, for the engine to colour."""
     watts = design["lamps"]["light_wall"]["watts"]
     width, tall = LIGHT_WALL

@@ -1,0 +1,312 @@
+@use 'layouts';
+
+/* Its width says how narrow the letters in it have to be. */
+:host {
+  display: block;
+  container-type: inline-size;
+}
+
+h2 {
+  margin: 0 0 0.375rem;
+  font-size: var(--type-small);
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.brief {
+  display: none;
+}
+
+/* Side by side and equally wide. A longer word takes what it needs, and what has no room goes to a second row, as with
+   the text spacing that a reader may ask for (WCAG 1.4.12). */
+.tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+label {
+  position: relative;
+  display: flex;
+  min-width: min-content;
+  min-height: 2.75rem;
+  flex: 1 1 0;
+  box-sizing: border-box;
+  align-items: center;
+  gap: var(--s2);
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--lines);
+  border-radius: 0.25rem;
+  background: var(--panel);
+  font-size: var(--type-small);
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+/* The radio button itself lies over the whole tile, so that a finger that explores the page finds it there. */
+input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.name,
+.price {
+  display: block;
+}
+
+.name {
+  font-weight: 600;
+}
+
+.price {
+  margin-top: 0.125rem;
+  color: var(--muted);
+  font-size: var(--type-smallest);
+  white-space: nowrap;
+}
+
+.look {
+  box-sizing: border-box;
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 1px solid color-mix(in srgb, var(--panel), var(--text) 45%);
+  border-radius: 0.1875rem;
+  background: var(--color);
+}
+
+/* A clear coat mirrors a lamp as a small sharp spot, and a metallic paint spreads its light. */
+.shine {
+  background:
+    radial-gradient(
+      ellipse 34% 26% at 32% 26%,
+      rgb(255 255 255 / calc(95% * var(--clear) * (1 - var(--metal)))),
+      transparent 72%
+    ),
+    radial-gradient(
+      ellipse 70% 60% at 36% 30%,
+      rgb(255 255 255 / calc(80% * var(--metal))),
+      transparent 75%
+    ),
+    linear-gradient(
+      160deg,
+      color-mix(in srgb, var(--color), white calc(14% + 8% * var(--clear) + 29% * var(--metal))),
+      var(--color) 50%,
+      color-mix(in srgb, var(--color), black calc(12% + 33% * var(--clear) - 21% * var(--metal)))
+    );
+}
+
+/* As the engine draws them (showroom/stage/wall-pattern.ts). */
+.stripes {
+  background: repeating-linear-gradient(
+    125deg,
+    var(--color) 0 0.75rem,
+    color-mix(in srgb, var(--color), black 62%) 0.75rem 1.125rem
+  );
+}
+
+label:has(.picture) {
+  padding: 0.25rem;
+}
+
+.picture {
+  width: 3.125rem;
+  height: 3.125rem;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+/* The look above the name. All are equally wide. Five have room in one row on a phone of 320 px, and what has no room
+   goes to a second one. */
+.above {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(3.375rem, 1fr));
+}
+
+.above label {
+  min-width: 0;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.25rem;
+  padding: 0.25rem;
+}
+
+.above .look {
+  width: 100%;
+  height: 1.75rem;
+}
+
+.above .words {
+  padding: 0 0.125rem 0.125rem;
+  overflow-wrap: anywhere;
+}
+
+/* A little narrower, so that a name of one long word fits a fifth of the panel. */
+.above .name {
+  font-stretch: 87%;
+}
+
+/* Orange is what is chosen: a frame of 2 px, and a sign for whoever cannot tell the colour. */
+label:has(:checked) {
+  border-color: var(--accent);
+  outline: 1px solid var(--accent);
+  background: var(--chosen);
+}
+
+.tick {
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  display: none;
+  padding: 0.125rem;
+  background: var(--accent);
+  color: var(--night);
+  pointer-events: none;
+
+  --icon: 0.8125rem;
+  --pen: 3.5;
+}
+
+label:has(:checked) .tick {
+  display: block;
+}
+
+/* Outside the orange frame, so that both are seen. */
+label:has(:focus-visible) {
+  z-index: 1;
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  label:not(:has(:checked)):hover {
+    border-color: var(--text);
+    background: var(--raised);
+  }
+}
+
+label:not(:has(:checked)):active {
+  background: var(--pressed);
+}
+
+/* What is plain to see needs no heading there, and only a screen reader gets it. The other groups have a short one
+   beside their tiles. */
+@include layouts.compact {
+  .group:not(.named) .whole {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .group:not(.named) h2 {
+    margin: 0;
+  }
+
+  .has-brief {
+    display: grid;
+    grid-template-columns: 3.375rem minmax(0, 1fr);
+    align-items: center;
+    gap: var(--s1);
+  }
+
+  .has-brief .brief {
+    display: inline;
+  }
+
+  .tiles:not(.above) label:not(:has(.picture)) {
+    gap: 0.375rem;
+    padding-inline: 0.3125rem;
+  }
+
+  .tiles:not(.above) .look:not(.picture) {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  .has-brief .name {
+    font-stretch: 92%;
+  }
+
+  /* So small that it ends above the letters of a name without a price. */
+  .tiles:not(.above) label:not(:has(.picture)) .tick {
+    padding: 1px;
+
+    --icon: 0.6875rem;
+  }
+}
+
+@include layouts.roomy {
+  h2 {
+    margin-bottom: var(--s2);
+    font-size: var(--type-body);
+  }
+
+  label {
+    min-height: 3.25rem;
+  }
+
+  .above .look {
+    height: 2.25rem;
+  }
+
+  .picture {
+    width: 4rem;
+    height: 4rem;
+  }
+}
+
+/* The heading has no room beside the tiles there. */
+@media (max-width: 21.99rem) {
+  .has-brief {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Beside the picture of a phone on its side, and on the narrowest phones: each group keeps its one row, and each name
+   ends before the tick. */
+@container (width < 21rem) {
+  .name {
+    font-stretch: 87%;
+  }
+
+  .above .name,
+  .has-brief .name {
+    font-stretch: 78%;
+  }
+
+  .above .price {
+    font-stretch: 85%;
+  }
+}
+
+/* In the high contrast mode of Windows a colour keeps its own, or all of them would look alike. */
+@media (forced-colors: active) {
+  .look {
+    border-color: CanvasText;
+    forced-color-adjust: none;
+  }
+
+  label:has(:checked) {
+    border-color: Highlight;
+    outline-color: Highlight;
+  }
+
+  .tick {
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+
+  label:has(:focus-visible) {
+    outline-color: CanvasText;
+  }
+}

@@ -7,10 +7,13 @@ const FOLLOW_MS = 90;
 /** Closer than this to its end, in degrees, a glide is over. For the zoom it is a share of the whole way. */
 const NEAR_DEG = 0.02;
 const NEAR_ZOOM = 0.001;
+/** Less than this left to a limit, in degrees and of the whole zoom, is nothing that a visitor would see. */
+const AT_THE_END_DEG = 1;
+const AT_THE_END_ZOOM = 0.02;
 
 /**
- * The car at which the camera stands, and how the visitor has turned and zoomed it, within the limits of section 2.4
- * of PLAN.md. A finger moves it at once. A button sends it on a short way, on which it glides.
+ * The car at which the camera stands, and how the visitor has turned and zoomed it, within the limits in
+ * docs/engine.md. A finger moves it at once. A button sends it on a short way, on which it glides.
  */
 export class TurnedCar {
   /** How it stands now, and how it will stand. The same while nothing glides. */
@@ -91,7 +94,8 @@ export class TurnedCar {
   }
 
   /**
-   * The directions in which it goes no further.
+   * The directions in which it goes no further, or so little that nobody would see it: the three-quarter view of every
+   * car stands only half a degree above the lowest one.
    *
    * @param noseToTheRight 1 when the nose of the car points to the right for a camera that looks straight at its light
    * wall, and -1 when it points to the left.
@@ -101,12 +105,12 @@ export class TurnedCar {
     // A finger that goes to the right sends the camera to its left: away from a nose on the right.
     const right = -noseToTheRight * azimuthDeg;
     const reached: [Turn, boolean][] = [
-      ['left', right <= -LIMITS.aroundDeg],
-      ['right', right >= LIMITS.aroundDeg],
-      ['higher', elevationDeg >= LIMITS.highestDeg],
-      ['lower', elevationDeg <= LIMITS.lowestDeg],
-      ['closer', zoom >= 1],
-      ['farther', zoom <= 0],
+      ['left', right < AT_THE_END_DEG - LIMITS.aroundDeg],
+      ['right', right > LIMITS.aroundDeg - AT_THE_END_DEG],
+      ['higher', elevationDeg > LIMITS.highestDeg - AT_THE_END_DEG],
+      ['lower', elevationDeg < LIMITS.lowestDeg + AT_THE_END_DEG],
+      ['closer', zoom > 1 - AT_THE_END_ZOOM],
+      ['farther', zoom < AT_THE_END_ZOOM],
     ];
     return reached.filter(([, end]) => end).map(([turn]) => turn);
   }

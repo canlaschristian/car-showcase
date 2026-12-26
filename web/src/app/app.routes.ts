@@ -4,10 +4,10 @@ import { NotFound } from './core/not-found';
 import { Visits } from './data/visits';
 import { About } from './features/about/about';
 import { CarPage } from './features/car/car-page';
-import { Configurator } from './features/configurator/configurator';
 import { Credits } from './features/credits/credits';
 import { Entrance } from './features/entrance/entrance';
 import { Hall } from './features/hall/hall';
+import { PaintRows } from './features/paint-rows/paint-rows';
 import { SavedBuild } from './features/saved-build/saved-build';
 
 /**
@@ -33,7 +33,7 @@ export const toNotFound = ({ error }: NavigationError): RedirectCommand | undefi
     ? new RedirectCommand(inject(Router).parseUrl('/unknown'), { skipLocationChange: true })
     : undefined;
 
-/** The address decides where the visitor is (section 2.3 of PLAN.md). */
+/** The address decides where the visitor is (docs/page.md). */
 export const routes: Routes = [
   {
     path: '',
@@ -44,9 +44,10 @@ export const routes: Routes = [
   },
   { path: 'hall', component: Hall, title: 'The hall · Longhall' },
   { path: 'cars/:slug', component: CarPage },
-  { path: 'cars/:slug/configure', component: Configurator },
-  { path: 'b/:code', component: SavedBuild, title: 'A saved build · Longhall' },
+  { path: 'cars/:slug/configure', component: CarPage },
+  { path: 'b/:code', component: SavedBuild, title: 'A car made for you · Longhall' },
   { path: 'about', component: About, title: 'How it works · Longhall' },
+  { path: 'about/rows', component: PaintRows, title: 'Change a row · Longhall' },
   { path: 'credits', component: Credits, title: 'Credits · Longhall' },
   { path: '**', component: NotFound, title: 'Not found · Longhall' },
 ];

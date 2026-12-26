@@ -2,7 +2,6 @@
   <div class="hall">
     <img alt="" width="1920" height="704" fetchpriority="high" [src]="hall" />
   </div>
-  <a class="back" routerLink="/hall">Back to the hall</a>
   <div class="words">
     <h1 class="page-title">How it works</h1>
     <p>
@@ -77,6 +76,9 @@
               </table>
             }
           </div>
+          <a class="button" routerLink="/about/rows" [queryParams]="address()"
+            >Change a row yourself</a
+          >
         </div>
         <p class="quiet">
           An ASP.NET Core API sends these rows from SQL Server. The page, made with Angular, and the
@@ -108,7 +110,7 @@
       <dd>On an iPhone 14, whose screen shows&nbsp;60.</dd>
     </div>
     <div>
-      <dt><b>1.1 MB</b>&ngsp;<span>for the first picture</span></dt>
+      <dt><b>1.2 MB</b>&ngsp;<span>for the first 3D picture</span></dt>
       <dd>The street and the hall. With the cars, which come after it, it is 2.2&nbsp;MB.</dd>
     </div>
     <div>
@@ -132,8 +134,8 @@
       <p>
         It is free, so it sleeps when nobody needs it, and then takes one to two minutes to wake up.
         The hall opens without it, from a file that the build makes out of the API's own answers.
-        Only <i>Save</i> and short links wait. The page then keeps asking for up to three minutes,
-        and never saves a car twice.
+        Only short links wait. The page then keeps asking for up to three minutes, and never saves a
+        car twice.
       </p>
     </li>
     <li>

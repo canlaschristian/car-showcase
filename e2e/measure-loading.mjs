@@ -1,6 +1,7 @@
 /**
- * Measures how long somebody waits on their first visit (section 3.6 of PLAN.md), on a fast line and on two slow ones:
- * for the first picture, for the first words, until every file of the first 3D picture is here, and until it shows.
+ * Measures how long somebody waits on their first visit (docs/performance.md), on a fast line and on two slow ones:
+ * for the first picture, for the first words, until every file of the first 3D picture is here, until it shows, and until
+ * the still picture before it has gone, because the 3D picture is complete.
  *
  *   node e2e/measure-loading.mjs [site] [address ...] [--runs=3]
  *
@@ -28,7 +29,7 @@ const lines = [
   { name: "phone, 9 Mbit/s", device: phone, mbit: 9, latency: 85, slower: 2 },
   { name: "phone, 1.6 Mbit/s", device: phone, mbit: 1.6, latency: 150, slower: 4 },
 ];
-const moments = ["first picture", "first words", "files here", "3D picture"];
+const moments = ["first picture", "first words", "files here", "3D picture", "complete"];
 
 const browser = await chromium.launch({
   channel: "msedge",
@@ -54,16 +55,26 @@ for (const address of addresses) {
 }
 await browser.close();
 
-/** One first visit: when each of the four moments came, in milliseconds after its start. */
+/** One first visit: when each of these moments came, in milliseconds after its start. */
 async function visit(address, { device, mbit, latency, slower }) {
   const context = await browser.newContext(device);
   const page = await context.newPage();
   await page.route("**/api/**", (route) => route.abort());
   await page.addInitScript(() => {
     // The words are on the screen with the picture that follows them.
-    const look = () =>
-      document.querySelector("h1") ? requestAnimationFrame(() => performance.mark("words")) : requestAnimationFrame(look);
-    look();
+    const once = (name, isThere) => {
+      const look = () =>
+        isThere() ? requestAnimationFrame(() => performance.mark(name)) : requestAnimationFrame(look);
+      look();
+    };
+    once("words", () => document.querySelector("h1"));
+    // It shows before any script of the page runs, and has gone once its last piece has faded.
+    let hasShown = false;
+    once("complete", () => {
+      const shows = document.querySelector(".still") !== null;
+      hasShown ||= shows;
+      return hasShown && !shows;
+    });
   });
   const cdp = await context.newCDPSession(page);
   const bytes = (mbit * 1e6) / 8;
@@ -78,8 +89,9 @@ async function visit(address, { device, mbit, latency, slower }) {
   await page.goto(site + address, { waitUntil: "commit" });
   const times = () => {
     const at = (name) => performance.getEntriesByName(name)[0]?.startTime;
-    // The last two are those that the engine marks (MARKS in web/src/showroom/contract.ts).
-    const found = [at("first-contentful-paint"), at("words"), at("longhall files"), at("longhall shown")];
+    // The third and the fourth are those that the engine marks (MARKS in web/src/showroom/contract.ts).
+    const marks = ["first-contentful-paint", "words", "longhall files", "longhall shown", "complete"];
+    const found = marks.map(at);
     return found.every((time) => time !== undefined) && found;
   };
   const found = await (await page.waitForFunction(times, null, { timeout: 90_000, polling: 100 })).jsonValue();

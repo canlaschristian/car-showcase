@@ -638,6 +638,22 @@ describe('ThreeShowroom', () => {
           expect(wait(60, 16)).toBeLessThan(1);
         });
 
+        it('learns nothing from frames without a picture, while a page to read hides the canvas', async () => {
+          await onTheStreet();
+
+          canvasIs(0, 0);
+          wait(60, 40);
+          const behindThePage = [...heard];
+          const rests = clock.waiting === 0;
+          canvasIs(1280, 720);
+          wait(60, 40);
+
+          expect(behindThePage).toEqual(['quality high by start']);
+          expect(rests).toBe(true);
+          // Back on the street it goes on looking.
+          expect(heard).toContain('quality low by slow');
+        });
+
         it('draws nothing more for a visitor who has chosen the level, or whose address names one', async () => {
           await onTheStreet({ quality: 'high' });
           expect(wait(60, 40)).toBeLessThan(1);
@@ -931,6 +947,172 @@ describe('ThreeShowroom', () => {
       expect(materialOf('Floor').customProgramCacheKey()).not.toBe('walls-light');
     });
 
+    describe('when a picture of it did not come, and the visitor tries again', () => {
+      const LIGHT = '/models/hall/v3/light.webp';
+      const WALLS = '/models/hall/v3/walls.webp';
+      let wallsLight: Texture;
+      /** Loads the hall without these files, and then again, when every file comes. */
+      const again = async (...missing: string[]) => {
+        wallsLight = new Texture();
+        let online = false;
+        fetchPicture = (_progress, url) =>
+          !online && missing.includes(url)
+            ? Promise.reject(new Error('offline'))
+            : Promise.resolve(url === LIGHT ? light : wallsLight);
+        await inTheFactory();
+        listen('solved', ({ file }) => file);
+        online = true;
+        asked = [];
+        await load([]);
+        untilItRests();
+      };
+      const programOf = (name: string) => materialOf(name).customProgramCacheKey();
+
+      it('fetches both when the light of the lamps is missing, and shows the hall in them', async () => {
+        await again(LIGHT);
+
+        // The other one lies on that light, and was given back without it.
+        expect(asked).toEqual([LIGHT, WALLS]);
+        for (const part of ['Floor', 'Hall_Shell_1', 'Hall_Ceiling']) {
+          expect(materialOf(part).lightMap, part).toBe(light);
+        }
+        // The shadows of the lamps take away from all the light that lies on the floor, so they come last.
+        expect(programOf('Floor')).toBe('walls-light+lamp-shadows');
+      });
+
+      it('says that this picture has come now', async () => {
+        await again(LIGHT);
+
+        expect(heard).toEqual(['solved hall/v3/light.webp']);
+      });
+
+      it('fetches only that of the light walls when that one is missing', async () => {
+        await again(WALLS);
+
+        expect(asked).toEqual([WALLS]);
+        expect(materialOf('Floor').lightMap).toBe(light);
+        expect(programOf('Floor')).toBe('walls-light+lamp-shadows');
+      });
+
+      it('makes the pictures anew that light the cars and the steel, and frees the old ones', async () => {
+        await again(LIGHT);
+
+        const kept = painter.lights.filter(({ freed }) => !freed);
+        expect(kept.map(({ from }) => from)).toEqual([
+          [0, 2, -34],
+          [0, 2.5, 6],
+        ]);
+        for (const { lamps } of kept) {
+          expect(lamps).toContain('Floor');
+        }
+        expect(painter.view?.litBy).toBe(kept[0].texture);
+      });
+
+      it('lets a light wall that glows already shine on the floor', async () => {
+        const wall: BayCar = {
+          anchor: 'Bay_01',
+          slug: 'porsche-911-turbo-1975',
+          assetFolder: 'stand-in/v1',
+          wallText: '911 TURBO',
+          effects: [],
+        };
+        const shining = () => {
+          const shader = {
+            uniforms: {} as Record<string, { value: Vector3[] }>,
+            vertexShader: ShaderLib.basic.vertexShader,
+            fragmentShader: ShaderLib.basic.fragmentShader,
+          };
+          materialOf('Floor').onBeforeCompile(shader as never, {} as never);
+          return shader.uniforms['wallTints'].value.map((tint) => round(tint.toArray()));
+        };
+        const inTheLight = async (missing: string[]) => {
+          let online = false;
+          fetchPicture = (_progress, url) =>
+            !online && missing.includes(url)
+              ? Promise.reject(new Error('offline'))
+              : Promise.resolve(new Texture());
+          engine.dispose();
+          fetchHall = () => Promise.resolve(madeUpHall());
+          start();
+          canvasIs(1280, 720);
+          engine.goTo({ at: 'hall', position: 1 });
+          await load([wall]);
+          untilItRests();
+          online = true;
+          await load([wall]);
+          untilItRests();
+          return shining();
+        };
+
+        const asUsual = await inTheLight([]);
+
+        expect(asUsual.flat().some((part) => part > 0)).toBe(true);
+        expect(await inTheLight([WALLS])).toEqual(asUsual);
+        expect(await inTheLight([LIGHT])).toEqual(asUsual);
+      });
+
+      it('asks once more also while the hall itself is still on its way', async () => {
+        let hallComes!: () => void;
+        let online = false;
+        engine.dispose();
+        asked = [];
+        fetchHall = () => new Promise((resolve) => (hallComes = () => resolve(madeUpHall())));
+        fetchPicture = () =>
+          online ? Promise.resolve(light) : Promise.reject(new Error('offline'));
+        start();
+        canvasIs(1280, 720);
+        // The page has named the pictures, so they are asked for at once, and do not come.
+        const sizes = { 'hall/v3/hall.glb': 6, 'hall/v3/light.webp': 2, 'hall/v3/walls.webp': 1 };
+        void engine.load([], sizes);
+        await work();
+        online = true;
+        void engine.load([], sizes);
+        hallComes();
+        await work();
+        await work();
+
+        expect(asked).toEqual(['/models/hall/v3/hall.glb', LIGHT, WALLS, LIGHT, WALLS]);
+        expect(materialOf('Floor').lightMap).toBe(light);
+      });
+
+      it('gives them back when the visitor has left before they came', async () => {
+        const freed: string[] = [];
+        let deliver!: () => void;
+        await again();
+        engine.dispose();
+        asked = [];
+        fetchPicture = () => Promise.reject(new Error('offline'));
+        fetchHall = () => Promise.resolve(madeUpHall());
+        start();
+        canvasIs(1280, 720);
+        await load([]);
+        fetchPicture = (_progress, url) =>
+          new Promise((resolve) => {
+            const before = deliver;
+            deliver = () => {
+              before?.();
+              const picture = new Texture();
+              picture.addEventListener('dispose', () => freed.push(url));
+              resolve(picture);
+            };
+          });
+        const loading = engine.load([]);
+        await settle();
+
+        engine.dispose();
+        deliver();
+        await loading;
+
+        expect(freed.sort()).toEqual([LIGHT, WALLS]);
+      });
+
+      it('asks for nothing when the hall has all of its light', async () => {
+        await again();
+
+        expect(asked).toEqual([]);
+      });
+    });
+
     it('lies on its own floor in that light, which mirrors nothing: the scene is drawn once', async () => {
       await inTheFactory();
       expect(materialOf('Floor').lightMap).toBe(light);
@@ -1058,7 +1240,7 @@ describe('ThreeShowroom', () => {
       expect(heard).toEqual(['arrived entrance']);
     });
 
-    it('stands outside where the plan says when the file has no such point, and reports it', async () => {
+    it('stands outside at the usual place when the file has no such point, and reports it', async () => {
       fetchHall = () => Promise.resolve(without(madeUpHall(), 'Cam_Outside'));
       listen('problem', ({ kind, detail }) => `${kind} ${detail}`);
       canvasIs(1280, 720);
@@ -1089,7 +1271,7 @@ describe('ThreeShowroom', () => {
         gate: 1,
         lens: 38,
         exposure: 2,
-        covered: { right: 0, bottom: 0 },
+        covered: { top: 0, right: 0, bottom: 0 },
         quality: 'high',
         frames: painter.painted,
         memory: { geometries: 4, textures: 2 },
@@ -1677,7 +1859,7 @@ describe('ThreeShowroom', () => {
 
       it('shows a detailed model that comes while the visitor drags the car or the camera flies, and makes nothing else for it', async () => {
         // A frame that works out shadows takes 45 ms: in the middle of a drag the car would jump, and a fast screen would
-        // show a picture of a move several times (M-1 of milestone 6).
+        // show a picture of a move several times.
         const press = (type: string, x: number) =>
           canvas.dispatchEvent(
             new PointerEvent(type, { pointerId: 1, isPrimary: true, clientX: x, clientY: 360 }),
@@ -1727,7 +1909,7 @@ describe('ThreeShowroom', () => {
         };
 
         expect(held).toEqual({ shown: ['stand-in/v1/hero.glb'], made: before });
-        // It is shown while the camera still moves: then nobody notices (section 2.4 of PLAN.md). It mirrors the
+        // It is shown while the camera still moves: then nobody notices (docs/engine.md). It mirrors the
         // picture of its own bay, which its light model mirrored.
         expect(flying).toEqual({ shown: ['bmw/v1/hero.glb'], made: before, arrived: false });
         expect(mirroredAt('Bay_02')).toEqual([{ ...ABOVE_BAY_02, strength: 1 }]);
@@ -1751,6 +1933,127 @@ describe('ThreeShowroom', () => {
 
         expect(painter.pictures.length).toBeGreaterThan(1);
         expect(painter.pictures.filter(({ freed }) => !freed)).toEqual([]);
+      });
+    });
+
+    describe('a picture that is complete', () => {
+      /** Keeps the detailed models back, until the test hands them over. */
+      let deliver: () => Promise<void>;
+      const holdTheDetailedOnes = () => {
+        const waiting: (() => void)[] = [];
+        fetchCar = (url) =>
+          url.endsWith('/far.glb')
+            ? Promise.resolve(madeUpCar())
+            : new Promise((resolve) => waiting.push(() => resolve(madeUpCar())));
+        deliver = async () => {
+          waiting.splice(0).forEach((handOver) => handOver());
+          await work();
+        };
+      };
+      const lit = () => window.__showroom!.walls.map(({ open }) => open === 1);
+
+      beforeEach(() => {
+        canvasIs(1280, 720);
+        listen('complete', place);
+      });
+
+      it('has the detailed car at the visitor’s stop, and its light walls are as bright as they get', async () => {
+        holdTheDetailedOnes();
+        let walls: boolean[] = [];
+        engine.on('complete', () => (walls = lit()));
+        engine.goTo({ at: 'hall', position: 0 });
+        await load([porsche, bmw]);
+        untilItRests();
+        const before = { heard: [...heard], lit: lit() };
+
+        await deliver();
+        untilItRests();
+
+        expect(before).toEqual({ heard: [], lit: [true, true] });
+        expect(heard).toEqual(['complete hall 0']);
+        expect(walls).toEqual([true, true]);
+      });
+
+      it('waits for the light walls when the detailed car is there first', async () => {
+        engine.goTo({ at: 'hall', position: 0 });
+        await load([porsche]);
+        const before = { heard: [...heard], lit: lit(), models: modelsAt('Bay_01') };
+
+        untilItRests();
+
+        expect(before).toEqual({ heard: [], lit: [false], models: ['stand-in/v1/hero.glb'] });
+        expect(heard).toEqual(['complete hall 0']);
+      });
+
+      it('waits for no detailed model that does not come', async () => {
+        fetchCar = blocked(HERO);
+        engine.goTo({ at: 'hall', position: 0 });
+
+        await load([porsche]);
+        untilItRests();
+
+        expect(heard).toEqual(['complete hall 0']);
+      });
+
+      it('waits for none of which it hears late that it does not come', async () => {
+        let fail!: () => void;
+        fetchCar = (url) =>
+          url === HERO
+            ? new Promise((_, reject) => (fail = () => reject(new Error('blocked'))))
+            : Promise.resolve(madeUpCar());
+        engine.goTo({ at: 'hall', position: 0 });
+        await load([porsche]);
+        untilItRests();
+        const before = [...heard];
+
+        fail();
+        await work();
+
+        expect([before, heard]).toEqual([[], ['complete hall 0']]);
+      });
+
+      it('waits for the detailed car of the level that the visitor has just chosen', async () => {
+        engine.goTo({ at: 'hall', position: 1 });
+        await load([porsche]);
+        untilItRests();
+        holdTheDetailedOnes();
+
+        engine.setQuality('low');
+        engine.goTo({ at: 'hall', position: 0 }, 'cut');
+        untilItRests();
+        await work();
+        const before = { heard: [...heard], models: modelsAt('Bay_01') };
+        await deliver();
+        untilItRests();
+
+        expect(before).toEqual({ heard: ['complete hall 1'], models: ['stand-in/v1/hero.glb'] });
+        expect(heard).toEqual(['complete hall 1', 'complete hall 0']);
+      });
+
+      it('needs no car on the street, through whose gate nobody sees a detail', async () => {
+        holdTheDetailedOnes();
+        engine.goTo({ at: 'entrance' });
+
+        await load([porsche]);
+        untilItRests();
+
+        expect(heard).toEqual(['complete entrance']);
+      });
+
+      it('is told of once at each place, and again when the visitor goes on', async () => {
+        engine.goTo({ at: 'hall', position: 1 });
+        await load([porsche, bmw]);
+        untilItRests();
+
+        engine.goTo({ at: 'hall', position: 2 }, 'cut');
+        const leaving = [...heard];
+        for (let tries = 0; tries < 3; tries++) {
+          untilItRests();
+          await work();
+        }
+
+        expect(leaving).toEqual(['complete hall 1']);
+        expect(heard).toEqual(['complete hall 1', 'complete hall 2']);
       });
     });
 
@@ -1942,6 +2245,36 @@ describe('ThreeShowroom', () => {
         expect(shown()).toEqual([2, 3, 4]);
         // Then the hall rests.
         expect(clock.waiting).toBe(0);
+      });
+
+      it('hide the light one for good, also when they come while its shadows are still worked out', async () => {
+        const late = new Map<string, () => void>();
+        fetchCar = (url) =>
+          url.includes('/car-2/')
+            ? new Promise((resolve) => late.set(url, () => resolve(madeUpCar())))
+            : Promise.resolve(madeUpCar());
+        const two = five.slice(0, 2);
+        const at = ({ slug }: BayCar): Destination => ({ at: 'car', slug, view: WHEELS });
+        engine.goTo(at(two[0]));
+        void engine.load(two);
+        await work();
+        late.get('/models/car-2/v1/far.glb')!();
+        // Until its soft shadow lies there, which is the first piece of that work. The others wait for the camera.
+        for (let frame = 0; frame < 40 && shadowsAt('Bay_02').length === 0; frame++) {
+          await settle();
+          clock.tick(0);
+        }
+        expect(shadowsAt('Bay_02')).toHaveLength(1);
+
+        engine.goTo(at(two[1]));
+        for (let frame = 0; frame < 5; frame++) {
+          await settle();
+          clock.tick();
+        }
+        late.get('/models/car-2/v1/hero.glb')!();
+        await untilItIsQuiet();
+
+        expect(modelsAt('Bay_02')).toEqual(['car-2/v1/hero.glb']);
       });
 
       it('come after "Try again" when they did not come at first, also in a hall that stands still', async () => {
@@ -3044,6 +3377,23 @@ describe('ThreeShowroom', () => {
       expect(freed.sort()).toEqual(ALL_OF_A_CAR);
     });
 
+    it('gives up the detailed model that is on its way when the level wants another one', async () => {
+      canvasIs(1280, 720);
+      fetchCar = (url, _progress, signal) =>
+        url === HERO
+          ? new Promise((_, fail) =>
+              signal?.addEventListener('abort', () => fail(new Error('given up'))),
+            )
+          : Promise.resolve(madeUpCar());
+      await load([porsche]);
+
+      engine.setQuality('low');
+      await work();
+
+      expect(modelsAt('Bay_01')).toEqual(['stand-in/v1/lite.glb']);
+      expect(window.__showroom?.problems).toEqual([]);
+    });
+
     it('frees a detailed model that comes after the visitor has changed the level back', async () => {
       canvasIs(1280, 720);
       await load([porsche]);
@@ -3141,6 +3491,22 @@ describe('ThreeShowroom', () => {
 
       expect(asked).toEqual([HALL_FILE, FAR, LIGHT, WALLS, HERO, FAR, HERO]);
       expect(window.__showroom?.models).toEqual(['hall/v3/hall.glb', 'stand-in/v1/hero.glb']);
+    });
+
+    it('says of each file that had not come when it has, once, and nothing of one that comes at once', async () => {
+      let online = false;
+      fetchCar = () =>
+        online ? Promise.resolve(madeUpCar()) : Promise.reject(new Error('offline'));
+      listen('solved', ({ file }) => file);
+      await load([porsche]);
+      const early = [...heard];
+
+      online = true;
+      await load([porsche]);
+      await load([porsche]);
+
+      expect(early).toEqual([]);
+      expect(heard).toEqual(['solved stand-in/v1/far.glb', 'solved stand-in/v1/hero.glb']);
     });
 
     it('fetches each file once when the second call comes before the files', async () => {
@@ -3341,7 +3707,7 @@ describe('ThreeShowroom', () => {
       const [azimuthDeg, elevationDeg, distanceM, targetHeightM, fovDeg] = numbers;
       return { code, azimuthDeg, elevationDeg, distanceM, targetHeightM, fovDeg, alongM: 0 };
     };
-    // The five views of the seed (section 2.4 of PLAN.md).
+    // Five of the views of the seed (docs/catalogue.md).
     const threeQuarter = view('three-quarter', [34, 5, 7.4, 1, 42]);
     const front = view('front', [70, 5, 6.4, 0.85, 42]);
     const side = view('side', [0, 4, 7, 1.1, 42]);
@@ -3396,6 +3762,11 @@ describe('ThreeShowroom', () => {
         });
       }
       return shown;
+    };
+    /** From where the last picture is seen, in which direction, and through which lens. */
+    const shot = () => {
+      const { from, looks, lens } = painter.view!;
+      return { from, looks, lens };
     };
     /** Where the points lie in the last picture: from -1 to 1 across, from the left, and up, from the bottom. */
     const seen = (...points: Vector3[]) => {
@@ -3569,7 +3940,7 @@ describe('ThreeShowroom', () => {
     describe('when the panel comes after the move began, as on a phone, and the visitor goes on', () => {
       // The page measures its panel once it has drawn it, a frame after it asked for the place. The engine then
       // widens the lens of the move on the way, so that the car fits what the panel leaves free.
-      const card = { right: 0, bottom: 300 };
+      const card = { top: 0, right: 0, bottom: 300 };
       /** The lens of every picture, unrounded. */
       let lenses: number[];
       const run = (count: number) => {
@@ -3622,7 +3993,7 @@ describe('ThreeShowroom', () => {
         engine.goTo(configuring(front));
         clock.tick(16);
         // The bar of the configurator takes less room than the card of the car.
-        engine.setCoveredArea({ right: 0, bottom: 120 });
+        engine.setCoveredArea({ top: 0, right: 0, bottom: 120 });
         run(15);
 
         engine.goTo(configuring(rear));
@@ -3688,6 +4059,50 @@ describe('ThreeShowroom', () => {
         expect(Math.abs(corner.x)).toBeLessThan(1);
         expect(Math.abs(corner.y)).toBeLessThan(1);
       }
+    });
+
+    it('shows the hall as the visitor left it when they come back from a page to read, on a phone too', () => {
+      canvasIs(390, 844);
+      engine.goTo({ at: 'hall', position: 1 });
+      untilItRests();
+      const left = shot();
+
+      // That page hides the canvas, which has a size again only after the visitor is back.
+      canvasIs(0, 0);
+      engine.goTo({ at: 'hall', position: 1 });
+      const shown: number[] = [];
+      clock.tick();
+      clock.tick();
+      canvasIs(390, 844);
+      for (let frame = 0; frame < 200 && clock.waiting > 0; frame++) {
+        clock.tick();
+        shown.push(painter.view!.lens);
+      }
+
+      expect(shot()).toEqual(left);
+      expect(new Set(shown)).toEqual(new Set([left.lens]));
+    });
+
+    it('arrives in the hall with the lens that fits when the visitor turns the phone on the way', () => {
+      canvasIs(844, 390);
+      engine.goTo(atPorsche());
+      untilItRests();
+
+      engine.goTo({ at: 'hall', position: 1 });
+      clock.tick();
+      clock.tick();
+      canvasIs(390, 844);
+      const shown = frames();
+      const turned = shot();
+      engine.goTo(atPorsche(), 'cut');
+      untilItRests();
+      engine.goTo({ at: 'hall', position: 1 }, 'cut');
+      untilItRests();
+
+      expect(turned).toEqual(shot());
+      expect(turned.lens).toBeGreaterThan(80);
+      // Every picture is a little closer to it, and none of them jumps there.
+      expect(Math.max(...steps(shown.map(({ lens }) => lens)))).toBeLessThan(6);
     });
 
     it('widens the lens until the whole car fits an upright phone, in all five views', () => {
@@ -3835,6 +4250,26 @@ describe('ThreeShowroom', () => {
         expect(name().seen).toBe(1);
       });
 
+      it('fits the stop in the hall also when the visitor turns the phone on the way there', () => {
+        canvasIs(844, 390);
+        engine.goTo(atPorsche(side));
+        untilItRests();
+
+        engine.goTo({ at: 'hall', position: 1 });
+        clock.tick(16);
+        clock.tick(16);
+        canvasIs(390, 844);
+        untilItRests();
+        const turned = name();
+        engine.goTo(atPorsche(side), 'cut');
+        untilItRests();
+        engine.goTo({ at: 'hall', position: 1 }, 'cut');
+        untilItRests();
+
+        expect(turned.seen).toBe(1);
+        expect(turned).toEqual(name());
+      });
+
       it('takes its place at once in the cut of a visitor who asked for less motion', () => {
         canvasIs(390, 664);
         engine.goTo(atPorsche(side));
@@ -3885,7 +4320,7 @@ describe('ThreeShowroom', () => {
     it('fits the car into what the panel leaves free, and keeps it in the middle of it', () => {
       canvasIs(390, 664);
       engine.goTo(atPorsche(side));
-      engine.setCoveredArea({ right: 0, bottom: 220 });
+      engine.setCoveredArea({ top: 0, right: 0, bottom: 220 });
       untilItRests();
 
       // The panel takes the lowest 220 px: the free part reaches from the top down to 1 - 2 * 444 / 664.
@@ -3898,26 +4333,42 @@ describe('ThreeShowroom', () => {
       expect(aim.y).toBeCloseTo(1 - 444 / 664, 3);
     });
 
-    it('shows the tests the part of the picture that it keeps free of the car: what panels cover, at most 60%', () => {
+    it('shows the tests the part that it keeps free of the car: what the page covers, at most 60% and 75%', () => {
       canvasIs(390, 664);
       engine.goTo(atPorsche(side));
-      engine.setCoveredArea({ right: 0, bottom: 220 });
+      engine.setCoveredArea({ top: 0, right: 0, bottom: 220 });
       untilItRests();
 
-      expect(window.__showroom?.covered).toEqual({ right: 0, bottom: 220 });
+      expect(window.__showroom?.covered).toEqual({ top: 0, right: 0, bottom: 220 });
 
-      engine.setCoveredArea({ right: 0, bottom: 500 });
+      engine.setCoveredArea({ top: 52, right: 300, bottom: 500 });
       untilItRests();
 
-      // 60% of 664 px.
-      expect(window.__showroom?.covered).toEqual({ right: 0, bottom: 398 });
+      // 60% of 390 px, and three quarters of 664 px with the bar on top.
+      expect(window.__showroom?.covered).toEqual({ top: 52, right: 234, bottom: 446 });
+    });
+
+    it('puts the car in the middle between a bar on top and what lies along the bottom', () => {
+      canvasIs(390, 664);
+      engine.goTo(atPorsche(side));
+
+      engine.setCoveredArea({ top: 52, right: 0, bottom: 220 });
+      untilItRests();
+
+      // The middle of the free part lies 52 + 392 / 2 = 248 px below the upper edge.
+      const [aim] = seen(new Vector3(3.5, 1.1, -18));
+      expect(aim.y).toBeCloseTo(1 - (2 * 248) / 664, 3);
+      for (const corner of seen(...cornersOf(CAR_IN_BAY_01))) {
+        expect(corner.y).toBeLessThan(1 - (2 * 52) / 664);
+        expect(corner.y).toBeGreaterThan(1 - (2 * 444) / 664);
+      }
     });
 
     it('lets the picture glide after the panel, and never jump', () => {
       engine.goTo(atPorsche(side));
       untilItRests();
 
-      engine.setCoveredArea({ right: 400, bottom: 0 });
+      engine.setCoveredArea({ top: 0, right: 400, bottom: 0 });
       const across = frames().map(() => seen(new Vector3(3.5, 1.1, -18))[0].x);
 
       // The free part reaches from the left edge to 1 - 2 * 400 / 1280, and its middle lies at -0.3125.
@@ -3931,7 +4382,7 @@ describe('ThreeShowroom', () => {
       untilItRests();
 
       engine.goTo(atPorsche(side), 'cut');
-      engine.setCoveredArea({ right: 400, bottom: 0 });
+      engine.setCoveredArea({ top: 0, right: 400, bottom: 0 });
       clock.tick();
       const shown: { from: string; offset: number }[] = [];
       for (let frame = 0; frame < 60 && clock.waiting > 0; frame++) {
@@ -4216,7 +4667,7 @@ describe('ThreeShowroom', () => {
 
         it('shows both wheels beside the panel of a computer', () => {
           canvasIs(1366, 768);
-          engine.setCoveredArea({ right: 400, bottom: 0 });
+          engine.setCoveredArea({ top: 0, right: 400, bottom: 0 });
           engine.goTo(configuring(WHEELS));
           untilItRests();
 
@@ -4228,11 +4679,41 @@ describe('ThreeShowroom', () => {
 
         it('looks at the front one above the panel of a phone', () => {
           canvasIs(390, 844);
-          engine.setCoveredArea({ right: 0, bottom: 468 });
+          engine.setCoveredArea({ top: 0, right: 0, bottom: 468 });
           engine.goTo(configuring(WHEELS));
           untilItRests();
 
           expect(looksAt(0.85)).toBeCloseTo(WHEELS.alongM, 1);
+        });
+
+        it('looks at the same wheel when the panel comes after the move has begun, and never jumps there', () => {
+          // Without the panel both wheels fit this window, and beside it only the front one.
+          canvasIs(1024, 768);
+          engine.goTo({ at: 'hall', position: 1 });
+          untilItRests();
+
+          engine.goTo(configuring(WHEELS));
+          const way: Vector3[] = [];
+          for (let frame = 0; frame < 200 && clock.waiting > 0; frame++) {
+            clock.tick(16);
+            way.push(painter.camera!.position.clone());
+            if (frame === 1) {
+              engine.setCoveredArea({ top: 52, right: 400, bottom: 88 });
+            }
+          }
+          const flown = shot();
+          engine.goTo(configuring(side), 'cut');
+          untilItRests();
+          engine.goTo(configuring(WHEELS), 'cut');
+          untilItRests();
+
+          expect(looksAt(0.85)).toBeCloseTo(WHEELS.alongM, 1);
+          expect(flown).toEqual(shot());
+          // Each step is nearly the one before it, also in its direction, once the clock has started. The wheels stand
+          // more than a metre apart.
+          const taken = way.slice(2).map((at, k) => at.clone().sub(way[k + 1]));
+          const changes = taken.slice(1).map((step, k) => step.distanceTo(taken[k]));
+          expect(Math.max(...changes)).toBeLessThan(0.15);
         });
 
         it('comes closer than any other view when the visitor zooms in', () => {
@@ -4250,7 +4731,7 @@ describe('ThreeShowroom', () => {
 
         it('flies there and back around the car without a jump', () => {
           canvasIs(390, 844);
-          engine.setCoveredArea({ right: 0, bottom: 468 });
+          engine.setCoveredArea({ top: 0, right: 0, bottom: 468 });
           engine.goTo(configuring(side));
           untilItRests();
           const start = painter.view!.from;
@@ -4452,7 +4933,7 @@ describe('ThreeShowroom', () => {
 
       it('sees the whole front on an upright phone, above the panel of the page', () => {
         engine.goTo({ at: 'entrance' });
-        engine.setCoveredArea({ right: 0, bottom: 240 });
+        engine.setCoveredArea({ top: 0, right: 0, bottom: 240 });
         canvasIs(390, 664);
         untilItRests();
 
@@ -4596,8 +5077,8 @@ describe('ThreeShowroom', () => {
         engine.goTo({ at: 'entrance' });
         untilItRests();
         mouse('pointermove', { clientX: 640, clientY: 360 });
-        engine.setCoveredArea({ right: 0, bottom: 1 });
-        engine.setCoveredArea({ right: 0, bottom: 0 });
+        engine.setCoveredArea({ top: 0, right: 0, bottom: 1 });
+        engine.setCoveredArea({ top: 0, right: 0, bottom: 0 });
         clock.tick();
         untilItRests();
         expect(painter.painted).toBeGreaterThan(1);
@@ -4746,12 +5227,12 @@ describe('ThreeShowroom', () => {
       });
 
       it('takes the picture out of the way of the panel on the street little by little', () => {
-        engine.setCoveredArea({ right: 0, bottom: 200 });
+        engine.setCoveredArea({ top: 0, right: 0, bottom: 200 });
         engine.goTo({ at: 'entrance' });
         untilItRests();
         // The page of the street goes away with its panel.
         engine.goTo(hall);
-        engine.setCoveredArea({ right: 0, bottom: 0 });
+        engine.setCoveredArea({ top: 0, right: 0, bottom: 0 });
         const covered: number[] = [];
 
         for (let ms = 0; ms < OPENING.glide.to + 100; ms += 10) {
@@ -4771,11 +5252,11 @@ describe('ThreeShowroom', () => {
         untilItRests();
         const direct = window.__showroom!.walls.map(({ name }) => name);
 
-        engine.setCoveredArea({ right: 0, bottom: 240 });
+        engine.setCoveredArea({ top: 0, right: 0, bottom: 240 });
         engine.goTo({ at: 'entrance' });
         untilItRests();
         engine.goTo(hall);
-        engine.setCoveredArea({ right: 0, bottom: 0 });
+        engine.setCoveredArea({ top: 0, right: 0, bottom: 0 });
         untilItRests();
 
         expect(window.__showroom!.walls.map(({ name }) => name)).toEqual(direct);
@@ -4867,7 +5348,7 @@ describe('ThreeShowroom', () => {
         canvasIs(1280, 720);
         engine.goTo({ at: 'entrance' });
         // The empty scene is drawn more than once meanwhile, as the picture follows the panel of the street.
-        engine.setCoveredArea({ right: 0, bottom: 200 });
+        engine.setCoveredArea({ top: 0, right: 0, bottom: 200 });
         untilItRests();
         expect(painter.painted).toBeGreaterThan(2);
         engine.goTo(hall);
@@ -4953,11 +5434,11 @@ describe('ThreeShowroom', () => {
         canvasIs(1280, 720);
         listenToTheOpening();
         engine.goTo({ at: 'entrance' });
-        engine.setCoveredArea({ right: 0, bottom: 200 });
+        engine.setCoveredArea({ top: 0, right: 0, bottom: 200 });
         untilItRests();
         // The panel of the street goes with the click.
         engine.goTo(hall);
-        engine.setCoveredArea({ right: 0, bottom: 0 });
+        engine.setCoveredArea({ top: 0, right: 0, bottom: 0 });
 
         happen();
         await load([porsche, bmw]);
@@ -4987,11 +5468,11 @@ describe('ThreeShowroom', () => {
         canvasIs(1280, 720);
         listenToTheOpening();
         engine.goTo({ at: 'entrance' });
-        engine.setCoveredArea({ right: 0, bottom: 200 });
+        engine.setCoveredArea({ top: 0, right: 0, bottom: 200 });
         untilItRests();
         // The panel of the street goes with the click, and the loop rests until there is something to see.
         engine.goTo(hall);
-        engine.setCoveredArea({ right: 0, bottom: 0 });
+        engine.setCoveredArea({ top: 0, right: 0, bottom: 0 });
         untilItRests();
 
         end();
@@ -5001,7 +5482,10 @@ describe('ThreeShowroom', () => {
         expect(heard).toEqual(['opening waiting', 'opening over', 'arrived hall 0']);
         expect(painter.view?.from).toEqual([0, 1.9, 0]);
         // The picture takes the place of the panel that has gone.
-        expect(window.__showroom).toMatchObject({ gate: 1, covered: { right: 0, bottom: 0 } });
+        expect(window.__showroom).toMatchObject({
+          gate: 1,
+          covered: { top: 0, right: 0, bottom: 0 },
+        });
       });
 
       it('gives way to another place, behind a fade: nobody flies through the gate', () => {
@@ -6227,6 +6711,25 @@ describe('ThreeShowroom', () => {
       expect(heard.length).toBeGreaterThan(5);
       expect(painter.view?.from).toEqual([0, 1.9, -6]);
       expect(painter.view?.looks).toEqual([0.276, 0, -0.961]);
+    });
+
+    it('takes a step for a button of the page as well, and none while the visitor is elsewhere', () => {
+      engine.walkBy(1);
+      untilItRests();
+      const first = window.__showroom?.hallPosition;
+      engine.walkBy(1);
+      engine.walkBy(1);
+      engine.walkBy(-1);
+      untilItRests();
+
+      expect([first, window.__showroom?.hallPosition]).toEqual([1, 2]);
+
+      engine.goTo({ at: 'entrance' });
+      untilItRests();
+      engine.walkBy(1);
+      untilItRests();
+
+      expect(window.__showroom?.place).toEqual({ at: 'entrance' });
     });
 
     it('finishes a glide while the canvas is hidden, so that the dial and the picture agree afterwards', () => {

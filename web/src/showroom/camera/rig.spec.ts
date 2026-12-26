@@ -3,7 +3,7 @@ import { mayFollow, RigState, stateAt } from './rig';
 const ALL: RigState[] = ['entrance', 'opening', 'hall', 'travelling', 'at-car', 'configuring'];
 
 describe('the states of the camera rig', () => {
-  it('allows the changes of the table in section 2.4 of the plan, and no others', () => {
+  it('allows the changes of the table in docs/engine.md, and no others', () => {
     const allowed = ALL.flatMap((from) =>
       ALL.filter((to) => mayFollow(from, to)).map((to) => `${from} → ${to}`),
     );

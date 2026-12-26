@@ -43,7 +43,7 @@ export function corners(object) {
   return found;
 }
 
-/** The five places for cars of section 3.3. */
+/** The five places for cars (docs/models.md). */
 export const bays = [
   { x: 3.5, z: -18 },
   { x: -3.5, z: -28 },

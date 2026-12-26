@@ -42,14 +42,9 @@ const megabytes = (bytes: number) => (bytes / 1e6).toFixed(1);
       }
     }
 
-    /* Its corners and its shadow are hardly seen. They let the graphics card prepare the shader for a rounded box with
-       a shadow while the hall loads. The chosen options of the configurator are such boxes, and the first one held the
-       way there for 83 ms (docs/performance.md). */
     .bar {
       height: 2px;
-      border-radius: 1px;
-      background: rgb(from var(--lines) r g b / 50%);
-      box-shadow: inset 0 -1px 0 rgb(from var(--lines) r g b / 50%);
+      background: rgb(from var(--lines) r g b / 60%);
     }
 
     .arrived {
@@ -74,16 +69,17 @@ const megabytes = (bytes: number) => (bytes / 1e6).toFixed(1);
       width: 15%;
     }
 
-    /* Where there is room for the bar alone, the place that holds it takes the words away with --loading-words. */
+    /* Where there is room for the bar alone, the place that holds it takes the words away with --loading-words. On a
+       phone whose page somebody has made twice as large they take two lines. */
     p {
       display: var(--loading-words, flex);
+      flex-wrap: wrap;
       justify-content: space-between;
-      gap: 1rem;
+      gap: 0 1rem;
       margin: 0;
       color: var(--muted);
       font-size: var(--type-small);
       line-height: 1.25;
-      white-space: nowrap;
     }
   `,
 })

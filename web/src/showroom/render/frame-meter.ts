@@ -6,7 +6,7 @@ export interface FrameSecond {
 }
 
 /**
- * Sums up the frames of each second for the ?perf panel. The goal of section 3.6 of PLAN.md is "no frame longer
+ * Sums up the frames of each second for the ?perf panel. The goal in docs/performance.md is "no frame longer
  * than 16.7 ms", so the slowest frame matters as much as the middle one.
  */
 export class FrameMeter {

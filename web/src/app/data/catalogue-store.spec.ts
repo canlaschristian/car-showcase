@@ -2,12 +2,19 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { CreditDto } from './api/models';
+import { CarDto, CreditDto } from './api/models';
 import { catalogue } from './catalogue.testing';
 import { CatalogueStore } from './catalogue-store';
 
 const file = '/catalogue/catalogue.json';
 const [porsche, bmw, mazda] = catalogue.cars;
+
+/** Takes a field away from a car, or from the last entry of one of its lists. */
+const without = (field: string, list?: 'views' | 'optionGroups') => (car: CarDto) => {
+  const copy = structuredClone(car);
+  Reflect.deleteProperty(list ? copy[list].at(-1)! : copy, field);
+  return copy;
+};
 
 describe('CatalogueStore', () => {
   let http: HttpTestingController;
@@ -117,15 +124,6 @@ describe('CatalogueStore', () => {
     expect(store.find('unknown')).toBeUndefined();
   });
 
-  it('knows the neighbours, and that the hall has two ends', async () => {
-    await open();
-
-    expect(store.neighbours('bmw-m3-1986')).toEqual({ previous: porsche, next: mazda });
-    expect(store.neighbours('porsche-911-turbo-1975')).toEqual({ previous: undefined, next: bmw });
-    expect(store.neighbours('mazda-rx7-1992')).toEqual({ previous: bmw, next: undefined });
-    expect(store.neighbours('unknown')).toEqual({ previous: undefined, next: undefined });
-  });
-
   it('replaces a car when the API sends it with a new price', async () => {
     await open();
     const dearer = { ...bmw, card: { ...bmw.card, basePrice: 93000 } };
@@ -155,4 +153,27 @@ describe('CatalogueStore', () => {
     expect(store.find('bmw-m3-1986')).toEqual({ ...bmw, card });
     expect(store.bays()[1].car).toEqual(card);
   });
+
+  // For a moment during a deploy, and for longer when somebody has gone back to an earlier version of the API.
+  it.each([
+    ['a view', without('alongM', 'views')],
+    ['a group of options', without('shownIn', 'optionGroups')],
+    ['the car', without('specs')],
+  ])(
+    'keeps the car of the file when %s lacks something in the answer',
+    async (_, ofAnOldVersion) => {
+      await open();
+      const dearer = { ...bmw, card: { ...bmw.card, basePrice: 93000 } };
+
+      const states: string[] = [];
+      store.refresh('bmw-m3-1986').subscribe(({ state }) => states.push(state));
+      http
+        .expectOne('/api/v1/cars/bmw-m3-1986')
+        .flush(ofAnOldVersion(dearer), { headers: { 'X-Api-Commit': 'a75db61' } });
+
+      expect(store.find('bmw-m3-1986')).toEqual(bmw);
+      // It has not left the showroom.
+      expect(states).not.toContain('gone');
+    },
+  );
 });

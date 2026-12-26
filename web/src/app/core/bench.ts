@@ -12,6 +12,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { MARKS, Quality } from '../../showroom/contract';
 import { CatalogueStore } from '../data/catalogue-store';
+import { DeveloperTools } from '../data/developer-tools';
 import { PAGE_COMMIT } from '../data/page-commit';
 import { SceneStore } from '../data/scene-store';
 import { benchReport } from './bench-report';
@@ -78,7 +79,7 @@ const LEVELS: readonly { code: Quality; name: string }[] = [
 ];
 
 /**
- * The tour of "?bench" (section 3.6 of PLAN.md). It leads the visitor from the street through the opening to every
+ * The tour of "?bench" (docs/performance.md). It leads the visitor from the street through the opening to every
  * view of every car by their addresses, as a click would, while the engine draws frame after frame. At the end it
  * shows what the frames took, to be copied into docs/performance.md.
  */
@@ -103,10 +104,10 @@ const LEVELS: readonly { code: Quality; name: string }[] = [
     /* The frame of the page puts it after the footer, so that the browser draws it over all of the page. */
     :host {
       position: fixed;
-      top: 1rem;
+      top: calc(var(--bar) + 1rem);
       right: 1rem;
       max-width: calc(100% - 2rem);
-      max-height: calc(100% - 2rem);
+      max-height: calc(100% - var(--bar) - 2rem);
       overflow-y: auto;
     }
 
@@ -140,6 +141,7 @@ const LEVELS: readonly { code: Quality; name: string }[] = [
 })
 export class Bench {
   private readonly scene = inject(SceneStore);
+  private readonly tools = inject(DeveloperTools);
   private readonly catalogue = inject(CatalogueStore);
   private readonly router = inject(Router);
   private readonly commit = inject(PAGE_COMMIT);
@@ -167,7 +169,7 @@ export class Bench {
         untracked(() => this.begin());
       }
     });
-    this.scene.frames.pipe(takeUntilDestroyed()).subscribe((frame) => {
+    this.tools.frames.pipe(takeUntilDestroyed()).subscribe((frame) => {
       const { run } = this;
       if (!run || run.over) {
         return;
@@ -177,7 +179,7 @@ export class Bench {
         this.ranOn.push(level.name);
       }
       // Read in every frame, and not when the page looks for changes: by then the tour may be at the next stop.
-      const second = this.scene.measured();
+      const second = this.tools.measured();
       if (second) {
         run.addSecond(second);
       }
@@ -206,7 +208,7 @@ export class Bench {
 
   private end(run: BenchRun): void {
     this.letScreenSleep();
-    const pixels = this.scene.measured()?.pixels;
+    const pixels = this.tools.measured()?.pixels;
     // As in "2026-12-23 22:41", in the time of this device.
     const now = new Date().toLocaleString('sv-SE', { dateStyle: 'short', timeStyle: 'short' });
     this.report.set(

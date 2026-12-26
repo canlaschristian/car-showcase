@@ -12,7 +12,7 @@ import {
 import { insert, patchShader } from './shader-patch';
 
 /**
- * The light that the light walls throw on the floor, the brick and the boards (milestone 5 of PLAN.md). bake.py
+ * The light that the light walls throw on the floor, the brick and the boards (docs/engine.md). bake.py
  * baked it with each wall white at radiance 1, without the sky and the other lamps, into a grey picture of three
  * layers, one below the other, on the coordinates of the hall's picture of light. Two walls share a layer only
  * when they stand at least 30 m apart, and a surface between them takes the colour of the nearer one. Each wall's

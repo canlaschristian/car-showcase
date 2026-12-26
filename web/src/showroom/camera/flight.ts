@@ -3,9 +3,9 @@ import { CarPlace } from './car-view';
 import { blendOrbits, Orbit, orbitShot } from './orbit';
 import { blendShots, Shot } from './shot';
 
-/** From one view of a car to another: "view about 0.8 s" (section 2.3 of PLAN.md). */
+/** From one view of a car to another (docs/page.md). */
 const VIEW_TO_VIEW_MS = 800;
-/** From one car to its neighbour, and down the whole hall: "Next car 1 to 1.2 s" (section 2.3 of PLAN.md). */
+/** From one car to its neighbour, and down the whole hall (docs/page.md). */
 const CAR_TO_CAR_MS = { near: 1000, far: 1200 };
 /** The way from a car to its neighbour, and the longest way in the hall, in metres. In between the time grows. */
 const WAY_M = { near: 14, far: 50 };
@@ -37,12 +37,12 @@ export interface Course {
   readonly done: boolean;
 }
 
-/** Every move starts fast and lands softly (section 2.3 of PLAN.md): its speed falls from three times the average to 0. */
+/** Every move starts fast and lands softly (docs/page.md): its speed falls from three times the average to 0. */
 export const startsFastLandsSoftly = (share: number) => 1 - (1 - share) ** 3;
 
 /**
- * Between two views of one car the camera moves around it by blending the five numbers (section 2.4 of
- * PLAN.md). A straight line would cut through the bodywork.
+ * Between two views of one car the camera moves around it by blending its numbers (docs/engine.md).
+ * A straight line would cut through the bodywork.
  */
 export function aroundTheCar(place: CarPlace, from: Orbit, to: Orbit): Path {
   return {
@@ -52,8 +52,8 @@ export function aroundTheCar(place: CarPlace, from: Orbit, to: Orbit): Path {
 }
 
 /**
- * Between two cars the camera backs off to the middle of the hall, travels, and turns in (section 2.4 of
- * PLAN.md). It leaves its start towards the middle and arrives from the middle, on one smooth curve, and keeps the
+ * Between two cars the camera backs off to the middle of the hall, travels, and turns in (docs/engine.md).
+ * It leaves its start towards the middle and arrives from the middle, on one smooth curve, and keeps the
  * same speed all along it. Meanwhile the point it looks at slides from the first car to the second.
  *
  * @param middle A point in the middle of the hall at the height of the eye, and the direction into the hall.
@@ -92,7 +92,7 @@ export function alongTheHall(from: Shot, to: Shot, middle: { at: Vector3; along:
 
 /**
  * Flies a path. A move that is still under way when the next one comes goes on for a moment, while the picture goes
- * over to the new one: so the camera does not jump, and keeps its speed (section 2.4 of PLAN.md: "It starts from
+ * over to the new one: so the camera does not jump, and keeps its speed (docs/engine.md: "It starts from
  * where the camera is now, so nothing jumps").
  *
  * @param path A path that starts at the shot that the camera shows now.
@@ -103,22 +103,22 @@ export function fly(path: Path, interrupted: Course | null = null): Course {
 }
 
 /**
- * A move that arrives at a lens which is known only on the way: the change since the move was planned grows with the
- * way. At a car the lens fits what the panel leaves free, and the page shows its panel after the move began. A move
- * that takes over from this one lets it go on so, and the lens neither jumps nor turns back.
+ * A move that arrives at its end as that is then: what has changed since the move was planned grows with the way. The
+ * page shows the panel of a car after the move began, and a visitor may turn the phone on the way. A move that takes
+ * over from this one lets it go on so, and the picture neither jumps nor turns back.
  *
- * @param plannedDeg The lens at the end of the path, as the move was planned.
- * @param lensNow The lens to arrive at, as it is now.
+ * @param planned The end of the path, as the move was planned.
+ * @param endNow The shot to arrive at, as it is now.
  */
-export function towardsLens(course: Course, plannedDeg: number, lensNow: () => number): Course {
-  return new TowardsLens(course, plannedDeg, lensNow);
+export function towardsShot(course: Course, planned: Shot, endNow: () => Shot): Course {
+  return new TowardsShot(course, planned, endNow);
 }
 
-class TowardsLens implements Course {
+class TowardsShot implements Course {
   constructor(
     private readonly course: Course,
-    private readonly plannedDeg: number,
-    private readonly lensNow: () => number,
+    private readonly planned: Shot,
+    private readonly endNow: () => Shot,
   ) {}
 
   advance(elapsedMs: number): void {
@@ -126,8 +126,14 @@ class TowardsLens implements Course {
   }
 
   get shot(): Shot {
-    const shot = this.course.shot;
-    return { ...shot, lensDeg: shot.lensDeg + (this.lensNow() - this.plannedDeg) * this.progress };
+    const { course, planned, progress } = this;
+    const { at, target, lensDeg } = course.shot;
+    const end = this.endNow();
+    return {
+      at: at.clone().addScaledVector(end.at.clone().sub(planned.at), progress),
+      target: target.clone().addScaledVector(end.target.clone().sub(planned.target), progress),
+      lensDeg: lensDeg + (end.lensDeg - planned.lensDeg) * progress,
+    };
   }
 
   get progress(): number {

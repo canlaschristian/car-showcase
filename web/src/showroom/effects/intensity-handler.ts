@@ -4,7 +4,7 @@ import { Motion } from './glides';
 import { EffectHandler, Targets } from './handlers';
 
 /**
- * The colour in which the lamps of a car glow (section 2.6 of PLAN.md): white in front, red behind. A lamp glows in
+ * The colour in which the lamps of a car glow (docs/catalogue.md): white in front, red behind. A lamp glows in
  * this colour alone: the picture of its lens, which the car's file also gives it to glow through, can be dark, as
  * the Porsche's is. Off, the lens shows as the file drew it.
  */

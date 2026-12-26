@@ -25,7 +25,7 @@ Three.js works out no light that bounces: a glowing shape lights nothing around 
 - **The floor mirrors nothing.** It is matte concrete in its baked light, with the soft shadow of each car.
 - **The cars still mirror the lamps.** Each car mirrors a picture of its bay, made 1.6 m above the floor of the bay. In it, the bay's two spotlights are discs 45 cm wide of the same strength: a lens 12 cm wide covers too few pixels of that picture to be counted right.
 - **The steel mirrors the whole hall.** Steel, shades and glass mirror a picture of the whole hall. In the channels of the steel that picture is dimmed by the share of light that reaches them, which `hall.py` writes into the file as `_OCCLUSION`.
-- **No real-time lamps on the cars.** Their spotlights come from the picture of their bay. One exception follows in milestone 5, as round 3 of the brief decided: near the detailed car, the browser works out the light of its two spotlights and its hanging lamp on the floor, so that the car casts their shadows there ([section 2.4](../../PLAN.md#24-the-3d-engine)).
+- **No real-time lamps on the cars.** Their spotlights come from the picture of their bay. One exception follows in milestone 5, as round 3 of the brief decided: near the detailed car, the browser works out the light of its two spotlights and its hanging lamp on the floor, so that the car casts their shadows there ([the engine](../engine.md#the-hall-and-its-light)).
 
 ## Alternatives
 

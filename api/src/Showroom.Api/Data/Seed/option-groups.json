@@ -30,6 +30,41 @@
           { "targetKind": "material", "targetName": "Body_Paint", "action": "color", "color": "#0B4F8A" },
           { "targetKind": "wall", "targetName": "Light_Wall", "action": "color", "color": "#1E78D2" }
         ]
+      },
+      {
+        "code": "paint-viper-green", "label": "Viper green", "swatchHex": "#4C945C",
+        "effects": [
+          { "targetKind": "material", "targetName": "Body_Paint", "action": "color", "color": "#4C945C" },
+          { "targetKind": "wall", "targetName": "Light_Wall", "action": "color", "color": "#0F8A45" }
+        ]
+      },
+      {
+        "code": "paint-salmon-silver", "label": "Salmon silver", "swatchHex": "#94979A",
+        "effects": [
+          { "targetKind": "material", "targetName": "Body_Paint", "action": "color", "color": "#94979A" },
+          { "targetKind": "wall", "targetName": "Light_Wall", "action": "color", "color": "#7A3CC0" }
+        ]
+      },
+      {
+        "code": "paint-montego-blue", "label": "Montego blue", "swatchHex": "#1D2F3E",
+        "effects": [
+          { "targetKind": "material", "targetName": "Body_Paint", "action": "color", "color": "#1D2F3E" },
+          { "targetKind": "wall", "targetName": "Light_Wall", "action": "color", "color": "#078A8C" }
+        ]
+      },
+      {
+        "code": "paint-camouflage-green", "label": "Camo green", "swatchHex": "#4B5A5A",
+        "effects": [
+          { "targetKind": "material", "targetName": "Body_Paint", "action": "color", "color": "#4B5A5A" },
+          { "targetKind": "wall", "targetName": "Light_Wall", "action": "color", "color": "#D6550A" }
+        ]
+      },
+      {
+        "code": "paint-ginestra-yellow", "label": "Ginestra yellow", "swatchHex": "#F0B31C",
+        "effects": [
+          { "targetKind": "material", "targetName": "Body_Paint", "action": "color", "color": "#F0B31C" },
+          { "targetKind": "wall", "targetName": "Light_Wall", "action": "color", "color": "#1F3FB0" }
+        ]
       }
     ]
   },
@@ -65,7 +100,7 @@
   },
   {
     "code": "rims", "label": "Rims", "control": "segmented",
-    "part": "wheels", "shownIn": ["three-quarter", "front", "side", "rear", "detail"], "hiddenHint": "at the sides",
+    "part": "wheels", "shownIn": ["side", "three-quarter", "front", "rear", "detail"], "hiddenHint": "at the sides",
     "options": [
       {
         "code": "rims-original", "label": "Original",
@@ -107,7 +142,7 @@
   },
   {
     "code": "headlights", "label": "Headlights", "control": "toggle",
-    "part": "light", "shownIn": ["three-quarter", "front"], "hiddenHint": "at the front",
+    "part": "light", "shownIn": ["front", "three-quarter"], "hiddenHint": "at the front",
     "options": [
       {
         "code": "headlights-on", "label": "On",
@@ -167,10 +202,10 @@
   },
   {
     "code": "wall", "label": "Light wall", "shortLabel": "Wall", "control": "segmented",
-    "part": "light", "shownIn": ["three-quarter", "front", "side", "rear", "detail"], "hiddenHint": "behind the car",
+    "part": "light", "shownIn": ["side", "three-quarter", "front", "rear", "detail"], "hiddenHint": "behind the car",
     "options": [
       {
-        "code": "wall-match", "label": "Match the paint",
+        "code": "wall-match", "label": "Matching",
         "effects": [
           { "targetKind": "wall", "targetName": "Light_Wall", "action": "number", "property": "mode", "number": 0 }
         ]
@@ -182,7 +217,7 @@
         ]
       },
       {
-        "code": "wall-stripes", "label": "Stripes",
+        "code": "wall-stripes", "label": "Striped",
         "effects": [
           { "targetKind": "wall", "targetName": "Light_Wall", "action": "number", "property": "mode", "number": 2 }
         ]

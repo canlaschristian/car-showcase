@@ -18,6 +18,6 @@ The engine is plain TypeScript with Three.js 0.187 and its `WebGLRenderer`. Angu
 ## Consequences
 
 - The engine is tested without a browser: the tests hand in a painter that only counts and a clock that a test turns by hand. There are more than 200 of them.
-- A browser without WebGL 2 gets `NullShowroom`, which draws nothing, and the page says so.
+- A browser without WebGL 2 gets `NullShowroom`, which draws nothing, and the page says so. Since 25 December 2026 it also takes the place of an engine that cannot start, or whose graphics card has given up. Still pictures of the cars stand in for the 3D picture then.
 - Moving to WebGPU later means a new painter, a new floor and new shaders, because the shaders of Appendix B are written in GLSL.
 - Think again when Three.js offers a mirror and bloom for WebGPU that are as good, and as fast on phones.

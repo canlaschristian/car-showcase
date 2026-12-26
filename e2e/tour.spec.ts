@@ -1,6 +1,6 @@
 import { expect, Page } from '@playwright/test';
 import { cars, modelsAt, onLow } from './catalogue';
-import { atRest, dial, errorsOf, showroom, standsAt, standsInDetail, test } from './showroom';
+import { atRest, dial, errorsOf, openCar, showroom, standsAt, standsInDetail, test } from './showroom';
 
 // CI machines draw without a graphics card. A small picture on the Low level keeps that quick.
 test.use({ viewport: { width: 640, height: 360 } });
@@ -25,17 +25,20 @@ test('a tour of all cars shows each in detail, and leaves no more on the graphic
 
   for (const [k, { slug, name }] of cars.entries()) {
     const way =
-      k === 0 ? dial(page).getByRole('link', { name }) : page.getByRole('link', { name: `Next car ${name}` });
+      k === 0 ? dial(page).getByRole('link', { name }) : page.getByRole('link', { name: `Next car: ${name}` });
     await way.click();
 
     await expect(page).toHaveURL(`/cars/${slug}`);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(name);
     await standsInDetail(page, { at: 'car', slug }, modelsAt(k + 1));
   }
   // After the last car there is no other: the link stays, for the keyboard, and names none.
   const beyond = page.getByRole('link', { name: 'Next car', exact: true });
   await expect(beyond).toHaveAttribute('aria-disabled', 'true');
-  await page.getByRole('link', { name: 'Back to the hall' }).click();
+  // The hall opens before the last car, and the way back to its doors leads past all of them.
+  await page.getByRole('link', { name: 'Longhall, to the hall' }).click();
+  await standsAt(page, { at: 'hall', position: cars.length });
+  for (const _ of cars) await page.getByRole('button', { name: 'Walk back' }).click();
 
   await standsInDetail(page, { at: 'hall', position: 0 }, onLow);
   expect(await memory(page)).toEqual(before);
@@ -60,7 +63,7 @@ test('a detailed model that nobody needs any more is given up, and comes when th
   await expect.poll(async () => (await showroom(page))?.waiting).toBe(1);
 
   // Two cars further on, where only the first two cars are to be seen up close.
-  await dial(page).getByRole('link', { name: first.name }).click();
+  await openCar(page, first);
   await standsInDetail(page, { at: 'car', slug: first.slug }, onLow);
 
   // A built page fetches the packed copy of it, the one of "npm start" the model itself.
@@ -70,6 +73,6 @@ test('a detailed model that nobody needs any more is given up, and comes when th
   await expect(page.getByRole('alert')).toHaveCount(0);
 
   await page.unroute(`**${detailed}*`);
-  await page.getByRole('link', { name: `Next car ${second.name}` }).click();
+  await page.getByRole('link', { name: `Next car: ${second.name}` }).click();
   await standsInDetail(page, { at: 'car', slug: second.slug }, modelsAt(2));
 });

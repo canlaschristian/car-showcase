@@ -4,7 +4,7 @@
   line-height: 1.55;
 }
 
-/* The hall across the whole window, from its top edge on and over the strip of light, with the title on it. */
+/* The hall across the whole window, from the bar on, with the title on it. */
 .band {
   position: relative;
   isolation: isolate;
@@ -12,11 +12,10 @@
   box-sizing: border-box;
   display: flex;
   min-height: clamp(15rem, 60svh, 22rem);
-  margin: calc(-1 * var(--edge) - 3px) calc(-1 * var(--edge)) 0;
+  margin: calc(-1 * var(--s6)) calc(-1 * var(--edge)) 0;
   padding: var(--s5) var(--edge);
   flex-direction: column;
-  justify-content: space-between;
-  gap: var(--s6);
+  justify-content: flex-end;
 }
 
 /* Then the frame of the page says above it that the cars did not load. */
@@ -36,14 +35,6 @@
   height: 100%;
   object-fit: cover;
   object-position: 50% 42%;
-}
-
-/* On a ground of its own, because the picture is light in places. */
-.back {
-  align-self: start;
-  padding: var(--s3) var(--s4);
-  background: rgb(from var(--night) r g b / 78%);
-  font-size: var(--type-small);
 }
 
 /* A sentence and a picture stand beside it, so it is smaller than the title of a page without them. */
@@ -207,8 +198,36 @@ dd {
   min-height: 14.25rem;
 }
 
+/* In a window enlarged to twice its size on a phone its words need two lines. */
+.rows > .button {
+  margin-top: var(--s2);
+  white-space: normal;
+}
+
 app-segmented-control {
   display: block;
+}
+
+/* From here on each paint keeps its name on one line. The narrower the row, the narrower are its letters, so that five
+   paints have room in it: a last one alone in a second row would need a place that nobody keeps free above. */
+@media (min-width: 48rem) {
+  @container (width < 29rem) {
+    app-segmented-control {
+      font-stretch: 92%;
+    }
+  }
+
+  @container (width < 26.5rem) {
+    app-segmented-control {
+      font-stretch: 84%;
+    }
+  }
+
+  @container (width < 23.75rem) {
+    app-segmented-control {
+      font-stretch: 75%;
+    }
+  }
 }
 
 /* Its columns keep their width, whatever the paint is called. */
@@ -300,6 +319,14 @@ th:last-child {
 /* On a small phone the letters are narrow too. */
 @container (width < 19.5rem) {
   table {
+    font-stretch: 85%;
+  }
+}
+
+/* The five paints stand in one row there too. A folded phone has two rows, of three and two, and so has one at a zoom
+   of 200%. */
+@container (width < 12rem) or (15.25rem <= width < 19.5rem) {
+  app-segmented-control {
     font-stretch: 85%;
   }
 }
@@ -398,6 +425,9 @@ ul {
 .ways .button {
   padding: var(--s3) var(--s4);
   font-size: var(--type-body);
+  text-align: center;
+  /* Each stays in one row wherever that fits the window. */
+  white-space: normal;
 }
 
 .facts li {

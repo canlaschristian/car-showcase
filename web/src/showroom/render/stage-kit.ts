@@ -1,6 +1,6 @@
 import { Quality } from '../contract';
 
-/** What differs between the quality levels (section 2.4 of PLAN.md). Everything else is the same on all. */
+/** What differs between the quality levels (docs/engine.md). Everything else is the same on all. */
 export interface StageKit {
   /** Whether very bright things get a glow around them, made from the finished picture. */
   bloom: boolean;
@@ -10,7 +10,7 @@ export interface StageKit {
   car: 'hero' | 'lite';
   /**
    * How often the light on the car is made again while its light wall changes colour or fades: a few times on a
-   * computer, and only once, at the end, on a phone (section 2.4 of PLAN.md). Empty: only at the end.
+   * computer, and only once, at the end, on a phone (docs/engine.md). Empty: only at the end.
    */
   relightEveryMs: number | null;
 }

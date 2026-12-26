@@ -4,7 +4,7 @@ Date: 2026-12-18. Status: accepted.
 
 ## Context
 
-The browser tests run on GitHub's machines, which have no graphics card. There Chromium draws with SwiftShader, a graphics card made of software: a frame of the hall takes about 0.2 s, and the picture differs a little from that of a real card. The build that the tests use must be the build that goes online (section 2.10 of the plan).
+The browser tests run on GitHub's machines, which have no graphics card. There Chromium draws with SwiftShader, a graphics card made of software: a frame of the hall takes about 0.2 s, and the picture differs a little from that of a real card. The build that the tests use must be the build that goes online ([testing](../testing.md#on-github)).
 
 ## Decision
 

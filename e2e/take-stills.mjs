@@ -1,114 +1,180 @@
 /**
- * Takes the still pictures in web/public/stills/:
+ * Takes the still pictures that the page shows until the 3D picture has come, or where there is none, into
+ * web/public/stills/<version>/:
  *
- * - <slug>.webp, one of every car, for browsers that cannot draw in 3D: the car in its bay, in the three-quarter view,
- *   with its standard options and without the page's own words.
- * - street.webp and street-upright.webp, the street before the hall, which web/src/index.html shows until the 3D hall
- *   has come: without the page's words, and without cars, because the first picture of the street has none yet.
+ * - street.webp and street-upright.webp, the street before the hall: without cars, because the first 3D picture of the
+ *   street has none yet.
+ * - hall.webp and hall-upright.webp, the hall from its doorway.
+ * - <slug>-<code of the paint>.webp, every car in each of its paints, in its first view.
  *
- *   node e2e/take-stills.mjs [site]
+ *   node e2e/take-stills.mjs <version> [site]
+ *
+ * None of the page's own words is in them, nor the name of a car on its light wall: it moves with the shape of the
+ * window, and one picture serves all of them. The styles in web/src/index.html say which part of the view it holds.
  *
  * The site is http://localhost:4200 by default (npm start --prefix web), with the catalogue file of today. Edge draws it
- * on the graphics card, without a window. Take them again when the hall, a car or its standard options look different.
+ * on the graphics card, without a window. Browsers keep a picture for a year, so the script never writes over a file: it
+ * takes what is missing in the folder, such as the pictures of a new paint. When the hall, a car, a paint or a standard
+ * option looks different, all of them get a new version, which web/src/index.html and web/src/app/data/stills.ts name.
+ *
+ * It also prints how far each car reaches to the sides, which stills.ts holds: another first view changes that.
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { chromium } from '@playwright/test';
 
-const [site = 'http://localhost:4200'] = process.argv.slice(2);
-const folder = new URL('../web/public/stills/', import.meta.url);
-mkdirSync(folder, { recursive: true });
+// The pipeline of the models has the library for pictures.
+const sharp = createRequire(new URL('../assets/pipeline/package.json', import.meta.url))('sharp');
+
+const [version, site = 'http://localhost:4200'] = process.argv.slice(2);
+if (!/^v\d+$/.test(version ?? '')) {
+  throw new Error('Which version? node e2e/take-stills.mjs v1 [site]');
+}
+const folder = new URL(`../web/public/stills/${version}/`, import.meta.url);
+const isMissing = ({ name }) => !existsSync(new URL(`${name}.webp`, folder));
+
+/** Every picture until the last one is taken: npm start loads the page again whenever a file in web/public/ changes. */
+const taken = [];
 
 const browser = await chromium.launch({
   channel: 'msedge',
   args: ['--use-angle=d3d11', '--ignore-gpu-blocklist'],
 });
-// Between the shapes of what the panels leave free on a phone and on a desktop. The page cuts off the rest.
-// Without the content policy, which would forbid the page to read its own screenshot again.
-const page = await browser.newPage({ viewport: { width: 1600, height: 1200 }, bypassCSP: true });
-// The page works from its file without the API, and the database can sleep.
-await page.route('**/api/**', (route) => route.abort());
 
-/** Without its panels the page leaves the whole picture to the engine. */
-const hideThePage = () =>
-  page.addStyleTag({ content: 'app-root > :not(app-showroom-canvas) { display: none !important }' });
+/** It draws everything twice as large: made smaller again, the edges are smooth. The light walls have no names. */
+async function open(width, height) {
+  const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 2 });
+  // The page works from its file without the API, and the database can sleep.
+  await page.route('**/api/**', (route) => route.abort());
+  await page.route('**/catalogue.json*', async (route) => {
+    const answer = await route.fetch();
+    const file = await answer.json();
+    for (const { car } of file.showroom.bays) car.wallText = '';
+    for (const { card } of file.cars) card.wallText = '';
+    await route.fulfill({ response: answer, json: file });
+  });
+  return page;
+}
 
-/** Waits until the engine draws no more frames: whatever moved has come to rest. */
-async function rest() {
+/** Waits until the camera stands there and the engine draws no more frames: whatever moved has come to rest. */
+async function rest(page, at, slug) {
+  await page.waitForFunction(([at, slug]) => {
+    const { arrived, place, waiting, models } = window.__showroom ?? {};
+    return (
+      arrived && place.at === at && place.slug === slug && waiting === 0 &&
+      (at === 'entrance' || models.some((file) => file.startsWith(slug ?? '') && file.endsWith('hero.glb')))
+    );
+  }, [at, slug]);
   for (let last = -1, frames; ; last = frames) {
     frames = await page.evaluate(() => window.__showroom.frames);
     if (frames === last) break;
-    await page.waitForTimeout(1000);
+    await page.waitForTimeout(700);
   }
-}
-
-/** Every picture until the last one is taken: npm start loads the page again whenever a file in web/public/ changes. */
-const taken = [];
-
-/** Takes the picture, or a part of it. */
-async function take(name, quality, clip) {
-  const png = (await page.screenshot({ clip })).toString('base64');
-  const webp = await page.evaluate(
-    async ([data, quality]) => {
-      const picture = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
-      const canvas = new OffscreenCanvas(picture.width, picture.height);
-      canvas.getContext('2d').drawImage(picture, 0, 0);
-      const blob = await canvas.convertToBlob({ type: 'image/webp', quality });
-      return btoa(Array.from(new Uint8Array(await blob.arrayBuffer()), (byte) => String.fromCharCode(byte)).join(''));
-    },
-    [png, quality],
-  );
-  taken.push({ file: fileURLToPath(new URL(`${name}.webp`, folder)), webp: Buffer.from(webp, 'base64') });
-}
-
-// The street first, in two shapes of window: the page cuts each of them out of the picture where it lays it later.
-await page.route(/\/models\/(?!hall)/, () => {}); // A car that never comes is not missed, as one that fails would be.
-for (const [name, viewport] of [
-  ['street', { width: 1900, height: 780 }],
-  ['street-upright', { width: 700, height: 1300 }],
-]) {
-  await page.setViewportSize(viewport);
-  await page.goto(`${site}/?quality=high`);
-  await hideThePage();
-  await page.waitForFunction(() => {
-    const { arrived, place, covered } = window.__showroom ?? {};
-    return arrived && place.at === 'entrance' && covered.bottom === 0;
-  });
-  await rest();
-  const clip = await page.evaluate(() => {
-    const still = document.importNode(document.getElementById('street').content, true).firstElementChild;
-    still.style.setProperty('--words', '0px');
-    document.documentElement.append(still);
-    const { x, y, width, height } = still.querySelector('img').getBoundingClientRect();
-    still.remove();
-    return { x: Math.round(x), y: Math.round(y), width: Math.round(width), height: Math.round(height) };
-  });
-  await take(name, 0.7, clip);
-}
-await page.unroute(/\/models\/(?!hall)/);
-await page.setViewportSize({ width: 1600, height: 1200 });
-
-const answer = await page.request.get(`${site}/catalogue/catalogue.json`);
-for (const { card } of (await answer.json()).cars) {
-  await page.goto(`${site}/cars/${card.slug}?quality=high`);
-  await hideThePage();
-  await page.waitForFunction((slug) => {
-    const { arrived, place, waiting, models, covered } = window.__showroom ?? {};
-    return (
-      arrived && place.slug === slug && waiting === 0 && covered.right + covered.bottom === 0 &&
-      models.some((file) => file.startsWith(slug) && file.endsWith('hero.glb'))
-    );
-  }, card.slug);
-  await rest();
   const { quality, problems, walls } = await page.evaluate(() => window.__showroom);
-  if (quality !== 'high' || problems.length > 0 || walls.every(({ open }) => open < 1)) {
+  const lit = walls.filter(({ open }) => open === 1).length;
+  // In the hall every wall is lit, at a car at least its own, and on the street none.
+  if (quality !== 'high' || problems.length > 0 || lit < { entrance: 0, hall: walls.length, configure: 1 }[at]) {
     throw new Error(`The hall is not whole: ${JSON.stringify({ quality, problems, walls })}`);
   }
-  await take(card.slug, 0.8);
+}
+
+/** Takes the part of the window where the page would lay this picture. */
+async function take(page, { name, kind, quality }) {
+  const { clip, isInside } = await page.evaluate((kind) => {
+    const still = document.createElement('div');
+    still.className = `still ${kind}`;
+    still.append(document.createElement('img'));
+    // The width of the window must not decide how large it is.
+    still.style.setProperty('--reaches', '0.1');
+    for (const [edge, pixels] of Object.entries(window.__showroom.covered)) {
+      still.style.setProperty(`--${edge}`, `${pixels}px`);
+    }
+    document.documentElement.append(still);
+    const { left, top, right, bottom } = still.firstElementChild.getBoundingClientRect();
+    still.remove();
+    const [x, y] = [Math.max(0, Math.round(left)), Math.max(0, Math.round(top))];
+    return {
+      clip: { x, y, width: Math.round(right - left), height: Math.round(bottom - top) },
+      isInside: left > -1 && top > -1 && right < innerWidth + 1 && bottom < innerHeight + 1,
+    };
+  }, kind);
+  if (!isInside) {
+    throw new Error(`The window does not hold all of ${name}: ${JSON.stringify(clip)}`);
+  }
+  const { width, height } = clip;
+  const picture = sharp(await page.screenshot({ clip })).resize({ width, height });
+  taken.push({ name, webp: await picture.webp({ quality, effort: 6 }).toBuffer() });
+}
+
+const PLACES = [
+  { name: 'street', kind: 'street', at: 'entrance', path: '/', size: [1900, 780], quality: 70 },
+  { name: 'street-upright', kind: 'street', at: 'entrance', path: '/', size: [700, 1300], quality: 70 },
+  { name: 'hall', kind: 'hall', at: 'hall', path: '/hall', size: [1900, 689], quality: 60 },
+  { name: 'hall-upright', kind: 'hall', at: 'hall', path: '/hall', size: [700, 1555], quality: 60 },
+];
+async function takePlace(place) {
+  const page = await open(...place.size);
+  if (place.at === 'entrance') {
+    await page.route(/\/models\/(?!hall)/, () => {}); // A car that never comes is not missed, as one that fails would be.
+  }
+  await page.goto(`${site}${place.path}?quality=high`);
+  await page.addStyleTag({ content: 'app-root > :not(app-showroom-canvas) { display: none !important }' });
+  await page.waitForFunction(() => window.__showroom?.covered.bottom === 0);
+  await rest(page, place.at);
+  await take(page, place);
+  await page.close();
+}
+await Promise.all(PLACES.filter(isMissing).map(takePlace));
+
+const { cars } = await (await fetch(`${site}/catalogue/catalogue.json`)).json();
+const waiting = cars
+  .flatMap(({ card: { slug }, optionGroups }) =>
+    optionGroups
+      .find(({ code }) => code === 'paint')
+      .options.map(({ code }) => ({ name: `${slug}-${code}`, slug, paint: code, kind: 'car', quality: 70 })),
+  )
+  .filter(isMissing);
+
+/** In the shape of the picture, 1000 pixels for a metre. Bars above and below give the car the middle of it. */
+async function takeCars() {
+  const page = await open(1740, 1460);
+  for (let picture; (picture = waiting.shift()); ) {
+    const { slug, paint } = picture;
+    await page.goto(`${site}/cars/${slug}/configure?o=${paint}&quality=high`);
+    await page.addStyleTag({
+      content:
+        'app-root { --bar: 375px !important; --last: 387px !important; --panel-width: 0px !important }' +
+        'app-root > :not(app-showroom-canvas) { visibility: hidden !important }',
+    });
+    await page.waitForFunction(() => {
+      const { top, right, bottom } = window.__showroom?.covered ?? {};
+      return top === 375 && right <= 1 && Math.abs(bottom - 435) <= 1;
+    });
+    await rest(page, 'configure', slug);
+    await take(page, picture);
+  }
+  await page.close();
+}
+await Promise.all([takeCars(), takeCars(), takeCars()]);
+
+// In a narrow window it is the width that decides about the lens.
+const narrow = await open(900, 760);
+for (const { card } of cars) {
+  await narrow.goto(`${site}/cars/${card.slug}?quality=low`);
+  await narrow.waitForFunction((slug) => {
+    const { arrived, place, covered } = window.__showroom ?? {};
+    return arrived && place.slug === slug && covered.right > 100 && covered.bottom > 0;
+  }, card.slug);
+  await narrow.waitForTimeout(300);
+  const { lens, covered } = await narrow.evaluate(() => window.__showroom);
+  const aspect = (900 - covered.right) / (760 - covered.top - covered.bottom);
+  console.log(`${card.slug} reaches ${(Math.tan((lens * Math.PI) / 360) * aspect).toFixed(4)}`);
 }
 await browser.close();
 
-for (const { file, webp } of taken) {
-  writeFileSync(file, webp);
-  console.log(`${file}, ${Math.round(webp.length / 1000)} kB`);
+mkdirSync(folder, { recursive: true });
+for (const { name, webp } of taken) {
+  writeFileSync(new URL(`${name}.webp`, folder), webp);
+  console.log(`stills/${version}/${name}.webp, ${Math.round(webp.length / 1000)} kB`);
 }
+if (taken.length === 0) console.log(`stills/${version} has every picture. A new look gets a new version.`);

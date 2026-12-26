@@ -34,7 +34,7 @@ const HALL = '';
 const STREET = 'the street';
 
 /**
- * The pictures of the lit hall that light what mirrors them (section 2.4 of PLAN.md): one for the steel, the shades and
+ * The pictures of the lit hall that light what mirrors them (docs/engine.md): one for the steel, the shades and
  * the glass, one of the street, and one for each bay, so that each car mirrors its own spotlights and its own light
  * wall. Each picture shows every light wall, so a wall that changes makes them all out of date. Each takes a few
  * milliseconds, so they are made one at a time.
@@ -88,14 +88,17 @@ export class LightPictures {
     this.bays.set(anchor, { from, ...this.drawBay(anchor, from) });
   }
 
-  /** The graphics card has dropped every picture: each is to be made again, whatever the light walls show. */
+  /**
+   * The graphics card has dropped every picture, or the hall looks different now: each is to be made again, whatever the
+   * light walls show.
+   */
   lose(): void {
     for (const picture of this.all()) {
       picture.walls = null;
     }
   }
 
-  /** Whether the graphics card has dropped a picture that is not made again yet. */
+  /** Whether a picture is lost, and not made again yet. */
   get lost(): boolean {
     return this.all().some(({ walls }) => walls === null);
   }

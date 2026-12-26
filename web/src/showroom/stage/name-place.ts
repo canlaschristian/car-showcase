@@ -32,7 +32,7 @@ export interface NamedWall {
 export const SMALLEST_NAME = 0.2;
 /** Of the free picture, this share stays free around the name on every side. */
 const MARGIN = 0.04;
-/** The name stays on the middle 80% of the wall's width, where the canvas draws it (section 2.4 of PLAN.md). */
+/** The name stays on the middle 80% of the wall's width, where the canvas draws it (docs/engine.md). */
 const WIDEST = 0.8;
 /** A point closer to the plane of the camera than this, in metres, counts as behind it. */
 const NEAREST_M = 0.05;

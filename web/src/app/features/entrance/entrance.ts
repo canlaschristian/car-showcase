@@ -1,12 +1,13 @@
-import { Component, DestroyRef, inject } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Covers } from '../../core/covers';
 import { PictureScreen } from '../../core/picture-screen';
+import { Place } from '../../data/place';
 import { SceneStore } from '../../data/scene-store';
 import { LoadingScreen } from '../../ui/loading-screen';
 
 /**
- * The street before the hall at blue hour (section 1.1 of PLAN.md): one headline, what is special here, one button, and
+ * The street before the hall at blue hour: one headline, what is special here, one button, and
  * who made it. The button, and a click on the gate in the picture, lead into the hall, and on that way the engine plays
  * the opening.
  */
@@ -112,6 +113,13 @@ import { LoadingScreen } from '../../ui/loading-screen';
       padding-block: 0.75rem;
     }
 
+    /* On a phone whose page somebody has made twice as large the words under the bar take two lines. */
+    @media (max-width: 17rem) {
+      .way-in {
+        margin-bottom: 2.25rem;
+      }
+    }
+
     @media (min-width: 40rem) {
       h1 {
         max-width: none;
@@ -119,7 +127,7 @@ import { LoadingScreen } from '../../ui/loading-screen';
     }
 
     /* A phone on its side has no room for two rows below the front. */
-    @media (max-height: 30rem) and (min-width: 30rem) {
+    @media (max-height: 32rem) and (min-width: 30rem) {
       .invitation {
         grid-template-columns: auto auto;
         gap: 0.25rem 1.25rem;
@@ -161,9 +169,6 @@ export class Entrance {
   protected readonly screen = inject(PictureScreen).shows;
 
   constructor() {
-    this.scene.destination.set({ at: 'entrance' });
-    // Whoever comes in from here starts in the doorway, wherever they left the hall.
-    this.scene.standingInHall.set(0);
-    inject(DestroyRef).onDestroy(() => this.scene.destination.set(null));
+    inject(Place).leadTo(() => ({ at: 'entrance' }));
   }
 }

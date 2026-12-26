@@ -5,19 +5,21 @@ import {
   TestBed,
 } from '@angular/core/testing';
 import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
-import { NEVER, Observable, of, throwError } from 'rxjs';
+import { NEVER, Observable, of, Subject, throwError } from 'rxjs';
 import { Destination, EngineEvents } from '../../showroom/contract';
 import { NullShowroom } from '../../showroom/null-showroom';
 import { ScriptedShowroom } from '../../showroom/scripted-showroom.testing';
 import { App } from '../app';
 import { routes } from '../app.routes';
 import { catalogue } from '../data/catalogue.testing';
+import { choicesOf } from '../data/choices';
 import { Catalogue, CatalogueRepository } from '../data/catalogue-repository';
+import { LostCard } from '../data/lost-card';
 import { PAGE_COMMIT } from '../data/page-commit';
 import { Preferences } from '../data/preferences';
 import { SceneStore } from '../data/scene-store';
 import { Reload } from './reload';
-import { START_ENGINE, StartEngine } from './showroom-engine';
+import { EngineDidNotStart, START_ENGINE, StartEngine } from './showroom-engine';
 
 describe('ShowroomCanvas', () => {
   let engine: ScriptedShowroom;
@@ -27,8 +29,17 @@ describe('ShowroomCanvas', () => {
   let reloads: number;
   let reload: { now(): void; happened: boolean; bringsNewer(): Promise<boolean> };
 
+  /** As in index.html. The first of its script's pictures stands beside the body, before the program comes. */
+  const templateOf = (kind: 'street' | 'hall') =>
+    `<template id="${kind}"><div class="still ${kind}"><picture><img src="/stills/v1/${kind}.webp" alt="" />` +
+    '</picture></div></template>';
+  const showFirst = (still: string) => document.body.insertAdjacentHTML('beforebegin', still);
+  const first = () => document.querySelector<HTMLElement>(':root > .still');
+
   beforeEach(() => {
+    document.head.insertAdjacentHTML('beforeend', templateOf('street') + templateOf('hall'));
     localStorage.clear();
+    sessionStorage.clear();
     engine = new ScriptedShowroom();
     starts = [];
     reloads = 0;
@@ -39,7 +50,16 @@ describe('ShowroomCanvas', () => {
     };
   });
 
-  afterAll(() => localStorage.clear());
+  afterEach(() => {
+    document
+      .querySelectorAll('template#street, template#hall, :root > .still')
+      .forEach((part) => part.remove());
+  });
+
+  afterAll(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+  });
 
   const open = async (
     address: string,
@@ -90,6 +110,10 @@ describe('ShowroomCanvas', () => {
       textContent.replace(/\s+/g, ' ').trim(),
     );
   const told = (start: string) => engine.told.filter((command) => command.startsWith(start));
+  /** The still picture before the canvas, and the address of its image. */
+  const still = () => page().querySelector<HTMLElement>('app-showroom-canvas app-still');
+  const picture = () => still()?.querySelector('img')?.getAttribute('src') ?? null;
+  const problems = () => TestBed.inject(SceneStore).problems();
 
   describe('the engine', () => {
     it('is not started for a page without the hall, which needs no 3D', async () => {
@@ -183,7 +207,7 @@ describe('ShowroomCanvas', () => {
       expect(page().querySelector('app-perf-panel')).toBeNull();
     });
 
-    it('hands on nothing of the addresses that tried halls and floors in milestone 4', async () => {
+    it('hands on nothing of the old addresses that tried halls and floors', async () => {
       await open('/hall?design=red-brick&floor=cars');
 
       expect(starts).toHaveLength(1);
@@ -197,6 +221,29 @@ describe('ShowroomCanvas', () => {
 
       expect(starts).toEqual([{ canvas: canvas(), startOn: 'low', measure: false }]);
       localStorage.removeItem('longhall.found-level');
+    });
+
+    it('is started on Low after the graphics card had given up, whatever the visitor had chosen or the engine had found', async () => {
+      new LostCard().gaveUp();
+      new Preferences().chooseQuality('high');
+      new Preferences().keepFoundLevel('medium');
+
+      await open('/hall');
+
+      expect(starts).toEqual([{ canvas: canvas(), startOn: 'low', measure: false }]);
+      // The bridge would hand the engine the level that somebody chose.
+      expect(TestBed.inject(SceneStore).chosenQuality()).toBeNull();
+      expect(new Preferences().quality()).toBe('high');
+    });
+
+    it('goes by the address then too, which is for tests and for measuring', async () => {
+      new LostCard().gaveUp();
+
+      await open('/hall?quality=medium');
+
+      expect(starts).toEqual([
+        { canvas: canvas(), quality: 'medium', startOn: 'low', measure: false },
+      ]);
     });
 
     it('is taken down with the page', async () => {
@@ -307,7 +354,7 @@ describe('ShowroomCanvas', () => {
     it('stands in the part of the picture that no panel covers', async () => {
       await open('/hall');
 
-      TestBed.inject(SceneStore).cover(Symbol('panel'), { right: 380, bottom: 60 });
+      TestBed.inject(SceneStore).cover(Symbol('panel'), { top: 0, right: 380, bottom: 60 });
       await app.whenStable();
 
       const { paddingRight, paddingBottom } =
@@ -324,38 +371,97 @@ describe('ShowroomCanvas', () => {
     });
   });
 
-  describe('the still picture of the street', () => {
-    /** index.html has put it into the page, before the program came. */
-    beforeEach(() => {
-      document.body.insertAdjacentHTML(
-        'beforeend',
-        '<div class="street-still"><picture><img src="/stills/street.webp" alt="" /></picture></div>',
-      );
-    });
+  describe('the still picture before the canvas', () => {
+    const FIRST =
+      '<div class="still street"><picture><img src="/stills/v1/street.webp" alt="" /></picture></div>';
+    const BMW = '/stills/v1/bmw-m3-1986-paint-signal-red.webp';
 
-    afterEach(() => document.querySelector('.street-still')?.remove());
+    it('takes over the one that index.html has shown so far, with the same image', async () => {
+      showFirst(FIRST);
+      const image = first()!.querySelector('img');
 
-    const still = () => page().querySelector<HTMLElement>('app-showroom-canvas .street-still');
-    const shows = () => still() !== null;
-
-    it('lies over the canvas until the first picture has come, and never comes back', async () => {
       await open('/');
 
-      expect(shows()).toBe(true);
-      expect(still()?.querySelector('img')?.getAttribute('src')).toBe('/stills/street.webp');
-      expect(document.querySelectorAll('.street-still')).toHaveLength(1);
-
-      await show({ at: 'entrance' });
-      const over = still();
-      await go('/hall');
-      await go('/');
-
-      expect(over).toBeNull();
-      expect(still()).toBeNull();
+      expect(still()?.querySelector('img')).toBe(image);
+      expect(still()?.className).toBe('still street');
+      expect(first()).toBeNull();
     });
+
+    it.each([
+      [
+        'a car',
+        '/cars/bmw-m3-1986',
+        `<div class="still car"><img src="${BMW}" alt="" /></div>`,
+        BMW,
+      ],
+      ['another place', '/hall', FIRST, '/stills/v1/hall.webp'],
+      [
+        'another car',
+        '/cars/bmw-m3-1986',
+        '<div class="still car"><img src="/stills/v1/mazda-rx7-1992-paint-signal-red.webp" alt="" /></div>',
+        BMW,
+      ],
+    ])(
+      'takes it over only where it shows what the page does: %s',
+      async (_, address, before, after) => {
+        showFirst(before);
+        const image = first()!.querySelector('img')!;
+        const isTheSame = image.getAttribute('src') === after;
+
+        await open(address);
+
+        expect(picture()).toBe(after);
+        expect(still()?.querySelector('img') === image).toBe(isTheSame);
+        expect(first()).toBeNull();
+      },
+    );
+
+    it('leaves it where it is until the page knows where the visitor is', async () => {
+      showFirst(`<div class="still car"><img src="${BMW}" alt="" /></div>`);
+      const cars = new Subject<Catalogue>();
+      const opens = open('/cars/bmw-m3-1986', undefined, () => cars);
+      await TestBed.inject(Router).navigateByUrl('/cars/bmw-m3-1986');
+      TestBed.tick();
+      const before = [first() !== null, still()];
+
+      cars.next(catalogue);
+      cars.complete();
+      await opens;
+
+      expect(before).toEqual([true, null]);
+      expect([first(), picture()]).toEqual([null, BMW]);
+    });
+
+    it('takes it away where the page shows none', async () => {
+      showFirst(FIRST);
+
+      await open('/credits');
+
+      expect([first(), still()]).toEqual([null, null]);
+    });
+
+    it.each([
+      ['/', { at: 'entrance' }, '/stills/v1/street.webp'],
+      ['/hall', { at: 'hall', position: 0 }, '/stills/v1/hall.webp'],
+    ] as const)(
+      'stays at %s until the 3D picture is complete, and never comes back',
+      async (address, place, shown) => {
+        await open(address);
+        const before = picture();
+
+        await show(place);
+        const there = picture();
+        await say('complete', place);
+        const complete = picture();
+        await go('/credits');
+        await go(address);
+
+        expect([before, there, complete, picture()]).toEqual([shown, shown, null, null]);
+      },
+    );
 
     it('gets brighter while the files come', async () => {
-      await open('/');
+      await open('/hall');
       const done = () => still()?.style.getPropertyValue('--done');
       const before = done();
 
@@ -366,53 +472,125 @@ describe('ShowroomCanvas', () => {
       expect([before, quarter, done()]).toEqual(['0', '0.25', '1']);
     });
 
-    it('lies where the engine will draw the hall, above the words of the page', async () => {
-      await open('/');
+    it('lies where the engine will draw the same: in what the page leaves free, and as large as the car', async () => {
+      await open('/cars/bmw-m3-1986');
+      const sizes = () =>
+        ['--top', '--right', '--bottom', '--reaches'].map((name) =>
+          still()!.style.getPropertyValue(name),
+        );
 
-      TestBed.inject(SceneStore).cover(Symbol('words'), { right: 0, bottom: 253 });
+      TestBed.inject(SceneStore).cover(Symbol('panel'), { top: 52, right: 400, bottom: 88 });
       await app.whenStable();
+      const atTheCar = sizes();
+      await go('/hall');
 
-      expect(still()?.style.getPropertyValue('--words')).toBe('253px');
+      expect(atTheCar).toEqual(['52px', '400px', '88px', '0.4108']);
+      // The styles of index.html have the number for the hall.
+      expect(sizes()[3]).toBe('');
     });
 
-    it('stays while the opening waits for the hall, and goes when the visitor skips it', async () => {
+    it('fills the window with the hall, also where the panel of a car covers a part of it', async () => {
+      await open('/cars/bmw-m3-1986?v=side');
+
+      TestBed.inject(SceneStore).cover(Symbol('panel'), { top: 52, right: 400, bottom: 88 });
+      await app.whenStable();
+
+      expect(picture()).toBe('/stills/v1/hall.webp');
+      expect(
+        ['--top', '--right', '--bottom'].map((name) => still()!.style.getPropertyValue(name)),
+      ).toEqual(['', '', '']);
+    });
+
+    it('keeps its image for another paint, because the browser shows the one before until the next has come', async () => {
+      await open('/cars/bmw-m3-1986/configure');
+      const image = still()!.querySelector('img');
+
+      await go('/cars/bmw-m3-1986/configure?o=paint-lagoon-blue');
+
+      expect(still()!.querySelector('img')).toBe(image);
+      expect(picture()).toBe('/stills/v1/bmw-m3-1986-paint-lagoon-blue.webp');
+    });
+
+    it('takes a new one for another car, or the one before would stand there under its name', async () => {
+      await open('/cars/bmw-m3-1986');
+      const image = still()!.querySelector('img');
+
+      await go('/cars/mazda-rx7-1992');
+
+      expect(still()!.querySelector('img')).not.toBe(image);
+      expect(picture()).toBe('/stills/v1/mazda-rx7-1992-paint-signal-red.webp');
+    });
+
+    it('takes a new one for another place', async () => {
+      await open('/hall');
+
+      await go('/cars/bmw-m3-1986');
+      const atTheBmw = [picture(), still()?.className, still()?.querySelectorAll('img').length];
+      await go('/');
+
+      expect(atTheBmw).toEqual([BMW, 'still car', 1]);
+      expect([picture(), still()?.className]).toEqual(['/stills/v1/street.webp', 'still street']);
+    });
+
+    it('goes dark before the 3D picture comes up where it does not show the same', async () => {
+      await open('/cars/bmw-m3-1986?v=side');
+      const goesDark = () => still()?.classList.contains('of-another-place');
+      const fromTheSide = [picture(), goesDark()];
+      await go('/cars/bmw-m3-1986?v=three-quarter');
+
+      expect(fromTheSide).toEqual(['/stills/v1/hall.webp', true]);
+      expect([picture(), goesDark()]).toEqual([BMW, false]);
+    });
+
+    it('says nothing to a screen reader, to which the canvas says what comes', async () => {
+      await open('/hall');
+
+      expect(still()?.hasAttribute('role')).toBe(false);
+      expect(still()?.hasAttribute('aria-label')).toBe(false);
+      expect(canvas().getAttribute('aria-label')).toContain('The hall from its doorway');
+    });
+
+    it('gives the loading bar a ground, but none before the hall, where the forecourt is black', async () => {
+      const onPicture = () =>
+        bar()?.closest('app-loading-screen')?.classList.contains('on-picture');
+      await open('/hall');
+      const inTheHall = onPicture();
+      await go('/');
+      await go('/hall');
+      await say('opening', 'waiting');
+
+      expect([inTheHall, onPicture()]).toEqual([true, false]);
+      expect(picture()).toBe('/stills/v1/street.webp');
+    });
+
+    it('stays on the street while the opening waits for the hall, and turns into the hall when the visitor skips it', async () => {
       await open('/');
 
       await go('/hall');
       await say('opening', 'waiting');
-      const waiting = shows();
+      const waiting = picture();
       await say('opening', 'over');
 
-      expect([waiting, shows()]).toEqual([true, false]);
+      expect([waiting, picture()]).toEqual(['/stills/v1/street.webp', '/stills/v1/hall.webp']);
       expect(bar()?.closest('app-loading-screen')?.classList).not.toContain('below');
-    });
-
-    it('is not there on a page without the hall, and comes again on the way back while the hall still loads', async () => {
-      await open('/');
-
-      await go('/credits');
-      const away = shows();
-      await go('/');
-
-      expect([away, shows()]).toEqual([false, true]);
     });
 
     it('leaves the place to the words when the hall did not load', async () => {
       await open('/');
 
       await say('problem', { kind: 'model-failed', detail: 'hall/v1/hall.glb' });
-      const failed = shows();
+      const failed = picture();
       await click('Try again');
 
-      expect([failed, shows()]).toEqual([false, true]);
+      expect([failed, picture()]).toEqual([null, '/stills/v1/street.webp']);
     });
 
-    it('is not missed by a visitor who comes in by another way', async () => {
-      document.querySelector('.street-still')?.remove();
-
+    it('stays while the hall is on its way, although a car did not come', async () => {
       await open('/');
 
-      expect(still()).toBeNull();
+      await say('problem', { kind: 'model-failed', detail: 'cars/bmw-m3-1986/v1/far.glb' });
+
+      expect(picture()).toBe('/stills/v1/street.webp');
       expect(bar()).not.toBeNull();
     });
   });
@@ -431,13 +609,14 @@ describe('ShowroomCanvas', () => {
       expect(told('load')).toHaveLength(2);
     });
 
-    it('says that part of the showroom did not load while the hall is on the screen, and leaves it in view', async () => {
+    it('says which car did not load while the hall is on the screen, and leaves it in view', async () => {
       await open('/hall');
       await show({ at: 'hall', position: 0 });
 
-      await say('problem', { kind: 'model-failed', detail: 'stand-in/v1/hero.glb' });
-      expect(alerts()).toEqual(['Part of the showroom did not load. Try again']);
+      await say('problem', { kind: 'model-failed', detail: 'cars/bmw-m3-1986/v1/far.glb: 404' });
+      expect(alerts()).toEqual(['The BMW M3 did not load completely. Try again']);
       expect(page().querySelector('[role=alert]')?.classList).toContain('notice');
+      expect(canvas().hidden).toBe(false);
       expect(bar()).toBeNull();
 
       await click('Try again');
@@ -445,13 +624,34 @@ describe('ShowroomCanvas', () => {
       expect(told('load')).toHaveLength(2);
     });
 
+    it('goes on loading the hall when only a car of it did not come', async () => {
+      await open('/hall');
+
+      await say('problem', { kind: 'model-failed', detail: 'cars/bmw-m3-1986/v1/far.glb: 404' });
+      const loading = [bar() !== null, alerts()];
+      await show({ at: 'hall', position: 0 });
+
+      expect(loading).toEqual([true, ['The BMW M3 did not load completely. Try again']]);
+      expect([bar(), alerts()]).toEqual([null, ['The BMW M3 did not load completely. Try again']]);
+    });
+
+    it('speaks only of the hall when that did not come either', async () => {
+      await open('/hall');
+
+      await say('problem', { kind: 'model-failed', detail: 'cars/bmw-m3-1986/v1/far.glb: 404' });
+      await say('problem', { kind: 'model-failed', detail: 'hall/v1/hall.glb: 404' });
+
+      expect(alerts()).toEqual(['The hall did not load. Try again']);
+      expect(bar()).toBeNull();
+    });
+
     it('asks for the engine itself again when that did not come', async () => {
       let offline = true;
       await open('/hall', () =>
         offline ? Promise.reject(new Error('offline')) : Promise.resolve(engine),
       );
-      const { problems } = TestBed.inject(SceneStore);
       expect(alerts()).toEqual(['The hall did not load. Try again']);
+      expect(still()).toBeNull();
       expect(problems()).toEqual([
         { kind: 'engine-failed', detail: 'It did not come: Error: offline' },
       ]);
@@ -489,7 +689,7 @@ describe('ShowroomCanvas', () => {
     it('loads the page again on "Try again" when a newer version has come since', async () => {
       await open('/hall');
       await say('arrived', { at: 'hall', position: 0 });
-      await say('problem', { kind: 'model-failed', detail: 'stand-in/v1/hero.glb' });
+      await say('problem', { kind: 'model-failed', detail: 'cars/bmw-m3-1986/v1/hero.glb: 404' });
       reload.bringsNewer = () => Promise.resolve(true);
 
       await click('Try again');
@@ -517,20 +717,6 @@ describe('ShowroomCanvas', () => {
       expect(canvas().style.visibility).toBe('');
     });
 
-    it('offers to load the page again when the picture does not come back', async () => {
-      await open('/hall');
-      await say('arrived', { at: 'hall', position: 0 });
-
-      await say('problem', { kind: 'context-lost', detail: 'high' });
-      await say('problem', { kind: 'context-gone', detail: 'high' });
-      expect(alerts()).toEqual([
-        'The graphics card has dropped the picture, and this browser cannot bring it back. Reload the page',
-      ]);
-
-      await click('Reload the page');
-      expect(reloads).toBe(1);
-    });
-
     it('goes on loading when the graphics card went while the hall was on its way', async () => {
       await open('/hall');
 
@@ -543,14 +729,17 @@ describe('ShowroomCanvas', () => {
       expect(bar()).not.toBeNull();
     });
 
-    it('says nothing about the picture on a page without the hall', async () => {
+    it('says nothing about the picture on a page without the hall, and shows photos from then on', async () => {
       await open('/hall');
       await say('arrived', { at: 'hall', position: 0 });
       await go('/credits');
 
       await say('problem', { kind: 'context-gone', detail: 'low' });
+      const elsewhere = [alerts(), still()];
+      await go('/cars/bmw-m3-1986');
 
-      expect(alerts()).toEqual([]);
+      expect(elsewhere).toEqual([[], null]);
+      expect(picture()).toBe('/stills/v1/bmw-m3-1986-paint-signal-red.webp');
     });
 
     it('tells a screen reader what it shows, wherever the visitor goes', async () => {
@@ -563,40 +752,221 @@ describe('ShowroomCanvas', () => {
       expect(canvas().getAttribute('aria-label')).toContain('BMW M3, three-quarter view');
     });
 
-    describe('in a browser that cannot draw in 3D', () => {
-      const noEngine: StartEngine = () => Promise.resolve(null);
-      const still = () => page().querySelector<HTMLImageElement>('app-showroom-canvas img');
-      const note = () => page().querySelector('app-showroom-canvas p')?.textContent;
+    describe('and there is no 3D picture for good', () => {
+      const atTheBmw = '/cars/bmw-m3-1986/configure?v=side&o=paint-lagoon-blue';
+      const didNotStart: StartEngine = () =>
+        Promise.reject(new EngineDidNotStart(new Error('Error creating WebGL context.')));
+      const atACar =
+        'There is no 3D picture right now. This is a photo, and follows only the paint. Options, prices and sharing ' +
+        'work as always. Try the 3D picture again';
+      const RED = '/stills/v1/bmw-m3-1986-paint-signal-red.webp';
+      const BLUE = '/stills/v1/bmw-m3-1986-paint-lagoon-blue.webp';
+      const elsewhere =
+        'There is no 3D picture right now. Each car shows a photo instead. Try the 3D picture again';
 
-      it('says so in the hall, and has no picture and no settings for one', async () => {
-        await open('/hall', noEngine);
+      it('shows a photo of the car when the engine does not start, and says that the rest works', async () => {
+        await open(atTheBmw, didNotStart);
 
-        expect(note()).toContain('This browser cannot draw the hall in 3D');
-        expect(still()).toBeNull();
-        expect(bar()).toBeNull();
-        expect(canvas().hidden).toBe(true);
-        expect(page().querySelector('app-settings')).toBeNull();
-      });
-
-      it('shows a still picture of a car, and says that it does not follow the choices', async () => {
-        await open('/cars/bmw-m3-1986/configure?v=side&o=paint-lagoon-blue', noEngine);
-
-        expect(still()?.getAttribute('src')).toBe('stills/bmw-m3-1986.webp');
-        // The words of the picture, and not of what the visitor chose.
-        expect(still()?.alt).toBe(
-          'BMW M3, three-quarter view, before its light wall. Paint: Signal red.',
+        expect(alerts()).toEqual([atACar]);
+        expect(picture()).toBe(BLUE);
+        // Nothing else says now what there is to see.
+        expect(still()?.getAttribute('role')).toBe('img');
+        expect(still()?.getAttribute('aria-label')).toBe(
+          'BMW M3, three-quarter view, before its light wall. Paint: Lagoon blue.',
         );
-        expect(note()).toContain('does not follow your choices');
         expect(canvas().hidden).toBe(true);
+        expect(bar()).toBeNull();
+        // They are all about the 3D picture.
+        expect(page().querySelector('app-settings')).toBeNull();
+        expect(problems()).toEqual([
+          {
+            kind: 'engine-failed',
+            detail: 'It did not start: Error: Error creating WebGL context.',
+          },
+        ]);
       });
 
-      it('keeps the picture clear of what the panels cover', async () => {
-        await open('/cars/bmw-m3-1986', noEngine);
-        TestBed.inject(SceneStore).cover(Symbol('panel'), { right: 380, bottom: 90 });
+      it('does so when the engine breaks off before its first picture, and ends it', async () => {
+        vi.spyOn(console, 'error').mockReturnValue(undefined);
+        vi.spyOn(engine, 'load').mockRejectedValue(new TypeError('no light'));
+
+        await open(atTheBmw);
         await app.whenStable();
 
-        const { right, bottom } = still()!.parentElement!.style;
-        expect([right, bottom]).toEqual(['380px', '90px']);
+        expect(alerts()).toEqual([atACar]);
+        expect(picture()).toBe(BLUE);
+        expect(told('dispose')).toEqual(['dispose']);
+        vi.restoreAllMocks();
+      });
+
+      it('does so when the graphics card does not bring the picture back, and ends the engine', async () => {
+        await open(atTheBmw);
+        await say('arrived', { at: 'hall', position: 0 });
+
+        await say('problem', { kind: 'context-lost', detail: 'high' });
+        await say('problem', { kind: 'context-gone', detail: 'high' });
+
+        expect(alerts()).toEqual([atACar]);
+        expect(picture()).toBe(BLUE);
+        expect(canvas().hidden).toBe(true);
+        expect(told('dispose')).toEqual(['dispose']);
+        expect(new LostCard().times()).toBe(1);
+      });
+
+      it('goes with the visitor from car to car, and through the hall', async () => {
+        await open(atTheBmw, didNotStart);
+
+        await go('/cars/mazda-rx7-1992');
+        const atTheMazda = [picture(), alerts()];
+        await go('/hall');
+
+        expect(atTheMazda).toEqual(['/stills/v1/mazda-rx7-1992-paint-signal-red.webp', [atACar]]);
+        expect(alerts()).toEqual([elsewhere]);
+        expect(picture()).toBe('/stills/v1/hall.webp');
+        expect(starts).toHaveLength(1);
+      });
+
+      it('shows the photos at once, and starts no engine, when the graphics card has given up twice', async () => {
+        new LostCard().gaveUp();
+        new LostCard().gaveUp();
+
+        await open('/cars/bmw-m3-1986');
+
+        expect(starts).toEqual([]);
+        expect(alerts()).toEqual([atACar]);
+        expect(picture()).toBe(RED);
+        expect(problems()).toEqual([
+          { kind: 'engine-failed', detail: 'It did not start: the graphics card gave up twice' },
+        ]);
+      });
+
+      it('keeps the photo and the button while the browser refuses 3D after the graphics card has given up', async () => {
+        new LostCard().gaveUp();
+
+        await open('/cars/bmw-m3-1986', () => Promise.resolve(null));
+
+        // It has drawn in 3D before, so nobody may read that it cannot.
+        expect(alerts()).toEqual([atACar]);
+        expect(picture()).toBe(RED);
+        expect(problems()).toEqual([
+          {
+            kind: 'engine-failed',
+            detail: 'It did not start: no WebGL 2 since the graphics card gave up',
+          },
+        ]);
+      });
+
+      it('loads the page again when the visitor asks for it, which then starts on Low', async () => {
+        await open('/cars/bmw-m3-1986');
+        await say('problem', { kind: 'context-gone', detail: 'high' });
+
+        await click('Try the 3D picture again');
+
+        expect(reloads).toBe(1);
+        expect(new LostCard().times()).toBe(1);
+      });
+
+      it('starts on Low once more when the visitor asks for it after the second time', async () => {
+        new LostCard().gaveUp();
+        new LostCard().gaveUp();
+        await open('/cars/bmw-m3-1986');
+
+        await click('Try the 3D picture again');
+
+        expect(reloads).toBe(1);
+        // After another loss the photos come at once again.
+        expect(new LostCard().times()).toBe(1);
+      });
+
+      it('starts as always when the visitor asks for it and the graphics card has never given up', async () => {
+        await open('/cars/bmw-m3-1986', didNotStart);
+
+        await click('Try the 3D picture again');
+
+        expect(reloads).toBe(1);
+        expect(new LostCard().times()).toBe(0);
+      });
+
+      it.each([
+        ['which index.html has shown from the start', true],
+        ['also when the visitor did not come in there', false],
+      ])('keeps the picture of the street as bright as it gets, %s', async (_, cameInThere) => {
+        if (cameInThere) {
+          showFirst('<div class="still street"><img src="/stills/v1/street.webp" alt="" /></div>');
+        }
+
+        await open('/', didNotStart);
+
+        expect(alerts()).toEqual([elsewhere]);
+        expect(picture()).toBe('/stills/v1/street.webp');
+        expect(still()?.style.getPropertyValue('--done')).toBe('1');
+        expect(still()?.getAttribute('role')).toBe('img');
+        expect(still()?.getAttribute('aria-label')).toContain('The street before the hall');
+      });
+
+      it('shows it again to a visitor who comes back from the hall', async () => {
+        await open('/', didNotStart);
+
+        await go('/hall');
+        const inTheHall = [picture(), still()?.getAttribute('aria-label')];
+        await go('/');
+
+        expect(inTheHall).toEqual([
+          '/stills/v1/hall.webp',
+          expect.stringContaining('The hall from its doorway'),
+        ]);
+        expect(picture()).toBe('/stills/v1/street.webp');
+      });
+    });
+
+    describe('in a browser that cannot draw in 3D', () => {
+      const noEngine: StartEngine = () => Promise.resolve(null);
+      const note = () => page().querySelector('app-showroom-canvas p')?.textContent;
+
+      it.each([
+        ['/', '/stills/v1/street.webp'],
+        ['/hall', '/stills/v1/hall.webp'],
+      ])(
+        'says so at %s, on a still picture, and has no settings for the 3D one',
+        async (address, shown) => {
+          await open(address, noEngine);
+
+          expect(note()).toContain('This browser cannot draw the hall in 3D');
+          expect(page().querySelector('app-showroom-canvas p')?.classList).toContain('notice');
+          expect(picture()).toBe(shown);
+          expect(alerts()).toEqual([]);
+          expect(bar()).toBeNull();
+          expect(canvas().hidden).toBe(true);
+          expect(page().querySelector('app-settings')).toBeNull();
+        },
+      );
+
+      it('shows a still picture of a car in its paint, and says that it follows nothing else', async () => {
+        await open('/cars/bmw-m3-1986/configure?v=side&o=paint-lagoon-blue', noEngine);
+
+        expect(picture()).toBe('/stills/v1/bmw-m3-1986-paint-lagoon-blue.webp');
+        // The words of the picture: it shows another view than the one that the visitor chose.
+        expect(still()?.getAttribute('aria-label')).toBe(
+          'BMW M3, three-quarter view, before its light wall. Paint: Lagoon blue.',
+        );
+        expect(note()).toContain('The picture follows only the paint.');
+        expect(canvas().hidden).toBe(true);
+      });
+
+      it('promises no more where somebody tries other colours', async () => {
+        await open('/cars/bmw-m3-1986', noEngine);
+        const [bmw] = catalogue.cars.filter(({ card }) => card.slug === 'bmw-m3-1986');
+
+        TestBed.inject(SceneStore).tryOn({ slug: 'bmw-m3-1986', choices: choicesOf(bmw) });
+        await app.whenStable();
+        const refused = note();
+        TestBed.inject(SceneStore).giveUp();
+        await app.whenStable();
+
+        expect(refused).toContain('The picture keeps the stored colours.');
+        expect(alerts()).toEqual([
+          'There is no 3D picture right now. This is a photo, and keeps the stored colours. Try the 3D picture again',
+        ]);
       });
     });
 

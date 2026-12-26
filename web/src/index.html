@@ -10,8 +10,9 @@
     <meta name="color-scheme" content="dark" />
     <link rel="icon" type="image/svg+xml" href="favicon.svg" />
 
-    <!-- What a chat or a social network shows for a link to any address of the site. Its program runs no JavaScript,
-         and wants the whole address of the picture, which e2e/link-preview.mjs makes. -->
+    <!-- What a chat or a social network shows for a link. Its program runs no JavaScript, and wants the whole address of
+         the picture, which e2e/link-preview.mjs makes. These are the words for the whole site. Where an address has more
+         to say, such as the one of a car, the Worker writes its own in their place (worker/preview.ts). -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Longhall" />
     <meta property="og:title" content="A car showroom in 3D" />
@@ -29,26 +30,42 @@
     />
     <meta name="twitter:card" content="summary_large_image" />
 
-    <!-- The street before the hall as a still picture, so that a visitor sees it long before the program and the 3D hall
-         have come. app/core/street-still.ts takes it over. Whoever has been in the hall comes in there again
-         (app/data/visits.ts) and does not see the street. e2e/take-stills.mjs takes the two pictures. -->
+    <!-- A still picture of the place that the address names: the street, the hall from its doorway, or a car. So a visitor
+         sees it long before the program and the 3D picture have come. app/core/still.ts takes it over. Whoever has been
+         in the hall comes in there again (app/data/visits.ts) and does not see the street. e2e/take-stills.mjs takes the
+         pictures. -->
     <template id="street">
-      <div class="street-still">
+      <div class="still street">
         <picture>
-          <source media="(max-aspect-ratio: 9/10)" srcset="/stills/street-upright.webp" />
-          <img src="/stills/street.webp" alt="" decoding="sync" fetchpriority="high" />
+          <source media="(max-aspect-ratio: 9/10)" srcset="/stills/v1/street-upright.webp" />
+          <img src="/stills/v1/street.webp" alt="" decoding="sync" fetchpriority="high" />
         </picture>
       </div>
     </template>
+    <template id="hall">
+      <div class="still hall">
+        <picture>
+          <source media="(max-aspect-ratio: 6/5)" srcset="/stills/v1/hall-upright.webp" />
+          <img src="/stills/v1/hall.webp" alt="" decoding="sync" fetchpriority="high" />
+        </picture>
+      </div>
+    </template>
+    <!-- The Worker writes the car of the address into this one. Where no picture shows that car as it will be, it takes the
+         template away, and the hall shows instead (worker/still.ts). -->
+    <template id="car"></template>
     <style>
-      /* The camera on the street always stands at the same point and looks the same way. Another window changes only its
-         lens. So one picture, moved and made larger or smaller, lies exactly on what the engine draws, in every window.
-         The numbers count in metres on a wall one metre before the camera: 0.3443 is half the height that its lens of
-         38° shows, and the front of the hall with its margin reaches 0.3206 to each side and 0.2171 up
-         (showroom/camera/street-view.ts). e2e/stills.spec.ts compares both. */
-      .street-still {
-        /* What the words of the page take from the picture. Once they are there, the page writes the exact size here. */
-        --words: 16.25rem;
+      /* In each of these places the camera stands at the same point in every window and looks the same way. Another window
+         changes only its lens. So one picture, moved and made larger or smaller, lies exactly on what the engine draws.
+         The numbers count in metres on a wall one metre before the camera. Of what the page leaves free, the lens shows
+         at least --half-height up and down, and as far as --reaches to each side: the front of the hall with its margin,
+         45° of the hall, or a car (app/data/stills.ts). The picture itself goes on from the middle by --across to each
+         side, by --above and by --below. e2e/street.spec.ts and e2e/first-picture.spec.ts compare all of it with
+         the engine. */
+      .still {
+        /* What the page covers at each edge. Once it is there, it writes the exact sizes here. */
+        --top: 0px;
+        --right: 0px;
+        --bottom: 0px;
 
         position: fixed;
         inset: 0;
@@ -57,27 +74,49 @@
         background: #000;
         /* A high contrast mode of the system would lay its own colour, which can be white, under the dark picture. */
         forced-color-adjust: none;
+        /* The hand belongs to the 3D picture below it. */
+        pointer-events: none;
       }
 
-      .street-still img {
-        --across: 0.826;
-        --above: 0.31;
-        --below: 0.3;
-        --covered: min(var(--words), 60cqh);
-        --metre: min(50cqh / 0.3443, 50cqw / 0.3206, (100cqh - var(--covered)) / 2 / 0.2171);
+      .still img {
+        --free-width: calc(100cqw - min(var(--right), 60cqw));
+        --free-height: calc(100cqh - min(var(--top) + var(--bottom), 75cqh));
+        --metre: min(
+          var(--free-height) / 2 / var(--half-height),
+          var(--free-width) / 2 / var(--reaches)
+        );
 
         position: absolute;
-        top: calc((100cqh - var(--covered)) / 2 - var(--above) * var(--metre));
-        left: calc(50cqw - var(--across) * var(--metre));
+        top: calc(var(--top) + var(--free-height) / 2 - var(--above) * var(--metre));
+        left: calc(var(--free-width) / 2 - var(--across) * var(--metre));
         width: calc(2 * var(--across) * var(--metre));
         height: calc((var(--above) + var(--below)) * var(--metre));
-        /* It gets brighter while the hall loads, as if somebody switched on its lamps. */
+        /* It gets brighter while the files come, as if somebody switched on its lamps. */
         opacity: calc(0.55 + 0.45 * var(--done, 0));
         transition: opacity 0.3s;
       }
 
+      /* Here the words of the page cover the lower part, and the lens never shows less than 38° of the whole height. */
+      .still.street {
+        --bottom: 15.625rem;
+      }
+
+      .still.street img {
+        --reaches: 0.3206;
+        --half-height: 0.2171;
+        --free-height: calc(100cqh - min(var(--bottom), 60cqh));
+        --metre: min(
+          50cqh / 0.3443,
+          var(--free-height) / 2 / var(--half-height),
+          50cqw / var(--reaches)
+        );
+        --across: 0.826;
+        --above: 0.31;
+        --below: 0.3;
+      }
+
       @media (max-aspect-ratio: 9/10) {
-        .street-still img {
+        .still.street img {
           --across: 0.3206;
           --above: 0.56;
         }
@@ -85,35 +124,109 @@
 
       /* The words take more lines on a phone, and fewer on one that lies on its side. */
       @media (max-width: 39.99rem) {
-        .street-still {
-          --words: 18.9375rem;
+        .still.street {
+          --bottom: 19.0625rem;
         }
       }
 
-      @media (max-width: 21rem) {
-        .street-still {
-          --words: 20.3125rem;
+      @media (max-height: 32rem) and (min-width: 30rem) {
+        .still.street {
+          --bottom: 6rem;
         }
       }
 
-      @media (max-height: 30rem) and (min-width: 30rem) {
-        .street-still {
-          --words: 8.5rem;
+      .still.hall img {
+        --reaches: 0.4142;
+        --half-height: 0.3443;
+        --across: 0.95;
+        --above: 0.3443;
+        --below: 0.3443;
+      }
+
+      @media (max-aspect-ratio: 6/5) {
+        .still.hall img {
+          --across: 0.4142;
+          --above: 0.92;
+          --below: 0.92;
+        }
+      }
+
+      /* The bar on top, the panel on the right, and the views with the last line. */
+      .still.car {
+        --top: 3.25rem;
+        --right: 25rem;
+        --bottom: 5.5rem;
+      }
+
+      .still.car img {
+        --half-height: 0.3249;
+        --across: 0.87;
+        --above: 0.7;
+        --below: 0.76;
+      }
+
+      /* The other shapes of a window (src/styles/_layouts.scss): the panel below the picture, on a phone and on a tablet,
+         a low window with the panel beside it, one without room for that, and a page that somebody has enlarged. */
+      @media (max-width: 47.99rem) and (min-height: 32.01rem),
+        (max-width: 64rem) and (min-height: 32.01rem) and (orientation: portrait) {
+        .still.car {
+          --right: 0px;
+          --bottom: 21.25rem;
+        }
+      }
+
+      @media (min-width: 40rem) and (max-width: 64rem) and (min-height: 50rem) and (orientation: portrait) {
+        .still.car {
+          --bottom: 29.25rem;
+        }
+      }
+
+      @media (max-height: 32rem) {
+        .still.car {
+          --right: 20.5rem;
+          --bottom: 3.875rem;
+        }
+      }
+
+      @media (max-height: 32rem) and (max-width: 39.99rem) {
+        .still.car {
+          --right: 0px;
+          --bottom: 3.75rem;
+        }
+      }
+
+      @media (max-width: 17rem) {
+        .still.car {
+          --top: 6rem;
         }
       }
     </style>
     <script>
       {
-        let beenInTheHall = null;
-        try {
-          beenInTheHall = localStorage.getItem('longhall.been-in-the-hall');
-        } catch {
-          // A browser that keeps nothing shows every visitor the street first.
+        const kept = (name) => {
+          try {
+            return localStorage.getItem(name);
+          } catch {
+            // A browser that keeps nothing shows every visitor the street first.
+            return null;
+          }
+        };
+        const template = (name) => document.getElementById(name);
+        const { pathname } = location;
+        let still = null;
+        if (pathname === '/' && kept('longhall.been-in-the-hall') === null) {
+          still = template('street');
+        } else if (kept('longhall.cars') === null) {
+          // Nobody's own car is in a picture. The page knows whether one shows another car as it is.
+          if (pathname.startsWith('/cars/')) {
+            still = template('car') ?? template('hall');
+          } else if (/^\/(hall|b\/.*)?$/.test(pathname)) {
+            still = template('hall');
+          }
         }
-        if (location.pathname === '/' && beenInTheHall === null) {
+        if (still) {
           // The page has no body yet. The picture need not wait for it, nor for the styles that come after these lines.
-          const still = document.importNode(document.getElementById('street').content, true);
-          document.documentElement.append(still);
+          document.documentElement.append(document.importNode(still.content, true));
         }
       }
     </script>
@@ -150,7 +263,7 @@
             ? 'This page did not load completely. It tries again in a moment.'
             : 'This page did not load. Reload it in a minute.';
           document.querySelector('app-root')?.replaceChildren(words);
-          document.querySelector('.street-still')?.remove();
+          document.querySelector('.still')?.remove();
         },
         true,
       );

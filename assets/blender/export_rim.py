@@ -1,4 +1,4 @@
-"""Puts the rim of a prepared car into a file of its own, which other cars can wear (section 3.4 of PLAN.md). From the
+"""Puts the rim of a prepared car into a file of its own, which other cars can wear (docs/models.md). From the
 repository's folder, with the car's Blender file and the rim's name, such as mesh or turbo:
 
     & $blender --background assets/source/<slug>/work.blend --python-exit-code 1 --python assets/blender/export_rim.py -- <name>

@@ -1,4 +1,5 @@
-import { keyForThePage } from './keys';
+import { letPopoversWork } from '../ui/popover.testing';
+import { CAR_STEPS, keyForThePage } from './keys';
 
 describe('keyForThePage', () => {
   let place: HTMLElement;
@@ -64,23 +65,23 @@ describe('keyForThePage', () => {
     expect(controls.filter((html) => press(make(html)) !== false)).toEqual([]);
   });
 
-  it('takes the numbers and Escape from a radio button, which uses neither of them', () => {
-    const keys = ['1', '5', '9', 'Escape'];
-
-    const kept = keys.filter((key) => !press(make('<input data-target type="radio" />'), key));
-
-    expect(kept).toEqual([]);
-  });
+  it.each(['radio', 'color'])(
+    'takes Escape from a field of type %s, which does not use it',
+    (type) => {
+      expect(press(make(`<input data-target type="${type}" />`), 'Escape')).toBe(true);
+      expect(press(make(`<input data-target type="${type}" />`), 'ArrowRight')).toBe(false);
+    },
+  );
 
   it('leaves a radio button the keys that move between the options, and every other one', () => {
-    const keys = ['ArrowDown', 'ArrowLeft', 'Home', 'End', ' ', 'Enter', '0', 'a'];
+    const keys = ['ArrowDown', 'ArrowLeft', 'Home', 'End', ' ', 'Enter', '1', 'a'];
 
     const taken = keys.filter((key) => press(make('<input data-target type="radio" />'), key));
 
     expect(taken).toEqual([]);
   });
 
-  it('leaves the numbers and Escape to a field, a list, a slider and a menu', () => {
+  it('leaves Escape to a field, a list, a slider and a menu', () => {
     const controls = [
       '<input data-target type="text" />',
       '<input data-target type="number" />',
@@ -91,23 +92,32 @@ describe('keyForThePage', () => {
       '<div data-target role="radio" tabindex="0"></div>',
     ];
 
-    for (const key of ['5', 'Escape']) {
-      expect(controls.filter((html) => press(make(html), key))).toEqual([]);
-    }
+    expect(controls.filter((html) => press(make(html), 'Escape'))).toEqual([]);
   });
 
-  it('takes no key while a menu is open, which Escape closes first', () => {
-    const button = make('<button data-target>Side</button>');
-    const keys = ['Escape', 'ArrowRight', '1'];
-    // The browser of the unit tests cannot open a menu. In a real one, e2e/settings.spec.ts does.
-    const find = vi.spyOn(document, 'querySelector');
-    find.mockImplementation((selector) => (selector === ':popover-open' ? button : null));
+  it('leaves every key to an open menu, and to an open panel at the side only Escape', () => {
+    const end = letPopoversWork();
+    const button = make(
+      '<button data-target>Side</button><div popover="auto"></div><div popover="manual"></div>',
+    );
+    const [menu, panel] = place.querySelectorAll<HTMLElement>('[popover]');
+    const taken = () => ['Escape', 'ArrowRight'].filter((key) => press(button, key));
+    const seen = [taken()];
 
-    const whileOpen = keys.filter((key) => press(button, key));
-    find.mockRestore();
+    menu.showPopover();
+    seen.push(taken());
+    menu.hidePopover();
+    panel.showPopover();
+    seen.push(taken());
+    panel.hidePopover();
+    seen.push(taken());
+    end();
 
-    expect(whileOpen).toEqual([]);
-    expect(keys.filter((key) => press(button, key))).toEqual(keys);
+    expect(seen).toEqual([['Escape', 'ArrowRight'], [], ['ArrowRight'], ['Escape', 'ArrowRight']]);
+  });
+
+  it('leads to the neighbouring car with left and right only, because up and down scroll a panel', () => {
+    expect(CAR_STEPS).toEqual({ ArrowLeft: -1, ArrowRight: 1 });
   });
 
   it('leaves the arrows to a widget that moves the focus between its parts', () => {

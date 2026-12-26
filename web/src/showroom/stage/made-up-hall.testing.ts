@@ -20,7 +20,7 @@ import {
 const numbered = (name: string, number: number) => `${name}_${String(number).padStart(2, '0')}`;
 
 /**
- * A hall with the names and the places of the real one (section 3.3 of PLAN.md and docs/hall-brief.md), built from
+ * A hall with the names and the places of the real one (docs/models.md and docs/hall-brief.md), built from
  * boxes, as the loader hands it over after reading hall.glb: a group with meshes and with named points. Its scene
  * names its picture of light, the number its light is divided by (bake.py), the same of the light walls' light,
  * and how far the camera opens up outside and inside (hall.json). Each light wall's point says which layer of that
@@ -218,7 +218,6 @@ export function withSky(hall: Group): Group {
   return hall;
 }
 
-/** Takes one named thing out of a made-up hall, as if the file had been exported without it. */
 /**
  * The hall with its first two lamps as the two spotlights of the first bay, as hall.py writes them: lenses 12 cm
  * wide of 3000 W that shine down in a cone of 40°, in a light a little warmer than white.
@@ -259,6 +258,7 @@ export function withBayLamps(hall: Group): Group {
   return hall;
 }
 
+/** Takes named things out of a made-up hall, as if the file had been exported without them. */
 export function without(hall: Group, ...names: string[]): Group {
   for (const name of names) {
     hall.getObjectByName(name)?.removeFromParent();

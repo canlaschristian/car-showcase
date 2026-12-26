@@ -2,7 +2,7 @@
   "slug": "porsche-911-turbo-1975",
   "make": "Porsche",
   "model": "911 Turbo",
-  "variant": "3.0",
+  "variant": "3.0 litres",
   "year": 1975,
   "wallText": "911 TURBO",
   "blurb": "The first 911 you could buy with a turbocharger. Wide hips, a wing like a whale's tail and an engine behind the rear axle put it on bedroom walls around the world.",
@@ -15,7 +15,7 @@
     { "key": "power", "label": "Power", "number": 260, "unit": "PS", "isHeadline": true, "sourceUrl": "https://www.auto-data.net/en/porsche-911-coupe-type-930-3.0-turbo-260hp-6649" },
     { "key": "torque", "label": "Torque", "number": 343, "unit": "Nm", "sourceUrl": "https://www.auto-data.net/en/porsche-911-coupe-type-930-3.0-turbo-260hp-6649" },
     { "key": "zero-to-100", "label": "0 to 100 km/h", "number": 5.5, "unit": "s", "isHeadline": true, "sourceUrl": "https://www.auto-data.net/en/porsche-911-coupe-type-930-3.0-turbo-260hp-6649" },
-    { "key": "top-speed", "label": "Top speed", "number": 250, "unit": "km/h", "isHeadline": true, "sourceUrl": "https://www.auto-data.net/en/porsche-911-coupe-type-930-3.0-turbo-260hp-6649" },
+    { "key": "top-speed", "label": "Top speed", "number": 250, "unit": "km/h", "sourceUrl": "https://www.auto-data.net/en/porsche-911-coupe-type-930-3.0-turbo-260hp-6649" },
     { "key": "weight", "label": "Weight", "number": 1140, "unit": "kg", "isHeadline": true, "sourceUrl": "https://www.auto-data.net/en/porsche-911-coupe-type-930-3.0-turbo-260hp-6649" }
   ],
   "views": [
@@ -31,6 +31,7 @@
     { "code": "paint-paper-white", "price": 0 },
     { "code": "paint-night-black", "price": 0 },
     { "code": "paint-lagoon-blue", "price": 650 },
+    { "code": "paint-viper-green", "price": 1650 },
     { "code": "finish-gloss", "price": 0, "isDefault": true },
     { "code": "finish-metallic", "price": 900 },
     { "code": "finish-matte", "price": 2100 },

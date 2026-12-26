@@ -69,7 +69,6 @@ describe('About', () => {
       const picture = band.querySelector('img');
       expect(picture?.getAttribute('src')).toBe(HALL_PICTURE);
       expect(picture?.getAttribute('alt')).toBe('');
-      expect(links(band)).toEqual([['Back to the hall', '/hall']]);
     });
   });
 
@@ -127,6 +126,28 @@ describe('About', () => {
       expect(addresses()).toEqual([carPicture(bmw.card.slug, blue.code)]);
       expect(pictures()[0].alt).toBe('BMW M3 in Lagoon blue');
       expect(radios().map(({ checked }) => checked)).toEqual([false, true]);
+    });
+
+    it('leads to the page where these rows can be changed, with the paint that is picked', async () => {
+      const change = () => all('section a').find((link) => words(link) === 'Change a row yourself');
+      await open();
+      const inItsOwn = change()?.getAttribute('href');
+
+      await pick('Lagoon blue');
+
+      expect(inItsOwn).toBe('/about/rows');
+      expect(change()?.getAttribute('href')).toBe('/about/rows?paint=paint-lagoon-blue');
+    });
+
+    it('has the way there before the cars have come, so that nothing moves when they do', () => {
+      load.mockReturnValue(NEVER);
+      about = TestBed.createComponent(About);
+      page = about.nativeElement;
+      about.detectChanges();
+
+      expect(all('.demo a').map((link) => [words(link), link.getAttribute('href')])).toEqual([
+        ['Change a row yourself', '/about/rows'],
+      ]);
     });
 
     it('gives each value that changes the colour of its row, as a dot', async () => {
@@ -299,7 +320,7 @@ describe('About', () => {
     expect(terms.map(words)).toEqual([
       '180 frames a second',
       '55 to 58 frames a second',
-      '1.1 MB for the first picture',
+      '1.2 MB for the first 3D picture',
       '2,000+ automated tests',
       '$0 a month',
     ]);
