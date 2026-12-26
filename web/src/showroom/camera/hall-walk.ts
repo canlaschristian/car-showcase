@@ -14,8 +14,8 @@ const SPRING = 7.5;
  */
 const NEAR_ENOUGH = 0.00004;
 /**
- * A key that is held down leads on to the next position once the camera is this close to the one before, in positions.
- * It is still gliding then, so it does not stop at each car.
+ * Closer than this to its goal the camera is almost there, in positions. It still glides, so a key that is held down
+ * leads on from here and does not stop at each car.
  */
 const ALMOST_THERE = 0.1;
 /** Slower than this the camera stands still, in positions per second: it would need 1 / SPRING s for that. */
@@ -70,6 +70,11 @@ export class HallWalk {
     return this.quietFor !== null || this.at !== this.goal || this.speed !== 0;
   }
 
+  /** Whether the camera still passes by what it shows, and is not almost there. */
+  get passes(): boolean {
+    return Math.abs(this.goal - this.at) > ALMOST_THERE;
+  }
+
   /** The wheel or the finger moved: the goal moves as far, and the camera follows. */
   push(by: number): void {
     if (this.quietFor === null) {
@@ -92,7 +97,7 @@ export class HallWalk {
    * once, and each lit wall would be a flash (docs/performance.md, "Flashes").
    */
   step(direction: 1 | -1, held = false): void {
-    if (held && Math.abs(this.goal - this.at) > ALMOST_THERE) {
+    if (held && this.passes) {
       return;
     }
     const from = direction > 0 ? Math.floor(this.goal) : Math.ceil(this.goal);

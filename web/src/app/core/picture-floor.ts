@@ -10,6 +10,7 @@ import {
 import { EngineEvents, Turn } from '../../showroom/contract';
 import { Place } from '../data/place';
 import { SceneStore } from '../data/scene-store';
+import { Hint } from '../ui/hint';
 import { Icon } from '../ui/icon';
 import { TurnPad } from '../ui/turn-pad';
 import { Covers } from './covers';
@@ -19,14 +20,14 @@ import { seenFrom } from './seen-from';
 import { GivesWay } from './side-panel';
 
 /**
- * The floor of the picture of a car. A button on it opens those that turn the car, and until the visitor has turned one a
- * hint says how to do it by hand. A page puts in here what else belongs to the picture: a group of buttons, such as the
- * views of the car, stands beside that button, and everything else above it. A browser that cannot draw in 3D shows a
- * picture, on which none of this makes sense.
+ * The floor of the picture of a car. A button on it opens those that turn the car, and a hint teaches how to turn it by
+ * hand, and then how to come closer. A page puts in here what else belongs to the picture: a group of buttons, such as
+ * the views of the car, stands beside that button, and everything else above it. A browser that cannot draw in 3D shows
+ * a picture, on which none of this makes sense.
  */
 @Component({
   selector: 'app-picture-floor',
-  imports: [Icon, TurnPad],
+  imports: [Hint, Icon, TurnPad],
   // It begins at the left edge of the window, so that it counts as part of the lower edge of the picture.
   hostDirectives: [Covers, GivesWay],
   template: `
@@ -56,12 +57,7 @@ import { GivesWay } from './side-panel';
           (leave)="closePad()"
         />
         <ng-content />
-        @if (hasRoom() && saysHowToTurn()) {
-          <p class="hint">
-            <span class="with-mouse">Drag the car to turn it</span>
-            <span class="with-finger">Swipe to turn the car</span>
-          </p>
-        }
+        <app-hint [gesture]="gesture()" [still]="scene.moveStyle() === 'cut'" />
       </div>
       <p class="for-screen-readers" role="status">{{ said() }}</p>
     }
@@ -80,14 +76,15 @@ export class PictureFloor {
   /** Where the hall did not load there is nothing to turn, and in a small window "Try again" needs the place. */
   protected readonly canTurn = computed(() => this.screen.shows() !== 'failed');
   protected readonly padShows = computed(() => this.canTurn() && this.scene.padIsOpen());
+  /** What to teach here. The page of a car opens while the camera still stands in the hall, which has hints of its own. */
+  protected readonly gesture = computed(() =>
+    this.hasRoom() && this.scene.arrived()?.at !== 'hall' ? this.scene.hint() : null,
+  );
   /** Where the car goes no further. While the camera is on its way nobody can turn it, and the buttons stay as they were. */
   protected readonly ends = linkedSignal<EngineEvents['turned'] | null, readonly Turn[]>({
     source: this.scene.turned,
     computation: (turned, before) => turned?.ends ?? before?.value ?? [],
   });
-  protected readonly saysHowToTurn = computed(
-    () => this.scene.arrived() !== null && !this.scene.lookedAround(),
-  );
   protected readonly said = saidAfterAPause(
     this.scene.turns,
     () => this.fromWhere(),

@@ -383,18 +383,30 @@ test.describe('in a window so low that the panel lies below the picture', () => 
   });
 });
 
-test('the hall says to swipe, until a finger has led on to the first car', async ({ page }) => {
-  const line = page.getByText('Swipe to walk through the hall');
+test('the hall teaches a finger to swipe, then to tap, and names the car ahead, which the name opens too', async ({
+  page,
+}) => {
+  const [walk, view] = ['Swipe to walk', 'Tap a car to view it'].map((words) => page.getByText(words));
+  const name = page.locator('app-dial .words');
   await withOnly(page, cars.slice(0, 1));
   await page.goto('/hall?quality=low');
   await arrival(page);
-  await expect(line).toBeInViewport({ ratio: 1 });
-  await expect(page.getByText('Scroll, drag or press')).toBeHidden();
+  await expect(walk).toBeInViewport({ ratio: 1 });
+  await expect(page.getByText('Scroll to walk')).toBeHidden();
+  await expect(name).toHaveCSS('opacity', '0');
 
   await swipe(page, [300, 400], [240, 400]);
 
-  await expect(line).toHaveCount(0);
+  await expect(walk).toHaveCount(0);
   await standsAt(page, { at: 'hall', position: 1 });
+  await expect(view).toBeInViewport({ ratio: 1 });
+  await expect(name).toHaveCSS('opacity', '1');
+  // That is for a mouse, which the finger is in Safari's engine (hold). A finger points at nothing before it taps.
+  if (!isSafari(page)) await expect(page.locator('app-pointer-label')).toHaveText('');
+
+  await name.tap();
+
+  await expect(page).toHaveURL(car);
 });
 
 // That page hides the picture, which has no size then, and the way back begins before it has one again.

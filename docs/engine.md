@@ -10,6 +10,8 @@ Two classes implement the contract. `ThreeShowroom` draws. `NullShowroom` draws 
 
 Everything comes through data: which car stands in which bay, what its options change ([the catalogue](catalogue.md)), and the numbers of its views. The engine finds the parts of a model [by their names](models.md#the-names).
 
+Only the engine knows what lies under the mouse. The event `pointed` says what a click there would open, a car or the hall, and comes again when that changes. While the mouse drags, it is nothing. It is nothing either while the hall only passes by under a mouse at rest, on a walk or in the dark of a cut: the page would name one car after another, each for a moment.
+
 ## The parts
 
 | Part | Does |

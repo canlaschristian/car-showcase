@@ -9,7 +9,7 @@ A 3D car showroom in the browser: walk into an old brick workshop at blue hour, 
 ## Try it in 60 seconds
 
 1. [Open the hall](https://longhall.dev) through its glass gate. The dial at the bottom names the cars.
-2. Stop at one and choose **See the car**, then **All options**.
+2. Scroll to walk, click a car, and choose **All options**.
 3. Change the paint. The wall behind the car changes with it, and the price follows.
 4. Press **Share** and **Copy link**. The link holds every choice, so it opens your car at once, on your phone or for somebody else.
 5. **Make a short link** keeps the car with its price of today in SQL Server. When nobody has been there for a while, the free database first has to wake up. That takes one to two minutes, and you can look around meanwhile.
@@ -97,7 +97,7 @@ $env:ConnectionStrings__Showroom = 'Server=(localdb)\MSSQLLocalDB;Database=Longh
 
 ## Decisions
 
-The reasons are written down, one short page for each of [twenty-four decisions](docs/adr). Good ones to start with:
+The reasons are written down, one short page for each of [twenty-five decisions](docs/adr). Good ones to start with:
 
 - [Options describe their effects as rows](docs/adr/0005-options-describe-their-effects-as-rows.md)
 - [EF Core used directly](docs/adr/0004-ef-core-used-directly.md), without a repository layer

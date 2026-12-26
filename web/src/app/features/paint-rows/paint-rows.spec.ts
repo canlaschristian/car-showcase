@@ -373,12 +373,12 @@ describe('PaintRows', () => {
       await open();
       site.scene.arriveAt(site.place.now()!);
       await site.settled();
-      const before = site.text('.hint .with-mouse');
+      const hint = () => site.text('app-hint .with-mouse');
+      const before = hint();
       site.scene.lookAround();
       await site.settled();
 
-      expect(before).toBe('Drag the car to turn it');
-      expect(site.text('.hint')).toBeUndefined();
+      expect([before, hint()]).toEqual(['Drag to rotate', undefined]);
     });
   });
 

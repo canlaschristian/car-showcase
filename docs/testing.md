@@ -80,7 +80,7 @@ No program does these two, and nobody has done them yet. Write what they show, w
 **Listen to the site with a screen reader**, in about 20 minutes. On an iPhone that is VoiceOver (*Settings*, *Accessibility*), and on Windows Narrator, which Windows + Ctrl + Enter starts and stops. Go these ways without looking at the screen, and write down every word that is missing, wrong or said twice:
 
 1. The street, *Open the hall*, and what is said on arrival.
-2. From car to car with the arrows beside the names, then *See the car*.
+2. From car to car with the arrows beside the names, then the name of one.
 3. *All options*: a paint, a rim, and the new price.
 4. *Share*, and the short link.
 5. *How it works*, and the way back to the car.

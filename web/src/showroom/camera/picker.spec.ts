@@ -1,4 +1,5 @@
 import { Box3, PerspectiveCamera, Vector3 } from 'three';
+import { Goal } from '../contract';
 import { Picker, Sights } from './picker';
 
 /** The box of a car whose middle stands so far before the camera and so far to the right of it, in metres. */
@@ -9,6 +10,8 @@ describe('Picker', () => {
   let canvas: HTMLCanvasElement;
   let sights: Sights;
   let clicked: string[];
+  /** What a click would have opened, each time that this has changed. */
+  let pointed: (string | null)[];
   let picker: Picker;
 
   beforeEach(() => {
@@ -23,14 +26,18 @@ describe('Picker', () => {
       rig: 'hall',
       atCar: null,
       held: false,
+      passes: false,
       gate: null,
       cars: [{ slug: 'porsche-911-turbo-1975', box: carAt(12), wall: null }],
     };
     clicked = [];
+    pointed = [];
+    const inShort = (goal: Goal) => (goal.thing === 'car' ? goal.slug : goal.thing);
     picker = new Picker(
       canvas,
       () => sights,
-      (thing) => clicked.push(thing.thing === 'car' ? thing.slug : thing.thing),
+      (goal) => clicked.push(inShort(goal)),
+      (goal) => pointed.push(goal && inShort(goal)),
     );
   });
 
@@ -73,5 +80,77 @@ describe('Picker', () => {
     cursors.push(canvas.style.cursor);
 
     expect(cursors).toEqual(['help', 'grabbing']);
+  });
+
+  describe('says what a click would open', () => {
+    const [ofThePorsche, ofTheBmw, beside] = [640, 1075, 20];
+
+    beforeEach(() => {
+      const bmw = { slug: 'bmw-m3-1986', box: carAt(12, 5), wall: null };
+      sights = { ...sights, cars: [...sights.cars, bmw] };
+    });
+
+    it('where the mouse is, once for each change', () => {
+      for (const x of [beside, ofThePorsche, ofThePorsche + 9, ofTheBmw, beside]) {
+        picker.over({ x, y: 360 });
+        // It is asked in every frame.
+        picker.showHand();
+      }
+
+      expect(pointed).toEqual(['porsche-911-turbo-1975', 'bmw-m3-1986', null]);
+    });
+
+    it('when something comes under a mouse at rest', () => {
+      const { cars } = sights;
+      sights = { ...sights, cars: [] };
+      picker.over({ x: ofThePorsche, y: 360 });
+      const before = [...pointed];
+
+      sights = { ...sights, cars };
+      picker.showHand();
+
+      expect([before, pointed]).toEqual([[], ['porsche-911-turbo-1975']]);
+    });
+
+    it('but nothing while the visitor drags, and nothing once the mouse has left', () => {
+      picker.over({ x: ofThePorsche, y: 360 });
+      sights = { ...sights, held: true };
+      picker.showHand();
+      sights = { ...sights, held: false };
+      picker.showHand();
+      picker.over(null);
+
+      expect(pointed).toEqual(['porsche-911-turbo-1975', null, 'porsche-911-turbo-1975', null]);
+    });
+
+    // A click opens it all the same, so the hand still points.
+    it('but nothing of what only passes by under it, until the camera is almost there', () => {
+      sights = { ...sights, passes: true };
+      picker.over({ x: ofThePorsche, y: 360 });
+      const onTheWay = [canvas.style.cursor, ...pointed];
+
+      sights = { ...sights, passes: false };
+      picker.showHand();
+
+      expect([onTheWay, pointed]).toEqual([['pointer'], ['porsche-911-turbo-1975']]);
+    });
+
+    it('and never the car at which the camera stands already', () => {
+      sights = { ...sights, rig: 'at-car', atCar: 'porsche-911-turbo-1975' };
+
+      for (const x of [ofThePorsche, ofTheBmw]) {
+        picker.over({ x, y: 360 });
+      }
+
+      expect(pointed).toEqual(['bmw-m3-1986']);
+    });
+
+    it('and on the street the gate', () => {
+      sights = { ...sights, rig: 'entrance', gate: carAt(12) };
+
+      picker.over({ x: ofThePorsche, y: 360 });
+
+      expect(pointed).toEqual(['doors']);
+    });
   });
 });

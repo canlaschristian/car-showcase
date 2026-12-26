@@ -69,6 +69,11 @@ const NOW: Record<Quality, string> = {
         <!-- The screen shows one of them. -->
         <dl class="with-mouse">
           <div>
+            <dt>Click</dt>
+            &ngsp;
+            <dd>View a car</dd>
+          </div>
+          <div>
             <dt>Drag</dt>
             &ngsp;
             <dd>Turn the car, or walk through the hall</dd>
@@ -90,6 +95,11 @@ const NOW: Record<Quality, string> = {
           </div>
         </dl>
         <dl class="with-finger">
+          <div>
+            <dt>Tap</dt>
+            &ngsp;
+            <dd>View a car</dd>
+          </div>
           <div>
             <dt>Swipe</dt>
             &ngsp;

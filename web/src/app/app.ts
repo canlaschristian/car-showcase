@@ -3,6 +3,7 @@ import { RouterLink, RouterOutlet } from '@angular/router';
 import { Bench } from './core/bench';
 import { PageFocus } from './core/page-focus';
 import { PerfPanel } from './core/perf-panel';
+import { PointerLabel } from './core/pointer-label';
 import { Reload } from './core/reload';
 import { SeenFocus } from './core/seen-focus';
 import { Settings } from './core/settings';
@@ -27,6 +28,7 @@ import { SceneStore } from './data/scene-store';
     TopBar,
     SharedCarLine,
     Settings,
+    PointerLabel,
     GivesWay,
     PerfPanel,
     Bench,
@@ -103,6 +105,7 @@ import { SceneStore } from './data/scene-store';
     }
     @if (scene.canDraw()) {
       <app-settings />
+      <app-pointer-label />
     }
     <!-- This panel and the tour after it are only for measuring. Each is a file of its own, which no visitor loads. -->
     @if (tools.measuring() && place.now()) {

@@ -628,6 +628,27 @@ The same commits gave the page the typeface of the light walls, a shade in the p
 
 It is no way to measure the first way to the options: without a window that click held a frame for 89 to 128 ms in every fresh browser, with the page of milestone 7 (4 browsers) and with this one (6 browsers) alike, and for 11 ms the second time. `measure-moves.mjs` with its full screen gives that number. On the live site after the first merge of milestone 8, at `665ea76`, it was 16.7 ms on both levels ([the table above](#the-first-way-to-the-options)), so the *Save* button and its words cost the first *Configure* nothing. The moves stayed as they were too: none shows a picture twice, and the longest frame is 5.8 ms.
 
+### The first hint
+
+[A hint](page.md#the-hints) comes while the visitor looks at the picture, so it must not hold it. Measured on 26 and 27 December 2026 at 1920 × 1080 and 179 Hz in a full-screen Edge, each run in a fresh browser: the longest frame of the 3 s in which the first hint comes, of the 4 s after one step along the hall, in which the second one comes, and of the 5 s after a click on the car.
+
+| Page | Level | First hint | Second hint | Click on the car |
+|---|---|---|---|---|
+| Before, with a card and a box of text (`4a8e3f7`) | High | 6 and 11 ms | 6 ms | 22 to 28 ms in 10 runs |
+| Before | Low | 6 ms | 6 ms | 28 to 33 ms in 6 runs |
+| A drawing with a blurred shadow | High and Low | 94 and 95 ms | 33 and 44 ms | 33 and 34 ms |
+| The same drawing with a drawn edge | High | 6 to 17 ms in 6 runs | 6 ms | 28 to 33 ms in 10 runs |
+| The same | Low | 11 ms | 6 ms | 28 to 33 ms in 6 runs |
+| The same, and it settles at once and only moves | High and Low, without a window | 6 ms in 14 runs | 6 ms | 28 to 39 ms in 6 runs |
+
+**The blurred shadow** was the filter `drop-shadow`. A trace named the programs that the graphics card made for it when the hint came: one for each width of its blur, and one that blends the colour. The `text-shadow` of the words needs none. So the drawing now has five wider, fainter lines under its white one (`PENS` in `ui/hint.ts`), and looks the same.
+
+**The first thing that moves** needs a program as well, for a picture that lies between two pixels, and one more when it fades at the same time. A trace named both. The drawing began to move a second after the arrival, and that held a frame for 11 ms in 3 and for 17 ms in 4 of 7 fresh browsers, where the page before took 6 ms (Edge without a window, `--use-angle=d3d11`). Now its parts only move, and they settle by half a pixel as soon as the drawing is there, at a hundredth of its strength (`settle` in `ui/hint.scss`). So the program is made at the arrival, which holds a frame for 110 to 145 ms with either page. A sample behind the canvas did not help, because what nobody sees is not drawn, and one before the loading screen helped in 5 of 8 browsers only.
+
+**The click** holds a frame because Angular builds the page of the car in it, as it did before. On High it is mostly one refresh of this screen longer now: in a trace the engine drew the first picture of the flight in the same frame, and before in the next one. The visitor waits no longer for it. The camera starts to move 33 to 36 ms after the click with the page before, and 34 to 35 ms with this one (3 runs each). The label at the mouse is measured only when its words change. At first it was measured again at every click, and made the browser lay out the page of the car while Angular was still building it.
+
+The program grew by 2 kB, compressed.
+
 ## Flashes
 
 A page must not flash more than three times in a second ([WCAG 2.3.1](https://www.w3.org/WAI/WCAG22/Understanding/three-flashes-or-below-threshold)), because that can hurt people who are sensitive to it. The rule thinks of blinking light, but it does not ask for the cause: lit brick that sweeps past the camera counts as well.

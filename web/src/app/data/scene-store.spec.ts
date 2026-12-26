@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { CarView, Destination } from '../../showroom/contract';
 import { PREFERS_REDUCED_MOTION } from '../core/reduced-motion';
 import { Preferences } from './preferences';
 import { SceneStore } from './scene-store';
@@ -89,7 +90,7 @@ describe('SceneStore', () => {
       expect([scene.step(), scene.stepAhead()]).toEqual([{ by: 1 }, null]);
     });
 
-    // The still picture and the button "Walk in" show long before there is a hall to walk through.
+    // The still picture and the arrows of the dial show long before there is a hall to walk through.
     it('waits for the hall while that still loads, and is one step however often they press', () => {
       scene.walk(1);
       scene.walk(1);
@@ -118,6 +119,145 @@ describe('SceneStore', () => {
       scene.arriveAt(inTheHall);
 
       expect([scene.step(), scene.stepAhead()]).toEqual([null, null]);
+    });
+  });
+
+  describe('the gesture that the picture teaches', () => {
+    const view: CarView = {
+      code: 'three-quarter',
+      azimuthDeg: 34,
+      elevationDeg: 5,
+      distanceM: 7,
+      targetHeightM: 0.6,
+      fovDeg: 32,
+      alongM: 0,
+    };
+    const inTheHall: Destination = { at: 'hall', position: 0 };
+    const atTheBmw: Destination = { at: 'car', slug: 'bmw-m3-1986', view };
+    const atTheMazda: Destination = { at: 'car', slug: 'mazda-rx7-1992', view };
+    const stored = { azimuthDeg: 34, elevationDeg: 5, zoom: 0, byHand: false, ends: [] };
+    /** The camera goes there, and the engine says how the car stands, as it does after each arrival at one. */
+    const goTo = (place: Destination) => {
+      scene.depart(place);
+      const onTheWay = scene.hint();
+      scene.arriveAt(place);
+      if ('slug' in place) {
+        scene.seeFrom(stored);
+      }
+      return [onTheWay, scene.hint()];
+    };
+    const drag = () => scene.seeFrom({ ...stored, azimuthDeg: 20, byHand: true });
+    const zoom = () => scene.seeFrom({ ...stored, zoom: 0.3, byHand: true });
+
+    it('is none while the hall loads, on the street, and where nothing can be drawn', () => {
+      const hints = [scene.hint()];
+
+      hints.push(...goTo({ at: 'entrance' }));
+      scene.drawNothing();
+      hints.push(...goTo(inTheHall));
+
+      expect(hints).toEqual([null, null, null, null, null]);
+    });
+
+    it('is in the hall the walk until the first step, and then the way to a car until the first one', () => {
+      const hints = [goTo(inTheHall)];
+      scene.moveNeedle(1);
+      hints.push([scene.hint()]);
+      goTo(atTheBmw);
+      hints.push(goTo({ at: 'hall', position: 2 }));
+
+      expect(hints).toEqual([[null, 'walk'], ['view'], [null, null]]);
+    });
+
+    it('is still the walk for whoever went to a car without one, and nothing after it', () => {
+      goTo(inTheHall);
+      goTo(atTheBmw);
+
+      const back = goTo({ at: 'hall', position: 2 });
+      scene.moveNeedle(3);
+
+      expect([back, scene.hint()]).toEqual([[null, 'walk'], null]);
+    });
+
+    // The walk takes such a movement back, wherever the visitor stands (STEP).
+    it('is still the walk after a hand has only rested on a touchpad', () => {
+      goTo(atTheBmw);
+      goTo({ at: 'hall', position: 2 });
+
+      scene.moveNeedle(2.03);
+      const resting = scene.hint();
+      scene.moveNeedle(1.8);
+
+      expect([resting, scene.hint()]).toEqual(['walk', 'view']);
+    });
+
+    // A link leads straight to a car, and so says nothing about the way there from the hall.
+    it('is the way to a car also for whoever has come from one', () => {
+      goTo(atTheBmw);
+      goTo(inTheHall);
+
+      scene.moveNeedle(1);
+
+      expect(scene.hint()).toBe('view');
+    });
+
+    it('is at a car the turn until somebody has turned it, and then how to come closer', () => {
+      const hints: unknown[] = goTo(atTheBmw);
+      drag();
+      hints.push(scene.hint());
+      zoom();
+      hints.push(scene.hint());
+
+      expect(hints).toEqual([null, 'turn', 'zoom', null]);
+    });
+
+    it('stays the turn for whoever has only come closer, and says nothing more about that', () => {
+      goTo(atTheBmw);
+      zoom();
+      const closer = scene.hint();
+      scene.seeFrom({ ...stored, azimuthDeg: 20, zoom: 0.3, byHand: true });
+
+      expect([closer, scene.hint()]).toEqual(['turn', null]);
+    });
+
+    // The wheel zooms out no further than the view shows the car, and a swipe to the side zooms nothing at all.
+    it('stays the turn after a turn of the wheel that has changed nothing', () => {
+      goTo(atTheBmw);
+
+      scene.seeFrom({ ...stored, byHand: true });
+
+      expect([scene.hint(), scene.ownTurns()]).toEqual(['turn', 0]);
+    });
+
+    it('stays how to come closer from the story of a car to its options, because the car stays', () => {
+      goTo(atTheBmw);
+      drag();
+
+      expect(goTo({ ...atTheBmw, at: 'configure' })).toEqual([null, 'zoom']);
+    });
+
+    it('is no more how to come closer once the visitor goes on, or finds the buttons for it', () => {
+      const awayAndBack = () => {
+        goTo(inTheHall);
+        goTo(atTheBmw);
+      };
+      const goesOn = [
+        () => goTo(atTheMazda),
+        awayAndBack,
+        () => scene.lookAround(),
+        () => scene.openPad(),
+      ];
+      const after = goesOn.map((next) => {
+        TestBed.resetTestingModule();
+        scene = TestBed.inject(SceneStore);
+        goTo(atTheBmw);
+        drag();
+        const before = scene.hint();
+        next();
+        return [before, scene.hint()];
+      });
+
+      expect(after).toEqual(Array(4).fill(['zoom', null]));
     });
   });
 

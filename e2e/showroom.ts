@@ -194,7 +194,6 @@ export async function wordsTouchInTheHall(page: Page): Promise<string[]> {
   const parts = {
     'The words': 'app-showroom-canvas p',
     'the bar': 'app-top-bar header',
-    'the card': 'app-nearest-car article',
     'the dial': 'app-dial',
   };
   const found: string[] = [];
@@ -384,7 +383,7 @@ export async function atRest(page: Page): Promise<void> {
  * Whether something on the page still moves or fades. Two things never end, so they do not count: the sign for waiting,
  * which turns for ever, and what goes with the scrolling and not with the time.
  */
-const fades = (page: Page) =>
+export const fades = (page: Page) =>
   page.evaluate(() =>
     document
       .getAnimations()

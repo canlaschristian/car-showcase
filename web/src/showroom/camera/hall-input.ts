@@ -103,6 +103,10 @@ export function listenToVisitor(canvas: HTMLCanvasElement, visitor: Visitor): ()
     if (event.button !== 0) {
       return;
     }
+    if (event.pointerType === 'touch') {
+      // The browser leaves the mouse where it was, but the visitor has let go of it.
+      visitor.over(null);
+    }
     // The first finger of a touch starts afresh, even if the browser never said that the last one ended.
     if (event.isPrimary) {
       pressed.clear();

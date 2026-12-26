@@ -1,5 +1,5 @@
 import { Box3, Object3D, PerspectiveCamera, Raycaster, Vector2, Vector3 } from 'three';
-import { EngineEvents } from '../contract';
+import { Goal } from '../contract';
 import { RigState, standsAtCar } from './rig';
 
 /** What the last picture showed, as far as a pointer can meet it. */
@@ -13,6 +13,8 @@ export interface Sights {
   atCar: string | null;
   /** Whether the visitor holds the canvas. */
   held: boolean;
+  /** Whether the hall only passes by under a mouse at rest. */
+  passes: boolean;
   /** The box around the closed gate. Empty before the hall is there. */
   gate: Box3 | null;
   /** The cars that the page asked for, each with the box of what its bay shows and its light wall, once they are there. */
@@ -24,18 +26,21 @@ type Hand = 'grab' | 'grabbing' | 'pointer' | '';
 
 /**
  * What lies under the pointer: a car, its light wall, or the gate. A click on one of them is reported, and the page
- * decides where to go. The cursor shows what the mouse can do where it is.
+ * decides where to go. The cursor shows what the mouse can do where it is, and the page hears what a click would open.
  */
 export class Picker {
   /** Where the mouse is over the canvas, in CSS pixels from its top left corner. Empty when it is elsewhere. */
   private mouse: { x: number; y: number } | null = null;
   /** The cursor that the canvas shows. */
   private hand: Hand = '';
+  /** What a click would open there, as the page has heard it last. */
+  private goal: Goal | null = null;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
     private readonly sights: () => Sights,
-    private readonly clicked: (thing: EngineEvents['clicked']) => void,
+    private readonly clicked: (goal: Goal) => void,
+    private readonly pointed: (goal: Goal | null) => void,
   ) {}
 
   /** Whether a mouse is over the canvas. A finger never is. */
@@ -51,41 +56,43 @@ export class Picker {
 
   /** A click on a car or its light wall, or on the gate from the street. */
   pick(x: number, y: number): void {
-    const sights = this.sights();
-    const slug = carAt(sights, x, y);
-    if (slug) {
-      this.clicked({ thing: 'car', slug });
-    } else if (onGate(sights, x, y)) {
-      this.clicked({ thing: 'doors' });
-    }
-  }
-
-  /** Shows what the mouse can do where it is. */
-  showHand(): void {
-    const hand = this.handNow(this.sights());
-    if (hand !== this.hand) {
-      this.hand = hand;
-      this.canvas.style.cursor = hand;
+    const goal = goalAt(this.sights(), x, y);
+    if (goal) {
+      this.clicked(goal);
     }
   }
 
   /**
-   * The hand is open where a drag walks along the hall or turns the car, and closed while it does. It points at what a
-   * click opens: at a car or its light wall, but not at the car where the camera stands, and from the street at the
-   * gate. Everywhere else there is only the arrow.
+   * Shows what the mouse can do where it is. The hand is open where a drag walks along the hall or turns the car, and
+   * closed while it does. It points at what a click opens: at a car or its light wall, but not at the car where the
+   * camera stands, and from the street at the gate. Everywhere else there is only the arrow. The page hears nothing of
+   * what only passes by: it would name one car after another, each for a moment.
    */
-  private handNow(sights: Sights): Hand {
+  showHand(): void {
+    const sights = this.sights();
     const drags = sights.rig === 'hall' || standsAtCar(sights.rig);
-    if (drags && sights.held) {
-      return 'grabbing';
+    const holds = drags && sights.held;
+    const under = this.mouse && !holds ? goalAt(sights, this.mouse.x, this.mouse.y) : null;
+    const goal = under?.thing === 'car' && under.slug === sights.atCar ? null : under;
+    const hand = holds ? 'grabbing' : goal ? 'pointer' : drags ? 'grab' : '';
+    if (hand !== this.hand) {
+      this.hand = hand;
+      this.canvas.style.cursor = hand;
     }
-    const car = this.mouse && carAt(sights, this.mouse.x, this.mouse.y);
-    const gate = this.mouse && onGate(sights, this.mouse.x, this.mouse.y);
-    if (gate || (car && car !== sights.atCar)) {
-      return 'pointer';
+    const told = sights.passes ? null : goal;
+    if (told?.thing !== this.goal?.thing || slugOf(told) !== slugOf(this.goal)) {
+      this.goal = told;
+      this.pointed(told);
     }
-    return drags ? 'grab' : '';
   }
+}
+
+const slugOf = (goal: Goal | null) => (goal?.thing === 'car' ? goal.slug : null);
+
+/** What a click at a point of the canvas opens. */
+function goalAt(sights: Sights, x: number, y: number): Goal | null {
+  const slug = carAt(sights, x, y);
+  return slug ? { thing: 'car', slug } : onGate(sights, x, y) ? { thing: 'doors' } : null;
 }
 
 /** Whether a point of the canvas shows the closed gate, for a visitor who stands on the street. */

@@ -160,7 +160,8 @@ export class ThreeShowroom implements ShowroomEngine {
     this.picker = new Picker(
       canvas,
       () => this.sights(),
-      (thing) => this.events.emit('clicked', thing),
+      (goal) => this.events.emit('clicked', goal),
+      (goal) => this.events.emit('pointed', goal),
     );
     this.files = new ModelFiles(
       parts.loadModel ?? loadGlb,
@@ -752,6 +753,7 @@ export class ThreeShowroom implements ShowroomEngine {
       rig: camera.rig,
       atCar: camera.carHere,
       held: camera.holding,
+      passes: camera.passes,
       gate: bays.hall?.gate.box ?? null,
       cars: bays.cars.map(({ slug, anchor }) => {
         const { box, wall } = bays.named(anchor);

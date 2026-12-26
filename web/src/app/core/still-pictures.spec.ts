@@ -113,13 +113,13 @@ describe('StillPictures', () => {
     expect([arrive(), complete()]).toEqual([`${BMW}-${RED}`, null]);
 
     // The camera goes away and comes back, and no picture stands there again.
-    scene.depart();
+    scene.depart(doorway);
     expect([arrive(), goTo(car('side')), goTo(car()), goTo(doorway)]).toEqual(Array(4).fill(null));
   });
 
   it('gives way at once to a visitor who does something to the 3D picture', () => {
     const away: Record<string, () => void> = {
-      'goes on': () => scene.depart(),
+      'goes on': () => scene.depart(doorway),
       'turns the car': () =>
         scene.seeFrom({ azimuthDeg: 1, elevationDeg: 1, zoom: 0, ends: [], byHand: true }),
       'chooses another paint': () => build.choose('paint', BLUE),

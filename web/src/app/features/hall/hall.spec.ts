@@ -7,6 +7,7 @@ import { routes } from '../../app.routes';
 import { catalogue } from '../../data/catalogue.testing';
 import { CatalogueRepository } from '../../data/catalogue-repository';
 import { Place } from '../../data/place';
+import { Preferences } from '../../data/preferences';
 import { SceneStore } from '../../data/scene-store';
 import { Visits } from '../../data/visits';
 
@@ -69,19 +70,20 @@ describe('Hall', () => {
     expect(place.now()).toBeNull();
   });
 
-  it('shows the dial with every car, and above it a card about the place where the visitor stands', async () => {
+  it('shows the dial with every car, and nothing else to press', async () => {
     await go('/hall');
-    const title = () => page().querySelector('app-nearest-car h2')?.textContent;
-    const titles = [title()];
-
+    scene.arriveAt({ at: 'hall', position: 0 });
     scene.moveNeedle(2);
     await harness.fixture.whenStable();
-    titles.push(title());
 
+    expect([...page().querySelectorAll('a')].map((link) => link.getAttribute('href'))).toEqual([
+      '/cars/porsche-911-turbo-1975',
+      '/cars/bmw-m3-1986',
+      '/cars/mazda-rx7-1992',
+    ]);
     expect(
-      [...page().querySelectorAll('app-dial a')].map((link) => link.getAttribute('href')),
-    ).toEqual(['/cars/porsche-911-turbo-1975', '/cars/bmw-m3-1986', '/cars/mazda-rx7-1992']);
-    expect(titles).toEqual(['Three cars are waiting', 'BMW M3']);
+      [...page().querySelectorAll('button')].map((button) => button.getAttribute('aria-label')),
+    ).toEqual(['Walk back', 'Walk on']);
   });
 
   it('remembers that the visitor has been here, once they stand in the hall and not while it loads', async () => {
@@ -105,32 +107,92 @@ describe('Hall', () => {
     expect(TestBed.inject(Visits).beenInTheHall()).toBe(false);
   });
 
-  it('says how to walk once the visitor stands in the hall, and no more after the first step', async () => {
+  describe('teaches one gesture at a time', () => {
+    // Which of the two shows is a matter of the screen: one for a mouse, and one for a finger.
     const hint = () =>
-      [...page().querySelectorAll('.hint > span')].map(({ textContent }) => textContent);
-    await go('/hall');
-    const loading = hint();
+      ['.with-mouse', '.with-finger'].map((each) =>
+        page().querySelector(`app-hint ${each}`)?.textContent.replace(/\s+/g, ' ').trim(),
+      );
 
-    scene.arriveAt({ at: 'hall', position: 0 });
-    await harness.fixture.whenStable();
-    const there = hint();
-    scene.moveNeedle(1);
-    await harness.fixture.whenStable();
+    it('once the visitor stands there: to walk, and after the first step to open a car', async () => {
+      await go('/hall');
+      const hints = [hint()];
 
-    // Which of the two shows is a matter of the screen: one for a mouse and keys, and one for a finger.
-    expect(loading).toEqual([]);
-    expect(there).toEqual(['Scroll, drag or press ← → to walk', 'Swipe to walk through the hall']);
-    expect(hint()).toEqual([]);
+      scene.arriveAt({ at: 'hall', position: 0 });
+      await harness.fixture.whenStable();
+      hints.push(hint());
+      scene.moveNeedle(1);
+      await harness.fixture.whenStable();
+      hints.push(hint());
+
+      expect(hints).toEqual([
+        [undefined, undefined],
+        ['Scroll to walk', 'Swipe to walk'],
+        ['Click a car to view it', 'Tap a car to view it'],
+      ]);
+    });
+
+    // The camera sets off only once the page is there. What it teaches at the car would come and go in the same moment.
+    it('and nothing about the car from which the visitor comes', async () => {
+      await go('/cars/bmw-m3-1986');
+      scene.arriveAt(place.now()!);
+      await go('/hall');
+
+      expect([scene.hint(), ...hint()]).toEqual(['turn', undefined, undefined]);
+    });
+
+    it('but not where there is no picture to walk through', async () => {
+      await go('/hall');
+
+      scene.drawNothing();
+      scene.arriveAt({ at: 'hall', position: 0 });
+      await harness.fixture.whenStable();
+
+      expect(hint()).toEqual([undefined, undefined]);
+    });
+
+    it('with a drawing that stands still for whoever wants no flights', async () => {
+      await go('/hall');
+      scene.arriveAt({ at: 'hall', position: 0 });
+      await harness.fixture.whenStable();
+      const isStill = () => page().querySelector('app-hint .calm') !== null;
+      const before = isStill();
+
+      TestBed.inject(Preferences).chooseGlide(false);
+      await harness.fixture.whenStable();
+
+      expect([before, isStill()]).toEqual([false, true]);
+    });
   });
 
-  it('says nothing about walking when there is no picture to walk through', async () => {
-    await go('/hall');
+  /** What the page says in the place of a hint. */
+  const words = () => page().querySelector('app-hint p:not(:has(svg))')?.textContent.trim();
 
-    scene.drawNothing();
+  it('says that a step counts while the hall still loads', async () => {
+    await go('/hall');
+    const said = [words()];
+
+    page().querySelector<HTMLElement>('[aria-label="Walk on"]')!.click();
+    await harness.fixture.whenStable();
+    said.push(words());
     scene.arriveAt({ at: 'hall', position: 0 });
     await harness.fixture.whenStable();
+    said.push(words());
 
-    expect(page().querySelector('.hint')).toBeNull();
+    expect(said).toEqual([undefined, 'You will walk in after the hall has loaded.', undefined]);
+    expect(scene.step()).toEqual({ by: 1 });
+  });
+
+  it('says nothing of loading about a step that waits for the camera on its way back', async () => {
+    await go('/cars/bmw-m3-1986');
+    scene.arriveAt(place.now()!);
+    await go('/hall');
+    scene.depart({ at: 'hall', position: 0 });
+
+    page().querySelector<HTMLElement>('[aria-label="Walk on"]')!.click();
+    await harness.fixture.whenStable();
+
+    expect([scene.stepAhead(), words()]).toEqual([1, undefined]);
   });
 
   describe('while the opening plays', () => {
@@ -140,7 +202,7 @@ describe('Hall', () => {
       await harness.fixture.whenStable();
     });
 
-    it('shows only the way to skip it, and the card and the dial once it is over', async () => {
+    it('shows only the way to skip it, and the dial once it is over', async () => {
       const waits = () => page().querySelector('.walk')?.classList.contains('later');
       const playing = [waits(), skip()?.textContent.trim()];
 

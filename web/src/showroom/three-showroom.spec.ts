@@ -6451,6 +6451,102 @@ describe('ThreeShowroom', () => {
         expect(cursors).toEqual(['grab', 'pointer']);
       });
 
+      it('says which car it points at, so that the page can name it there', () => {
+        engine.goTo({ at: 'hall', position: 1 });
+        untilItRests();
+        listen('pointed', (thing) => (thing?.thing === 'car' ? thing.slug : 'nothing'));
+
+        for (const point of [floor, porscheCar, bmwWall, floor]) {
+          hand('pointermove', point);
+        }
+
+        expect(heard).toEqual([
+          'pointed porsche-911-turbo-1975',
+          'pointed bmw-m3-1986',
+          'pointed nothing',
+        ]);
+      });
+
+      describe('while the camera is on its way', () => {
+        /** Goes to a place and rests there, to see where on the canvas a point lies from there. */
+        const seenFrom = (destination: Destination, point: Vector3) => {
+          engine.goTo(destination);
+          untilItRests();
+          return onCanvas(point);
+        };
+        /** What the page hears until the camera rests, and when. */
+        const untilThere = (setOff: () => void) => {
+          listen('pointed', (goal) => {
+            const { arrived, hallPosition } = window.__showroom!;
+            const what = goal?.thing === 'car' ? goal.slug : 'nothing';
+            return `${what} ${arrived ? 'there' : 'on the way'} at ${Math.round(hallPosition)}`;
+          });
+          setOff();
+          untilItRests();
+        };
+        const scroll = (notches: number) =>
+          canvas.dispatchEvent(
+            new WheelEvent('wheel', { deltaY: notches * 100, cancelable: true }),
+          );
+
+        it('names no car that a walk only passes by, but the one that is under the mouse at its end', () => {
+          const there = seenFrom({ at: 'hall', position: 1 }, porscheCar);
+          engine.goTo({ at: 'hall', position: 0 });
+          untilItRests();
+          mouse('pointermove', there);
+
+          untilThere(() => scroll(8));
+
+          expect(heard).toEqual(['pointed bmw-m3-1986 there at 2']);
+        });
+
+        it('names the car that has come under the mouse once the camera is almost there', () => {
+          const there = seenFrom({ at: 'hall', position: 1 }, porscheCar);
+          engine.goTo({ at: 'hall', position: 0 });
+          untilItRests();
+          mouse('pointermove', there);
+          let position = 0;
+          engine.on('pointed', () => (position = window.__showroom!.hallPosition));
+
+          untilThere(() => scroll(4));
+
+          expect(heard).toEqual(['pointed porsche-911-turbo-1975 there at 1']);
+          expect(position).toBeGreaterThan(0.9);
+          expect(position).toBeLessThan(1);
+        });
+
+        it('forgets the car under the mouse when a flight sets off, and names one again when it has landed', () => {
+          const bmwFromThere = seenFrom(atPorsche(threeQuarter), bmwCar);
+          const bmwFromHere = seenFrom({ at: 'hall', position: 1 }, bmwCar);
+          mouse('pointermove', bmwFromHere);
+
+          untilThere(() => engine.goTo(atPorsche(threeQuarter)));
+          const landed = heard.length;
+          mouse('pointermove', bmwFromThere);
+
+          expect(heard[0]).toBe('pointed nothing on the way at 1');
+          expect(heard.slice(1, landed).filter((each) => each.includes('on the way'))).toEqual([]);
+          expect(heard.at(-1)).toBe('pointed bmw-m3-1986 there at 1');
+        });
+
+        it('names nothing in the dark of a cut either', () => {
+          const there = seenFrom({ at: 'hall', position: 1 }, porscheCar);
+          engine.goTo({ at: 'hall', position: 0 });
+          untilItRests();
+          mouse('pointermove', there);
+          engine.setMoveStyle('cut');
+          const brightness: number[] = [];
+          engine.on('pointed', () =>
+            brightness.push(painter.exposure! / window.__showroom!.exposure),
+          );
+
+          untilThere(() => scroll(4));
+
+          expect(heard).toEqual(['pointed porsche-911-turbo-1975 there at 1']);
+          expect(brightness).toEqual([1]);
+        });
+      });
+
       it('points at nothing once the mouse has left the picture', () => {
         engine.goTo({ at: 'hall', position: 1 });
         untilItRests();

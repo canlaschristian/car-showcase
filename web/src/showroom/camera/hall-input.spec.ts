@@ -390,6 +390,17 @@ describe('listenToVisitor', () => {
       expect(places).toEqual([]);
     });
 
+    // A laptop can have both, and the browser leaves the mouse where it was.
+    it('says that the mouse is gone once a finger touches the canvas, until it comes again', () => {
+      pointer('pointermove', 220, 160);
+      canvas.dispatchEvent(
+        new PointerEvent('pointerdown', { pointerId: 2, pointerType: 'touch', isPrimary: true }),
+      );
+      pointer('pointermove', 230, 160);
+
+      expect(places).toEqual(['200 150', 'gone', '210 150']);
+    });
+
     it('says nothing any more once nobody listens', () => {
       stop();
 

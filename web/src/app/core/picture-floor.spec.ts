@@ -112,7 +112,7 @@ describe('PictureFloor', () => {
       const early = off();
       await arrive(['lower', 'farther']);
       const there = off();
-      site.scene.depart();
+      site.scene.depart({ at: 'hall', position: 0 });
       await site.settled();
 
       expect([early, there, off()]).toEqual([
@@ -263,7 +263,7 @@ describe('PictureFloor', () => {
 
     it('and not when the visitor has gone on to another place meanwhile', () => {
       step({ azimuthDeg: 10 });
-      site.scene.depart();
+      site.scene.depart({ at: 'hall', position: 0 });
 
       expect(wait(1100)).toBe('');
     });
@@ -279,7 +279,7 @@ describe('PictureFloor', () => {
   });
 
   describe('says on the picture how to turn the car', () => {
-    const hint = () => site.text('app-picture-floor .hint');
+    const hint = () => site.text('app-picture-floor app-hint .with-mouse');
 
     it('with the words for a mouse and those for a finger, once the camera stands there', async () => {
       await site.go(BMW);
@@ -287,10 +287,35 @@ describe('PictureFloor', () => {
       await arrive();
 
       expect(onTheWay).toBeUndefined();
-      expect([
-        site.text('app-picture-floor .with-mouse'),
-        site.text('app-picture-floor .with-finger'),
-      ]).toEqual(['Drag the car to turn it', 'Swipe to turn the car']);
+      expect([hint(), site.text('app-picture-floor app-hint .with-finger')]).toEqual([
+        'Drag to rotate',
+        'Swipe to rotate',
+      ]);
+    });
+
+    // The camera sets off only once the page is there. What it teaches in the hall would come and go in the same moment.
+    it('and nothing about the hall, in which the camera still stands', async () => {
+      await site.go('/hall');
+      site.scene.arriveAt(site.place.now()!);
+      await site.go(BMW);
+
+      expect([site.scene.hint(), hint()]).toEqual(['walk', undefined]);
+    });
+
+    it('and once they have turned it, how to come closer', async () => {
+      await site.go(BMW);
+      await arrive();
+      const byHand = (zoom: number) =>
+        site.scene.seeFrom({ ...stored, azimuthDeg: 0, zoom, byHand: true, ends: [] });
+      const hints: (string | undefined)[] = [];
+
+      for (const zoom of [stored.zoom, stored.zoom + 0.2]) {
+        byHand(zoom);
+        await site.settled();
+        hints.push(hint());
+      }
+
+      expect(hints).toEqual(['Scroll to zoom', undefined]);
     });
 
     it('until the visitor has turned a car, and never again in this visit', async () => {
@@ -314,7 +339,7 @@ describe('PictureFloor', () => {
 
       await site.click(button());
 
-      expect([site.scene.lookedAround(), hint()]).toEqual([true, undefined]);
+      expect([site.scene.hint(), hint()]).toEqual([null, undefined]);
     });
   });
 });
