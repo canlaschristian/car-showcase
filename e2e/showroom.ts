@@ -388,7 +388,10 @@ export async function atRest(page: Page): Promise<void> {
  * @param only One property, such as `opacity`, when nothing counts that leaves it alone.
  */
 export const fades = (page: Page, only?: string) =>
-  page.evaluate((only) => {
+  page.evaluate(async (only) => {
+    // Asked within a frame. Between two of them Safari's engine calls a fade over as soon as its time is up, while its
+    // style is still what the last frame made of it. Without a graphics card the next one can take a second and more.
+    await new Promise(requestAnimationFrame);
     // In a new window, what goes by the size of its container gets its styles only with the layout.
     document.body.getBoundingClientRect();
     return document
