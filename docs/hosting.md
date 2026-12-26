@@ -31,7 +31,7 @@ flowchart LR
 
 ## A push to `main` deploys
 
-It needs no manual step and takes 12 to 19 minutes, because every test runs first. **So ask before every merge into `main`.** The order ([deploy.yml](../.github/workflows/deploy.yml)):
+It needs no manual step and takes 16 to 19 minutes, because every test runs first. **So ask before every merge into `main`.** The order ([deploy.yml](../.github/workflows/deploy.yml)):
 
 1. **Test everything** ([testing](testing.md#on-github)). Seven machines build the page and test it in a browser, and nothing goes online unless all seven have built the same one. Exactly this page goes online.
 2. **Publish the image** of the API.
