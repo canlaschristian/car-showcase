@@ -111,8 +111,9 @@ async function walkWithTab(page: Page): Promise<{ places: number; hidden: string
   for (let places = 0; ; places++) {
     await page.keyboard.press('Tab');
     const stop = await visited.evaluate(async (visited) => {
-      // What lies over the place that gets the focus closes before the next picture.
-      await new Promise(requestAnimationFrame);
+      // What lies over the place that gets the focus closes before the next picture, or right after it where the browser
+      // scrolls that late.
+      await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)));
       const focused = document.activeElement;
       if (!focused || focused === document.body || visited.has(focused)) return null;
       visited.add(focused);
@@ -178,3 +179,35 @@ for (const [name, address, opens] of pages) {
     }
   });
 }
+
+/** What the test below writes into the page once it has let the page scroll late. */
+type Late = { hasScrolledLate?: boolean };
+
+// Safari's engine scrolls from a timer to what gets the focus, so now and then a picture comes before that. This plays
+// its part in every browser, and each time.
+test('with Tab nothing stays hidden either where the browser draws a picture before it scrolls', async ({ page }) => {
+  await page.addInitScript(() => {
+    let before = 0;
+    addEventListener('keydown', () => (before = scrollY), true);
+    // The page asks for its next picture later than this, so there nothing has scrolled yet.
+    const putBack = () => {
+      const after = scrollY;
+      if (after === before) return;
+      scrollTo(0, before);
+      setTimeout(() => scrollTo(0, after));
+      (window as Late).hasScrolledLate = true;
+    };
+    addEventListener('focusin', () => requestAnimationFrame(putBack), true);
+  });
+  await withoutModels(page);
+  await page.route('**/api/**', () => undefined);
+  await page.setViewportSize(zoomed);
+  await page.goto(`/cars/${car.slug}`);
+  await expect(page.getByRole('heading', { level: 1 })).toBeAttached();
+  await withPanel(settings)(page);
+
+  const { hidden } = await walkWithTab(page);
+
+  expect(hidden).toEqual([]);
+  expect(await page.evaluate(() => (window as Late).hasScrolledLate)).toBe(true);
+});

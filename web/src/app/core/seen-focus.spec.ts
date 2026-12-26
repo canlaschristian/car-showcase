@@ -79,4 +79,17 @@ describe('SeenFocus', () => {
 
     expect([isOpen('list'), isOpen('settings')]).toEqual([true, false]);
   });
+
+  it('looks once more after that picture, because Safari can scroll only then', async () => {
+    find('settings').showPopover();
+
+    find('lower').focus();
+    await nextPicture();
+    expect(isOpen('settings')).toBe(true);
+
+    find('lower').getBoundingClientRect = () => new DOMRect(1200, 500, 100, 44);
+    await new Promise((resolve) => setTimeout(resolve));
+
+    expect(isOpen('settings')).toBe(false);
+  });
 });
