@@ -186,6 +186,9 @@ async function measure([sources, words]: readonly [string[], Words[]]): Promise<
  * How well a colour stands out from the brightest point behind a part of the page, as WCAG 2 works it out: 4.5 is
  * enough for small text. The test makes the words there transparent first. It says too where in the window that point
  * is, how bright it is below and beside it, and where the part begins.
+ *
+ * One point alone does not count, so this takes the darker one of two side by side: in Safari's engine the point in the
+ * corner of the window is a little brighter than the ground around it.
  */
 export async function contrastOver(
   page: Page,
@@ -214,10 +217,11 @@ export async function contrastOver(
           const value = colour[k] / 255;
           return sum + share * (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
         }, 0.05);
-      let [brightest, place] = [0, 0];
+      let [brightest, place, last] = [0, 0, 0];
       for (let k = 0; k < points.length; k += 4) {
         const here = light(points.subarray(k, k + 3));
-        if (here > brightest) [brightest, place] = [here, k / 4];
+        if (Math.min(last, here) > brightest) [brightest, place] = [Math.min(last, here), k / 4 - 1];
+        last = here;
       }
       const levels = [image.width, 1].map((step) => [0, 1, 2, 3, 4, 5, 6, 7].map((k) => points[4 * (place + k * step)]));
       return { contrast: light(colour) / brightest, place: [place % image.width, Math.floor(place / image.width)], levels };
