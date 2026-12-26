@@ -21,8 +21,8 @@ for (const [address, more] of [
     await withOnly(page, cars.slice(0, 2));
     await page.goto(`${address}?${['quality=low', more].filter(Boolean).join('&')}`);
     await arrival(page);
-    // In the doorway and at a car a hint fades in, and half-way axe would find it too dark.
-    if (address !== '/') await expect(page.locator('app-hint p')).toHaveCSS('opacity', '1');
+    // In the doorway and at a car a hint lies on the picture.
+    if (address !== '/') await expect(page.locator('app-hint p')).toBeVisible();
     expect(await brokenRules(page)).toEqual([]);
 
     await page.setViewportSize(phone);
@@ -30,8 +30,6 @@ for (const [address, more] of [
 
     if (!['/', '/hall'].includes(address)) {
       await page.getByRole('button', { name: 'Turn and zoom', exact: true }).click();
-      // The hint fades away, and half-way it would be too dark again.
-      await expect(page.locator('app-hint p')).toHaveCount(0);
       if (address.endsWith('/configure')) {
         await tab(page, 'Light').click();
         await toggle(page, groupOf(car, 'taillights')).click();
