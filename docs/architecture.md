@@ -63,10 +63,10 @@ There is one owner for each thing, and everybody else reads it.
 Frames come only while something changes: a hall that stands still costs nothing. Each one goes through `frame()` in [three-showroom.ts](../web/src/showroom/three-showroom.ts):
 
 1. Is the graphics card gone? Then wait for it. Were the last two seconds too slow? Then go down a level.
-2. Do one piece of the work that waits, such as sending a part of a car to the graphics card. In one piece it would hold the picture.
+2. Do one piece of the work that waits, such as sending a part of a car to the graphics card. In one go it would hold the picture. While the screen is dark until a car comes, do eight.
 3. Move the lights and the camera on, by the time that has passed.
 4. Let the detailed models follow the visitor, and tell the page once when the picture is complete.
-5. Draw, unless nothing has changed.
+5. Draw, unless nothing has changed or the screen stays dark.
 6. When no part is busy any more, no other frame follows.
 
 ## The life of a choice

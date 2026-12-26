@@ -169,13 +169,17 @@ export class CameraDirector {
     return (this.isOpening && !this.opens) || this.cutWaitsForCars;
   }
 
+  /** Whether the picture is dark, and stays so until the cars of the place have come to which a cut leads. */
+  get waitsInTheDark(): boolean {
+    return this.cutWaitsForCars && this.fade.isDark;
+  }
+
   /**
    * Whether the camera stands and the visitor does not hold the canvas: then no work can make a move stutter. In the
    * dark of a cut that waits for cars nobody sees one.
    */
   get stands(): boolean {
-    const dark = this.cutWaitsForCars && this.fade.isDark;
-    return (!this.moving || dark) && !this.walks && !this.held;
+    return (!this.moving || this.waitsInTheDark) && !this.walks && !this.held;
   }
 
   /** Whether a drag turns the picture: at a car, and on the street, where the visitor looks around. */

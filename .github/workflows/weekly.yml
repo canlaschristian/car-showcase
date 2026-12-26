@@ -64,7 +64,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
-      # A deploy takes 12 to 19 minutes, and right after a merge it is still running.
+      # A deploy takes 16 to 19 minutes, and right after a merge it is still running.
       - name: Check that page and API are of the newest commit, without waking the database
         run: node web/tools/check-live.mjs https://longhall.dev "$GITHUB_SHA" --seconds 1500
       - name: Ask the pages of others that a visitor can reach from here
