@@ -1276,6 +1276,9 @@ test.describe('the signs', () => {
           // Black letters on the dark picture could not be read.
           const legal = document.querySelector('.over-hall footer');
           if (legal && getComputedStyle(legal).backgroundColor !== ground) found.push('the legal text has no ground');
+          // The box behind the canvas (showroom-canvas.ts) would have an edge in the colour of the words.
+          const canvas = document.querySelector('app-showroom-canvas');
+          if (canvas && getComputedStyle(canvas, '::before').display !== 'none') found.push('a small square shows');
           return [...new Set(found)];
         });
         expect(faults, `${address}, ${colorScheme}`).toEqual([]);
@@ -1384,10 +1387,6 @@ test.describe('the signs', () => {
         .poll(box, slug)
         .toEqual({ display: 'block', visibility: 'visible', width: '8px', height: '8px' });
     }
-
-    // There the frame of the box takes the colour of the words, and on a page to read nothing lies over it.
-    await page.emulateMedia({ forcedColors: 'active' });
-    expect((await box()).display).toBe('none');
   });
 
   // And for a whole picture that fades, as the still picture does when it goes. That held the picture for 33 to 50 ms, in
