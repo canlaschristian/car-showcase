@@ -28,7 +28,7 @@ The last one starts the real Worker and the API by itself. It needs about 25 min
 
 ## On GitHub
 
-Every push runs all of it ([ci.yml](../.github/workflows/ci.yml)). Four machines share the browser tests, and two more run them in Safari's engine, which every browser on an iPhone uses. Each builds the page itself, and the job `same-page` fails unless all six built the same one, because the first one's goes online. Look at the result each time (`gh run list --limit 3`), also when only text has changed: a test that fails by chance shows up there.
+Every push runs all of it ([ci.yml](../.github/workflows/ci.yml)). Five machines share the browser tests, and two more run them in Safari's engine, which every browser on an iPhone uses. Each builds the page itself, and the job `same-page` fails unless all seven built the same one, because the first one's goes online. Look at the result each time (`gh run list --limit 3`), also when only text has changed: a test that fails by chance shows up there.
 
 **Every Monday** two checks look at what is online ([weekly.yml](../.github/workflows/weekly.yml), [runbook](runbook.md#when-the-weekly-check-writes-an-e-mail)). Neither wakes the database:
 

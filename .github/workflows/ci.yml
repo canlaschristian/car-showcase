@@ -86,7 +86,7 @@ jobs:
       - name: Check the description for Azure
         run: az bicep build --file api/azure.bicep --stdout > /dev/null
 
-  # Without a graphics card every test with the hall is slow, so four machines share the browser tests. Two more run
+  # Without a graphics card every test with the hall is slow, so five machines share the browser tests. Two more run
   # them in Safari's engine, which every browser on an iPhone uses.
   browser:
     name: ${{ matrix.browser }} (${{ matrix.part }})
@@ -94,10 +94,11 @@ jobs:
       fail-fast: false # what fails in one part says nothing about the others
       matrix:
         include:
-          - { browser: chromium, part: 1/4, tests: npm test -- }
-          - { browser: chromium, part: 2/4, tests: npm test -- }
-          - { browser: chromium, part: 3/4, tests: npm test -- }
-          - { browser: chromium, part: 4/4, tests: npm test -- }
+          - { browser: chromium, part: 1/5, tests: npm test -- }
+          - { browser: chromium, part: 2/5, tests: npm test -- }
+          - { browser: chromium, part: 3/5, tests: npm test -- }
+          - { browser: chromium, part: 4/5, tests: npm test -- }
+          - { browser: chromium, part: 5/5, tests: npm test -- }
           - { browser: safari, part: 1/2, tests: npx playwright test --config safari.config.ts }
           - { browser: safari, part: 2/2, tests: npx playwright test --config safari.config.ts }
     runs-on: ubuntu-24.04
@@ -110,6 +111,7 @@ jobs:
       page-3: ${{ steps.page.outputs.page-3 }}
       page-4: ${{ steps.page.outputs.page-4 }}
       page-5: ${{ steps.page.outputs.page-5 }}
+      page-6: ${{ steps.page.outputs.page-6 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -176,7 +178,7 @@ jobs:
           retention-days: 7
 
   # Each machine builds the page itself, and a deploy puts the one of the first machine online. So that every test
-  # speaks for it, all six must have built the same, and none may be missing here.
+  # speaks for it, all seven must have built the same, and none may be missing here.
   same-page:
     needs: browser
     runs-on: ubuntu-24.04
@@ -187,4 +189,4 @@ jobs:
           PAGES: ${{ toJSON(needs.browser.outputs) }}
         run: |
           echo "$PAGES"
-          jq --exit-status '[.[]] | length == 6 and all(. != "") and (unique | length == 1)' <<< "$PAGES"
+          jq --exit-status '[.[]] | length == 7 and all(. != "") and (unique | length == 1)' <<< "$PAGES"

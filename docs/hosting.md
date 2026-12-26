@@ -33,7 +33,7 @@ flowchart LR
 
 It needs no manual step and takes 10 to 17 minutes, because every test runs first. **So ask before every merge into `main`.** The order ([deploy.yml](../.github/workflows/deploy.yml)):
 
-1. **Test everything** ([testing](testing.md#on-github)). Six machines build the page and test it in a browser, and nothing goes online unless all six have built the same one. Exactly this page goes online.
+1. **Test everything** ([testing](testing.md#on-github)). Seven machines build the page and test it in a browser, and nothing goes online unless all seven have built the same one. Exactly this page goes online.
 2. **Publish the image** of the API.
 3. **Change the database**, only when a file in `Data/Migrations` or `Data/Seed` of the API has changed since the commit that changed it last. The database carries that commit as a tag at Azure. The firewall opens for GitHub's machine, `--migrate` runs, and the firewall closes again, even after a failure.
 4. **Deploy the API**, then **the page** with its new catalogue file.
