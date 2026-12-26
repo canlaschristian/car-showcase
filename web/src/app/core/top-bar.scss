@@ -133,6 +133,7 @@ small {
 
   .tools .button {
     width: 2.75rem;
+    flex: none;
     padding: 0;
   }
 }
@@ -157,6 +158,17 @@ small {
   /* The name of the car takes its place, and the last line leads there too. */
   :host(.at-a-car) .about {
     display: none;
+  }
+}
+
+/* The smallest phones. Each system draws the letters a little wider or narrower, so they need room to spare. */
+@container (width < 21rem) {
+  .wordmark {
+    padding-right: var(--s1);
+  }
+
+  .which.button {
+    padding: 0 var(--s1);
   }
 }
 

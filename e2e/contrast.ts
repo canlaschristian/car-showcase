@@ -184,9 +184,14 @@ async function measure([sources, words]: readonly [string[], Words[]]): Promise<
 
 /**
  * How well a colour stands out from the brightest point behind a part of the page, as WCAG 2 works it out: 4.5 is
- * enough for small text. The test makes the words there transparent first.
+ * enough for small text. The test makes the words there transparent first. It says too where in the window that point
+ * is, and where the part begins.
  */
-export async function contrastOver(page: Page, words: Locator, colour: readonly number[]): Promise<number> {
+export async function contrastOver(
+  page: Page,
+  words: Locator,
+  colour: readonly number[],
+): Promise<{ contrast: number; brightest: string }> {
   // Only the whole pixels inside the box. Safari's engine rounds a cut down to whole pixels, and where a box begins in
   // the second half of one, that takes in a row of the picture above the ground that the words lie on.
   const { x, y, width, height } = (await words.boundingBox())!;
@@ -195,7 +200,7 @@ export async function contrastOver(page: Page, words: Locator, colour: readonly 
   const picture = await page.screenshot({ clip });
   // The page itself may load no picture from an address like this one.
   const reader = await page.context().newPage();
-  const contrast = await reader.evaluate(
+  const { contrast, place } = await reader.evaluate(
     async ([source, colour]) => {
       const image = new Image();
       image.src = source;
@@ -209,14 +214,15 @@ export async function contrastOver(page: Page, words: Locator, colour: readonly 
           const value = colour[k] / 255;
           return sum + share * (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
         }, 0.05);
-      let brightest = 0;
+      let [brightest, place] = [0, 0];
       for (let k = 0; k < points.length; k += 4) {
-        brightest = Math.max(brightest, light(points.subarray(k, k + 3)));
+        const here = light(points.subarray(k, k + 3));
+        if (here > brightest) [brightest, place] = [here, k / 4];
       }
-      return light(colour) / brightest;
+      return { contrast: light(colour) / brightest, place: [place % image.width, Math.floor(place / image.width)] };
     },
     [`data:image/png;base64,${picture.toString('base64')}`, colour] as const,
   );
   await reader.close();
-  return contrast;
+  return { contrast, brightest: `${left + place[0]}, ${top + place[1]} in a part that begins at ${x}, ${y}` };
 }

@@ -105,3 +105,14 @@ strong {
     display: none;
   }
 }
+
+/* On the smallest of them a day in May would take a third row beside "Reset", so both buttons are a little narrower. */
+@container (width < 21rem) {
+  .button.quiet {
+    padding-inline: var(--s2);
+  }
+
+  .button.main {
+    padding-inline: var(--s3);
+  }
+}

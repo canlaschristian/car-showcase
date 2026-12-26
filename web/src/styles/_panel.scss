@@ -27,9 +27,12 @@
     outline-offset: -2px;
   }
 
+  /* The words in it that only a screen reader gets scroll with the rest. Placed against the panel, they would stand
+     below the window where the letters are very large, and the page would scroll down to them. */
   .inside {
     --below: var(--s4);
 
+    position: relative;
     min-height: 0;
     flex: 1;
     padding: var(--s4) var(--s5) var(--below);

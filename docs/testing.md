@@ -46,7 +46,9 @@ They are in `e2e/`, with their helpers in [`showroom.ts`](../e2e/showroom.ts).
 - **Every test over the hall names its level** (`quality=low`), or the engine would go down a level in the middle of it. On High, a large window keeps the processor busy even after its test has ended, on a busy computer for minutes, and the next test in that browser waits for it.
 - **Wait for a state, never for a time:** `standsAt`, `hallAtRest`, `atRest` (nothing moves in the picture and nothing fades on the page), and `standsInDetail` before a short link, because getting the detailed models ready blocks the page for seconds. What the page says while it waits changes too, so wait for the words that stay. `stopTheClock` stops the page's clock for what happens at one moment.
 - **Load no more than the test needs.** `withoutModels` keeps the hall away, and `withOnly` leaves only some of the cars in it. Every page gets a cheaper blur (`blurCheaply`).
-- **`npm run test:safari`** runs them in Safari's engine. On Windows it downloads the engine first, about 100 MB. What only Chromium can do needs another way there, or `test.skip`. Playwright's engine is not Safari itself, so a phone still has to see the page.
+- **What just fits on your computer does not fit on GitHub.** Each system draws the letters a little wider or narrower. So give words a few pixels to spare, and measure in a window that is a little narrower than the smallest phone (312 px), or with the widest words, such as a day in May.
+- **Measure when the page is ready for it.** In a new window it puts what lies on the picture in its place one or two frames later, for which `misplaced` waits. And a picture of the page waits for the typeface, but a box does not: `document.fonts.ready` first.
+- **`npm run test:safari`** runs them in Safari's engine. On Windows it downloads the engine first, about 100 MB. What only Chromium can do needs another way there, or `test.skip`. There the Tab key passes by a field that picks a colour. Playwright's engine is not Safari itself, so a phone still has to see the page.
 
 ### What checks the look and the access
 

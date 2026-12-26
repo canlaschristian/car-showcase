@@ -8,6 +8,7 @@ import {
   paintByName,
   share,
   sharing,
+  short,
   shortLink,
   tab,
   test,
@@ -535,6 +536,23 @@ test.describe('the places', () => {
       const [asItComes] = Object.values(found);
       expect(found, size).toEqual(Object.fromEntries(Object.keys(found).map((words) => [words, asItComes])));
     }
+
+    // "30 May" is wider than "30 Nov", and each system draws the letters a little wider or narrower.
+    for (const [size, viewport] of Object.entries(sizes)) {
+      await page.setViewportSize(viewport);
+      const tooLong = await page.locator('.sum').evaluate((line) => {
+        const words = line.textContent!;
+        const foot = line.closest('app-car-foot')!;
+        const height = foot.clientHeight;
+        const months = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ').filter((month) => {
+          line.textContent = words.replace('Nov', month);
+          return foot.clientHeight !== height;
+        });
+        line.textContent = words;
+        return months;
+      });
+      expect(tooLong, size).toEqual([]);
+    }
   });
 
   // A click gives the option the focus as well, and the browser may scroll what gets the focus clear of the edges of
@@ -897,7 +915,77 @@ test.describe('the places', () => {
       expect((await footer.getByRole('link').boundingBox())!.height, size).toBeGreaterThanOrEqual(24);
       expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight), size).toBe(0);
     }
+    // The link is one pixel higher than the line, and in Safari's engine its letters stand a little lower.
+    await page.addStyleTag({ content: 'footer a { position: relative; top: 1px }' });
+    expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBe(0);
   });
+
+  // Some people set a least size for all letters in their browser. Then the panel of a car scrolls, and the page must
+  // not, because nothing comes below it.
+  test('with very large letters the page stays in its place, and the price in reach', async ({ page }) => {
+    for (const address of ['/hall', car, `${car}/configure`]) {
+      await open(page, address);
+      await page.addStyleTag({ content: 'body * { font-size: max(24px, 1em) !important }' });
+      for (const [width, height] of [[1366, 650], [768, 954], [390, 664]]) {
+        await page.setViewportSize({ width, height });
+        const below = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+        expect(below, `${address}, ${width} × ${height}`).toBe(0);
+      }
+    }
+    await expect(share(page)).toBeInViewport({ ratio: 1 });
+  });
+
+  // Each system draws the letters a little wider or narrower. So this window is a little narrower than any phone. Only
+  // the name of a car gives way, and ends with "…".
+  test('the bar on top has room to spare on the smallest phone', async ({ page }) => {
+    await page.setViewportSize({ width: 312, height: 568 });
+    for (const address of ['/hall', '/about', car]) {
+      await open(page, address);
+      const squeezed = await page.locator('app-top-bar header').evaluate((bar) =>
+        [...bar.querySelectorAll('a, button')]
+          .filter((part) => part.checkVisibility())
+          .map((part) => ({ part, width: part.getBoundingClientRect().width }))
+          .filter(({ part, width }) => width < 43.95 || part.scrollWidth > part.clientWidth)
+          .map(({ part, width }) => `${part.textContent!.trim()}: ${width.toFixed(1)} px, needs ${part.scrollWidth}`),
+      );
+      expect(squeezed, address).toEqual([]);
+    }
+  });
+
+  // The button gets the sign of the wait and then other words, and the words beside it change three times. On a tablet
+  // they stand below it.
+  for (const [width, height] of [[1366, 650], [768, 954]]) {
+    test(`in "Share" nothing moves from the wish for a short link to the link, at ${width} × ${height}`, async ({
+      page,
+    }) => {
+      let answer = () => {};
+      const held = new Promise<void>((letGo) => (answer = letGo));
+      await page.route('**/api/v1/builds/**', async (route) => {
+        await held;
+        await route.fallback();
+      });
+      await page.setViewportSize({ width, height });
+      await open(page, `${car}/configure`);
+      await share(page).click();
+      const places = () =>
+        sharing(page).evaluate((panel) =>
+          ['.short .button', '.short p', '.kept'].map((part) => {
+            const { left, top } = panel.querySelector(part)!.getBoundingClientRect();
+            return `${part} at ${Math.round(left)}, ${Math.round(top)}`;
+          }),
+        );
+      const before = await places();
+
+      await short(page).getByRole('button').click();
+      await expect(short(page)).toContainText('on its way');
+      expect(await places()).toEqual(before);
+      await expect(short(page)).toContainText('You may close this');
+      expect(await places()).toEqual(before);
+      answer();
+      await expect(shortLink(page)).toBeVisible();
+      expect(await places()).toEqual(before);
+    });
+  }
 });
 
 test.describe('the signs', () => {

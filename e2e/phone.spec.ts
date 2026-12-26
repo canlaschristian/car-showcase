@@ -325,12 +325,12 @@ test.describe('without the hall', () => {
               .filter((part) => part.checkVisibility() && getComputedStyle(part).display !== 'inline')
               .map((part) => ({ part, box: part.getBoundingClientRect() }))
               .filter(({ part, box }) => {
-                const least = part.closest('body > app-root > footer') ? 24 : 43.5;
+                const least = part.closest('body > app-root > footer') ? 24 : 43.95;
                 return !part.matches('.skip') && box.width > 1 && (box.width < least || box.height < least);
               })
               .map(({ part, box }) => {
                 const name = part.getAttribute('aria-label') ?? part.textContent!.replace(/\s+/g, ' ').trim();
-                return `${name}: ${Math.round(box.width)} × ${Math.round(box.height)}`;
+                return `${name}: ${box.width.toFixed(1)} × ${box.height.toFixed(1)}`;
               });
           }, menu);
           small.push(...found.map((what) => `${what}, ${address} ${menu} at ${sizeOf(size)}`));

@@ -63,14 +63,14 @@ li,
   line-height: 1.4;
 }
 
-/* As high as its longest words, from the wish for a link to the link, and its button as wide as with the sign of the
+/* As high as its longest words, from the wish for a link to the link, and the button as wide as with the sign of the
    wait. So nothing moves. */
 .short {
   --icon: 1.125rem;
 
   display: grid;
   min-height: 4.75rem;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: minmax(11rem, auto) minmax(0, 1fr);
   align-items: start;
   gap: var(--s3);
   margin-top: var(--s3);
@@ -81,8 +81,6 @@ li,
 }
 
 .short .button {
-  min-width: min(11rem, 100%);
-  max-width: 100%;
   padding-inline: var(--s3);
   white-space: normal;
 }
@@ -150,5 +148,10 @@ li .quiet {
     align-content: start;
     justify-items: start;
     gap: var(--s2);
+  }
+
+  .short .button {
+    min-width: min(11rem, 100%);
+    max-width: 100%;
   }
 }

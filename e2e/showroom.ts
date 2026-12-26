@@ -146,19 +146,33 @@ export async function withoutModels(page: Page): Promise<void> {
 /**
  * Which of these parts of the page leave the window, and which lie on one another, in words.
  *
+ * In a new window the page first measures what its panels cover, and puts what lies on the picture beside them one or
+ * two frames later. So this waits until nothing has moved for three frames.
+ *
  * @param parts The name of each part, and what finds it.
  * @param scrolls Whether the page may scroll down to them, as it does in a low window.
  */
 export const misplaced = (page: Page, parts: Record<string, string>, scrolls = false): Promise<string[]> =>
-  page.evaluate(([parts, scrolls]) => {
+  page.evaluate(async ([parts, scrolls]) => {
+    const measure = () =>
+      Object.entries(parts).map(([name, selector]) => ({
+        name,
+        box: document.querySelector(selector)!.getBoundingClientRect(),
+      }));
+    let boxes = measure();
+    for (let still = 0; still < 3; ) {
+      await new Promise(requestAnimationFrame);
+      const next = measure();
+      still = JSON.stringify(next) === JSON.stringify(boxes) ? still + 1 : 0;
+      boxes = next;
+    }
     const lowest = scrolls ? document.documentElement.scrollHeight : innerHeight;
-    const boxes = Object.entries(parts).map(([name, selector]) => ({
-      name,
-      box: document.querySelector(selector)!.getBoundingClientRect(),
-    }));
     const found = boxes
       .filter(({ box }) => box.left < 0 || box.top < 0 || box.right > innerWidth || box.bottom > lowest)
-      .map(({ name }) => `${name} leaves the window`);
+      .map(({ name, box: { left, top, right, bottom } }) => {
+        const [from, to] = [[left, top], [right, bottom]].map((corner) => corner.map(Math.round).join(', '));
+        return `${name} leaves the window (${from} to ${to})`;
+      });
     for (const [k, one] of boxes.entries()) {
       for (const other of boxes.slice(k + 1)) {
         const apart =

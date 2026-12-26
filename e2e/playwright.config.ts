@@ -28,10 +28,10 @@ export default defineConfig({
   // The tests of one file run at the same time too: each is a visitor of its own. GitHub shares them out over several
   // machines (ci.yml).
   fullyParallel: true,
-  // GitHub's machines draw on their processor, so most of a test is waiting for pictures. On 23 December 2026 the
-  // longest took 90 s there. Two more say themselves that they are slow (`test.slow`) and get three times this limit:
-  // switching the level twice, and the tour of all five cars, which took 102 s. One machine once took 1.5
-  // to 2.2 times as long as the others for every test that draws, which this limit allows for.
+  // GitHub's machines draw on their processor, so most of a test is waiting for pictures. One of them may take twice as
+  // long as the others for every test that draws, and on such a one the longest took 132 s on 26 December 2026. Two more
+  // say themselves that they are slow (`test.slow`) and get three times this limit: switching the level twice took 186 s
+  // there, and the tour of all five cars 156 s.
   timeout: 180_000,
   // The browsers draw on the processor and leave the API beside them little of it. With all 12 cores busy, answers
   // that take milliseconds took 8 to 21 s on 23 December 2026, and readying the models blocks a page for seconds. So
