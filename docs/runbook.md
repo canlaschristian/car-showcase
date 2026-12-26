@@ -56,7 +56,7 @@ Every Monday GitHub looks for what breaks while nobody changes anything ([weekly
 
 - **Live site:** the report among the files of the run shows what the browser saw. `npx playwright test --config live.config.ts --project chromium` in `e2e/` does the same here.
 - **Live site, *on a slow line*:** the hall needs longer than 16 s for the files of its first picture on a line of 1.6 Mbit/s. So they have grown by about a third since 25 December 2026 ([numbers](performance.md#files)). When the picture is worth that, raise the limit in `e2e/live.ts` and write the new numbers there too.
-- **API and links, the version:** the last deploy failed, or Azure or Cloudflare is down. A deploy that is still running is no reason: the check waits 20 minutes for it.
+- **API and links, the version:** the last deploy failed, or Azure or Cloudflare is down. A deploy that is still running is no reason: the check waits 25 minutes for it.
 - **API and links, a page that is *gone*:** the line names the file with the link. A figure needs another source, and that is a change of a seed file. A model whose page is gone keeps its licence, but look whether its author says why: when in doubt, [take the car down](#take-a-car-down). *Unclear* is no failure: that site refuses programs, or was down three times in a row.
 
 GitHub [stops such runs](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule) after 60 days without a change in the repository. It writes to the person who last changed their schedule, or who switched them on again:

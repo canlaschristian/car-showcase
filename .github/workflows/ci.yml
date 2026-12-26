@@ -102,7 +102,7 @@ jobs:
           - { browser: safari, part: 1/2, tests: npx playwright test --config safari.config.ts }
           - { browser: safari, part: 2/2, tests: npx playwright test --config safari.config.ts }
     runs-on: ubuntu-24.04
-    timeout-minutes: 20 # a part took 3 to 13 on 24 December 2026: some machines need twice as long as others
+    timeout-minutes: 20 # a part took 8 to 15 on 26 December 2026: some machines need twice as long as others
     outputs:
       # Each machine writes one of them.
       page-0: ${{ steps.page.outputs.page-0 }}
