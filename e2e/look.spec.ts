@@ -8,6 +8,7 @@ import {
   paintByName,
   share,
   sharing,
+  short,
   shortLink,
   tab,
   test,
@@ -932,6 +933,41 @@ test.describe('the places', () => {
       expect(squeezed, address).toEqual([]);
     }
   });
+
+  // The button gets the sign of the wait and then other words, and the words beside it change three times. On a tablet
+  // they stand below it.
+  for (const [width, height] of [[1366, 650], [768, 954]]) {
+    test(`in "Share" nothing moves from the wish for a short link to the link, at ${width} × ${height}`, async ({
+      page,
+    }) => {
+      let answer = () => {};
+      const held = new Promise<void>((letGo) => (answer = letGo));
+      await page.route('**/api/v1/builds/**', async (route) => {
+        await held;
+        await route.fallback();
+      });
+      await page.setViewportSize({ width, height });
+      await open(page, `${car}/configure`);
+      await share(page).click();
+      const places = () =>
+        sharing(page).evaluate((panel) =>
+          ['.short .button', '.short p', '.kept'].map((part) => {
+            const { left, top } = panel.querySelector(part)!.getBoundingClientRect();
+            return `${part} at ${Math.round(left)}, ${Math.round(top)}`;
+          }),
+        );
+      const before = await places();
+
+      await short(page).getByRole('button').click();
+      await expect(short(page)).toContainText('on its way');
+      expect(await places()).toEqual(before);
+      await expect(short(page)).toContainText('You may close this');
+      expect(await places()).toEqual(before);
+      answer();
+      await expect(shortLink(page)).toBeVisible();
+      expect(await places()).toEqual(before);
+    });
+  }
 });
 
 test.describe('the signs', () => {
