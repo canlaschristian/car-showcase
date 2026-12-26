@@ -915,6 +915,23 @@ test.describe('the places', () => {
       expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight), size).toBe(0);
     }
   });
+
+  // Each system draws the letters a little wider or narrower. So this window is a little narrower than any phone. Only
+  // the name of a car gives way, and ends with "…".
+  test('the bar on top has room to spare on the smallest phone', async ({ page }) => {
+    await page.setViewportSize({ width: 312, height: 568 });
+    for (const address of ['/hall', '/about', car]) {
+      await open(page, address);
+      const squeezed = await page.locator('app-top-bar header').evaluate((bar) =>
+        [...bar.querySelectorAll('a, button')]
+          .filter((part) => part.checkVisibility())
+          .map((part) => ({ part, width: part.getBoundingClientRect().width }))
+          .filter(({ part, width }) => width < 43.95 || part.scrollWidth > part.clientWidth)
+          .map(({ part, width }) => `${part.textContent!.trim()}: ${width.toFixed(1)} px, needs ${part.scrollWidth}`),
+      );
+      expect(squeezed, address).toEqual([]);
+    }
+  });
 });
 
 test.describe('the signs', () => {
