@@ -26,14 +26,19 @@ export class SeenFocus {
     if (open.length === 0) {
       return;
     }
-    // The browser scrolls to what gets the focus right after it has told of it.
-    requestAnimationFrame(() => {
+    const look = () => {
       const box = focused.getBoundingClientRect();
       for (const panel of open) {
         if (this.document.activeElement === focused && covers(panel.getBoundingClientRect(), box)) {
           panel.hidePopover();
         }
       }
+    };
+    // Mostly the browser has scrolled to what has the focus by the next picture. Safari does it from a timer, which can
+    // come only after that picture, but always before a timer that starts there.
+    requestAnimationFrame(() => {
+      look();
+      setTimeout(look);
     });
   }
 }
