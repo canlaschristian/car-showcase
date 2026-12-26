@@ -23,7 +23,7 @@
     "postprocessing": "6.39.6",
     "rxjs": "~7.8.0",
     "stats-gl": "4.2.3",
-    "three": "0.187.0",
+    "three": "0.188.0",
     "tslib": "^2.3.0"
   },
   "devDependencies": {
@@ -31,7 +31,7 @@
     "@angular/cli": "^22.3.2",
     "@angular/compiler-cli": "^22.3.0",
     "@eslint/js": "^10.0.1",
-    "@types/three": "0.187.0",
+    "@types/three": "0.188.0",
     "angular-eslint": "22.8.0",
     "eslint": "^10.14.0",
     "jsdom": "^31.0.0",
