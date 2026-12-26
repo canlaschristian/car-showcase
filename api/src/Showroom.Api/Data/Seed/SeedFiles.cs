@@ -20,11 +20,43 @@ public sealed record SeedFiles(
         Converters = { new JsonStringEnumConverter(JsonNamingPolicy.KebabCaseLower, allowIntegerValues: false) },
     };
 
-    public static SeedFiles Read(string folder) => new(
-        ReadFile<IReadOnlyList<BaySeed>>(Path.Combine(folder, "bays.json")),
-        ReadFile<IReadOnlyList<OptionGroupSeed>>(Path.Combine(folder, "option-groups.json")),
-        [.. Directory.EnumerateFiles(Path.Combine(folder, "cars"), "*.json").Order(StringComparer.Ordinal).Select(ReadFile<CarSeed>)],
-        ReadFile<IReadOnlyList<CreditSeed>>(Path.Combine(folder, "credits.json")));
+    public static SeedFiles Read(string folder)
+    {
+        var files = new SeedFiles(
+            ReadFile<IReadOnlyList<BaySeed>>(Path.Combine(folder, "bays.json")),
+            ReadFile<IReadOnlyList<OptionGroupSeed>>(Path.Combine(folder, "option-groups.json")),
+            [.. Directory.EnumerateFiles(Path.Combine(folder, "cars"), "*.json").Order(StringComparer.Ordinal).Select(ReadFile<CarSeed>)],
+            ReadFile<IReadOnlyList<CreditSeed>>(Path.Combine(folder, "credits.json")));
+
+        foreach (var group in files.OptionGroups)
+        {
+            CheckViews(group, files.Cars.Where(car => car.IsPublished));
+        }
+
+        return files;
+    }
+
+    /// <summary>
+    /// The page offers the way to a view that shows a choice, so every car in the showroom has to have it. The database
+    /// cannot check that: a view belongs to a car, and a group to none.
+    /// </summary>
+    private static void CheckViews(OptionGroupSeed group, IEnumerable<CarSeed> cars)
+    {
+        if (group.ShownIn.Count == 0)
+        {
+            throw new InvalidDataException($"option-groups.json: no view shows the group '{group.Code}'.");
+        }
+
+        foreach (var car in cars)
+        {
+            var missing = group.ShownIn.Except(car.Views.Select(view => view.Code)).ToList();
+            if (missing.Count > 0)
+            {
+                throw new InvalidDataException(
+                    $"option-groups.json: the group '{group.Code}' names the view '{missing[0]}', which the car '{car.Slug}' does not have.");
+            }
+        }
+    }
 
     private static T ReadFile<T>(string path)
     {
@@ -41,7 +73,15 @@ public sealed record SeedFiles(
 
 public sealed record BaySeed(string AnchorName, byte Sequence);
 
-public sealed record OptionGroupSeed(string Code, string Label, OptionControl Control, IReadOnlyList<OptionSeed> Options);
+public sealed record OptionGroupSeed(
+    string Code,
+    string Label,
+    OptionControl Control,
+    OptionPart Part,
+    IReadOnlyList<string> ShownIn,
+    IReadOnlyList<OptionSeed> Options,
+    string? HiddenHint = null,
+    string? ShortLabel = null);
 
 public sealed record OptionSeed(string Code, string Label, IReadOnlyList<EffectSeed> Effects, string? SwatchHex = null);
 
@@ -86,7 +126,9 @@ public sealed record ViewSeed(
     decimal ElevationDeg,
     decimal DistanceM,
     decimal TargetHeightM,
-    decimal FovDeg);
+    decimal FovDeg,
+    decimal AlongM = 0,
+    string? ShortLabel = null);
 
 public sealed record CarOptionSeed(string Code, decimal Price, bool IsDefault = false);
 

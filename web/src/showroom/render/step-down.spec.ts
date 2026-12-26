@@ -5,7 +5,10 @@ import { StepDown } from './step-down';
 describe('StepDown', () => {
   let rule: StepDown;
 
-  beforeEach(() => (rule = new StepDown('high')));
+  /** Of the pixels of High, as in a large window on a sharp screen: 4 million, 1.5 million and 0.9 million. */
+  const PIXELS: Record<Quality, number> = { high: 1, medium: 0.72, low: 0.44 };
+
+  beforeEach(() => (rule = new StepDown('high', (level) => PIXELS[level])));
 
   /** Lets steady frames of this length pass for so long, and returns the levels that they led to. */
   const pass = (seconds: number, frameMs: number, steady = true): Quality[] => {
@@ -53,18 +56,62 @@ describe('StepDown', () => {
   it('drops after five frames where every frame takes half a second', () => {
     const levels = [500, 500, 500, 500, 500].map((ms) => rule.add(ms, true));
 
-    expect(levels).toEqual([null, null, null, null, 'medium']);
+    expect(levels).toEqual([null, null, null, null, 'low']);
+  });
+
+  it('goes at once to the level whose frames should be in time, because a frame takes as long as it has pixels', () => {
+    // 50 ms on High are about 36 on Medium and 22 on Low.
+    expect(pass(2, 50)).toEqual(['low']);
+
+    rule = new StepDown('high', (level) => PIXELS[level]);
+    expect(pass(2, 30)).toEqual(['medium']);
+  });
+
+  it('tries Medium also where its frames should be a little late, because it has less glow as well', () => {
+    expect(pass(2, 35)).toEqual(['medium']);
+  });
+
+  it('asks for the pixels when it needs them: a window may have another size by then', () => {
+    let small = false;
+    rule = new StepDown('high', (level) => (small && level === 'medium' ? 1 : PIXELS[level]));
+    pass(1.9, 30);
+    small = true;
+
+    expect(pass(0.1, 30)).toEqual(['low']);
+  });
+
+  it('knows its level once the frames of a whole watch were in time, or once no level helps', () => {
+    const known = [rule.settled];
+    pass(1.9, 16);
+    known.push(rule.settled);
+    pass(0.2, 16);
+    known.push(rule.settled);
+    rule.startAt('high');
+    known.push(rule.settled);
+    pass(2, 33);
+    known.push(rule.settled);
+    pass(8.2, 33);
+    known.push(rule.settled);
+
+    expect(known).toEqual([false, false, true, false, false, true]);
+  });
+
+  it('knows its level on Low as well, whatever the frames say', () => {
+    rule.startAt('low');
+    pass(2.1, 50);
+
+    expect(rule.settled).toBe(true);
   });
 
   it('counts no frame that was not steady: after a rest, or while a model came', () => {
-    expect(pass(10, 50, false)).toEqual([]);
-    expect(pass(1.9, 50)).toEqual([]);
-    expect(pass(10, 50, false)).toEqual([]);
-    expect(pass(0.1, 50)).toEqual(['medium']);
+    expect(pass(10, 30, false)).toEqual([]);
+    expect(pass(1.9, 30)).toEqual([]);
+    expect(pass(10, 30, false)).toEqual([]);
+    expect(pass(0.1, 30)).toEqual(['medium']);
   });
 
   it('drops the next level five seconds later at the earliest, as long as each step helps', () => {
-    expect(pass(2, 50)).toEqual(['medium']);
+    expect(pass(2, 35)).toEqual(['medium']);
 
     expect(pass(4.9, 30)).toEqual([]);
     expect(pass(1.2, 30)).toEqual(['low']);
@@ -84,6 +131,14 @@ describe('StepDown', () => {
     expect(pass(2.1, 33)).toEqual(['high']);
 
     expect(pass(60, 33)).toEqual([]);
+  });
+
+  it('goes back from Low to High at once too, when it came from there', () => {
+    // Twenty frames a second on every level, as on a warm phone that saves its battery.
+    expect(pass(2, 50)).toEqual(['low']);
+    expect(pass(2.1, 50)).toEqual(['high']);
+
+    expect(pass(60, 50)).toEqual([]);
   });
 
   it('goes back from Low to Medium on a phone, which started there', () => {
@@ -107,7 +162,7 @@ describe('StepDown', () => {
     expect(pass(60, 21.5)).toEqual([]);
   });
 
-  it('tries Low too when Medium does not help, as on a laptop with 1920 × 1080 pixels at 60 Hz', () => {
+  it('goes past a Medium that would not help, as on a laptop with 1920 × 1080 pixels at 60 Hz', () => {
     // A window that fills this screen has 1.8 million pixels, and Medium still draws 1.5 of them. All the time goes
     // into the pixels here, and a frame that is ready waits for the screen's next turn.
     const pixels = (level: Quality) => pixelRatioFor(1920, 950, 1, level) ** 2;
@@ -118,12 +173,18 @@ describe('StepDown', () => {
       33, 33, 17,
     ]);
 
+    rule = new StepDown('high', pixels);
     let level: Quality = 'high';
+    const levels: Quality[] = [];
     for (let ms = 0; ms < 60_000; ms += shown(level)) {
-      level = rule.add(shown(level), true) ?? level;
+      const next = rule.add(shown(level), true);
+      if (next) {
+        level = next;
+        levels.push(next);
+      }
     }
 
-    expect(level).toBe('low');
+    expect(levels).toEqual(['low']);
   });
 
   it('starts afresh on another level, with none of the frames before', () => {

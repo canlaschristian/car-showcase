@@ -1,15 +1,16 @@
 import { Component, computed, inject } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { CreditDto } from '../../data/api/models';
+import { carPicture } from '../../data/car-pictures';
 import { CatalogueStore } from '../../data/catalogue-store';
+import { paintOf, paintsOf } from '../../data/paints';
 
 /**
- * Who made the models of the showroom (section 3.2 of PLAN.md): for each, its title, its car, its author, a link to
+ * Who made the models of the showroom (docs/models.md): for each, its car, its title, its author, a link to
  * its page, its licence with a link, and what this project changed. It reads them from the catalogue file, so it
  * never waits for the database.
  */
 @Component({
   selector: 'app-credits',
-  imports: [RouterLink],
   templateUrl: './credits.html',
   styleUrls: ['../../ui/page-to-read.css', './credits.css'],
 })
@@ -18,16 +19,31 @@ export class Credits {
 
   protected readonly coming = computed(() => this.catalogue.state() === 'loading');
 
-  protected readonly models = computed(() =>
-    this.catalogue.credits().map((credit) => {
-      // A model that stands in for cars without one of their own names no car.
-      const car = credit.carSlug ? this.catalogue.find(credit.carSlug)?.card : undefined;
-      return {
-        credit,
-        car: car ? `${car.make} ${car.model}` : null,
-        site: new URL(credit.sourceUrl).hostname.replace(/^www\./, ''),
-        licence: credit.licence.replaceAll('-', ' '),
-      };
+  /** The models of the cars in the hall. */
+  protected readonly cars = computed(() =>
+    this.catalogue.credits().flatMap((credit) => {
+      const car = this.carOf(credit);
+      if (!car) {
+        return [];
+      }
+      const { slug, make, model, year } = car.card;
+      const paint = paintOf(paintsOf(car), null)?.code ?? '';
+      return [{ ...credit, car: `${make} ${model}, ${year}`, picture: carPicture(slug, paint) }];
     }),
   );
+
+  /** What is no car of the hall, such as a font, or a model that stands in for cars without one of their own. */
+  protected readonly others = computed(() =>
+    this.catalogue
+      .credits()
+      .filter((credit) => !this.carOf(credit))
+      .map((credit) => ({
+        ...credit,
+        site: new URL(credit.sourceUrl).hostname.replace(/^www\./, ''),
+      })),
+  );
+
+  private carOf({ carSlug }: CreditDto) {
+    return carSlug ? this.catalogue.find(carSlug) : undefined;
+  }
 }

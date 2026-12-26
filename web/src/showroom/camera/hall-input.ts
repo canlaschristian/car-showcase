@@ -19,17 +19,18 @@ const CLICK_PX = 6;
 
 const KEYS: Record<string, 1 | -1> = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 };
 
-/** Who is moved: in the hall the walk, in the configurator the camera around the car. */
+/** Who is moved: in the hall the walk, at a car the camera around it. */
 export interface Visitor {
   /** Go this far at once along the hall. 1 is the way from one car to the next, and positive leads into the hall. */
   push(by: number): void;
   /**
    * Glide to the next car, or to the one before.
    *
+   * @param held Whether the key is held down and has repeated itself.
    * @returns Whether the walk took the step. A key that it did not take stays with the page, which may scroll.
    */
-  step(direction: 1 | -1): boolean;
-  /** Whether a drag turns the car and the wheel zooms, as in the configurator, instead of moving along the hall. */
+  step(direction: 1 | -1, held: boolean): boolean;
+  /** Whether a drag turns the car and the wheel zooms, as at a car, instead of moving along the hall. */
   turning(): boolean;
   /** A drag while turning, as a share of the canvas: positive to the right and down. */
   turn(right: number, down: number): void;
@@ -49,7 +50,10 @@ export interface Visitor {
 /**
  * Turns what the visitor does into moves: the wheel, a drag with the mouse or a finger, two fingers, a click and
  * the arrow keys. In the hall, scrolling down or to the right and pushing the picture up or to the left lead into the
- * hall, as on a page. In the configurator a drag turns the car, and the wheel or two fingers zoom.
+ * hall, as on a page. At a car a drag turns it, and the wheel or two fingers zoom.
+ *
+ * The page says with the style "touch-action" of the canvas what of a finger the browser keeps for itself, such as two
+ * fingers that enlarge the page. Nothing of that arrives here but its end.
  *
  * @returns A function that stops the listening.
  */
@@ -136,10 +140,15 @@ export function listenToVisitor(canvas: HTMLCanvasElement, visitor: Visitor): ()
     if (!held || event.pointerId !== held.id) {
       return;
     }
+    const { clientWidth, clientHeight } = canvas;
     const sideways = goesSideways(event.clientX - held.x, event.clientY - held.y);
-    const right = (event.clientX - held.x) / canvas.clientWidth;
-    const lower = (event.clientY - held.y) / canvas.clientHeight;
+    const right = (event.clientX - held.x) / clientWidth;
+    const lower = (event.clientY - held.y) / clientHeight;
     held = { id: held.id, x: event.clientX, y: event.clientY };
+    if (clientWidth === 0 || clientHeight === 0) {
+      // Another page has come and hides the canvas, while the visitor still holds it.
+      return;
+    }
     if (visitor.turning()) {
       visitor.turn(right, lower);
     } else {
@@ -166,17 +175,15 @@ export function listenToVisitor(canvas: HTMLCanvasElement, visitor: Visitor): ()
     if (!direction || event.altKey || event.ctrlKey || event.metaKey) {
       return;
     }
-    if (typesInto(event.target) || menuIsOpen()) {
+    if (typesInto(event.target) || isTakenByWhatIsOpen(event)) {
       return;
     }
     // Only a step that the walk takes is kept from the page. Behind another page, the arrows scroll it.
-    if (visitor.step(direction)) {
+    if (visitor.step(direction, event.repeat)) {
       event.preventDefault();
     }
   };
 
-  // Without this a finger on the canvas would scroll or zoom the page, and the drag would end at once.
-  canvas.style.touchAction = 'none';
   // "passive: false", because a wheel listener may otherwise not hold back the scrolling of the page.
   canvas.addEventListener('wheel', wheel, { passive: false });
   canvas.addEventListener('pointerdown', down);
@@ -189,7 +196,6 @@ export function listenToVisitor(canvas: HTMLCanvasElement, visitor: Visitor): ()
   window.addEventListener('keydown', key);
 
   return () => {
-    canvas.style.touchAction = '';
     canvas.removeEventListener('wheel', wheel);
     canvas.removeEventListener('pointerdown', down);
     canvas.removeEventListener('pointermove', move);
@@ -219,9 +225,17 @@ function distance([one, other]: { x: number; y: number }[]): number {
   return Math.hypot(one.x - other.x, one.y - other.y);
 }
 
-/** A menu over the page has the keys, also while the focus is still on the button that opened it. */
-function menuIsOpen(): boolean {
-  return document.querySelector(':popover-open') !== null;
+/**
+ * A menu over the page has the keys, also while the focus is still on the button that opened it. A panel at its side,
+ * which stays open until somebody closes it, has only those that scroll it, and only while the focus is in it.
+ */
+function isTakenByWhatIsOpen({ key, target }: KeyboardEvent): boolean {
+  const scrolls = key === 'ArrowUp' || key === 'ArrowDown';
+  const around = target instanceof Element ? target.closest('[popover]') : null;
+  return (
+    document.querySelector('[popover]:not([popover=manual]):popover-open') !== null ||
+    (scrolls && around !== null && around.matches(':popover-open'))
+  );
 }
 
 /** In a text field or a list the arrow keys move the cursor or the choice. */

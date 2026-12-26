@@ -1,7 +1,7 @@
 import { pixelRatioFor } from './drawing-size';
 
 describe('pixelRatioFor', () => {
-  // The expected ratios are worked out by hand from the table "Quality levels" in section 2.4 of PLAN.md.
+  // The expected ratios are worked out by hand from the table of the three levels in docs/engine.md.
   it.each([
     ['High on a desktop screen draws every pixel', 1920, 1080, 1, 'high', 1],
     ['High on a sharp phone screen stops at ratio 2', 390, 844, 3, 'high', 2],

@@ -1,4 +1,4 @@
-import { linkOf, readLink, withChoice } from './build-link';
+import { firstOf, linkOf, readLink, withChoice } from './build-link';
 import { choicesOf } from './choices';
 import { SEED_CARS } from './seed.testing';
 
@@ -55,6 +55,13 @@ describe('the choices in the address', () => {
     for (const codes of ['', undefined]) {
       expect(readLink(porsche, codes)).toEqual({ chosen: {}, unknown: [] });
     }
+  });
+
+  it('takes the first of the values that an address gives to one name', () => {
+    // As the router hands over "?o=paint-lagoon-blue&o=rims-mesh", "?o=paint-lagoon-blue" and an address without "o".
+    expect(firstOf(['paint-lagoon-blue', 'rims-mesh'])).toBe('paint-lagoon-blue');
+    expect(firstOf('paint-lagoon-blue')).toBe('paint-lagoon-blue');
+    expect(firstOf(undefined)).toBeUndefined();
   });
 
   it('keeps the first of two options of one group', () => {

@@ -14,8 +14,8 @@ const SPREAD = 0.12;
 const STRENGTH = 0.4;
 
 /**
- * A glow around the lamps that costs almost nothing, for a quality level without bloom (section 2.4 of
- * PLAN.md). Bloom would make the glow from the finished picture.
+ * A glow around the lamps that costs almost nothing, for a quality level without bloom (docs/engine.md).
+ * Bloom would make the glow from the finished picture.
  *
  * Every lamp of the hall is flat. The glow draws each lamp once more, with a rim around it in the lamp's own
  * plane, SPREAD wide: at the lamp the glow has its full strength, and it fades to nothing at the outer edge of

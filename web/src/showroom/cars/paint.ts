@@ -1,13 +1,13 @@
 import { Material, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Object3D } from 'three';
 
-/** The material of the bodywork, by the names of section 3.3 of PLAN.md. */
+/** The material of the bodywork, by the names in docs/models.md. */
 const PAINT = 'Body_Paint';
 
 /** How rough the clear coat is: a fresh lacquer, as smooth as the coat that Blender starts with. */
 const COAT_ROUGHNESS = 0.03;
 
 /**
- * Dresses the bodywork in the app's own paint (section 2.6 of PLAN.md): a colour under a clear coat, which Three.js
+ * Dresses the bodywork in the app's own paint (docs/catalogue.md): a colour under a clear coat, which Three.js
  * works out by itself, as real car paint has one. So every car has the same paint, whatever its file brought. It
  * keeps the colour and the roughness of the file until an option sets them, and the pictures of the file. It
  * starts without metal, as the default finish has it: a glTF file that gives a material no metal value means all
@@ -38,7 +38,7 @@ function paintLike(old: MeshStandardMaterial): MeshPhysicalMaterial {
     name: PAINT,
     color: old.color.clone(),
     roughness: old.roughness,
-    // Solid paint. The finish option makes it metallic, from milestone 7 on.
+    // Solid paint. The finish option makes it metallic.
     metalness: 0,
     map: old.map,
     roughnessMap: old.roughnessMap,

@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Showroom.Api.Data;
 
 /// <summary>
-/// The tables of section 2.8 of the plan. Every rule that SQL Server can check is in the database,
+/// The tables of the catalogue (docs/catalogue.md). Every rule that SQL Server can check is in the database,
 /// so that no program and no person can write a catalogue that the showroom cannot show.
 /// </summary>
 public sealed class ShowroomDb(DbContextOptions<ShowroomDb> options) : DbContext(options)
@@ -35,6 +35,7 @@ public sealed class ShowroomDb(DbContextOptions<ShowroomDb> options) : DbContext
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         configurationBuilder.Properties<OptionControl>().HaveConversion<EnumAsWord<OptionControl>>();
+        configurationBuilder.Properties<OptionPart>().HaveConversion<EnumAsWord<OptionPart>>();
         configurationBuilder.Properties<TargetKind>().HaveConversion<EnumAsWord<TargetKind>>();
         configurationBuilder.Properties<EffectAction>().HaveConversion<EnumAsWord<EffectAction>>();
     }
@@ -89,24 +90,37 @@ public sealed class ShowroomDb(DbContextOptions<ShowroomDb> options) : DbContext
             view.HasKey(x => new { x.CarId, x.Code });
             view.Property(x => x.Code).HasMaxLength(20).IsUnicode(false);
             view.Property(x => x.Label).HasMaxLength(30);
+            view.Property(x => x.ShortLabel).HasMaxLength(10);
             view.Property(x => x.AzimuthDeg).HasPrecision(6, 2);
             view.Property(x => x.ElevationDeg).HasPrecision(5, 2);
             view.Property(x => x.DistanceM).HasPrecision(5, 2);
             view.Property(x => x.TargetHeightM).HasPrecision(4, 2);
             view.Property(x => x.FovDeg).HasPrecision(4, 1);
+            view.Property(x => x.AlongM).HasPrecision(4, 2).HasDefaultValue(0m);
             view.HasOne<Car>().WithMany(x => x.Views).HasForeignKey(x => x.CarId).HasConstraintName("FK_CameraPresets_Cars");
             view.ToTable(table => table.HasCheckConstraint(
                 "CK_CameraPresets_Range",
-                "[ElevationDeg] BETWEEN 0 AND 89 AND [DistanceM] BETWEEN 1 AND 15 AND [FovDeg] BETWEEN 15 AND 75"));
+                "[ElevationDeg] BETWEEN 0 AND 89 AND [DistanceM] BETWEEN 1 AND 15 AND [FovDeg] BETWEEN 15 AND 75 AND [AlongM] BETWEEN 0 AND 3"));
         });
 
         modelBuilder.Entity<OptionGroup>(group =>
         {
             group.Property(x => x.Code).HasMaxLength(30).IsUnicode(false);
             group.Property(x => x.Label).HasMaxLength(40);
+            group.Property(x => x.ShortLabel).HasMaxLength(20);
             group.Property(x => x.Control).HasMaxLength(12).IsUnicode(false);
+            group.Property(x => x.Part).HasMaxLength(10).IsUnicode(false);
+            group.Property(x => x.ShownIn).HasMaxLength(200).IsUnicode(false); // the whole list, because nothing points at one of its entries
+            group.Property(x => x.HiddenHint).HasMaxLength(40);
             group.HasIndex(x => x.Code).IsUnique().HasDatabaseName("UQ_OptionGroups_Code");
-            group.ToTable(table => table.HasCheckConstraint("CK_OptionGroups_Control", "[Control] IN ('swatch','segmented','toggle')"));
+            group.ToTable(table =>
+            {
+                table.HasCheckConstraint("CK_OptionGroups_Control", "[Control] IN ('swatch','segmented','toggle')");
+                table.HasCheckConstraint("CK_OptionGroups_Part", "[Part] IN ('paint','wheels','light')");
+
+                // ISJSON alone would also accept an object and an empty list.
+                table.HasCheckConstraint("CK_OptionGroups_ShownIn", """ISJSON([ShownIn]) = 1 AND [ShownIn] LIKE '[[]"%"]'""");
+            });
         });
 
         modelBuilder.Entity<Option>(option =>

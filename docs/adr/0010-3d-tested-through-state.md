@@ -4,7 +4,7 @@ Date: 2026-12-18. Status: accepted.
 
 ## Context
 
-The browser tests run on GitHub's machines, which have no graphics card. There Chromium draws with SwiftShader, a graphics card made of software: a frame of the hall takes about 0.2 s, and the picture differs a little from that of a real card. The build that the tests use must be the build that goes online (section 2.10 of the plan).
+The browser tests run on GitHub's machines, which have no graphics card. There Chromium draws with SwiftShader, a graphics card made of software: a frame of the hall takes about 0.2 s, and the picture differs a little from that of a real card. The build that the tests use must be the build that goes online ([testing](../testing.md#on-github)).
 
 ## Decision
 
@@ -19,5 +19,5 @@ Every build shows the engine's state as `window.__showroom`: where the visitor i
 ## Consequences
 
 - The tests are quick and do not fail by chance, and they say what is wrong: a missing file, a camera in the wrong place, memory that was not given back.
-- They do not see what the picture looks like. A wrong colour or a missing glow passes them. So the "Accepted when" lines of the plan ask for screenshots next to the video and for numbers from the `?perf` panel.
+- They do not see what the picture looks like. A wrong colour or a missing glow passes them. So the "Accepted when" lines of the plan ask for screenshots next to the video and for numbers from the `?perf` panel. Since version 1.0 there is a better reference than the video, the version that is online: `node e2e/compare-pictures.mjs` takes the same ten pictures from both on a real graphics card, on High and on Low, and shows a person where they differ. No picture is stored, and no test asks it, for the reasons above.
 - The state is public on the live site. Rule 9 applies to it: no secrets and no personal data.

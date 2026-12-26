@@ -1,8 +1,9 @@
 import { gzipSync } from 'node:zlib';
 import { expect, Page } from '@playwright/test';
-import { cars, standsAt, test } from './showroom';
+import { cars } from './catalogue';
+import { standsAt, test } from './showroom';
 
-/** The budget of the whole page, in bytes (section 3.6 of PLAN.md). 1 MB is 1,000,000 bytes. */
+/** The budget of the whole page, in bytes (docs/performance.md). 1 MB is 1,000,000 bytes. */
 const budget = { firstView: 4_500_000, everyCar: 26_000_000, code: 500_000 };
 
 test.use({ viewport: { width: 640, height: 360 } });

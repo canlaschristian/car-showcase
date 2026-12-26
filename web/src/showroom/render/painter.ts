@@ -58,6 +58,11 @@ export interface Painter {
    */
   paintPicture(scene: Scene, camera: Camera, width: number, height: number): Picture;
   /**
+   * Has the graphics card compile the shaders of these shapes, in pieces and beside the page, as they are drawn in the
+   * scene. A shader that was not made when its shape is drawn for the first time holds the whole page.
+   */
+  compile(shapes: readonly Mesh[], scene: Scene, camera: Camera): Work;
+  /**
    * Gets a model ready to be drawn without a stop, in pieces. First the graphics card compiles the shaders of its
    * materials, as they are drawn in the scene, beside the page. Then it gets the model's pictures, and then its shapes,
    * each of which is drawn once into a picture that nobody sees. The first picture of the model would wait for all of
@@ -127,7 +132,7 @@ export function webglPainter(canvas: HTMLCanvasElement): Painter {
   // The last pass does the tone mapping, so that bloom still sees how bright each pixel really is.
   renderer.toneMapping = NoToneMapping;
   // A picture takes several passes, and Three.js would count only the last one. So the counts are reset once
-  // for each picture instead, before its first pass (section 3.6 of PLAN.md).
+  // for each picture instead, before its first pass (docs/performance.md).
   renderer.info.autoReset = false;
   // Half floats keep brightness above 1, which bloom needs.
   const composer = new EffectComposer(renderer, {
@@ -173,7 +178,24 @@ export function webglPainter(canvas: HTMLCanvasElement): Painter {
     return pass;
   };
 
+  const compile = function* (shapes: readonly Mesh[], scene: Scene, camera: Camera): Work {
+    /** One shape for each shader: it depends on the material, and on what the shape says at its corners. */
+    const looks = new Map<string, Mesh>();
+    for (const shape of shapes) {
+      for (const material of [shape.material].flat()) {
+        looks.set(`${material.id} ${Object.keys(shape.geometry.attributes).join(' ')}`, shape);
+      }
+    }
+    const compiling: Promise<unknown>[] = [];
+    for (const shape of looks.values()) {
+      compiling.push(drawAside(() => renderer.compileAsync(shape, camera, scene)));
+      yield;
+    }
+    yield Promise.all(compiling);
+  };
+
   return {
+    compile,
     resize({ width, height, pixelRatio }) {
       renderer.setPixelRatio(pixelRatio);
       // "false": the page decides how large the canvas is shown. Only the number of pixels is set here.
@@ -221,6 +243,8 @@ export function webglPainter(canvas: HTMLCanvasElement): Painter {
         generateMipmaps: false,
         minFilter: LinearFilter,
         magFilter: LinearFilter,
+        // Without them the edge of a shadow is a saw from close by.
+        samples: 4,
       });
       const before = {
         target: renderer.getRenderTarget(),
@@ -243,14 +267,11 @@ export function webglPainter(canvas: HTMLCanvasElement): Painter {
     },
     *getReady(model, scene, camera) {
       const shapes: Mesh[] = [];
-      /** One shape for each shader: it depends on the material, and on what the shape says at its corners. */
-      const looks = new Map<string, Mesh>();
       const pictures = new Set<Texture>();
       model.traverseVisible((part) => {
         if (part instanceof Mesh) {
           shapes.push(part);
           for (const material of [part.material].flat()) {
-            looks.set(`${material.id} ${Object.keys(part.geometry.attributes).join(' ')}`, part);
             for (const [name, value] of Object.entries(material)) {
               // The picture of light that it mirrors was made there.
               if (value instanceof Texture && name !== 'envMap') {
@@ -260,12 +281,7 @@ export function webglPainter(canvas: HTMLCanvasElement): Painter {
           }
         }
       });
-      const compiling: Promise<unknown>[] = [];
-      for (const shape of looks.values()) {
-        compiling.push(drawAside(() => renderer.compileAsync(shape, camera, scene)));
-        yield;
-      }
-      yield Promise.all(compiling);
+      yield* compile(shapes, scene, camera);
       let pixels = 0;
       for (const picture of pictures) {
         renderer.initTexture(picture);

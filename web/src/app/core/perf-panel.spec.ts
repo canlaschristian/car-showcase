@@ -4,7 +4,8 @@ import { of } from 'rxjs';
 import { EngineEvents } from '../../showroom/contract';
 import { catalogue } from '../data/catalogue.testing';
 import { Catalogue, CatalogueRepository } from '../data/catalogue-repository';
-import { effectsOf } from '../data/choices';
+import { choicesOf } from '../data/choices';
+import { DeveloperTools } from '../data/developer-tools';
 import { SceneStore } from '../data/scene-store';
 import { PerfPanel } from './perf-panel';
 
@@ -28,6 +29,7 @@ const second: EngineEvents['measured'] = {
 describe('PerfPanel', () => {
   let panel: ComponentFixture<PerfPanel>;
   let scene: SceneStore;
+  let tools: DeveloperTools;
 
   beforeEach(async () => {
     TestBed.configureTestingModule({
@@ -37,6 +39,7 @@ describe('PerfPanel', () => {
       ],
     });
     scene = TestBed.inject(SceneStore);
+    tools = TestBed.inject(DeveloperTools);
     panel = TestBed.createComponent(PerfPanel);
     await panel.whenStable();
   });
@@ -70,8 +73,8 @@ describe('PerfPanel', () => {
     expect(values()).toEqual([]);
   });
 
-  it('shows the four values of section 3.6', async () => {
-    scene.measured.set(second);
+  it('shows what a frame takes, in four values', async () => {
+    tools.measure(second);
     await panel.whenStable();
 
     expect(values()).toEqual([
@@ -83,14 +86,14 @@ describe('PerfPanel', () => {
   });
 
   it('says so when this browser cannot time the graphics card', async () => {
-    scene.measured.set({ ...second, graphicsMs: null });
+    tools.measure({ ...second, graphicsMs: null });
     await panel.whenStable();
 
     expect(values()).toContain('Graphics: not available');
   });
 
   it('switches between the three levels, and marks the one that the engine is on', async () => {
-    scene.quality.set('low');
+    scene.drawOn({ level: 'low', reason: 'start' });
     await panel.whenStable();
     expect(buttons('Level').map(words)).toEqual(['High', 'Medium', 'Low']);
     expect(pressed('Level')).toEqual(['Low']);
@@ -118,6 +121,7 @@ describe('PerfPanel', () => {
       'Side',
       'Rear',
       'Top',
+      'Detail',
     ]);
   });
 
@@ -140,7 +144,7 @@ describe('PerfPanel', () => {
     const [porsche] = withViews.cars;
     expect(scene.tried()).toEqual({
       slug: 'porsche-911-turbo-1975',
-      effects: effectsOf(porsche, { paint: 'paint-lagoon-blue' }),
+      choices: choicesOf(porsche, { paint: 'paint-lagoon-blue' }),
     });
   });
 
@@ -155,10 +159,10 @@ describe('PerfPanel', () => {
     const wall = 'Wall text of the Porsche 911 Turbo';
 
     await click(buttons(wall).find(named('WWWWWWWWWWWWWWWW')));
-    const widest = scene.triedWallText();
+    const widest = tools.triedWallText();
     await click(buttons(wall).find(named('911 TURBO')));
 
-    expect([widest, scene.triedWallText()]).toEqual([
+    expect([widest, tools.triedWallText()]).toEqual([
       { slug: 'porsche-911-turbo-1975', text: 'WWWWWWWWWWWWWWWW' },
       { slug: 'porsche-911-turbo-1975', text: '911 TURBO' },
     ]);
@@ -168,12 +172,12 @@ describe('PerfPanel', () => {
     const lit = pressed('Light walls');
 
     await click(buttons('Light walls').find(named('Fade down')));
-    const down = [scene.wallsLit(), pressed('Light walls')];
+    const down = [tools.wallsLit(), pressed('Light walls')];
     await click(buttons('Light walls').find(named('Fade up')));
 
     expect(lit).toEqual(['Fade up']);
     expect(down).toEqual([false, ['Fade down']]);
-    expect([scene.wallsLit(), pressed('Light walls')]).toEqual([true, ['Fade up']]);
+    expect([tools.wallsLit(), pressed('Light walls')]).toEqual([true, ['Fade up']]);
   });
 
   it('goes back to the hall', async () => {

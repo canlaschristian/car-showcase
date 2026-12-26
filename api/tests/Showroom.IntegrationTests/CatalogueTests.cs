@@ -5,7 +5,7 @@ using static Showroom.IntegrationTests.TestCatalogue;
 
 namespace Showroom.IntegrationTests;
 
-/// <summary>The three answers that the catalogue file holds too (section 2.7 of the plan).</summary>
+/// <summary>The three answers that the catalogue file holds too (docs/catalogue.md).</summary>
 public sealed class CatalogueTests(TestDatabase database) : IClassFixture<TestDatabase>, IAsyncLifetime
 {
     private const string BmwCard = """
@@ -42,9 +42,9 @@ public sealed class CatalogueTests(TestDatabase database) : IClassFixture<TestDa
             {
               "card": {{BmwCard}},
               "specs": [{ "key": "power", "label": "Power", "number": 200, "text": null, "unit": "PS", "sourceUrl": "https://example.com/m3" }],
-              "views": [{ "code": "side", "label": "Side", "azimuthDeg": 0, "elevationDeg": 4, "distanceM": 7, "targetHeightM": 1.1, "fovDeg": 42 }],
+              "views": [{ "code": "side", "label": "Side", "shortLabel": "S", "azimuthDeg": 0, "elevationDeg": 4, "distanceM": 7, "targetHeightM": 1.1, "fovDeg": 42, "alongM": 1.28 }],
               "optionGroups": [
-                { "code": "paint", "label": "Paint", "control": "swatch", "options": [
+                { "code": "paint", "label": "Paint", "shortLabel": null, "control": "swatch", "part": "paint", "shownIn": ["side", "top"], "hiddenHint": null, "options": [
                   { "code": "paint-signal-red", "label": "Signal red", "swatchHex": "#B5121B", "price": 0, "isDefault": false, "effects": [
                     { "targetKind": "material", "targetName": "Body_Paint", "action": "color", "property": null, "color": "#B5121B", "number": null, "assetPath": null },
                     { "targetKind": "wall", "targetName": "Light_Wall", "action": "color", "property": null, "color": "#D8232D", "number": null, "assetPath": null }
@@ -54,7 +54,7 @@ public sealed class CatalogueTests(TestDatabase database) : IClassFixture<TestDa
                     { "targetKind": "wall", "targetName": "Light_Wall", "action": "color", "property": null, "color": "#1E78D2", "number": null, "assetPath": null }
                   ] }
                 ] },
-                { "code": "finish", "label": "Finish", "control": "segmented", "options": [
+                { "code": "finish", "label": "Finish", "shortLabel": "Shine", "control": "segmented", "part": "light", "shownIn": ["side"], "hiddenHint": "on the doors", "options": [
                   { "code": "finish-gloss", "label": "Gloss", "swatchHex": null, "price": 0, "isDefault": true, "effects": [
                     { "targetKind": "material", "targetName": "Body_Paint", "action": "number", "property": "roughness", "color": null, "number": 0.35, "assetPath": null },
                     { "targetKind": "material", "targetName": "Body_Paint", "action": "number", "property": "clearcoat", "color": null, "number": 1, "assetPath": null }

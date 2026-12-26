@@ -1,13 +1,13 @@
 /**
- * Takes the moving picture at the top of README.md, docs/pictures/paint.gif: a visitor tries the four paints of the
+ * Takes the moving picture at the top of README.md, docs/pictures/paint.gif: a visitor tries the five paints of the
  * Porsche, and the light wall behind it follows each. It ends as it begins, so it can run on and on.
  *
  *   node e2e/paint-picture.mjs [site]
  *
- * The site is http://localhost:4200 by default (npm start --prefix web), with the API running, so that the panel shows
- * the prices of today. Edge draws it on the graphics card, without a window. The page's clock goes on by the same step
- * for each picture, so the film runs as fast as the page does, however long a picture takes to save. It is a GIF,
- * because GitHub lets a reader stop a GIF, and no other moving picture.
+ * The site is http://localhost:4200 by default (npm start --prefix web). Edge draws it on the graphics card, without a
+ * window. The page's clock goes on by the same step for each picture, so the film runs as fast as the page does,
+ * however long a picture takes to save. It is a GIF, because GitHub lets a reader stop a GIF, and no other moving
+ * picture.
  */
 import { mkdirSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -22,16 +22,15 @@ const folder = new URL("../docs/pictures/", import.meta.url);
 const file = fileURLToPath(new URL("paint.gif", folder));
 
 /** The car's own paint first. */
-const PAINTS = ["Signal red", "Lagoon blue", "Paper white", "Night black"];
+const PAINTS = ["Signal red", "Lagoon blue", "Viper green", "Paper white", "Night black"];
 /** The page's time from one picture to the next, from one click to the next, and how long the pointer is on its way. */
 const STEP_MS = 60;
 const TURN_MS = 1800;
 const WAY_MS = 540;
 /** The film begins this long after the first click, when the car is red all over. */
 const START_MS = 960;
-/** The window, the part of it above the footer, and the width of the film. */
+/** The window, and the width of the film. */
 const VIEW = { width: 1280, height: 720 };
-const CUT = { x: 0, y: 0, width: 1280, height: 660, scale: 1 };
 const WIDTH = 960;
 
 const browser = await chromium.launch({
@@ -39,6 +38,8 @@ const browser = await chromium.launch({
   args: ["--use-angle=d3d11", "--ignore-gpu-blocklist"],
 });
 const page = await browser.newPage({ viewport: VIEW });
+// The panel shows the prices of the catalogue file, whether the API runs or not.
+await page.route("**/api/**", (route) => route.abort());
 await page.clock.install();
 await page.goto(`${site}/cars/porsche-911-turbo-1975/configure?quality=high`);
 
@@ -54,14 +55,13 @@ async function rest() {
   }
 }
 await rest();
-await page.getByText("Prices of today").waitFor();
 
 /** A place at the right end of each colour. From there the pointer hangs down beside the name, and not over it. */
 const swatches = [];
 for (const name of PAINTS) {
   const { x, y, width, height } = await page
     .locator("label", { has: page.getByRole("radio", { name }) })
-    .locator(".color")
+    .locator(".look")
     .boundingBox();
   swatches.push([x + width * 0.85, y + height / 2]);
 }
@@ -88,6 +88,8 @@ async function pass() {
   await page.clock.runFor(STEP_MS);
   await page.evaluate((ms) => {
     for (const motion of document.getAnimations()) {
+      // A motion that follows a scroll bar has no time (styles/_goes-on.scss).
+      if (motion.timeline !== document.timeline) continue;
       motion.pause();
       motion.currentTime += ms;
       if (motion.currentTime >= motion.effect.getComputedTiming().endTime) motion.finish();
@@ -98,7 +100,7 @@ async function pass() {
 const devtools = await page.context().newCDPSession(page);
 /** The page as it stands, small. */
 async function picture() {
-  const { data } = await devtools.send("Page.captureScreenshot", { clip: CUT, optimizeForSpeed: true });
+  const { data } = await devtools.send("Page.captureScreenshot", { optimizeForSpeed: true });
   return sharp(Buffer.from(data, "base64")).resize(WIDTH).png({ compressionLevel: 1 }).toBuffer();
 }
 

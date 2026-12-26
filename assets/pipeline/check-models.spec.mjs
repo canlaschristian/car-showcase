@@ -1,6 +1,6 @@
-// The check of the finished models (section 3.7 of PLAN.md): a made-up car that keeps every rule passes, and a
+// The check of the finished models (docs/models.md): a made-up car that keeps every rule passes, and a
 // copy of it that breaks one rule fails with a line that names the file and the rule.
-import { NodeIO } from '@gltf-transform/core';
+import { Document, NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -136,14 +136,15 @@ const newFolder = async (name) => {
 };
 const url = (path) => pathToFileURL(path + '/');
 
-/** Seed files with these cars, credits and option groups. */
-async function seed({ cars = [CAR], credits = [CREDIT], groups = OPTION_GROUPS } = {}) {
+/** Seed files with these cars, credits, option groups and bays. */
+async function seed({ cars = [CAR], credits = [CREDIT], groups = OPTION_GROUPS, bays = [] } = {}) {
   const path = await newFolder('seed');
   await mkdir(join(path, 'cars'));
   for (const car of cars)
     await writeFile(join(path, 'cars', `${car.slug}.json`), JSON.stringify(car));
   await writeFile(join(path, 'option-groups.json'), JSON.stringify(groups));
   await writeFile(join(path, 'credits.json'), JSON.stringify(credits));
+  await writeFile(join(path, 'bays.json'), JSON.stringify(bays));
   return url(path);
 }
 
@@ -177,6 +178,7 @@ const check = async (where = {}) =>
     sources: where.sources ?? exports,
     budgets: where.budgets,
     rims: where.rims ?? RIMS,
+    floor: where.floor,
   });
 
 beforeAll(async () => {
@@ -449,6 +451,102 @@ describe('the rim of a car, which other cars may wear', () => {
 
     expect(problems).toEqual([
       'rims/made-up/v1: this rim came from donor-car, which is not published, so no page credits its author.',
+    ]);
+  });
+});
+
+describe('the bays of the cars', () => {
+  /** The made-up car, and beside it a hall for each list of points, the last one the newest. */
+  async function halls(...versions) {
+    const all = await models();
+    for (const [index, points] of versions.entries()) {
+      const doc = new Document();
+      const scene = doc.createScene();
+      for (const point of points) scene.addChild(doc.createNode(point));
+      const path = join(fileURLToPath(all), 'hall', `v${index + 1}`);
+      await mkdir(path, { recursive: true });
+      await io.write(join(path, 'hall.glb'), doc);
+    }
+    return all;
+  }
+  /** The file of the floor's shader, with places for the shadows in so many bays. */
+  async function floorFor(count) {
+    const path = join(await newFolder('floor'), 'lamp-shadows.ts');
+    await writeFile(path, `const LAMPS = 3;\nconst BAYS = ${count};\nconst POINTS = 16;\n`);
+    return pathToFileURL(path);
+  }
+  const both = ['Bay_01', 'Wall_Bay_01', 'Bay_02', 'Wall_Bay_02'];
+  const first = { anchorName: 'Bay_01', sequence: 1 };
+  const second = { anchorName: 'Bay_02', sequence: 2 };
+  const third = { anchorName: 'Bay_03', sequence: 3 };
+
+  it('are those of the hall, in its order, and a hall may have a bay that no car needs yet', async () => {
+    const where = { models: await halls(both), floor: await floorFor(2) };
+
+    for (const bays of [[first, second], [first]]) {
+      const { problems } = await check({ ...where, seed: await seed({ bays }) });
+      expect(problems).toEqual([]);
+    }
+  });
+
+  it('fail when the newest hall has no place for one, or no light wall behind it', async () => {
+    const { problems } = await check({
+      models: await halls([...both, 'Bay_03', 'Wall_Bay_03'], both.slice(0, 3)),
+      seed: await seed({ bays: [first, second, third] }),
+      floor: await floorFor(3),
+    });
+
+    const next =
+      'Leave the bay out of bays.json, or build the next version of the hall with it (BAY_COUNT in ' +
+      'assets/blender/hall.py) and name that in HALL_FILE of web/src/showroom/three-showroom.ts.';
+    expect(problems).toEqual([
+      `the bay Bay_02: hall/v2/hall.glb has no point Wall_Bay_02. ${next}`,
+      `the bay Bay_03: hall/v2/hall.glb has no point Bay_03. ${next}`,
+    ]);
+  });
+
+  it('fail in another order than that of the hall, which a visitor walks along', async () => {
+    const { problems } = await check({
+      models: await halls(both),
+      seed: await seed({
+        bays: [
+          { ...first, sequence: 2 },
+          { ...second, sequence: 1 },
+        ],
+      }),
+      floor: await floorFor(2),
+    });
+
+    const why = 'Visitors walk along the hall, so give the bay the sequence of its place there.';
+    expect(problems).toEqual([
+      `the bay Bay_01: its sequence in bays.json is 2, but it is bay 1 of hall/v1/hall.glb. ${why}`,
+      `the bay Bay_02: its sequence in bays.json is 1, but it is bay 2 of hall/v1/hall.glb. ${why}`,
+    ]);
+  });
+
+  it('fail when they are more than the floor can show shadows in', async () => {
+    const { problems } = await check({
+      models: await halls(both),
+      seed: await seed({ bays: [first, second] }),
+      floor: await floorFor(1),
+    });
+
+    expect(problems).toEqual([
+      'bays.json: has 2 bays, but the shader of the floor has places for the shadows in 1. Raise BAYS in ' +
+        'web/src/showroom/stage/lamp-shadows.ts, and measure a frame before and after.',
+    ]);
+  });
+
+  it('fail when nobody can tell how many places the floor has', async () => {
+    const { problems } = await check({
+      models: await halls(both),
+      seed: await seed({ bays: [first, second] }),
+      floor: await floorFor('CARS.length'),
+    });
+
+    expect(problems).toEqual([
+      'web/src/showroom/stage/lamp-shadows.ts: has no line such as "const BAYS = 5;" any more, from which this ' +
+        'check reads for how many bays the shader of the floor has places.',
     ]);
   });
 });

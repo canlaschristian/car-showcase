@@ -27,6 +27,10 @@ const paint: OptionGroupDto = {
   code: 'paint',
   label: 'Paint',
   control: 'swatch',
+  part: 'paint',
+  shownIn: ['three-quarter', 'front', 'side', 'rear', 'top', 'detail'],
+  hiddenHint: null,
+  shortLabel: null,
   options: [
     {
       code: 'paint-signal-red',
@@ -47,21 +51,24 @@ const paint: OptionGroupDto = {
   ],
 };
 
-/** The five views of the seed files, in their order: the first is where a visitor arrives at a car. */
+/** The views of a car, in the order of the seed files: a visitor arrives at the first one. */
 export const VIEWS: CarViewDto[] = [
-  ['three-quarter', 'Three-quarter', 34, 5, 7.4, 1, 42],
-  ['front', 'Front', 70, 5, 6.4, 0.85, 42],
-  ['side', 'Side', 0, 4, 7, 1.1, 42],
-  ['rear', 'Rear', -60, 7, 6.8, 1, 42],
-  ['top', 'Top', 0, 80, 4.6, 0.4, 55],
-].map(([code, label, azimuthDeg, elevationDeg, distanceM, targetHeightM, fovDeg]) => ({
+  ['three-quarter', 'Three-quarter', 34, 5, 7.4, 1, 42, 0],
+  ['front', 'Front', 70, 5, 6.4, 0.85, 42, 0],
+  ['side', 'Side', 0, 4, 7, 1.1, 42, 0],
+  ['rear', 'Rear', -60, 7, 6.8, 1, 42, 0],
+  ['top', 'Top', 0, 80, 4.6, 0.4, 55, 0],
+  ['detail', 'Detail', 12, 3, 6, 0.6, 26, 1.28],
+].map(([code, label, azimuthDeg, elevationDeg, distanceM, targetHeightM, fovDeg, alongM]) => ({
   code: code as string,
   label: label as string,
+  shortLabel: code === 'three-quarter' ? '¾' : null,
   azimuthDeg: azimuthDeg as number,
   elevationDeg: elevationDeg as number,
   distanceM: distanceM as number,
   targetHeightM: targetHeightM as number,
   fovDeg: fovDeg as number,
+  alongM: alongM as number,
 }));
 
 function car(slug: string, make: string, model: string, year: number, basePrice: number): CarDto {
@@ -121,4 +128,11 @@ export const catalogue: Catalogue = {
   },
   cars,
   credits: [],
+};
+
+/** The same once the BMW has left: its bay stays empty, and the other cars keep theirs. */
+export const withoutTheBmw: Catalogue = {
+  ...catalogue,
+  showroom: { bays: catalogue.showroom.bays.filter(({ car }) => car.slug !== 'bmw-m3-1986') },
+  cars: cars.filter(({ card }) => card.slug !== 'bmw-m3-1986'),
 };

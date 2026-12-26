@@ -1,6 +1,6 @@
 # Runbook
 
-What to do when something has to be done by hand. Normal changes need none of it: every push to `main` deploys by itself, in the order given in [section 2.9 of the plan](../PLAN.md#29-hosting-and-delivery).
+What to do when something has to be done by hand. Normal changes need none of it: every push to `main` deploys by itself, [in this order](hosting.md#a-push-to-main-deploys).
 
 The commands are for PowerShell, and `az login` comes first. The name of the SQL server is not in this repository, because strangers who know it could keep the free database awake until the month is used up. This line finds it:
 
@@ -28,25 +28,36 @@ gh run rerun --job ((gh run view $run --json jobs | ConvertFrom-Json).jobs | Whe
 
 Going back also brings back the cars, options and prices of that version, because its deploy loads its own seed files. Tables and columns that a newer version added stay. Only the versions up to the tag `m1` have no seed files, and leave all rows as they are.
 
-Neither way works once a visitor has saved an option, a view or a car that only the newer version has. The older seed files would delete it, the database refuses that because a saved build uses it ([ADR 18](adr/0018-two-kinds-of-share-link-and-build-ids-made-by-the-browser.md)), and the deploy stops at *Bring the database up to date*. Nothing has changed online then, so the bad version is still there. In that case take back everything of it but its `Data` folder:
+Neither way works once a visitor has saved an option, a view or a car that only the newer version has. The older seed files would delete it, the database refuses that because a saved build uses it ([ADR 18](adr/0018-two-kinds-of-share-link-and-build-ids-made-by-the-browser.md)), and the deploy stops at *Bring the database up to date*. Nothing has changed online then, so the bad version is still there.
 
-```powershell
-$merge = git log --merges --format=%H -1 # the merge to take back, when it is the last one
-git revert --no-commit -m 1 $merge
-git restore --source HEAD --staged --worktree api/src/Showroom.Api/Data
-git commit -m "Take the last version back, but keep its rows"
-git push
-```
+In that case let only the page go back. Cloudflare keeps the last 100 versions of it, each with all its files, and [puts one back](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/) without GitHub and without the database:
 
-The deploy finds the migrations and the seed files unchanged and leaves the database alone. The older page and API show the new rows as well. Only an option with a kind of effect that the older page does not know needs more: keep its code in `web/src/showroom/effects/` too. Tried in a copy of the repository on 22 December 2026: all tests of the API pass on such a mix of an older version and a newer `Data` folder. Keeping only its `Migrations` and `Seed` is not enough when the newer version also changed tables, because EF Core misses their classes and the tests stop the deploy.
+1. Open **Workers & Pages** in Cloudflare's dashboard, then `longhall` and **Deployments**.
+2. Choose the three dots next to the last good version, then **Rollback**.
+3. Wait until the foot of the [Credits page](https://longhall.dev/credits) names the old commit.
+
+The API and the rows stay new, and an older page shows them as well. Tried on 26 December 2026 with two cars, the page of the day before and the rows of the version after it: their fifth paint and their sixth view were there, and nothing failed. The rollback itself is not tried yet. An option with a kind of effect that the older page does not know would do nothing on the car.
+
+Then correct the fault on `main`, because the next push puts the newer page online again. A fault in the API has no other way back by then. Do not take back everything but the `Data` folder: the tests of an older version speak of the rows and the tables of their time, and stop the deploy.
+
+## Take a car down
+
+A maker or an artist objects, or nobody can say any more whether a model was its author's to give away. Take the car down first, on the same day, and ask later.
+
+1. In its seed file `cars/<slug>.json`, set `isPublished` to `false`. Its bay then stays empty, the page counts only the cars that are there, and its short links say that it is gone.
+2. That hides the car, but its files could still be downloaded. So delete its folder in `web/public/models/`, its pictures in `web/public/stills/` and `web/public/preview/`, and each rim that came from it ([rims.json](../assets/pipeline/rims.json) lists them). Give the options that used such a rim another one.
+3. Change the number of cars in the words on the street (`web/src/app/features/entrance/entrance.ts`). `site.spec.ts` fails until it is right. Look whether the car is in the picture of the whole site, `web/public/preview/hall-….jpg`, or in the moving picture of the README.
+4. [Rehearse it](#rehearse-a-change-of-the-database), because a seed file has changed, and deploy.
+5. The repository is public, so its history still holds the files. Remove them there too.
 
 ## When the weekly check writes an e-mail
 
-Every Monday GitHub looks for what breaks while nobody changes anything ([weekly.yml](../.github/workflows/weekly.yml)). It opens the live hall, a car and the pages to read in Chromium and in Safari's engine. It asks the page and the API which version they run. And it asks every page of others that a visitor can reach from the README, the case study, the About page, the credits and the figures. None of that wakes the database. The [list of runs](https://github.com/canlaschristian/car-showcase/actions/workflows/weekly.yml) says what failed:
+Every Monday GitHub looks for what breaks while nobody changes anything ([weekly.yml](../.github/workflows/weekly.yml)). It opens the live hall, a car and the pages to read in Chromium and in Safari's engine. It asks the page and the API which version they run. And it asks every page of others that a visitor can reach from the README, the case study, the page *How it works*, the credits and the figures. None of that wakes the database. The [list of runs](https://github.com/canlaschristian/car-showcase/actions/workflows/weekly.yml) says what failed:
 
 - **Live site:** the report among the files of the run shows what the browser saw. `npx playwright test --config live.config.ts --project chromium` in `e2e/` does the same here.
-- **API and links, the version:** the last deploy failed, or Azure or Cloudflare is down. A deploy that is still running is no reason: the check waits 20 minutes for it.
-- **API and links, a page that is *gone*:** the line names the file with the link. A figure needs another source, and that is a change of a seed file. A model whose page is gone keeps its licence, but look whether its author says why: [when in doubt, take the car down](../PLAN.md#6-risks). *Unclear* is no failure: that site refuses programs, or was down three times in a row.
+- **Live site, *on a slow line*:** the hall needs longer than 16 s for the files of its first picture on a line of 1.6 Mbit/s. So they have grown by about a third since 25 December 2026 ([numbers](performance.md#files)). When the picture is worth that, raise the limit in `e2e/live.ts` and write the new numbers there too.
+- **API and links, the version:** the last deploy failed, or Azure or Cloudflare is down. A deploy that is still running is no reason: the check waits 25 minutes for it.
+- **API and links, a page that is *gone*:** the line names the file with the link. A figure needs another source, and that is a change of a seed file. A model whose page is gone keeps its licence, but look whether its author says why: when in doubt, [take the car down](#take-a-car-down). *Unclear* is no failure: that site refuses programs, or was down three times in a row.
 
 GitHub [stops such runs](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule) after 60 days without a change in the repository. It writes to the person who last changed their schedule, or who switched them on again:
 
@@ -59,6 +70,53 @@ gh workflow run weekly.yml
 ```
 
 The second line starts a run at once, which is also a good last step after a change at Cloudflare.
+
+## How visits go, and what fails
+
+The page tells the Worker in short notes how a visit goes, and the Worker writes each as one line into its log at Cloudflare. Neither the API nor the database hears of it. [ADR 22](adr/0022-the-page-tells-its-own-worker-how-a-visit-goes.md) says what is in a line, and why nothing about the visitor is.
+
+**In the dashboard:** open **Workers & Pages**, `longhall` and **Observability**. A new line is there after 15 to 60 seconds. Choose what to show under **Visualization**, and add a filter and a group:
+
+| Question | Filter | Group By | Visualization |
+|---|---|---|---|
+| How many visits saw the hall, and where they began | `kind` equals `shown` | `place` | Count |
+| How far they went | `kind` does not equal `failed` | `kind` | Count |
+| How long they waited | `kind` equals `shown` | `system` or `browser` | Median and P90 of `shownAfter` |
+| What failed | `kind` equals `failed` | `failure` | Count. The causes are under **Events** |
+
+**Save Query** keeps a question for the next time.
+
+**In a terminal**, in `web/`, each line shows up while the visitor is there, and nothing is stored:
+
+```powershell
+npx wrangler tail longhall --format pretty --search kind
+```
+
+The first time it opens the browser to sign in to Cloudflare. Do not take `--format json`: it prints the headers of each call, with the visitor's address.
+
+**What the words mean**
+
+- `place`: the page where the visit began, so `street`, `hall`, `car`, `configure`, `link` for a short link, or `page` for About, Credits and unknown addresses. Whoever has been in the hall before starts there, so on the street most are new.
+- `before`: this browser has been in the hall on an earlier visit.
+- `filesAfter` and `shownAfter`: the seconds from the address to the last file of the first picture, and to the picture itself. They are missing when the visit began on a page without the hall, or in a tab that nobody was looking at.
+- `chosen`: the first option that was changed by hand. What a link brings does not count.
+- `failure`: `engine`, the 3D program did not come, did not start or broke off. When a graphics card had given up before in the same tab, the page may start none, and the words say so. `webgl`, the browser has no WebGL 2. `model`, a file of the hall or of a car did not come or could not be unpacked. `part`, a model lacks a part that an option changes. `flaw`, something small is missing in the picture. `card-lost`, the graphics card dropped the picture, and `card-gone`, it did not come back. `catalogue`, the cars did not come. `page`, a mistake in the page itself, with its place in the program.
+
+**What the numbers leave out:** visits that end before the first picture, unless something failed. Whoever asks not to be tracked, which Brave does for everybody. Robots that say so, and our own tests and tours. Brave calls itself Chrome or Safari, an iPad mostly calls itself a Mac, and a browser with a name of its own, such as Opera, is `other`. And anybody can send made-up notes, so take the numbers as hints.
+
+**After the first deploy with these notes**, look at one stored line under **Events**. Cloudflare adds a few fields to each, such as the number of the call. Its documentation names the visitor's address only in the automatic line of a call, which is off, but does not say in so many words that no other line has it. If one does, switch the counting off.
+
+**The settings and the limits**, as Cloudflare's documentation gave them on 25 December 2026. Under `observability.logs` in `web/wrangler.jsonc`, `enabled` stores the lines that the Worker writes, and `invocation_logs` would add one with the headers of each call, so it is `false`. Lines stay for [seven days](https://developers.cloudflare.com/workers/observability/logs/workers-logs/). The free plan takes [0.5 GB a day](https://developers.cloudflare.com/observability/pricing/) for all Workers together. After that it stores nothing until 00:00 UTC, and costs nothing. It counts [about 5 KB a line](https://developers.cloudflare.com/observability/logs/datasets/), so that is about 100,000 lines. The Worker answers [100,000 calls a day](https://developers.cloudflare.com/workers/platform/limits/#daily-requests), and each note is one of them. Files are [free and without a limit](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/). Whoever wants to compare months writes the numbers down.
+
+**Cloudflare also counts by itself** what the domain gets: calls, bytes and visitors, robots among them. That stands under **Analytics** at `longhall.dev`, for [the last 30 days at least](https://developers.cloudflare.com/analytics/account-and-zone-analytics/zone-analytics/).
+
+**When somebody floods the address**, or the day's calls are used up in another way, Cloudflare answers every call of the Worker with its error 1027 until 00:00 UTC. The start page and every file still come, because they need no Worker, and a page that is open does not notice that its notes are lost. *Save*, short links and the prices of today do not work until then. Neither does opening or reloading any other address than the start page, such as `/hall`. That was so before there were notes, because every address that is no file asks the Worker. One [rate limiting rule](https://developers.cloudflare.com/waf/rate-limiting-rules/) is free and stands before the Worker, so what it blocks does not count: under **Security** at `longhall.dev`, for the path `/note`, with 20 calls in 10 seconds from one address.
+
+**To switch the counting off**, write `"enabled": false` for the `logs` in `web/wrangler.jsonc` and deploy. Cloudflare then stores no line. The page still sends its notes, and they are gone with the answer. To silence the page as well, take the line with `Notes` out of `web/src/main.ts`, with its imports and with `e2e/notes.spec.ts`. Either way the part *What is counted* leaves the About page.
+
+## When Dependabot opens pull requests
+
+Once a month Dependabot looks for newer versions of the npm packages, the NuGet packages and GitHub's actions, and opens at most four pull requests ([dependabot.yml](../.github/dependabot.yml)). GitHub runs every test on each of them, and merging one deploys it, like every change. But no test sees the picture: a new Three.js, which comes together with `postprocessing`, needs [pictures from before and after](#compare-two-versions-of-the-picture).
 
 ## Look into the database online
 
@@ -101,7 +159,12 @@ Do this before a merge that changes a file in `Data/Migrations` or `Data/Seed` o
    sqlcmd -S localhost -E -C -d Longhall_Rehearsal -Q "SELECT Slug, IsPublished, AssetFolder, BasePrice FROM Cars"
    ```
 
-   A new migration shows its SQL like this, with the names of the last migration online and of the new one: `dotnet ef migrations script AddCatalogue TheNewOne --project api/src/Showroom.Api`.
+   New migrations show their SQL like this. The first line finds the last one that is online:
+
+   ```powershell
+   $online = (git ls-tree --name-only origin/main api/src/Showroom.Api/Data/Migrations/ | Select-String '\d+_(\w+)\.cs$').Matches[-1].Groups[1].Value
+   dotnet ef migrations script $online --project api/src/Showroom.Api
+   ```
 
 3. Delete the copy:
 
@@ -124,14 +187,25 @@ ALTER ROLE db_ddladmin ADD MEMBER deploy_like;
 EXECUTE AS USER = 'deploy_like';
 GO
 '@ | Out-File -Encoding utf8 $rights/1-as-the-deploy.sql
-dotnet ef migrations script AddCatalogue TheNewOne --project api/src/Showroom.Api --output $rights/2-the-migration.sql
+dotnet ef migrations script $online --project api/src/Showroom.Api --output $rights/2-the-migration.sql
+(Get-Content -Raw $rights/2-the-migration.sql) -replace ';\r?\n\r?\n', ";`r`nGO`r`n" | Out-File -Encoding utf8 $rights/2-the-migration.sql
 sqlcmd -S localhost -E -C -Q "CREATE DATABASE Longhall_Rights"
 $env:ConnectionStrings__Showroom = 'Server=localhost;Database=Longhall_Rights;Integrated Security=true;TrustServerCertificate=true;Encrypt=false'
 dotnet run --project $live/api/src/Showroom.Api --no-launch-profile -- --migrate
 sqlcmd -S localhost -E -C -d Longhall_Rights -b -I -i "$rights/1-as-the-deploy.sql,$rights/2-the-migration.sql"
 ```
 
-The last line names each right that is missing, for example "CREATE TABLE permission denied". Without such a line the rights are enough. Then delete the copy `Longhall_Rights` as in step 3, and the folder `$rights`.
+The last line names each right that is missing, for example "CREATE TABLE permission denied". Without such a line the rights are enough. The line with `GO` lets the script send one statement after the other, as the deploy does. `dotnet ef` sends them all at once, and then SQL Server refuses, for example, a check on a column that the same script only adds. Then delete the copy `Longhall_Rights` as in step 3, and the folder `$rights`.
+
+## Compare two versions of the picture
+
+Before a change of the light, a model or Three.js goes online, look at what it does to the picture. With the page of the new version on port 4200 (`npm start --prefix web`):
+
+```powershell
+node e2e/compare-pictures.mjs $env:TEMP\longhall
+```
+
+It takes ten pictures from the live site and from the new version, on High and on Low, in about a minute, and puts each pair side by side with its difference. The table that it prints names the largest differences first: the same version twice gives 0.00 everywhere. A second and a third address behind the folder compare two other versions. It needs a graphics card, so GitHub does not run it.
 
 ## Change the secret between Worker and API
 
@@ -275,7 +349,18 @@ Azure's own test message does not work in a free account. To try the e-mails, cr
 
 To connect the domain to the Worker, open **Workers & Pages**, then `longhall` and its tab **Domains**, and choose **Add Domain** and `longhall.dev`. Leave the subdomain empty, keep **Production** and choose **Add domain**. Cloudflare makes the DNS records and a certificate, and renews the certificate by itself. On 22 December 2026 the site answered at the new address within two minutes.
 
-No deploy changes this. `web/wrangler.jsonc` names no routes and no domains, and `wrangler deploy` touches them only when its file names some, and then replaces all of them. The deploy ends by checking both addresses, the Worker's own and `longhall.dev`. Browsers open a `.dev` address only over HTTPS, because the whole ending is on their HSTS preload list, so the domain needs no redirect from `http`. There is no `www.longhall.dev`: it would be a second domain of the same kind.
+No deploy changes this. `web/wrangler.jsonc` names no routes and no domains, and `wrangler deploy` touches them only when its file names some, and then replaces all of them. The deploy ends by checking both addresses, the Worker's own and `longhall.dev`. Browsers open a `.dev` address only over HTTPS, because the whole ending is on their HSTS preload list, so the domain needs no redirect from `http`.
+
+**`www.longhall.dev` leads nowhere yet**, and some people type it out of habit. Two entries in the dashboard change that, once and in about five minutes. Nothing else depends on them, and no deploy touches them:
+
+1. Under **DNS**, **Records**, choose **Add record**: type `AAAA`, name `www`, content `100::`, proxied. This is [Cloudflare's placeholder](https://developers.cloudflare.com/dns/manage-dns-records/how-to/create-dns-records/) for a name that has no server of its own.
+2. Under **Rules**, **Overview**, open **Templates** and choose [**Redirect from WWW to root**](https://developers.cloudflare.com/rules/url-forwarding/). It sends `https://www.*` on to `https://${1}`, with the status 301 and whatever stands behind the `?`. Then **Deploy**. The free plan allows ten such rules.
+
+This must print `301 https://longhall.dev/hall?quality=low`:
+
+```powershell
+curl.exe -s -o NUL -w "%{http_code} %{redirect_url}" "https://www.longhall.dev/hall?quality=low"
+```
 
 **Cloudflare's own script.** Cloudflare adds a script to every page of a new domain on its way to the visitor: *Web Analytics*, which counts the visits. It has been off since 24 December 2026, because the page loads nothing from other companies: the rules in `web/public/_headers` refuse the script, and each refusal is an error in the browser's console, which costs the page 8 of 100 points for best practices in Lighthouse. To switch it off, or to see that it is off, open **Observability**, **Analytics** and **Web analytics** in the dashboard, then the three dots beside `longhall.dev`, **Manage site**, **Disable** and **Update**. The script leaves the pages within a few minutes. No test on this computer sees it, so after a change at Cloudflare look at the page itself, which must print 0:
 
@@ -283,4 +368,4 @@ No deploy changes this. `web/wrangler.jsonc` names no routes and no domains, and
 (curl.exe -s -A "Mozilla/5.0" -H "Accept: text/html" https://longhall.dev/ | Select-String cloudflareinsights | Measure-Object).Count
 ```
 
-Whoever wants the statistics back lets `script-src` in `_headers` name `https://static.cloudflareinsights.com` first, and looks in the browser's console for whatever else is refused.
+The page counts its visits without that script ([how visits go](#how-visits-go-and-what-fails)). Whoever wants Cloudflare's statistics as well lets `script-src` in `_headers` name `https://static.cloudflareinsights.com` first, and looks in the browser's console for whatever else is refused.

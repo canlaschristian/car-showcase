@@ -1,0 +1,56 @@
+:host {
+  display: block;
+  /* In the place of a page with columns it takes all of them. */
+  grid-column: 1 / -1;
+}
+
+/* Until the cars have come, the footer waits below the screen, or they would push it away. */
+:host(.coming) {
+  min-height: 100dvh;
+}
+
+/* A sentence, with the pictures of the cars below it. So it is smaller than the title of a page without pictures. */
+h1 {
+  margin: 0;
+  font-size: var(--type-title);
+  line-height: 1.15;
+  /* In this size the wide letters need some air. */
+  letter-spacing: 0.01em;
+  text-wrap: balance;
+}
+
+p {
+  margin: 0.75rem 0 1.5rem;
+  font-size: 1.125rem;
+}
+
+nav {
+  box-sizing: border-box;
+  max-width: 32rem;
+  padding: var(--s2);
+  border: 1px solid var(--hair);
+  background: var(--panel);
+}
+
+.button {
+  margin-top: 1.5rem;
+}
+
+/* In a low window the cars stand beside the words, so that the way to the hall shows as well. */
+@media (max-height: 44rem) and (min-width: 35rem) {
+  :host(:not(.coming)) {
+    display: grid;
+    grid-template: auto auto 1fr / 5fr 6fr;
+    column-gap: 2rem;
+    align-items: start;
+  }
+
+  nav {
+    grid-area: 1 / 2 / span 3;
+  }
+
+  .button {
+    justify-self: start;
+    margin-top: 0;
+  }
+}

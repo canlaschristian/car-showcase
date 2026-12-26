@@ -1,8 +1,8 @@
 """Renders the hall with Cycles and its real lamps from the four camera points of the website, as the website
 should show them: the same lens of 38°, the same exposure for the place, and the same tone mapping (Khronos PBR
 Neutral). compare-views.mjs then measures the website against these pictures, which checks the whole chain from
-the watts of a lamp to the screen. Before a car the website's camera turns 16° towards it (section 2.4 of
-PLAN.md), so the points before the first and the last bay are turned so too. Run it by hand after bake.py:
+the watts of a lamp to the screen. Before a car the website's camera turns 16° towards it (docs/engine.md),
+so the points before the first and the last bay are turned so too. Run it by hand after bake.py:
 
     blender --background assets/source/hall/work.blend --python assets/blender/render_views.py [-- <names>]
 
@@ -43,9 +43,10 @@ def turn_of(name):
 
 
 def exposure_at(y, exposure):
-    """The factor of the website's exposure.ts for a camera at Blender's y, which is the website's -z: 8 outside,
-    2 inside, and between them the same number of stops for each equal part of the way, starting and ending
-    gently."""
+    """The website's exposure for a camera at Blender's y, which is the website's -z: 8 outside and 2 inside. Between
+    them it goes the same number of stops for each equal part of the way, starting and ending gently. The website has
+    closed down 10 m before the doors already (exposure.ts), but none of the points that are rendered here lies
+    between the street and the doors."""
     way = min(1.0, max(0.0, (y - exposure["from_y_m"]) / (exposure["to_y_m"] - exposure["from_y_m"])))
     soft = way * way * (3 - 2 * way)
     return exposure["inside"] ** soft * exposure["outside"] ** (1 - soft)

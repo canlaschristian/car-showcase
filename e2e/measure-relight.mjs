@@ -1,6 +1,6 @@
 /**
- * Measures the frames while a light wall changes its colour, in Edge on the graphics card (sections 2.4 and 3.6 of
- * PLAN.md). The camera stands at the second place of the hall, where both cars and both light walls show, and the
+ * Measures the frames while a light wall changes its colour, in Edge on the graphics card
+ * (docs/performance.md). The camera stands at the second place of the hall, where both cars and both light walls show, and the
  * ?perf panel gives the Porsche Paper white and then Signal red again: each time its wall glides from red to yellow
  * or back, and the engine makes its pictures of light again, as often as the level allows. It gives the longest
  * frame of each glide, how often the screen showed a picture twice in the 2.5 s after the click, and how many faces

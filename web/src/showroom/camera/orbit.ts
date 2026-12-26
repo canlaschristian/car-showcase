@@ -3,17 +3,19 @@ import { CarView } from '../contract';
 import { CarPlace } from './car-view';
 import { Shot, UP } from './shot';
 
-/** A view of a car as five numbers, without its name: the lens may be wider than that of the database. */
+/** A view of a car as numbers, without its name: the lens may be wider than that of the database. */
 export interface Orbit {
   /** 0 looks straight at the light wall, positive turns towards the car's nose. */
   azimuthDeg: number;
   elevationDeg: number;
   distanceM: number;
   targetHeightM: number;
+  /** How far the point it looks at lies from the middle of the car, towards its nose. */
+  alongM: number;
   lensDeg: number;
 }
 
-/** How far the visitor may turn a car by hand (section 2.4 of PLAN.md). */
+/** How far the visitor may turn a car by hand (docs/engine.md). */
 export const LIMITS = {
   /** Around the car, to either side of 0°. Behind the car stands its light wall. */
   aroundDeg: 100,
@@ -21,8 +23,9 @@ export const LIMITS = {
   highestDeg: 80,
   /** The camera never rises above this: the higher it looks, the closer it comes. */
   ceilingM: 5,
-  /** Zooming narrows the lens down to this. */
+  /** Zooming narrows the lens down to this, and a lens that is hardly wider down to this share of it. */
   narrowestLensDeg: 20,
+  narrowestShare: 0.6,
 };
 
 export const orbitOf = (view: CarView): Orbit => ({
@@ -30,6 +33,7 @@ export const orbitOf = (view: CarView): Orbit => ({
   elevationDeg: view.elevationDeg,
   distanceM: view.distanceM,
   targetHeightM: view.targetHeightM,
+  alongM: 0,
   lensDeg: view.fovDeg,
 });
 
@@ -51,7 +55,10 @@ export function orbitShot(place: CarPlace, orbit: Orbit): Shot {
     .multiplyScalar(Math.cos(up))
     .addScaledVector(UP, Math.sin(up));
 
-  const target = place.at.clone().addScaledVector(UP, orbit.targetHeightM);
+  const target = place.at
+    .clone()
+    .addScaledVector(along, orbit.alongM)
+    .addScaledVector(UP, orbit.targetHeightM);
   const at = target.clone().addScaledVector(direction, underTheCeiling(orbit));
   return { at, target, lensDeg: orbit.lensDeg };
 }
@@ -64,6 +71,7 @@ export function blendOrbits(from: Orbit, to: Orbit, share: number): Orbit {
     elevationDeg: blend('elevationDeg'),
     distanceM: blend('distanceM'),
     targetHeightM: blend('targetHeightM'),
+    alongM: blend('alongM'),
     lensDeg: blend('lensDeg'),
   };
 }
@@ -75,6 +83,13 @@ export function turned(orbit: Orbit, azimuthDeg: number, elevationDeg: number): 
     azimuthDeg: MathUtils.clamp(azimuthDeg, -LIMITS.aroundDeg, LIMITS.aroundDeg),
     elevationDeg: MathUtils.clamp(elevationDeg, LIMITS.lowestDeg, LIMITS.highestDeg),
   };
+}
+
+/** A view whose lens the visitor has narrowed: 0 not at all, 1 as far as it goes. */
+export function zoomed(orbit: Orbit, zoom: number): Orbit {
+  const { narrowestLensDeg, narrowestShare } = LIMITS;
+  const narrowest = Math.min(narrowestLensDeg, narrowestShare * orbit.lensDeg);
+  return { ...orbit, lensDeg: MathUtils.lerp(orbit.lensDeg, narrowest, zoom) };
 }
 
 /** The distance of the camera from the point it looks at, short enough that it stays below 5 m. */

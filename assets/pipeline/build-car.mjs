@@ -1,12 +1,12 @@
-// Makes the files of the website from Blender's export (section 3.5 of PLAN.md):
+// Makes the files of the website from Blender's export (docs/models.md):
 //
 //   node assets/pipeline/build-car.mjs stand-in v1    three files of a car: hero.glb, lite.glb, far.glb
 //   node assets/pipeline/build-car.mjs hall v1        the hall: hall.glb, and its pictures of light if it has them
 //   node assets/pipeline/build-car.mjs rims/mesh v1   a rim that other cars can wear: rim.glb
 //
 // It reads assets/source/<name>/export.glb and writes into web/public/models/<name>/<version>/. A hall whose
-// light Blender has baked (bake.py) names its pictures of light in its scene: that of its lamps, and from
-// milestone 5 that of its light walls. bake.py has written them as light.png and walls.png next to the export.
+// light Blender has baked (bake.py) names its pictures of light in its scene: that of its lamps, and
+// that of its light walls. bake.py has written them as light.png and walls.png next to the export.
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS, EXTMeshGPUInstancing } from '@gltf-transform/extensions';
 import { meshopt, textureCompress } from '@gltf-transform/functions';

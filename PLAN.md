@@ -1,5 +1,7 @@
 # Longhall: a 3D car showroom in the browser
 
+> **This is history.** By this plan version 1.0 was built, from 17 to 24 December 2026, and it stands here as it was on that last day. Nobody has kept it up to date since, so take no fact of today from it. [Architecture](docs/architecture.md) tells how the site works now, and [What could come next](docs/next.md) what is still open.
+
 Project plan and step-by-step build plan, written 17 December 2026.
 **Status:** [milestone 1](#milestone-1-a-page-an-api-and-a-database-online), [milestone 2](#milestone-2-the-catalogue), [milestone 3](#milestone-3-the-hall), [milestone 4](#milestone-4-a-hall-of-your-own), [milestone 5](#milestone-5-the-first-real-car-in-its-bay), [milestone 6](#milestone-6-camera-and-navigation), [milestone 7](#milestone-7-the-configurator), [milestone 8](#milestone-8-save-and-share), [milestone 9](#milestone-9-all-five-cars-and-the-opening), [milestone 10](#milestone-10-speed-phones-accessibility) and [milestone 11](#milestone-11-launch) are built and online. That is version 1.0, the whole plan. What could come next stands under [After launch](#after-launch).
 
@@ -47,11 +49,11 @@ Copy these into `CLAUDE.md` in milestone 1.
 
 ### 1.1 What a visitor does
 
-1. **Arrives outside, at blue hour.** An old brick workshop, turned into a showroom, stands across a forecourt. Its lamps are on, and the lit hall shows through its glass gate. One headline, one sentence that says what is special here, and one button: *Open the hall*. A line under it names the maker and leads to the About page.
+1. **Arrives outside, at blue hour.** An old brick workshop, turned into a showroom, stands across a forecourt. Its lamps are on, and the lit hall shows through its glass gate. One headline and one button: *Open the hall*.
 2. **Opens it.** The four leaves of the glass gate swing open, and the camera glides in. Then the light walls behind the cars light up, one bay after the other, each in the colour of its car's paint, with the model names in huge type.
-3. **Travels the hall.** Steel frames every 10 m, white-limed brick, a concrete floor in pools of light, cars on alternating sides in front of their light walls. Scrolling, dragging or the arrow keys move the camera, and in the doorway a line says so until the first step. A dial along the bottom shows which car is ahead. A click on a car, on its light wall or on its name goes there.
+3. **Travels the hall.** Steel frames every 10 m, white-limed brick, a concrete floor in pools of light, cars on alternating sides in front of their light walls. Scrolling, dragging or the arrow keys move the camera. A dial along the bottom shows which car is ahead.
 4. **Stops at a car.** The walls of the other cars fade down. A card shows the maker, the power counting up, three figures and *Configure*. Going on to the next car, its wall lights up as the camera arrives.
-5. **Configures it.** The picture shifts to make room for a panel: paint, finish, rims, calipers, headlights, tail lights, accent light and light wall, each option with its name and what it costs, then the specifications and a summary: base price, every chosen option with its price, and the total. View buttons (three-quarter, front, side, rear, top) and *Previous / Next car* are always at hand.
+5. **Configures it.** The picture shifts to make room for a panel: paint, finish, rims, calipers, headlights, tail lights, accent light and light wall, then the specifications and a summary: base price, every chosen option with its price, and the total. View buttons (three-quarter, front, side, rear, top) and *Previous / Next car* are always at hand.
 6. **Shares it.** *Save* returns a short link that reopens the same car, options and view.
 
 ### 1.2 Scope
@@ -97,7 +99,7 @@ Use real cars. The site in the video does the same: its BMW i8 and M2 are Sketch
 
 The last point is the one to check. Many free car models online are copied from games, and a licence given by someone who does not own the work is worth nothing. [Section 3.2](#32-check-a-model-before-you-download-it) has the checklist. This is practical guidance, not legal advice.
 
-Text for the site footer: *By Christian Canlas. A non-commercial portfolio project, not affiliated with or endorsed by any car maker. Names only identify the cars. Prices are invented. Complaints: the Issues page on GitHub.* A small screen that shows the hall has room for two short sentences in its place: *By Christian Canlas. Not affiliated with any car maker.* They stand beside the links to the About page and the Credits page, which have the whole text. On the street the footer leaves the name out, because it stands right above it.
+Text for the site footer: *Longhall is a non-commercial portfolio project. It is not affiliated with or endorsed by any car maker. Names only identify the cars. Prices are invented. Complaints: the Issues page on GitHub.* A small screen that shows the hall has room for one line in its place: *Not affiliated with any car maker.* It stands beside the links to the About page and the Credits page, which have the whole text.
 
 ### 1.6 The five cars
 
@@ -288,11 +290,10 @@ Feature components read stores and navigate. Components in `ui/` only have input
 | Typeface | [Mona Sans](https://fontsource.org/fonts/mona-sans) variable, free (OFL) | One file holds all widths and weights: wide and heavy for a car's name, its power and the total, normal for the rest |
 | Motion | Next car 1 to 1.2 s, view about 0.8 s, paint 0.6 s, light wall 1.1 s, opening 7 s | Every camera move starts fast and lands softly. Only the long glide of the opening gathers speed first, for 0.8 s. No cuts, unless the visitor asks for reduced motion, and no frame drawn twice on the desktop |
 
-**More ways to see the page** (from milestone 10 on):
+**Four more ways to see the page** (milestone 10):
 
-- **On an upright phone** the configurator's panel is a sheet along the bottom (`ui/sheet.ts`). A tap on its handle, a pull or the keyboard folds the options away and brings them back, and the car takes the room that the sheet leaves. A finger on the picture turns the car, and the page does not scroll along. The options get the room: the way back, the views and the neighbouring cars share one row, and the line about the prices shows only while they are not those of today. The lower edge of the list cuts a group of options in two, so that one sees that it goes on.
+- **On an upright phone** the configurator's panel is a sheet along the bottom (`ui/sheet.ts`). A tap on its handle, a pull or the keyboard folds the options away and brings them back, and the car takes the room that the sheet leaves. A finger on the picture turns the car, and the page does not scroll along.
 - **For whoever does not see the picture**, it has words that follow the visitor (`core/picture-words.ts`): the place, and at a car its view and every option that it shows.
-- **With the keyboard or a screen reader** each kind of page begins at its heading, which gets the focus when the page opens (`core/page-focus.ts`): a screen reader reads it out, and Tab goes on from there. The first page keeps what the browser does with it. From car to car the focus stays on the link, and a line that only a screen reader reads names the car: "BMW M3, car 2 of 5." The same line tells that the gate opens, and then that the visitor stands in the doorway. The ring around the heading shows only for whoever has used the keyboard last. The page sees to that itself, because Safari would draw it after every tap.
 - **Without WebGL 2** each car shows a still picture beside the same panel, with its prices, options and specifications, and the page says that the picture does not follow the choices. `e2e/take-stills.mjs` takes the pictures in the app itself.
 - **After a deploy** the files of the program have new names, so a page of the version before finds its own gone (404). Then it loads itself again: a few lines in `index.html` see to the program and the styles, every 3 s for half a minute, and `core/reload.ts` to what comes later, by itself only once.
 
@@ -343,13 +344,13 @@ Draw a frame only when something changed: a running animation, a moving camera, 
 |---|---|---|
 | `Entrance` | Look around a little, click the doors or the button | `Opening`, `Travelling` |
 | `Opening` | Skip | `Hall`, `Travelling` |
-| `Hall` | Scroll, drag, use the arrow keys or the dial, click a car or its light wall | `Travelling` |
+| `Hall` | Scroll, drag, use the arrow keys or the dial, click a car | `Travelling` |
 | `Travelling` | Choose a new destination. It starts from where the camera is now, so nothing jumps | `Entrance`, `Hall`, `AtCar`, `Configuring` |
 | `AtCar` | Open the configurator, move on | `Travelling` |
 | `Configuring` | Turn the car by dragging, zoom, use the view buttons | `Travelling` |
 
 - The first address is shown at once, without a flight: a shared link starts at its car, a returning visitor in the hall.
-- In the hall the camera stays in the middle. At position 0 it stands in the doorway and looks along the hall, so that all five names are in the picture. At position 1 it stands 12 m before the first car and turns 16° towards it. At position 2 it does the same for the second car, and so on. Car and name are then in the picture; on an upright phone, the car is. When the visitor stops scrolling between two positions, the camera glides on to a whole one, at least one further in the direction of the movement: one notch of the wheel or one short swipe is one car, also when the swipes follow quickly. While a finger still rests on the picture, nothing glides.
+- In the hall the camera stays in the middle. At position 0 it stands in the doorway and looks along the hall, so that all five names are in the picture. At position 1 it stands 12 m before the first car and turns 16° towards it. At position 2 it does the same for the second car, and so on. Car and name are then in the picture; on an upright phone, the car is. When the visitor stops scrolling between two positions, the camera glides on to the nearer one.
 - In the hall all light walls are open: lit. When the camera leaves for a car, the walls of the others close: they fade down. At the next car the wall opens as the camera arrives.
 - A view is stored as five numbers: the angle around the car, the angle up, the distance, the height it looks at, and the lens. An angle of 0° looks straight at the light wall. Positive angles turn towards the car's nose, on both sides of the hall.
 - Between two views of one car the camera moves **around** it by blending these numbers. A straight line would cut through the bodywork.
@@ -692,7 +693,7 @@ m.Entity<OptionEffect>().HasIndex(x => new { x.OptionId, x.TargetKind, x.TargetN
 
 - Files under `/models/` sit in versioned folders and are cached for a year. The rule is in `web/public/_headers`: `/models/*` gets `Cache-Control: public, max-age=31536000, immutable`. So does `/media/*`, where the build puts the typeface under a name that changes with its content, and since milestone 10 the program and its styles, whose names change the same way.
 - The small `far` cars load first, together with the hall. `hero` loads when you head for a car or come near it in the hall, its neighbours one after another when the hall is quiet. A download that nobody needs any more is given up ([ADR 19](docs/adr/0019-detailed-models-for-the-nearest-cars-prepared-in-pieces.md)).
-- Meshopt shrinks the files themselves, because Cloudflare does not compress GLB on the way. `npm run build` then puts a copy packed with gzip beside each of them, `hero.glb.gz` beside `hero.glb`, which is a fifth smaller again. The page fetches these copies, and its loader unpacks them while they come, in pieces, so that no frame waits. They are never in git, and `npm start` has none: there the page takes the files as they are.
+- Meshopt shrinks the files themselves, because Cloudflare does not compress GLB on the way.
 - A missing file must answer 404, or the loader fails with a confusing message. Cloudflare sends existing files without running the Worker and hands it every other path. The Worker forwards `/api/`, answers 404 for a path with a file extension, and returns the app for the rest: `env.ASSETS.fetch(new URL('/', request.url))`.
 
 ```jsonc
@@ -992,7 +993,7 @@ export async function buildLevel(doc, level, encoder) {
 | `hall.glb` with its light picture | ≤ 0.8 MB | ≤ 20,000 as drawn | ≤ 30 once the app has merged the lamps into one mesh | 0.70 MB (0.58 + 0.12), 13,971, 27 (milestone 4) |
 | App code, compressed | ≤ 0.5 MB | | | 0.35 MB (milestone 10) |
 
-**Whole page.** First view (hall, five `far` cars, code, fonts) ≤ 4.5 MB: the hall's own limit grew from 0.3 to 0.8 MB in milestone 4. After visiting every car ≤ 26 MB. The heaviest view: ≤ 260 draw calls and ≤ 500,000 triangles on High, ≤ 200 and ≤ 400,000 on Medium on a device that is touched. A computer keeps the `hero` models on Medium ([section 2.4](#24-the-3d-engine)), so the limits of High hold for it there. Measured with all five cars in milestone 10: 2.68 MB for the first view and 10.31 MB after every car on High. Since the models travel packed (25 December 2026) it is 2.15 MB and 8.23 MB. The most draw calls are 143, on the street, and the most triangles 497,032, in the hall with three detailed cars. With `lite` they are 320,949.
+**Whole page.** First view (hall, five `far` cars, code, fonts) ≤ 4.5 MB: the hall's own limit grew from 0.3 to 0.8 MB in milestone 4. After visiting every car ≤ 26 MB. The heaviest view: ≤ 260 draw calls and ≤ 500,000 triangles on High, ≤ 200 and ≤ 400,000 on Medium on a device that is touched. A computer keeps the `hero` models on Medium ([section 2.4](#24-the-3d-engine)), so the limits of High hold for it there. Measured with all five cars in milestone 10: 2.68 MB for the first view and 10.31 MB after every car on High. The most draw calls are 143, on the street, and the most triangles 497,032, in the hall with three detailed cars. With `lite` they are 320,949.
 
 **Frame rate, with bloom and reflections on unless the level says otherwise**
 

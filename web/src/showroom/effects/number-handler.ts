@@ -11,7 +11,7 @@ import { EffectHandler, Targets } from './handlers';
 const LEAST_ABOVE_ZERO: Readonly<Record<string, number>> = { clearcoat: 0.0001 };
 
 /**
- * Sets a number (section 2.6 of PLAN.md): a setting of a material, such as the roughness, metalness and clear coat
+ * Sets a number (docs/catalogue.md): a setting of a material, such as the roughness, metalness and clear coat
  * of the paint that a finish changes, or the look of the light wall. A visitor sees it glide there over 0.6 s.
  */
 export class NumberHandler implements EffectHandler {

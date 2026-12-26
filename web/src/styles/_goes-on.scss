@@ -1,0 +1,36 @@
+/*
+ * What does not fit in a box that scrolls fades out at its lower edge, as a sign that it goes on, until the visitor has
+ * scrolled to its end. Where all of it fits, nothing scrolls, and the shade stays away. The box names its padding below as
+ * --below, because the shade reaches down to its edge.
+ */
+@mixin shade($box) {
+  #{$box}::after {
+    position: sticky;
+    bottom: calc(-1 * var(--below));
+    display: block;
+    height: 1.75rem;
+    margin-top: -1.75rem;
+    background: linear-gradient(to top, var(--panel), transparent);
+    content: '';
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  @supports (animation-timeline: scroll()) {
+    #{$box}::after {
+      animation: goes-on linear both;
+      animation-timeline: scroll(nearest);
+    }
+  }
+
+  @keyframes goes-on {
+    0%,
+    90% {
+      opacity: 1;
+    }
+
+    100% {
+      opacity: 0;
+    }
+  }
+}

@@ -4,7 +4,7 @@ Date: 2026-12-18. Status: accepted.
 
 ## Context
 
-A downloaded car is too heavy for a web page: the Khronos car that stands in for the Porsche has 11.8 MB and 213,000 triangles. The page needs three files of each car with budgets of their own (section 3.6 of the plan): `hero` for the car the visitor looks at, `lite` for the Low level, and `far` for the floor's mirror image and for cars far away. The app also finds parts by their names. It turns `Wheel_FL`, hides `Part_` objects and paints `Body_Paint`, so those names must survive.
+A downloaded car is too heavy for a web page: the Khronos car that stands in for the Porsche has 11.8 MB and 213,000 triangles. The page needs three files of each car with budgets of their own ([the budget](../performance.md#the-budget)): `hero` for the car the visitor looks at, `lite` for the Low level, and `far` for the floor's mirror image and for cars far away. The app also finds parts by their names. It turns `Wheel_FL`, hides `Part_` objects and paints `Body_Paint`, so those names must survive.
 
 ## Decision
 

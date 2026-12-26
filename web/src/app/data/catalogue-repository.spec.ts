@@ -40,6 +40,41 @@ describe('CatalogueRepository', () => {
     expect(loaded).toHaveBeenCalledExactlyOnceWith(catalogue);
   });
 
+  describe('takes a file for one that did not come, so that nobody waits for what is not in it,', () => {
+    const { showroom, cars } = catalogue;
+    const [porsche, ...others] = cars;
+    /** The file with something else in the place of the Porsche. */
+    const withPorsche = (car: object) => ({
+      ...catalogue,
+      cars: [{ ...porsche, ...car }, ...others],
+    });
+
+    it.each<[string, object | null]>([
+      ['nothing in it', {}],
+      ['no data', null],
+      ['no bays', { ...catalogue, showroom: { bays: [] } }],
+      ['no list of bays', { ...catalogue, showroom: {} }],
+      ['no cars', { ...catalogue, cars: [] }],
+      ['a bay whose car it does not have', { ...catalogue, cars: others }],
+      ['no credits, which every page shows', { showroom, cars }],
+      ['a car without a card', withPorsche({ card: undefined })],
+      ['a car without figures on its card', withPorsche({ card: { slug: porsche.card.slug } })],
+      ['a car without a view', withPorsche({ views: [] })],
+      ['a car without a list of views', withPorsche({ views: undefined })],
+      ['a car without figures', withPorsche({ specs: undefined })],
+      ['a car without groups of options', withPorsche({ optionGroups: undefined })],
+      ['a group without options', withPorsche({ optionGroups: [{ code: 'paint' }] })],
+    ])('when it has %s', (_, file) => {
+      const [loaded, failed] = [vi.fn(), vi.fn()];
+      repository.load().subscribe({ next: loaded, error: failed });
+
+      http.expectOne('/catalogue/catalogue.json').flush(file);
+
+      expect(loaded).not.toHaveBeenCalled();
+      expect(failed).toHaveBeenCalledOnce();
+    });
+  });
+
   describe('when it asks the API for a car', () => {
     let seen: LatestCar[];
     let finished: boolean;

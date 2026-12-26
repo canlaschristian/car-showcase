@@ -11,7 +11,7 @@ using static Showroom.IntegrationTests.TestCatalogue;
 
 namespace Showroom.IntegrationTests;
 
-/// <summary>Saving a build and opening it again (section 2.7 of the plan).</summary>
+/// <summary>Saving a build and opening it again (docs/catalogue.md).</summary>
 public sealed class BuildTests(TestDatabase database) : IClassFixture<TestDatabase>, IAsyncLifetime
 {
     /// <summary>The Porsche in Lagoon blue and matte, seen from the side.</summary>

@@ -13,6 +13,11 @@ const SPRING = 7.5;
  * away: a larger last step would show as a jolt.
  */
 const NEAR_ENOUGH = 0.00004;
+/**
+ * A key that is held down leads on to the next position once the camera is this close to the one before, in positions.
+ * It is still gliding then, so it does not stop at each car.
+ */
+const ALMOST_THERE = 0.1;
 /** Slower than this the camera stands still, in positions per second: it would need 1 / SPRING s for that. */
 const SLOW_ENOUGH = NEAR_ENOUGH * SPRING;
 
@@ -81,8 +86,15 @@ export class HallWalk {
     }
   }
 
-  /** An arrow key: head for the next whole position in that direction. */
-  step(direction: 1 | -1): void {
+  /**
+   * An arrow key: head for the next whole position in that direction. A keyboard repeats a key that is held down about
+   * 30 times a second. It leads from car to car all the same, because the camera would else rush past all of them at
+   * once, and each lit wall would be a flash (docs/performance.md, "Flashes").
+   */
+  step(direction: 1 | -1, held = false): void {
+    if (held && Math.abs(this.goal - this.at) > ALMOST_THERE) {
+      return;
+    }
     const from = direction > 0 ? Math.floor(this.goal) : Math.ceil(this.goal);
     this.goal = this.clamp(from + direction);
     this.quietFor = null;

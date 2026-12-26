@@ -1,8 +1,513 @@
-p:not(.lead) {
-  margin: 0 0 1rem;
-  line-height: 1.6;
+:host {
+  display: block;
+  font-size: var(--type-body);
+  line-height: 1.55;
 }
 
-.part p:last-child {
-  margin-bottom: 0;
+/* The hall across the whole window, from the bar on, with the title on it. */
+.band {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  box-sizing: border-box;
+  display: flex;
+  min-height: clamp(15rem, 60svh, 22rem);
+  margin: calc(-1 * var(--s6)) calc(-1 * var(--edge)) 0;
+  padding: var(--s5) var(--edge);
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+/* Then the frame of the page says above it that the cars did not load. */
+:host(.failed) .band {
+  margin-top: var(--s5);
+}
+
+.hall {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+}
+
+.hall img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 42%;
+}
+
+/* A sentence and a picture stand beside it, so it is smaller than the title of a page without them. */
+h1 {
+  font-size: var(--type-title);
+  line-height: 1.15;
+  /* In this size the wide letters need some air. */
+  letter-spacing: 0.01em;
+}
+
+.words {
+  position: relative;
+}
+
+/* The picture gets darker down to the words, however many lines they take, and ends in the colour of the page. */
+.words::before {
+  position: absolute;
+  z-index: -1;
+  inset: -7rem calc(-1 * var(--edge)) calc(-1 * var(--s5));
+  background: linear-gradient(transparent, rgb(from var(--night) r g b / 62%) 7rem, var(--night));
+  content: '';
+}
+
+.words p {
+  max-width: 54ch;
+  margin: var(--s2) 0 0;
+  font-size: var(--type-part);
+  line-height: 1.45;
+}
+
+section {
+  max-width: 110rem;
+  margin-top: var(--s7);
+}
+
+h2 {
+  margin: 0;
+  font-size: var(--type-heading);
+  font-stretch: 112%;
+  font-weight: 750;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+h3 {
+  margin: 0 0 var(--s2);
+  font-size: var(--type-part);
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+p,
+dd {
+  margin: 0;
+  text-wrap: pretty;
+}
+
+.head {
+  margin-bottom: var(--s5);
+}
+
+.head p {
+  max-width: 68ch;
+  margin-top: var(--s2);
+}
+
+/* Text follows its heading more closely than a picture does. */
+.head:has(+ .maker) {
+  margin-bottom: var(--s2);
+}
+
+.quiet,
+.facts p,
+dd {
+  color: var(--muted);
+  font-size: var(--type-small);
+}
+
+/* The car, the rows that paint it, and a sentence about them. What stands beside what depends on the width that the
+   three have together, because in a wide window the headings take some of it. */
+.demo {
+  container-type: inline-size;
+}
+
+.sides {
+  display: grid;
+  grid-template: 'picture' 'rows' 'sentence' / minmax(0, 1fr);
+  column-gap: var(--s5);
+}
+
+/* It has its place before the picture comes. A new one lies over the one before, and shows once it is there. */
+.picture {
+  display: grid;
+  grid-area: picture;
+  aspect-ratio: 1200 / 630;
+  background: var(--panel);
+}
+
+.picture img {
+  grid-area: 1 / 1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.picture img:not(.here) {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .picture img:last-child {
+    transition: opacity 0.3s;
+  }
+}
+
+.rows {
+  grid-area: rows;
+  margin-top: var(--s5);
+  container-type: inline-size;
+}
+
+.sides .quiet {
+  grid-area: sentence;
+  margin-top: var(--s3);
+}
+
+@container (width >= 55rem) {
+  .sides {
+    grid-template: 'picture rows' auto 'sentence rows' 1fr / minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .rows {
+    margin-top: 0;
+  }
+}
+
+@container (width >= 69.5rem) {
+  .sides {
+    grid-template-areas: 'picture rows' 'picture sentence';
+  }
+}
+
+/* In a low window, as on a phone on its side, a visitor sees car and rows at once only beside each other. Narrower
+   letters keep the name of each paint on one line there. */
+@media (max-height: 32rem) {
+  @container (36rem <= width < 55rem) {
+    .sides {
+      grid-template: 'picture rows' auto 'sentence rows' 1fr / minmax(0, 5fr) minmax(0, 6fr);
+    }
+
+    .rows {
+      margin-top: 0;
+      font-stretch: 88%;
+    }
+  }
+}
+
+/* As high as the paints and their rows, which come a moment after the page, and a little more: no two browsers give a
+   table exactly the same height. */
+.coming {
+  min-height: 14.25rem;
+}
+
+/* In a window enlarged to twice its size on a phone its words need two lines. */
+.rows > .button {
+  margin-top: var(--s2);
+  white-space: normal;
+}
+
+app-segmented-control {
+  display: block;
+}
+
+/* From here on each paint keeps its name on one line. The narrower the row, the narrower are its letters, so that five
+   paints have room in it: a last one alone in a second row would need a place that nobody keeps free above. */
+@media (min-width: 48rem) {
+  @container (width < 29rem) {
+    app-segmented-control {
+      font-stretch: 92%;
+    }
+  }
+
+  @container (width < 26.5rem) {
+    app-segmented-control {
+      font-stretch: 84%;
+    }
+  }
+
+  @container (width < 23.75rem) {
+    app-segmented-control {
+      font-stretch: 75%;
+    }
+  }
+}
+
+/* Its columns keep their width, whatever the paint is called. */
+table {
+  width: 100%;
+  margin-top: var(--s4);
+  border-collapse: collapse;
+  font-size: var(--type-small);
+  overflow-wrap: anywhere;
+  table-layout: fixed;
+}
+
+caption {
+  margin-bottom: var(--s1);
+  color: var(--muted);
+  text-align: left;
+}
+
+th,
+td {
+  box-sizing: border-box;
+  padding: var(--s2) 0;
+  border-bottom: 1px solid var(--hair);
+  text-align: left;
+  vertical-align: baseline;
+}
+
+th {
+  width: 27%;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+th:first-child {
+  width: 38%;
+}
+
+th:last-child {
+  width: 35%;
+}
+
+:is(th, td):not(:last-child) {
+  padding-right: var(--s2);
+}
+
+.value,
+.mark {
+  white-space: nowrap;
+}
+
+.value {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--s1);
+}
+
+/* The colour itself, beside its number. */
+.dot {
+  width: 1rem;
+  height: 1rem;
+  box-sizing: border-box;
+  align-self: center;
+  border: 1px solid var(--lines);
+  border-radius: 50%;
+}
+
+.changed {
+  font-weight: 750;
+}
+
+.mark {
+  margin-left: var(--s2);
+  color: var(--muted);
+}
+
+/* Here what a value was has no room beside it. The line below is always kept free for it, so that nothing moves. */
+@container (width < 34rem) {
+  .coming {
+    min-height: 16.75rem;
+  }
+
+  .mark {
+    display: block;
+    min-height: 1lh;
+    margin-left: 1.25rem;
+  }
+}
+
+/* On a small phone the letters are narrow too. */
+@container (width < 19.5rem) {
+  table {
+    font-stretch: 85%;
+  }
+}
+
+/* The five paints stand in one row there too. A folded phone has two rows, of three and two, and so has one at a zoom
+   of 200%. */
+@container (width < 12rem) or (15.25rem <= width < 19.5rem) {
+  app-segmented-control {
+    font-stretch: 85%;
+  }
+}
+
+/* A folded phone, or one at a zoom of 150% or more, has no room for columns. */
+@container (width < 16rem) {
+  .coming {
+    min-height: 23.5rem;
+  }
+
+  thead {
+    display: none;
+  }
+
+  tr,
+  td {
+    display: block;
+  }
+
+  tr {
+    padding: var(--s2) 0;
+    border-bottom: 1px solid var(--hair);
+  }
+
+  td {
+    padding: 0;
+    border: 0;
+  }
+}
+
+/* Each number under a line of its own. On a phone what it counts stands beside it. */
+.numbers {
+  display: grid;
+  gap: var(--s4);
+  margin: 0;
+}
+
+.numbers > div {
+  display: grid;
+  grid-template-columns: 8.5rem minmax(0, 1fr);
+  column-gap: var(--s3);
+  padding-top: var(--s3);
+  border-top: 1px solid var(--hair);
+}
+
+dt {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: baseline;
+  font-weight: 650;
+}
+
+dt b {
+  font-size: var(--type-heading);
+  font-stretch: 125%;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+dd {
+  grid-column: 2;
+}
+
+ul {
+  display: grid;
+  gap: var(--s4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hard li {
+  padding: var(--s4);
+  border: 1px solid var(--hair);
+  background: var(--panel);
+}
+
+.hard p {
+  max-width: 75ch;
+}
+
+.maker {
+  display: grid;
+  gap: var(--s3);
+  max-width: 68ch;
+}
+
+.ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s3);
+  margin-top: var(--s2);
+}
+
+.ways .button {
+  padding: var(--s3) var(--s4);
+  font-size: var(--type-body);
+  text-align: center;
+  /* Each stays in one row wherever that fits the window. */
+  white-space: normal;
+}
+
+.facts li {
+  padding-top: var(--s3);
+  border-top: 1px solid var(--hair);
+}
+
+@media (min-width: 48rem) {
+  /* Three, and two below them that are as wide together. */
+  .numbers {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .numbers > div {
+    display: block;
+    grid-column: span 2;
+  }
+
+  .numbers > div:nth-child(n + 4) {
+    grid-column: span 3;
+  }
+
+  dt,
+  dt b {
+    display: block;
+  }
+
+  dd {
+    margin-top: var(--s1);
+  }
+
+  .facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .facts li:nth-child(5) {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 64rem) {
+  .numbers {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .numbers > div:nth-child(n) {
+    grid-column: auto;
+  }
+
+  .hard {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  /* Three, and below them the two with the most words, which are wider. */
+  .facts {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .facts li:nth-child(n) {
+    grid-column: span 2;
+  }
+
+  .facts li:nth-child(n + 4) {
+    grid-column: span 3;
+  }
+}
+
+/* In a wide window the headings stand in a column of their own. */
+@media (min-width: 100rem) {
+  section {
+    display: grid;
+    grid-template-columns: 20rem minmax(0, 1fr);
+    column-gap: var(--s7);
+  }
+}
+
+/* In the high contrast mode of Windows a colour keeps its own, or all of them would look alike. */
+@media (forced-colors: active) {
+  .dot {
+    border-color: CanvasText;
+    forced-color-adjust: none;
+  }
 }

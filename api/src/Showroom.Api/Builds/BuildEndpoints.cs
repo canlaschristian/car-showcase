@@ -6,7 +6,7 @@ using Showroom.Api.Pricing;
 
 namespace Showroom.Api.Builds;
 
-/// <summary>Saves a car with its options behind a short link, and opens it again (section 2.7 of the plan).</summary>
+/// <summary>Saves a car with its options behind a short link, and opens it again (docs/catalogue.md).</summary>
 public static class BuildEndpoints
 {
     /// <summary>A new share code exists already about once in a billion builds, so more tries than these mean another mistake.</summary>

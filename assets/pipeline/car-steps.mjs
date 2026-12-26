@@ -1,4 +1,4 @@
-// What happens to a car between Blender's export and the website (section 3.5 of PLAN.md).
+// What happens to a car between Blender's export and the website (docs/models.md).
 import { Primitive } from '@gltf-transform/core';
 import {
   clearNodeParent,

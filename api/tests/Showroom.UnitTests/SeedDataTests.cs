@@ -4,7 +4,7 @@ using Showroom.Tests;
 
 namespace Showroom.UnitTests;
 
-/// <summary>Rules for the seed files that SQL Server cannot check (sections 2.6 and 2.8 of the plan).</summary>
+/// <summary>Rules for the seed files that SQL Server cannot check (docs/catalogue.md).</summary>
 public class SeedDataTests
 {
     private static readonly SeedFiles Files = SeedFiles.Read(ApiProject.SeedFolder);
@@ -47,6 +47,50 @@ public class SeedDataTests
     }
 
     [Theory]
+    [MemberData(nameof(Groups))]
+    public void A_group_that_a_view_hides_says_where_it_is(string code)
+    {
+        // Otherwise the words on the picture, such as "Red calipers: behind the rims", would end in the middle.
+        var group = Files.OptionGroups.Single(group => group.Code == code);
+        var hiding = Files.Cars.SelectMany(car => car.Views).Select(view => view.Code).Except(group.ShownIn);
+
+        (group.HiddenHint is not null).ShouldBe(hiding.Any());
+    }
+
+    [Theory]
+    [MemberData(nameof(Groups))]
+    public void A_group_that_a_view_hides_offers_first_one_that_a_button_can_name(string code)
+    {
+        // The button says "Look closer" for the close view, and "See the rear" for another one. "See the three-quarter" is no English.
+        var group = Files.OptionGroups.Single(group => group.Code == code);
+
+        if (group.HiddenHint is not null)
+        {
+            group.ShownIn[0].ShouldBeOneOf("front", "side", "rear", "detail");
+        }
+    }
+
+    [Fact]
+    public void A_short_name_is_shorter_than_the_whole_one()
+    {
+        // It stands in its place where a screen is small.
+        var names = Files.OptionGroups.Select(group => (group.Label, group.ShortLabel))
+            .Concat(Files.Cars.SelectMany(car => car.Views).Select(view => (view.Label, view.ShortLabel)));
+
+        names.Where(name => name.ShortLabel?.Length >= name.Label.Length).ShouldBeEmpty();
+    }
+
+    [Theory]
+    [MemberData(nameof(Cars))]
+    public void Every_car_calls_its_views_by_the_same_names(string slug)
+    {
+        // Each file writes them down again, and the buttons should not change their words from car to car.
+        Names(Car(slug)).ShouldBe(Names(Files.Cars[0]));
+
+        static IEnumerable<(string, string, string?)> Names(CarSeed car) => car.Views.Select(view => (view.Code, view.Label, view.ShortLabel));
+    }
+
+    [Theory]
     [MemberData(nameof(Cars))]
     public void A_car_has_exactly_one_default_in_every_group(string slug)
     {
@@ -57,10 +101,30 @@ public class SeedDataTests
 
     [Theory]
     [MemberData(nameof(Cars))]
+    public void Every_car_has_a_paint_that_no_other_car_has(string slug)
+    {
+        // With the same paints on every car, choosing one would be the same five times.
+        var ofOthers = Files.Cars.Where(car => car.Slug != slug).SelectMany(Paints);
+
+        Paints(Car(slug)).Except(ofOthers).ShouldNotBeEmpty();
+
+        static IEnumerable<string> Paints(CarSeed car) => car.Options.Select(option => option.Code).Where(code => GroupOf[code] == "paint");
+    }
+
+    [Theory]
+    [MemberData(nameof(Cars))]
     public void The_default_options_cost_nothing(string slug)
     {
         // The page says "From $148,000" and "standard". With a default that costs extra, both would be wrong.
         Car(slug).Options.Where(option => option.IsDefault && option.Price != 0).Select(option => option.Code).ShouldBeEmpty();
+    }
+
+    [Theory]
+    [MemberData(nameof(Cars))]
+    public void What_lights_the_hall_and_not_the_car_costs_nothing(string slug)
+    {
+        // The light around the car and the wall behind it stay here when somebody drives the car away.
+        Car(slug).Options.Where(option => GroupOf[option.Code] is "accent" or "wall" && option.Price != 0).Select(option => option.Code).ShouldBeEmpty();
     }
 
     [Theory]
@@ -79,16 +143,23 @@ public class SeedDataTests
 
     [Theory]
     [MemberData(nameof(Cars))]
-    public void A_car_has_all_five_views(string slug)
+    public void A_car_has_all_six_views_in_the_order_of_their_keys(string slug)
     {
-        Car(slug).Views.Select(view => view.Code).ShouldBe(["three-quarter", "front", "side", "rear", "top"], ignoreOrder: true);
+        Car(slug).Views.Select(view => view.Code).ShouldBe(["three-quarter", "front", "side", "rear", "top", "detail"]);
     }
 
     [Theory]
     [MemberData(nameof(Cars))]
-    public void A_car_shows_four_figures_on_its_card(string slug)
+    public void Only_the_view_of_the_wheels_says_where_the_front_axle_is(string slug)
     {
-        Car(slug).Specs.Where(spec => spec.IsHeadline).Select(spec => spec.Key).ShouldBe(["power", "zero-to-100", "top-speed", "weight"]);
+        Car(slug).Views.Where(view => view.AlongM != 0).Select(view => view.Code).ShouldBe(["detail"]);
+    }
+
+    [Theory]
+    [MemberData(nameof(Cars))]
+    public void The_page_of_a_car_shows_three_figures_large(string slug)
+    {
+        Car(slug).Specs.Where(spec => spec.IsHeadline).Select(spec => spec.Key).ShouldBe(["power", "zero-to-100", "weight"]);
     }
 
     [Theory]

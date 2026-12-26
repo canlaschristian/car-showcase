@@ -5,15 +5,16 @@ interface Span {
 }
 
 /**
- * The opening on one timeline of 7 seconds (section 2.3 of PLAN.md, and docs/hall-brief.md): the gate opens, the camera
- * glides in, the dial appears, and last the light walls light up one after another.
+ * The opening on one timeline of 8 seconds (docs/page.md and docs/hall-brief.md): the gate opens, the camera
+ * glides in, the dial appears, and last the light walls light up one after another. Whoever makes the glide shorter
+ * counts the flashes again, with e2e/measure-flashes.mjs: in 4 s the brick and the windows swept past too fast.
  */
 export const OPENING = {
   gate: { from: 0, to: 1800 } satisfies Span,
   /** From the street into the doorway. When the camera has landed, the visitor may walk, and the dial appears. */
-  glide: { from: 500, to: 4500 } satisfies Span,
+  glide: { from: 500, to: 5500 } satisfies Span,
   /** The first wall begins to light up, and each next one so much later. A wall takes 1.1 s (light-wall.ts). */
-  walls: { from: 4700, every: 300 },
+  walls: { from: 5700, every: 300 },
 };
 
 /** For this share of the glide the camera gathers speed: from rest to full speed at once would jerk. */

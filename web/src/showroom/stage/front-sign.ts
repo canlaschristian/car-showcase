@@ -1,5 +1,5 @@
 import { CanvasTexture, Mesh, Object3D, PlaneGeometry, ShaderMaterial, Texture } from 'three';
-import { WIDE_TYPEFACE } from './wall-pattern';
+import { penFor, WIDE_TYPEFACE } from './wall-pattern';
 
 /** What the sign over the gate says: the name of the showroom. */
 export const SIGN_TEXT = 'LONGHALL';
@@ -10,7 +10,7 @@ export interface SignSpec {
   heightM: number;
 }
 
-/** The sign of the plan (section 3.3 of PLAN.md), for a point that does not say it. */
+/** The size of the sign, for a point that does not say it (docs/models.md). */
 const PLANNED: SignSpec = { widthM: 7, heightM: 1 };
 
 export function signSpec(point: Object3D): SignSpec {
@@ -71,10 +71,7 @@ export const drawFrontSign: DrawSign = async (text, { widthM, heightM }) => {
   const canvas = document.createElement('canvas');
   canvas.width = Math.round((widthM + 2 * HALO_M) * PIXELS_PER_M);
   canvas.height = Math.round((heightM + 2 * HALO_M) * PIXELS_PER_M);
-  const pen = canvas.getContext('2d');
-  if (!pen) {
-    throw new Error('This browser cannot draw on a canvas.');
-  }
+  const pen = penFor(canvas);
   pen.fillStyle = '#000';
   pen.fillRect(0, 0, canvas.width, canvas.height);
 

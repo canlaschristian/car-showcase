@@ -1,0 +1,192 @@
+@use 'layouts';
+
+:host {
+  display: grid;
+  flex: 1;
+  align-content: end;
+}
+
+.walk,
+.skip {
+  grid-area: 1 / 1;
+}
+
+/* On the floor of the picture, down to the edge of the window: the last line of the page lies on it too. */
+.walk {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s4);
+  justify-items: center;
+  padding: 0 var(--s5) var(--last);
+  /* Its shade lies behind the words and before the picture. */
+  isolation: isolate;
+}
+
+.walk::before {
+  position: absolute;
+  z-index: -1;
+  inset: auto 0 0;
+  height: 12rem;
+  background: linear-gradient(
+    to top,
+    rgb(from var(--night) r g b / 88%),
+    rgb(from var(--night) r g b / 74%) 6rem,
+    transparent
+  );
+  content: '';
+  pointer-events: none;
+}
+
+app-hall-dial {
+  width: 100%;
+  max-width: 68rem;
+}
+
+/* As wide as the longest name needs, or its button and the dial beside it would move with every step. */
+app-nearest-car {
+  width: 26.5rem;
+  max-width: 100%;
+}
+
+.hint {
+  margin: 0;
+  padding: 0.375rem var(--s3);
+  background: rgb(from var(--night) r g b / 78%);
+  font-size: var(--type-small);
+  line-height: 1.5;
+  text-align: center;
+  text-wrap: balance;
+}
+
+kbd {
+  padding: 0 0.3125rem;
+  border: 1px solid rgb(from var(--text) r g b / 60%);
+  border-radius: 0.1875rem;
+  font: inherit;
+}
+
+.with-mouse {
+  display: none;
+}
+
+@media (hover: hover) {
+  .with-mouse {
+    display: inline;
+  }
+
+  .with-finger {
+    display: none;
+  }
+}
+
+.skip {
+  place-self: end;
+  margin: 0 var(--s5) calc(var(--last) + var(--s2)) 0;
+}
+
+/* On a laptop the card would stand on the nose of the nearest car, so it takes its place beside the dial. */
+@media (min-width: 64rem) and (min-height: 32.01rem) and (max-height: 50rem) {
+  .walk {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--s3) var(--s5);
+    align-items: end;
+  }
+
+  .hint {
+    grid-column: 1 / -1;
+  }
+
+  app-hall-dial {
+    grid-area: 2 / 1;
+    max-width: none;
+  }
+
+  app-nearest-car {
+    grid-area: 2 / 2;
+  }
+}
+
+@include layouts.sheet {
+  .walk {
+    gap: var(--s2);
+    padding-inline: var(--s3);
+  }
+
+  app-nearest-car {
+    width: 100%;
+    max-width: 34rem;
+  }
+
+  /* So near to the edges that each of five cars has the width of a finger on a phone of 320 px. */
+  app-hall-dial {
+    width: calc(100% + 0.75rem);
+    margin-inline: -0.375rem;
+  }
+
+  .skip {
+    margin-right: var(--s3);
+  }
+}
+
+/* The picture has little height there, so one row stands on its floor: the car ahead, and the way to the others. */
+@include layouts.low {
+  .walk {
+    /* So much of the picture is always free, also for the words that take its place (core/showroom-canvas.ts). In a
+       smaller window the page scrolls to the rest. */
+    margin-top: 7rem;
+    padding: var(--s3);
+  }
+
+  .walk::before {
+    height: 100%;
+  }
+
+  .hint {
+    display: none;
+  }
+
+  .skip {
+    margin: 0 var(--s3) var(--s3) 0;
+  }
+
+  @media (min-width: 40rem) {
+    .walk {
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: var(--s4);
+      align-items: center;
+    }
+
+    app-nearest-car {
+      width: 23.5rem;
+      grid-area: 1 / 1;
+    }
+
+    app-hall-dial {
+      grid-area: 1 / 2;
+    }
+  }
+}
+
+/* It comes when the camera has landed. When an opening begins it is gone at once. */
+@media (prefers-reduced-motion: no-preference) {
+  .walk {
+    transition: opacity 0.6s;
+  }
+
+  @starting-style {
+    .hint {
+      opacity: 0;
+    }
+  }
+
+  .hint {
+    transition: opacity 0.6s;
+  }
+}
+
+.later {
+  visibility: hidden;
+  opacity: 0;
+  transition: none;
+}

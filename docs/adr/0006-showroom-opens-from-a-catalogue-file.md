@@ -4,7 +4,7 @@ Date: 2026-12-18. Status: accepted.
 
 ## Context
 
-API and database cost nothing because they sleep when nobody needs them. After a quiet quarter of an hour the first call waits about 20 seconds for the API and up to a minute for the database ([section 2.9 of the plan](../../PLAN.md#29-hosting-and-delivery)). Nobody waits that long for a first page. The free amount also covers only about 100 wake-ups a month. Yet the cars, options and prices change only when a commit changes them.
+API and database cost nothing because they sleep when nobody needs them. After a quiet quarter of an hour the first call waits about 20 seconds for the API and up to a minute for the database ([hosting](../hosting.md#the-database-sleeps)). Nobody waits that long for a first page. The free amount also covers only about 100 wake-ups a month. Yet the cars, options and prices change only when a commit changes them.
 
 ## Decision
 

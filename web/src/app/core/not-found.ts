@@ -1,36 +1,42 @@
-import { Component } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { CatalogueStore } from '../data/catalogue-store';
+import { inWords } from '../ui/in-words';
+import { CarList } from './car-list';
 
+/**
+ * What a visitor sees at an address with nothing behind it, and in the place of a car or a saved build that does not
+ * exist. The page that uses it says in the heading what is missing. The cars of the showroom are the way on.
+ */
 @Component({
   selector: 'app-not-found',
-  imports: [RouterLink],
+  imports: [RouterLink, CarList],
+  host: { '[class.coming]': 'coming()' },
   template: `
-    <h1 class="page-title"><ng-content>There is nothing at this address.</ng-content></h1>
-    <a class="button main" routerLink="/hall">Back to the hall</a>
-  `,
-  styles: `
-    /* A sentence, and not one word as on the other pages. */
-    h1 {
-      max-width: 16ch;
-      margin: 2rem 0 2.5rem;
-      font-size: min(11.3vw, 6rem);
-      line-height: 1.08;
-      text-wrap: balance;
-    }
-
-    /* On a phone on its side two rows, so that the button below them still shows. */
-    @media (max-height: 32rem) and (min-width: 30rem) {
-      h1 {
-        max-width: none;
-        font-size: clamp(2.25rem, 13svh, 4rem);
+    <h1 class="page-title"><ng-content>There is nothing at this address</ng-content></h1>
+    <!-- Nothing below the heading until it is known how many cars there are, or they would push it away. -->
+    @if (!coming()) {
+      @if (count() > 0) {
+        <p>{{ intro() }}</p>
+        <nav aria-label="Cars in the hall"><app-car-list [without]="without()" /></nav>
       }
-    }
-
-    a {
-      display: inline-block;
-      padding: 0.75rem 1.5rem;
-      font-size: 1rem;
+      <a class="button main" routerLink="/hall">Go to the hall</a>
     }
   `,
+  styleUrl: './not-found.css',
 })
-export class NotFound {}
+export class NotFound {
+  private readonly catalogue = inject(CatalogueStore);
+
+  /** A car that the file of this page still has, although it has left the showroom since. */
+  readonly without = input('');
+
+  protected readonly coming = computed(() => this.catalogue.state() === 'loading');
+
+  protected readonly count = computed(
+    () => this.catalogue.cars().filter(({ card }) => card.slug !== this.without()).length,
+  );
+  protected readonly intro = computed(() =>
+    this.count() === 1 ? 'This car is here:' : `These ${inWords(this.count())} cars are here:`,
+  );
+}

@@ -1,0 +1,132 @@
+@use 'layouts';
+@use 'panel';
+
+:host {
+  display: contents;
+}
+
+@include panel.frame;
+
+.tabs {
+  display: grid;
+  flex: none;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  padding: 0 var(--s5);
+  border-bottom: 1px solid var(--hair);
+}
+
+.tabs a {
+  position: relative;
+  display: flex;
+  min-height: 3rem;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  font-weight: 600;
+  text-decoration-line: none;
+}
+
+.tabs .part {
+  display: none;
+}
+
+@media (hover: hover) {
+  .tabs a:not([aria-current]):hover {
+    background: var(--raised);
+    color: var(--text);
+  }
+}
+
+.tabs a:not([aria-current]):active {
+  background: var(--pressed);
+}
+
+/* White is where the visitor is. */
+.tabs [aria-current] {
+  color: var(--text);
+}
+
+.tabs [aria-current]::after {
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: 3px;
+  background: var(--text);
+  content: '';
+}
+
+/* Orange is what they have chosen: a part of the options that is not as the car comes. */
+.mark.on::after {
+  display: inline-block;
+  width: 0.375rem;
+  height: 0.375rem;
+  margin-left: 0.375rem;
+  border-radius: 50%;
+  background: var(--accent);
+  content: '';
+  vertical-align: 0.15em;
+}
+
+.notice {
+  margin: 0 0 var(--s4);
+  padding: var(--s1) var(--s3);
+  border-left: 3px solid var(--lines);
+  font-size: var(--type-small);
+  overflow-wrap: anywhere;
+}
+
+app-car-foot {
+  flex: none;
+}
+
+@include layouts.compact {
+  .notice {
+    margin-bottom: 0.625rem;
+  }
+}
+
+/* A tab for each part of the options there. */
+@include layouts.sheet {
+  .tabs {
+    padding: 0 var(--s1);
+  }
+
+  .tabs a {
+    min-height: 2.75rem;
+  }
+
+  .tabs .part {
+    display: flex;
+  }
+
+  .tabs .all {
+    display: none;
+  }
+}
+
+/* It has room for all options at once. */
+@include layouts.tablet {
+  .tabs .part {
+    display: none;
+  }
+
+  .tabs .all {
+    display: flex;
+  }
+}
+
+@include layouts.low {
+  .tabs {
+    padding-inline: var(--s3);
+  }
+}
+
+@media (forced-colors: active) {
+  .tabs [aria-current]::after,
+  .mark.on::after {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+}

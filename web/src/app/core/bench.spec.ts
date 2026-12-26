@@ -1,14 +1,14 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import { NEVER, of } from 'rxjs';
-import { EngineEvents } from '../../showroom/contract';
+import { EngineEvents, MARKS } from '../../showroom/contract';
 import { ScriptedShowroom } from '../../showroom/scripted-showroom.testing';
 import { App } from '../app';
 import { routes } from '../app.routes';
 import { catalogue } from '../data/catalogue.testing';
 import { CatalogueRepository } from '../data/catalogue-repository';
 import { PAGE_COMMIT } from '../data/page-commit';
-import { SceneStore } from '../data/scene-store';
+import { Place } from '../data/place';
 import { DEVICE } from './bench';
 import { START_ENGINE } from './showroom-engine';
 
@@ -30,6 +30,8 @@ describe('Bench', () => {
   let covered: number;
 
   beforeEach(() => {
+    // The tests of all files share one browser, and its clock keeps what another file has marked.
+    performance.clearMarks();
     covered = 2;
     engine = new ScriptedShowroom();
     screenLock = { asked: [], released: 0 };
@@ -62,7 +64,10 @@ describe('Bench', () => {
     });
   });
 
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    localStorage.clear();
+  });
 
   const open = async (address: string) => {
     app = TestBed.createComponent(App);
@@ -78,7 +83,7 @@ describe('Bench', () => {
 
   /** The engine arrives where it was sent, and shows frames for a second. */
   const arrive = async () => {
-    engine.say('arrived', TestBed.inject(SceneStore).destination()!);
+    engine.say('arrived', TestBed.inject(Place).now()!);
     engine.say('measured', second);
     for (let frame = 0; frame < 10 + covered; frame++) {
       engine.say('frame', { ms: 100, loading: false });
@@ -106,7 +111,9 @@ describe('Bench', () => {
       `go to configure ${porsche} side`,
       `go to configure ${porsche} rear`,
       `go to configure ${porsche} top`,
-      'go to hall 0',
+      `go to configure ${porsche} detail`,
+      // The hall opens where the visitor has left it, and that is at the car now.
+      'go to hall 1',
     ]);
   });
 
@@ -118,14 +125,14 @@ describe('Bench', () => {
 
   it('says where it is, and goes on only when the camera stands there', async () => {
     await open('/?bench');
-    expect(words()).toBe('Bench, 1 of 9: Street');
+    expect(words()).toBe('Bench, 1 of 10: Street');
 
     await arrive();
 
-    expect(words()).toBe('Bench, 2 of 9: Opening');
+    expect(words()).toBe('Bench, 2 of 10: Opening');
     engine.say('frame', { ms: 5000, loading: false });
     await app.whenStable();
-    expect(words()).toBe('Bench, 2 of 9: Opening');
+    expect(words()).toBe('Bench, 2 of 10: Opening');
   });
 
   it('leaves no trace in the history, so that Back leads to where the visitor came from', async () => {
@@ -153,26 +160,29 @@ describe('Bench', () => {
     expect(lines).toContain('Most triangles: 375,546 (Street).');
   });
 
-  it('says when the first words of the page showed, and how much had come over the line by then', async () => {
+  it('says when the first words and the hall showed, and how much had come over the line by then', async () => {
     const file = (responseEnd: number, transferSize: number) => ({ responseEnd, transferSize });
     const entries: Record<string, object[]> = {
       'first-contentful-paint': [{ startTime: 1234 }],
+      [MARKS.files]: [{ startTime: 1810 }],
+      [MARKS.shown]: [{ startTime: 2060 }],
       navigation: [file(300, 2_000)],
       resource: [file(700, 120_000), file(1100, 8_000), file(2400, 900_000)],
     };
     vi.stubGlobal('performance', {
       now: () => 0,
-      getEntriesByName: (name: string) => entries[name],
+      getEntriesByName: (name: string) => entries[name] ?? [],
       getEntriesByType: (type: string) => entries[type],
     });
     await open('/?bench');
 
     await play();
 
-    expect(report()!.split('\n').slice(2, 6)).toEqual([
+    expect(report()!.split('\n').slice(2, 7)).toEqual([
       'A graphics card',
       'A browser',
       'First words after 1.2 s, with 0.13 MB loaded until then',
+      'Hall shown after 2.06 s, 0.25 s after the last file it needs',
       '',
     ]);
   });

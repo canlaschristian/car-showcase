@@ -19,7 +19,7 @@ describe('the content policy in public/_headers', () => {
       ([, text]) => `'sha256-${createHash('sha256').update(text).digest('base64')}'`,
     );
 
-    expect(fingerprints).toHaveLength(1);
+    expect(fingerprints).toHaveLength(2);
     expect(rule('script-src')).toEqual(["'self'", "'wasm-unsafe-eval'", ...fingerprints]);
   });
 

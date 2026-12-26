@@ -324,6 +324,31 @@ describe('HallWalk', () => {
       expect(seen).toEqual([...seen].sort((a, b) => a - b));
     });
 
+    it('held down goes from car to car, and never runs past several at once', () => {
+      const headed: number[] = [];
+      walk.step(1);
+      // A keyboard repeats a held key about 30 times a second.
+      for (let ms = 0; ms < 4000; ms += 32) {
+        walk.step(1, true);
+        headed.push(walk.heading - walk.position);
+        walk.advance(32);
+      }
+
+      expect(Math.max(...headed)).toBeLessThan(1.2);
+      expect(walk.position).toBeCloseTo(5);
+    });
+
+    it('held down turns round only once the camera has almost landed, and pressed anew at once', () => {
+      walk.step(1);
+      wait(walk, 100);
+
+      walk.step(-1, true);
+      expect(walk.heading).toBe(1);
+
+      walk.step(-1);
+      expect(walk.heading).toBe(0);
+    });
+
     it('pressed in the middle of scrolling goes to the next whole position in its direction', () => {
       walk.push(0.3);
       walk.step(1);

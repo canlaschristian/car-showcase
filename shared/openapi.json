@@ -473,11 +473,13 @@
         "required": [
           "code",
           "label",
+          "shortLabel",
           "azimuthDeg",
           "elevationDeg",
           "distanceM",
           "targetHeightM",
-          "fovDeg"
+          "fovDeg",
+          "alongM"
         ],
         "type": "object",
         "properties": {
@@ -486,6 +488,12 @@
           },
           "label": {
             "type": "string"
+          },
+          "shortLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "azimuthDeg": {
             "type": "number",
@@ -504,6 +512,10 @@
             "format": "double"
           },
           "fovDeg": {
+            "type": "number",
+            "format": "double"
+          },
+          "alongM": {
             "type": "number",
             "format": "double"
           }
@@ -706,7 +718,11 @@
         "required": [
           "code",
           "label",
+          "shortLabel",
           "control",
+          "part",
+          "shownIn",
+          "hiddenHint",
           "options"
         ],
         "type": "object",
@@ -717,8 +733,29 @@
           "label": {
             "type": "string"
           },
+          "shortLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "control": {
             "$ref": "#/components/schemas/OptionControl"
+          },
+          "part": {
+            "$ref": "#/components/schemas/OptionPart"
+          },
+          "shownIn": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "hiddenHint": {
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "options": {
             "type": "array",
@@ -727,6 +764,13 @@
             }
           }
         }
+      },
+      "OptionPart": {
+        "enum": [
+          "paint",
+          "wheels",
+          "light"
+        ]
       },
       "ProblemDetails": {
         "type": "object",

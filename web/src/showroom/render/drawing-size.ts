@@ -9,7 +9,7 @@ export interface DrawingSize {
   pixelRatio: number;
 }
 
-/** The table "Quality levels" in section 2.4 of PLAN.md. */
+/** The table of the three levels in docs/engine.md. */
 const LIMITS: Record<Quality, { pixelRatio: number; pixels: number }> = {
   high: { pixelRatio: 2, pixels: 4_000_000 },
   medium: { pixelRatio: 1.5, pixels: 1_500_000 },

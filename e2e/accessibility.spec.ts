@@ -1,25 +1,44 @@
 import { expect } from '@playwright/test';
-import { arrival, brokenRules, cars, test, withOnly } from './showroom';
+import { anotherOf, cars, codesOf, groupOf } from './catalogue';
+import { arrival, brokenRules, tab, test, toggle, withOnly } from './showroom';
 
 /**
- * Every page, by the rules of accessibility that axe can check, on a desktop and on a phone held upright. The
- * configurator with a saved build, a short link and the pages without 3D have the same check in their own files.
+ * Every page, by the rules of accessibility that axe can check, on a desktop and on a phone held upright. Sharing a
+ * car, the page of a short link and the pages without 3D have the same check in their own files.
  */
 const phone = { width: 390, height: 664 };
 test.use({ viewport: { width: 1366, height: 650 } });
 
-for (const address of ['/', '/hall', `/cars/${cars[0].slug}`, `/cars/${cars[0].slug}/configure`]) {
+const [car] = cars;
+// With other rims: the tab of their part says so on a phone, and the foot of the panel everywhere.
+const changed = `o=${codesOf(car, anotherOf(car, 'rims'))}`;
+
+for (const [address, more] of [
+  ...[['/'], ['/hall'], [`/cars/${car.slug}`], [`/cars/${car.slug}/configure`, changed], ['/about/rows']],
+]) {
   test(`${address} breaks no rule of accessibility over the 3D picture`, async ({ page }) => {
     // Fewer cars, so that the picture comes sooner without a graphics card.
     await withOnly(page, cars.slice(0, 2));
-    await page.goto(`${address}?quality=low`);
+    await page.goto(`${address}?${['quality=low', more].filter(Boolean).join('&')}`);
     await arrival(page);
-    // In the doorway a line fades in, and half-way axe would find it too dark.
-    if (address === '/hall') await expect(page.locator('.how-to-walk')).toHaveCSS('opacity', '1');
+    // In the doorway and at a car a line fades in, and half-way axe would find it too dark.
+    if (address !== '/') {
+      await expect(page.locator('app-hall .hint, app-picture-floor .hint')).toHaveCSS('opacity', '1');
+    }
     expect(await brokenRules(page)).toEqual([]);
 
     await page.setViewportSize(phone);
     expect(await brokenRules(page)).toEqual([]);
+
+    if (!['/', '/hall'].includes(address)) {
+      await page.getByRole('button', { name: 'Turn and zoom', exact: true }).click();
+      if (address.endsWith('/configure')) {
+        await tab(page, 'Light').click();
+        await toggle(page, groupOf(car, 'taillights')).click();
+        await expect(page.locator('app-car-views .line')).toBeVisible();
+      }
+      expect(await brokenRules(page)).toEqual([]);
+    }
 
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
     await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible();
@@ -31,12 +50,41 @@ for (const address of ['/about', '/credits', '/cars/nothing', '/nothing']) {
   test(`${address} breaks no rule of accessibility`, async ({ page }) => {
     await page.goto(address);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    // Its paints come with the cars, a moment after the heading.
+    if (address === '/about') await expect(page.getByRole('table')).toBeVisible();
     expect(await brokenRules(page)).toEqual([]);
 
     await page.setViewportSize(phone);
     expect(await brokenRules(page)).toEqual([]);
   });
 }
+
+test('a notice over the picture and the list of cars break no rule of accessibility', async ({ page }) => {
+  const [here, missing] = cars;
+  await withOnly(page, [here, missing]);
+  await page.route(`**/models/${missing.files}/**`, (route) => route.abort());
+  await page.goto('/hall?quality=low');
+  await arrival(page);
+  await expect(page.getByRole('alert')).toContainText(`The ${missing.name} did not load completely.`);
+  for (const size of [page.viewportSize()!, phone]) {
+    await page.setViewportSize(size);
+    expect(await brokenRules(page)).toEqual([]);
+
+    await page.getByRole('button', { name: 'All cars' }).click();
+    await expect(page.getByRole('link', { name: missing.name }).first()).toBeVisible();
+    expect(await brokenRules(page)).toEqual([]);
+    await page.keyboard.press('Escape');
+  }
+});
+
+test('the pages break no rule of accessibility when the cars do not come', async ({ page }) => {
+  await page.route('**/catalogue/catalogue.json', (route) => route.fulfill({ status: 500, body: '' }));
+  for (const address of ['/', '/hall', '/about/rows']) {
+    await page.goto(`${address}?quality=low`);
+    await expect(page.getByRole('alert')).toContainText('The cars did not load.');
+    expect(await brokenRules(page), address).toEqual([]);
+  }
+});
 
 test('the page breaks no rule of accessibility while the hall loads, and when it does not come', async ({ page }) => {
   let answer: () => void = () => undefined;

@@ -1,138 +1,143 @@
-import {
-  Component,
-  computed,
-  DestroyRef,
-  effect,
-  inject,
-  input,
-  signal,
-  untracked,
-} from '@angular/core';
-import { toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { Router } from '@angular/router';
-import { switchMap } from 'rxjs';
-import { HallDial } from '../../core/hall-dial';
+import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Title } from '@angular/platform-browser';
+import { RouterLink } from '@angular/router';
 import { NotFound } from '../../core/not-found';
-import { waitingWords } from '../../core/waiting-words';
-import { BuildDto } from '../../data/api/models';
-import { codesOf } from '../../data/build-link';
-import { Opening } from '../../data/build-repository';
-import { BuildStore } from '../../data/build-store';
-import { CatalogueStore } from '../../data/catalogue-store';
-import { SceneStore } from '../../data/scene-store';
+import { SharedCar } from '../../core/shared-car';
+import { isWaiting } from '../../data/ask-until-answered';
+import { Place } from '../../data/place';
+import { nextMonth } from '../../ui/day';
+
+/** Two sentences each: what happens, and what that means for the visitor. */
+const WAITS = {
+  asking: ['Fetching it now.', 'This usually takes a second.'],
+  asleep: [
+    'It is stored in a database that sleeps when nobody needs it, and is waking up now.',
+    'That takes one to two minutes. The car opens by itself.',
+  ],
+  silent: ['The database does not answer yet. Trying again.', 'The car opens by itself.'],
+} as const;
+
+/** The long link holds all choices itself. */
+const LONG_LINK = 'sk the sender for the long link. It works without the database.';
 
 /**
- * The page of a short link, "/b/7kq2m9xt". It shows the hall while it asks the database for the saved build, which
- * may have to wake up first, and then opens the configurator with it, under the long address.
+ * The page of a short link, "/b/7kq2m9xt". The database that knows which car it is may have to wake up first. So this
+ * page says in the middle of the hall what is coming and how long that takes, and lets the visitor look around
+ * meanwhile. Then the car opens by itself, with all its options and under its long address.
  */
 @Component({
   selector: 'app-saved-build',
-  imports: [HallDial, NotFound],
+  imports: [RouterLink, NotFound],
+  host: { '[class.waits]': '!missing()' },
   template: `
     @if (missing(); as missing) {
       <app-not-found>{{ missing }}</app-not-found>
     } @else {
-      <section aria-labelledby="saved-build">
-        <h1 id="saved-build">
-          {{ stopped() ? 'This build cannot be opened now' : 'Opening a saved build' }}
-        </h1>
-        <p aria-live="polite">{{ words() }}</p>
-        @if (gaveUp() || tries() > 0) {
-          <!-- Not disabled, so that it keeps the focus after a press, but marked as having nothing to do. -->
-          <button
-            type="button"
-            class="button"
-            [attr.aria-disabled]="!gaveUp() || null"
-            (click)="tryAgain()"
+      <section aria-labelledby="made-for-you">
+        <h1 id="made-for-you">Somebody made a car for you</h1>
+        <div aria-live="polite">
+          <p>{{ words()[0] }}</p>
+          @if (waits()) {
+            <div class="time" [style.--since]="since()"></div>
+          }
+          <p class="more">{{ words()[1] }}</p>
+        </div>
+        <div class="ways">
+          @if (gaveUp() || hasTriedAgain()) {
+            <!-- Not disabled, so that it keeps the focus after a press, but marked as having nothing to do. -->
+            <button
+              type="button"
+              class="button main"
+              [attr.aria-disabled]="!gaveUp() || null"
+              (click)="tryAgain()"
+            >
+              Try again
+            </button>
+          }
+          <a class="button" routerLink="/hall" queryParamsHandling="merge"
+            >Look around the hall{{ waits() ? ' meanwhile' : '' }}</a
           >
-            Try again
-          </button>
-        }
+        </div>
       </section>
-      <app-hall-dial />
     }
     <!-- It is always there, so that a screen reader also reads out that the wait has ended with nothing. -->
     <p class="for-screen-readers" aria-live="polite">{{ missing() }}</p>
   `,
-  styleUrl: './saved-build.css',
+  styleUrl: './saved-build.scss',
 })
 export class SavedBuild {
-  private readonly build = inject(BuildStore);
-  private readonly catalogue = inject(CatalogueStore);
-  private readonly scene = inject(SceneStore);
-  private readonly router = inject(Router);
+  private readonly car = inject(SharedCar);
 
   /** The share code, from the address. */
   readonly code = input.required<string>();
 
-  /** How often the visitor has asked for another try. */
-  protected readonly tries = signal(0);
-  private readonly question = computed(() => ({ code: this.code(), tries: this.tries() }));
-  protected readonly opening = toSignal<Opening, Opening>(
-    toObservable(this.question).pipe(switchMap(({ code }) => this.build.find(code))),
-    { initialValue: { state: 'asking' } },
-  );
+  protected readonly waits = computed(() => isWaiting({ state: this.car.state() ?? 'asking' }));
+  protected readonly gaveUp = computed(() => this.car.state() === 'gave-up');
+  protected readonly hasTriedAgain = signal(false);
 
-  protected readonly gaveUp = computed(() => this.opening().state === 'gave-up');
-  protected readonly stopped = computed(() => this.gaveUp() || this.opening().state === 'used-up');
-
-  protected readonly words = computed(() => {
-    const { state } = this.opening();
-    switch (state) {
-      case 'here':
-      case 'unknown':
-        return '';
-      case 'asking':
-        return 'Looking it up.';
+  protected readonly words = computed<readonly [string, string]>(() => {
+    switch (this.car.state()) {
+      case 'waking':
+      case 'database-waking':
+        return WAITS.asleep;
+      case 'unreachable':
+        return WAITS.silent;
       case 'used-up':
-        return `${waitingWords(state)} The link works again then.`;
+        return [
+          `The database that keeps it is closed until ${nextMonth()}, because its free month is used up.`,
+          `A${LONG_LINK}`,
+        ];
+      case 'gave-up':
+        return ['The database does not answer.', `You can also a${LONG_LINK}`];
       default:
-        return waitingWords(state);
+        return WAITS.asking;
     }
   });
+
+  /** For how long the car has been on its way when the visitor comes to this page. The bar goes on from there. */
+  protected readonly since = computed(
+    () => `${Math.floor((Date.now() - (this.car.since() ?? Date.now())) / 1000)}s`,
+  );
 
   /** Why the link leads nowhere. Empty while it may lead somewhere. */
   protected readonly missing = computed(() => {
-    const opening = this.opening();
-    if (opening.state === 'unknown') {
-      return 'There is no saved build behind this link.';
+    switch (this.car.state()) {
+      case 'unknown':
+        return 'There is no car behind this link';
+      case 'car-gone':
+        return 'The car behind this link is no longer in the showroom';
+      default:
+        return '';
     }
-    const gone =
-      opening.state === 'here' &&
-      this.catalogue.state() === 'ready' &&
-      !this.catalogue.find(opening.build.carSlug);
-    return gone ? 'The car of this saved build is no longer in the showroom.' : '';
   });
 
   constructor() {
+    const place = inject(Place);
+    // Behind these words the hall shows from where the visitor stood in it.
+    const position = untracked(place.standingInHall);
+    place.leadTo(() => (this.missing() ? null : { at: 'hall', position }));
+    const title = inject(Title);
+    // The first of them, so that the others see the car of this link and none that has come before.
     effect(() => {
-      const nothing = this.missing() !== '';
-      this.scene.destination.set(
-        nothing ? null : { at: 'hall', position: untracked(this.scene.standingInHall) },
-      );
+      const code = this.code();
+      untracked(() => this.car.ask(code));
     });
     effect(() => {
-      const opening = this.opening();
-      if (opening.state === 'here' && this.catalogue.state() === 'ready' && !this.missing()) {
-        untracked(() => this.show(opening.build));
+      if (this.missing()) {
+        title.setTitle('No such car · Longhall');
       }
     });
-    inject(DestroyRef).onDestroy(() => this.scene.destination.set(null));
+    effect(() => {
+      if (this.car.state() === 'here') {
+        untracked(() => void this.car.open());
+      }
+    });
   }
 
   protected tryAgain(): void {
     if (this.gaveUp()) {
-      this.tries.update((tries) => tries + 1);
+      this.hasTriedAgain.set(true);
+      this.car.askAgain();
     }
-  }
-
-  /** Opens the configurator. The long address takes the place of the short one, so Back leads out of both. */
-  private show(build: BuildDto): void {
-    this.build.openSaved(build);
-    void this.router.navigate(['/cars', build.carSlug, 'configure'], {
-      queryParams: { v: build.viewCode, o: codesOf(build) },
-      queryParamsHandling: 'merge',
-      replaceUrl: true,
-    });
   }
 }

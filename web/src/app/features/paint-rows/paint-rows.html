@@ -1,0 +1,98 @@
+@if (paint(); as paint) {
+  <app-picture-floor />
+  <div class="panel" appCovers appGivesWay>
+    <div class="head">
+      <h1>Change a row</h1>
+      <!-- It keeps its place, and so the focus. -->
+      <button
+        type="button"
+        class="button quiet"
+        [attr.aria-disabled]="hasChanged() ? null : true"
+        (click)="putBack()"
+      >
+        <app-icon name="undo" />Put it back
+      </button>
+    </div>
+    <div class="inside">
+      <app-option-tiles
+        name="paint-of-the-rows"
+        [label]="paints()!.label"
+        [options]="tiles()"
+        [chosen]="paint.code"
+        (choose)="pick($event)"
+      />
+      <table>
+        <caption>
+          <span class="table">Its rows in the table OptionEffects.</span>
+          @if (scene.canDraw()) {
+            <span> Change a colour, and the car follows.</span>
+          }
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Part</th>
+            <th scope="col">Colour</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of rows(); track row.place) {
+            <tr>
+              <td>
+                <span class="part">{{ row.part }}</span>
+                <span class="note" [class.wrong]="row.isWrong" [id]="'row-' + row.place">{{
+                  row.note
+                }}</span>
+              </td>
+              <td>
+                @if (row.stored) {
+                  <span class="colour">
+                    <input
+                      type="color"
+                      [value]="row.color.toLowerCase()"
+                      [attr.aria-label]="'Pick a colour for ' + row.part"
+                      (input)="choose(row.place, $event)"
+                    />
+                    <input
+                      type="text"
+                      autocomplete="off"
+                      autocapitalize="characters"
+                      spellcheck="false"
+                      [value]="row.text"
+                      [attr.aria-label]="'Colour of ' + row.part"
+                      [attr.aria-describedby]="'row-' + row.place"
+                      [attr.aria-invalid]="row.isWrong ? true : null"
+                      (input)="write(row.place, $event)"
+                      (change)="read(row.place)"
+                    />
+                  </span>
+                } @else {
+                  {{ row.value }}
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      <p>Only you see it. Nothing of it is sent or kept.</p>
+      @if (row(); as row) {
+        <h2>The same in SQL</h2>
+        <pre><code>UPDATE OptionEffects
+SET ColorHex = '<b>{{ row.color }}</b>'
+WHERE TargetName = '<b>{{ row.part }}</b>'
+AND OptionId = (SELECT Id FROM Options
+  WHERE Code = '<b>{{ paint.code }}</b>');</code></pre>
+      }
+      <p>
+        Changing it for everybody takes one line in
+        <a
+          href="https://github.com/canlaschristian/car-showcase/blob/main/api/src/Showroom.Api/Data/Seed/option-groups.json"
+          >option-groups.json</a
+        >. The next deploy writes it into SQL Server, and no code changes.
+      </p>
+      <p><a routerLink="/about">Back to How it works</a></p>
+    </div>
+    <p class="for-screen-readers" role="status">{{ says() }}</p>
+  </div>
+} @else if (state() !== 'loading') {
+  <h1 class="page-title">Change a row</h1>
+}

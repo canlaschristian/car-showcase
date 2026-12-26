@@ -11,13 +11,24 @@ export interface UnknownCode {
 }
 
 /**
- * The choices for the address, "?o=paint-lagoon-blue.finish-gloss…" (section 2.3 of PLAN.md): the option of every
+ * What an address asks for under one name, such as "v". The router hands over a list when the name stands in it twice,
+ * as in "?v=side&v=top": then the first counts.
+ */
+export const firstOf = (value: string | string[] | undefined): string | undefined =>
+  Array.isArray(value) ? value[0] : value;
+
+/**
+ * The choices for the address, "?o=paint-lagoon-blue.finish-gloss…" (docs/page.md): the option of every
  * group, defaults included, so that a later change of a default does not change an old link. Option codes never
  * change, because links hold them (rule 4).
  */
 export function linkOf(choices: readonly Choice[]): string {
   return choices.map(({ option }) => option.code).join(BETWEEN);
 }
+
+/** The codes of an address, each for itself. */
+export const codesIn = (codes: string | undefined): string[] =>
+  (codes ?? '').split(BETWEEN).filter(Boolean);
 
 /** The choices of a saved build for the address, also those that the car does not offer any more. */
 export function codesOf(build: BuildDto): string {
@@ -36,7 +47,7 @@ export function readLink(
 ): { chosen: Record<string, string>; unknown: UnknownCode[] } {
   const chosen: Record<string, string> = {};
   const unknown: UnknownCode[] = [];
-  for (const code of (codes ?? '').split(BETWEEN).filter(Boolean)) {
+  for (const code of codesIn(codes)) {
     const group = car.optionGroups.find(({ options }) =>
       options.some((option) => option.code === code),
     );
@@ -63,8 +74,6 @@ export function withChoice(
   option: string,
 ): string {
   const options = car.optionGroups.find(({ code }) => code === group)?.options ?? [];
-  const others = (codes ?? '')
-    .split(BETWEEN)
-    .filter((code) => code && !options.some((each) => each.code === code));
+  const others = codesIn(codes).filter((code) => !options.some((each) => each.code === code));
   return [option, ...others].join(BETWEEN);
 }

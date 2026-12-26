@@ -12,6 +12,7 @@ import { EffectAction, OptionEffect } from '../contract';
 import { madeUpCar } from '../stage/made-up-car.testing';
 import { atOnce, Glides, Motion } from './glides';
 import { handlerFor, Targets } from './handlers';
+import { dimLamp } from './intensity-handler';
 
 type Part = Mesh<BoxGeometry, MeshStandardMaterial>;
 
@@ -170,6 +171,32 @@ describe('IntensityHandler', () => {
     // A lamp that was drawn before gets its new shader, and only once.
     expect(once).toBe(version + 1);
     expect(headlights.version).toBe(once);
+  });
+
+  it('dims a lamp for a place where many lamps are in the picture, in its colour, and leaves its option alone', () => {
+    const { headlights, taillights, parts } = carWithLamps();
+    handler.apply(lights('Headlight_Glow', 300), parts, atOnce);
+    handler.apply(lights('Taillight_Glow', 0.5), parts, atOnce);
+
+    dimLamp(headlights, 0.125);
+    dimLamp(taillights, 0.125);
+    // Again, as in every frame of a flight: it is a share of the full light and not of what is left.
+    dimLamp(taillights, 0.5);
+
+    expect(headlights.emissive.toArray()).toEqual([0.125, 0.125, 0.125]);
+    expect(taillights.emissive.toArray()).toEqual([0.5, 0, 0]);
+    expect([headlights.emissiveIntensity, taillights.emissiveIntensity]).toEqual([300, 0.5]);
+  });
+
+  it('dims neither what is no lamp, nor a lamp that still shows the picture of its file', () => {
+    const { headlights, paint } = carWithLamps();
+    headlights.emissiveMap = new Texture();
+
+    dimLamp(headlights, 0.125);
+    dimLamp(paint, 0.125);
+
+    expect(headlights.emissive.toArray()).toEqual([1, 1, 1]);
+    expect(paint.emissive.toArray()).toEqual([0, 0, 0]);
   });
 
   it('switches a lamp off at 0, and lets it fade there', () => {
@@ -331,7 +358,7 @@ describe('the answer of a handler', () => {
 });
 
 describe('handlerFor', () => {
-  it('has a handler for every action of section 2.6 of PLAN.md', () => {
+  it('has a handler for every action in docs/catalogue.md', () => {
     const actions: EffectAction[] = [
       'color',
       'texture',

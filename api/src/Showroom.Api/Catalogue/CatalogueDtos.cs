@@ -31,13 +31,23 @@ public sealed record SpecDto(string Key, string Label, decimal? Number, string? 
 public sealed record CarViewDto(
     string Code,
     string Label,
+    string? ShortLabel,
     decimal AzimuthDeg,
     decimal ElevationDeg,
     decimal DistanceM,
     decimal TargetHeightM,
-    decimal FovDeg);
+    decimal FovDeg,
+    decimal AlongM);
 
-public sealed record OptionGroupDto(string Code, string Label, OptionControl Control, IReadOnlyList<OptionDto> Options);
+public sealed record OptionGroupDto(
+    string Code,
+    string Label,
+    string? ShortLabel,
+    OptionControl Control,
+    OptionPart Part,
+    IReadOnlyList<string> ShownIn,
+    string? HiddenHint,
+    IReadOnlyList<OptionDto> Options);
 
 public sealed record OptionDto(
     string Code,

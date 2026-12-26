@@ -1,10 +1,13 @@
 import {
   BayCar,
+  CoveredArea,
   Destination,
   EngineEvents,
+  FileSizes,
   OptionEffect,
   Quality,
   ShowroomEngine,
+  Turned,
 } from './contract';
 import { Emitter } from './events';
 
@@ -17,12 +20,15 @@ export class ScriptedShowroom implements ShowroomEngine {
   readonly told: string[] = [];
   /** The cars of the last call of load, with everything that came with them. */
   loaded: readonly BayCar[] = [];
+  /** How large the files are, as the last call of load said. */
+  sizes: FileSizes | undefined;
   /** What was chosen for each car last, by its slug. */
   readonly chosen = new Map<string, readonly OptionEffect[]>();
   private readonly events = new Emitter<EngineEvents>();
 
-  load(cars: readonly BayCar[]): Promise<void> {
+  load(cars: readonly BayCar[], sizes?: FileSizes): Promise<void> {
     this.loaded = cars;
+    this.sizes = sizes;
     this.told.push(`load ${cars.map(({ anchor, slug }) => `${slug} at ${anchor}`).join(', ')}`);
     return Promise.resolve();
   }
@@ -33,7 +39,7 @@ export class ScriptedShowroom implements ShowroomEngine {
         ? `hall ${destination.position}`
         : destination.at === 'entrance'
           ? 'entrance'
-          : `${destination.at} ${destination.slug} ${destination.view.code}`;
+          : `${destination.at} ${destination.slug} ${destination.view.code}${asTurned(destination.turned)}`;
     this.told.push(`go to ${place}${how === 'cut' ? ', cut' : ''}`);
   }
 
@@ -41,13 +47,25 @@ export class ScriptedShowroom implements ShowroomEngine {
     this.told.push('skip the opening');
   }
 
+  walkBy(step: 1 | -1): void {
+    this.told.push(`walk ${step}`);
+  }
+
+  turnBy(right: number, up: number): void {
+    this.told.push(`turn ${right} right, ${up} up`);
+  }
+
+  zoomBy(notches: number): void {
+    this.told.push(`zoom ${notches}`);
+  }
+
   applyEffects(slug: string, effects: readonly OptionEffect[]): void {
     this.chosen.set(slug, effects);
     this.told.push(`change ${slug}`);
   }
 
-  setCoveredArea({ right, bottom }: { right: number; bottom: number }): void {
-    this.told.push(`cover ${right} right, ${bottom} bottom`);
+  setCoveredArea({ top, right, bottom }: CoveredArea): void {
+    this.told.push(`cover ${top} top, ${right} right, ${bottom} bottom`);
   }
 
   setQuality(level: Quality | 'auto'): void {
@@ -79,3 +97,6 @@ export class ScriptedShowroom implements ShowroomEngine {
     this.events.emit(type, event);
   }
 }
+
+const asTurned = (turned?: Turned) =>
+  turned ? `, turned to ${turned.azimuthDeg}° ${turned.elevationDeg}° ${turned.zoom}` : '';

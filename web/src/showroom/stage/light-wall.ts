@@ -1,4 +1,4 @@
-import { Color, Mesh, Object3D, PlaneGeometry, ShaderMaterial, Vector3 } from 'three';
+import { Color, Mesh, Object3D, PlaneGeometry, ShaderMaterial, Texture, Vector3 } from 'three';
 import type { Motion } from '../effects/glides';
 import { AS_DRAWN, NamedWall, NamePlace } from './name-place';
 import { NAME_MIDDLE, STRIPE_SHARE, WallPattern } from './wall-pattern';
@@ -16,7 +16,7 @@ export interface WallSpec {
 }
 
 /**
- * The light wall of the plan (section 3.3 of PLAN.md), for a point that does not say it. At 0.5 and the hall's
+ * The size and the light of a wall, for a point that does not say them (docs/models.md). At 0.5 and the hall's
  * exposure of 2, a wall shows its colour on the screen as the seed data names it. A Wall_Light lamp of 65 W over
  * 8.8 × 4.7 m would glow as brightly: 65 / (π · 41.4) = 0.5.
  */
@@ -34,7 +34,7 @@ export function wallSpec(point: Object3D): WallSpec {
   };
 }
 
-/** How long a wall takes to fade up or down (section 2.3 of PLAN.md). */
+/** How long a wall takes to fade up or down (docs/page.md). */
 const FADE_MS = 1100;
 
 /** Starts slowly and lands softly. */
@@ -49,7 +49,7 @@ const samePlace = (one: NamePlace, other: NamePlace) =>
   one.scale === other.scale && one.offsetM === other.offsetM;
 
 /**
- * The looks of the option "Light wall" (section 2.6 of PLAN.md), by the number of its effect: 0 the colour of the
+ * The looks of the option "Light wall" (docs/catalogue.md), by the number of its effect: 0 the colour of the
  * paint, 1 white, 2 stripes. Each is a share of what the shader shows, and the shares always add up to one.
  */
 const LOOKS: readonly Vector3[] = [
@@ -64,6 +64,25 @@ const WHITE = new Color('#F2F2F2');
 const BAND = 0.3;
 /** How much of its colour the striped wall throws on the hall: a third of it lies in the bands. */
 const STRIPED_LIGHT = 1 - STRIPE_SHARE * (1 - BAND);
+
+/**
+ * The wall that has stepped back behind its car (car-light.ts): a pool of light low behind the car, and little light far
+ * from it, so that the outline of the car stands before the brightest place. The numbers were chosen by eye, on five
+ * cars in four paints.
+ */
+const POOL = {
+  /** Where its middle is, as a share of the wall's height from the floor. */
+  height: 0.16,
+  /** How much of the wall's light is left in it, and what of that lies in the middle and far away. */
+  light: 0.6,
+  middle: 3.6,
+  far: 0.1,
+  /** From here to there the light falls off, in heights of the wall. */
+  from: 0.05,
+  to: 0.7,
+  /** How far the letters on the colour of the paint go towards white: as a sign that glows in this colour. */
+  letters: 0.35,
+};
 
 /**
  * One change of look: its share glides from 0 to 1, and the looks follow from what the wall showed to the new one,
@@ -111,6 +130,8 @@ const FRAGMENT = /* glsl */ `
   uniform vec3 looks;
   uniform float open;
   uniform float brightness;
+  uniform float behind;
+  uniform float ratio;
   uniform float nameScale;
   uniform float nameShift;
   varying vec2 vUv;
@@ -134,14 +155,35 @@ const FRAGMENT = /* glsl */ `
     // On white, the letters take the colour of the paint, or its deep shade.
     vec3 white = mix(WHITE * seams, mix(color, color * 0.15, light), name);
     vec3 glow = plain * looks.x + white * looks.y + striped * looks.z;
+    // Behind its car, the light lies in a pool under the name.
+    float away = length((vUv - vec2(0.5 + nameShift, ${POOL.height.toFixed(2)})) * vec2(ratio, 1.0));
+    float pool = ${POOL.light.toFixed(2)} * mix(
+      ${POOL.middle.toFixed(2)}, ${POOL.far.toFixed(2)},
+      smoothstep(${POOL.from.toFixed(2)}, ${POOL.to.toFixed(2)}, away)
+    );
+    // The letters on the colour of the paint glow in it, and stay as bright on the screen as in the hall, although the
+    // camera closes down by a stop.
+    vec3 sign = mix(color, vec3(1.0), ${POOL.letters.toFixed(2)}) * exp2(behind);
+    vec3 pooled = mix(color * seams * pool, sign, name) * looks.x
+      + (white * looks.y + striped * looks.z) * pool;
     // A wall that is off is a dark panel, not a hole in the hall. The last pass of the picture turns this light
-    // into the colours of the screen, so the shader ends here (appendix B of PLAN.md).
-    gl_FragColor = vec4(vec3(0.008) + glow * (open * brightness), 1.0);
+    // into the colours of the screen, so the shader ends here (docs/engine.md).
+    vec3 off = vec3(mix(0.008, 0.006, behind));
+    gl_FragColor = vec4(off + mix(glow, pooled, behind) * (open * brightness), 1.0);
   }
 `;
 
+/** A wall without a picture, with which the shader of all of them can be made before the first one comes. */
+export const sampleWall = (): LightWall =>
+  new LightWall(PLANNED, {
+    texture: new Texture(),
+    nameShare: 1,
+    nameHeightShare: 1,
+    typeface: 'none',
+  });
+
 /**
- * A light wall (section 2.4 of PLAN.md): a plane just in front of the brick behind a car, with the car's name.
+ * A light wall (docs/engine.md): a plane just in front of the brick behind a car, with the car's name.
  * The canvas draws its shapes once; the colour and the brightness are numbers in its shader, so a new paint or a
  * fade sends no picture to the graphics card. Put its mesh on the point Wall_Bay_NN of the hall: it stands on
  * the floor there and faces the hall.
@@ -182,6 +224,8 @@ export class LightWall {
         looks: { value: this.looks },
         open: { value: 0 },
         brightness: { value: spec.brightness },
+        behind: { value: 0 },
+        ratio: { value: spec.widthM / spec.heightM },
         nameScale: { value: 1 },
         nameShift: { value: 0 },
       },
@@ -206,12 +250,21 @@ export class LightWall {
     return this.nameShown;
   }
 
+  /** How far it has stepped back behind its car (car-light.ts): 0 as it stands in the hall, 1 at the car. */
+  get behind(): number {
+    return this.mesh.material.uniforms['behind'].value as number;
+  }
+
+  set behind(share: number) {
+    this.mesh.material.uniforms['behind'].value = share;
+  }
+
   /**
    * How bright it glows now, as the radiance of the white wall whose light bake.py baked: its brightness times how
-   * far it has faded up. Its light on the hall follows this.
+   * far it has faded up, and less of it behind its car. Its light on the hall follows this.
    */
   get radiance(): number {
-    return this.brightness * this.open;
+    return this.brightness * this.open * (1 - this.behind * (1 - POOL.light));
   }
 
   /** The shares of its three looks that it shows now: the colour of the paint, white, stripes. */

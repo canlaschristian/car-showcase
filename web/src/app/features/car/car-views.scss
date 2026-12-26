@@ -1,0 +1,177 @@
+@use 'layouts';
+
+:host {
+  display: contents;
+}
+
+[role='group'] {
+  display: flex;
+  /* With more space between the letters, as a reader may ask for it, the names take the room beside them first. */
+  min-width: 0;
+  border: 1px solid var(--lines);
+  border-radius: 0.25rem;
+  background: var(--panel);
+}
+
+[role='group'] button {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  box-sizing: border-box;
+  padding: 0 var(--s4);
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--type-body);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+[role='group'] button + button {
+  border-left: 1px solid var(--hair);
+}
+
+.brief {
+  display: none;
+}
+
+@media (hover: hover) {
+  [role='group'] button:hover {
+    background: var(--raised);
+  }
+}
+
+[role='group'] button:active {
+  background: var(--pressed);
+}
+
+/* White is where the visitor is. */
+[role='group'] [aria-pressed='true'],
+[role='group'] [aria-pressed='true']:active,
+[role='group'] [aria-pressed='true']:hover {
+  background: var(--text);
+  color: var(--night);
+}
+
+:focus-visible {
+  z-index: 1;
+}
+
+/* What does not show from here, and the way to it or back. As high as the row of views. */
+.line {
+  display: flex;
+  box-sizing: border-box;
+  max-width: 100%;
+  /* The floor says how far up it goes (core/picture-floor.scss). */
+  margin-bottom: var(--margin-below, 0);
+  border: 1px solid var(--lines);
+  border-radius: 0.25rem;
+  background: var(--panel);
+  font-size: var(--type-small);
+  line-height: 1.35;
+  pointer-events: auto;
+}
+
+.line > span {
+  display: flex;
+  align-items: center;
+  padding: var(--s1) var(--s3);
+  border-right: 1px solid var(--hair);
+  text-wrap: balance;
+}
+
+.way {
+  flex: none;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font-size: inherit;
+}
+
+@container (width < 40rem) {
+  .whole {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .brief {
+    display: inline;
+  }
+
+  [role='group'] button {
+    padding: 0 var(--s3);
+  }
+}
+
+/* A row as wide as the window, for a thumb. */
+@container (width < 25rem) {
+  [role='group'] {
+    flex: 1;
+  }
+
+  [role='group'] button {
+    flex: 1 1 auto;
+    padding: 0 0.125rem;
+    font-size: var(--type-small);
+  }
+}
+
+/* Too narrow for six fingertips and the button beside them. Each is still as wide as WCAG 2.5.8 asks for. */
+@container (width < 20rem) {
+  [role='group'] button {
+    min-width: 1.5rem;
+  }
+}
+
+@include layouts.sheet {
+  /* The tab of the wheels leads there. */
+  .close {
+    display: none;
+  }
+
+  /* The five others have room for a fingertip each, down to the smallest phone. */
+  @container (width >= 18rem) {
+    [role='group'] button {
+      min-width: 2.75rem;
+    }
+  }
+}
+
+@include layouts.tablet {
+  .close {
+    display: block;
+  }
+}
+
+/* 320 px, which is also what a page that is made four times as large leaves of a common screen. */
+@container (width < 18rem) {
+  [role='group'] {
+    flex-wrap: wrap;
+  }
+
+  .line {
+    flex-direction: column;
+  }
+
+  .line > span {
+    border: 0;
+    border-bottom: 1px solid var(--hair);
+  }
+
+  .way {
+    white-space: normal;
+  }
+}
+
+@media (forced-colors: active) {
+  [role='group'] [aria-pressed='true'] {
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+}

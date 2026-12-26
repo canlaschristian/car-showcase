@@ -3,11 +3,11 @@ using Showroom.Api.Data;
 
 namespace Showroom.UnitTests;
 
-/// <summary>What a car can be saved with, and what the answer says when it cannot (section 2.7 of the plan).</summary>
+/// <summary>What a car can be saved with, and what the answer says when it cannot (docs/catalogue.md).</summary>
 public class BuildRulesTests
 {
-    private static readonly OptionGroup Paint = new() { Id = 1, Code = "paint", Label = "Paint", Control = OptionControl.Swatch, SortOrder = 1 };
-    private static readonly OptionGroup Finish = new() { Id = 2, Code = "finish", Label = "Finish", Control = OptionControl.Segmented, SortOrder = 2 };
+    private static readonly OptionGroup Paint = new() { Id = 1, Code = "paint", Label = "Paint", Control = OptionControl.Swatch, Part = OptionPart.Paint, ShownIn = ["side"], SortOrder = 1 };
+    private static readonly OptionGroup Finish = new() { Id = 2, Code = "finish", Label = "Finish", Control = OptionControl.Segmented, Part = OptionPart.Paint, ShownIn = ["side"], SortOrder = 2 };
 
     private readonly Car porsche = new()
     {

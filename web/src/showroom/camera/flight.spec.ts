@@ -6,7 +6,7 @@ import {
   Course,
   fly,
   startsFastLandsSoftly,
-  towardsLens,
+  towardsShot,
 } from './flight';
 import { orbitOf, orbitShot } from './orbit';
 import { Shot } from './shot';
@@ -52,6 +52,7 @@ describe('the move between two views of a car', () => {
       elevationDeg: 4.5,
       distanceM: 6.7,
       targetHeightM: 0.975,
+      alongM: 0,
       lensDeg: 42,
     });
 
@@ -198,10 +199,43 @@ describe('a move that a new destination interrupts', () => {
     expect(atOf(shots.at(-1)!)).toEqual(atOf(atFirst));
   });
 
+  it('arrives at its end as that is when it lands, and starts where it began', () => {
+    const planned = atSecond;
+    const now = {
+      at: planned.at.clone().add(new Vector3(0.5, 0, -1)),
+      target: planned.target.clone().add(new Vector3(0, 0.2, -1)),
+      lensDeg: 55,
+    };
+    let end = planned;
+    const course = towardsShot(
+      fly(alongTheHall(atFirst, planned, HALL.middle)),
+      planned,
+      () => end,
+    );
+    const first = course.shot;
+    // As when the page shows its panel in the first frame of the move, or a phone is turned.
+    end = now;
+    const shots = [first, course.shot];
+    while (!course.done) {
+      course.advance(1000 / 60);
+      shots.push(course.shot);
+    }
+
+    expect(atOf(first)).toEqual(atOf(atFirst));
+    expect(step(shots[1], first)).toBe(0);
+    expect(atOf(shots.at(-1)!)).toEqual(atOf(now));
+    expect(round(shots.at(-1)!.target.toArray())).toEqual(round(now.target.toArray()));
+    expect(shots.at(-1)!.lensDeg).toBeCloseTo(55, 6);
+  });
+
   it('keeps arriving at a lens that changes on the way, while the next move takes over', () => {
     // As at a car whose panel comes after the move began: the lens to arrive at grows from 42° to 60°.
     let fits = 42;
-    const first = towardsLens(fly(alongTheHall(atFirst, atSecond, HALL.middle)), 42, () => fits);
+    const first = towardsShot(
+      fly(alongTheHall(atFirst, atSecond, HALL.middle)),
+      { ...atSecond, lensDeg: 42 },
+      () => ({ ...atSecond, lensDeg: fits }),
+    );
     const lenses = [first.shot.lensDeg];
     for (let frame = 0; frame < 20; frame++) {
       fits = Math.min(60, fits + 2);

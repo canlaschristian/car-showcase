@@ -1,0 +1,132 @@
+h3,
+legend {
+  margin: 0;
+  padding: 0;
+  font-size: var(--type-body);
+  font-weight: 700;
+}
+
+/* Whole, where the panel has two columns. */
+.part {
+  display: block;
+  break-inside: avoid;
+  margin: 0;
+  padding: var(--s4) 0;
+  border: 0;
+  border-top: 1px solid var(--hair);
+}
+
+.part:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.part:last-child {
+  padding-bottom: 0;
+}
+
+fieldset {
+  min-width: 0;
+}
+
+/* It stands in the line of the border, unless it floats. */
+legend {
+  float: left;
+  margin-bottom: var(--s2);
+}
+
+label {
+  display: grid;
+  clear: both;
+  grid-template-columns: 1.25rem 1fr;
+  gap: 0 var(--s3);
+  margin: 0 calc(-1 * var(--s2));
+  padding: 0.4375rem var(--s2);
+  cursor: pointer;
+}
+
+input {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0.0625rem 0 0;
+  appearance: none;
+  border: 1.5px solid var(--lines);
+  border-radius: 50%;
+  background: var(--night);
+  cursor: inherit;
+}
+
+input:checked {
+  border: 0.375rem solid var(--accent);
+}
+
+.name {
+  font-weight: 600;
+}
+
+.now {
+  font-weight: 400;
+}
+
+.words {
+  grid-column: 2;
+  color: var(--muted);
+  font-size: var(--type-small);
+}
+
+dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--s2) var(--s4);
+  align-items: baseline;
+  margin: var(--s2) 0 0;
+}
+
+dl > div {
+  display: contents;
+}
+
+dt {
+  font-weight: 600;
+}
+
+dd {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--type-small);
+}
+
+kbd {
+  display: inline-block;
+  min-width: 1.625rem;
+  box-sizing: border-box;
+  padding: 0.0625rem 0.375rem;
+  border: 1px solid var(--lines);
+  border-radius: 0.1875rem;
+  background: var(--night);
+  font: inherit;
+  font-size: var(--type-small);
+  text-align: center;
+}
+
+.with-mouse {
+  display: none;
+}
+
+@media (hover: hover) {
+  label:hover {
+    background: var(--raised);
+  }
+
+  .with-mouse {
+    display: grid;
+  }
+
+  .with-finger {
+    display: none;
+  }
+}
+
+label:active {
+  background: var(--pressed);
+}

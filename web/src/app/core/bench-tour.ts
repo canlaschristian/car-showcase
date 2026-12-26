@@ -26,7 +26,7 @@ export interface Stop {
 }
 
 /**
- * The fixed tour of section 3.6 of PLAN.md: from the street through the opening into the hall, to the page of every
+ * The fixed tour that "?bench" plays: from the street through the opening into the hall, to the page of every
  * car and every one of its views, and back to the hall.
  */
 export function tourOf(cars: readonly CarDto[]): readonly Stop[] {

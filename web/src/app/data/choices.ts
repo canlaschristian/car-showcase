@@ -7,7 +7,7 @@ export interface Choice {
 }
 
 /**
- * One option for each group of a car (section 2.6 of PLAN.md): the chosen one, or the default where nothing is
+ * One option for each group of a car (docs/catalogue.md): the chosen one, or the default where nothing is
  * chosen, or where the car does not have the chosen option. A group without a default shows nothing until a choice.
  *
  * @param chosen The code of the chosen option, by the code of its group.
@@ -21,15 +21,9 @@ export function choicesOf(car: CarDto, chosen: Readonly<Record<string, string>> 
   });
 }
 
-/**
- * What a car shows: the effects of the chosen option of each group, and of the default option where nothing is
- * chosen. No two groups change the same setting, so their order does not matter.
- */
-export function effectsOf(
-  car: CarDto,
-  chosen: Readonly<Record<string, string>> = {},
-): OptionEffectDto[] {
-  return choicesOf(car, chosen).flatMap(({ option }) => option.effects);
+/** What these choices do to a car. No two groups change the same setting, so their order does not matter. */
+export function effectsOf(choices: readonly Choice[]): OptionEffectDto[] {
+  return choices.flatMap(({ option }) => option.effects);
 }
 
 /**
@@ -41,4 +35,12 @@ export function priceOf(car: CarDto, chosen: Readonly<Record<string, string>> = 
     (total, { option }) => total + option.price,
     car.card.basePrice,
   );
+}
+
+/** A choice as somebody would say it: "Red calipers", "Striped wall", and of a switch "Tail lights off". */
+export function wordsOf({ group, option }: Choice): string {
+  const { control, label, shortLabel } = group;
+  return control === 'toggle'
+    ? `${label} ${option.label.toLowerCase()}`
+    : `${option.label} ${(shortLabel ?? label).toLowerCase()}`;
 }

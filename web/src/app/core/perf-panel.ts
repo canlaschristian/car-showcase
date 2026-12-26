@@ -3,11 +3,13 @@ import { Router } from '@angular/router';
 import { Quality } from '../../showroom/contract';
 import { CarDto, CarViewDto, OptionDto } from '../data/api/models';
 import { CatalogueStore } from '../data/catalogue-store';
-import { effectsOf } from '../data/choices';
+import { choicesOf } from '../data/choices';
+import { DeveloperTools } from '../data/developer-tools';
+import { paintsOf } from '../data/paints';
 import { SceneStore } from '../data/scene-store';
 
 /**
- * The developer panel of "?perf" (section 3.6 of PLAN.md). It shows what the frames cost, switches the level,
+ * The developer panel of "?perf" (docs/performance.md). It shows what the frames cost, switches the level,
  * opens every view of every car and the street, tries the paints of each car and names on its light wall, fades the
  * light walls and drops the picture. A view is an address like any other, and so are the hall and the street.
  */
@@ -15,7 +17,7 @@ import { SceneStore } from '../data/scene-store';
   selector: 'app-perf-panel',
   template: `
     <section aria-label="Performance">
-      @if (scene.measured(); as second) {
+      @if (tools.measured(); as second) {
         <dl>
           <dt>Frame</dt>
           <dd>{{ ms(second.frameMs) }}, slowest {{ ms(second.slowestFrameMs) }}</dd>
@@ -34,7 +36,7 @@ import { SceneStore } from '../data/scene-store';
           <button
             type="button"
             [attr.aria-pressed]="scene.quality() === level.value"
-            (click)="scene.chosenQuality.set(level.value)"
+            (click)="scene.chooseQuality(level.value)"
           >
             {{ level.label }}
           </button>
@@ -66,15 +68,15 @@ import { SceneStore } from '../data/scene-store';
       <div role="group" aria-label="Light walls">
         <button
           type="button"
-          [attr.aria-pressed]="scene.wallsLit() !== false"
-          (click)="scene.wallsLit.set(true)"
+          [attr.aria-pressed]="tools.wallsLit() !== false"
+          (click)="tools.lightWalls(true)"
         >
           Fade up
         </button>
         <button
           type="button"
-          [attr.aria-pressed]="scene.wallsLit() === false"
-          (click)="scene.wallsLit.set(false)"
+          [attr.aria-pressed]="tools.wallsLit() === false"
+          (click)="tools.lightWalls(false)"
         >
           Fade down
         </button>
@@ -92,11 +94,11 @@ import { SceneStore } from '../data/scene-store';
     /* The frame of the page puts it after the footer, so that the browser draws it over all of the page. */
     :host {
       position: fixed;
-      top: 1rem;
+      top: calc(var(--bar) + 1rem);
       right: 1rem;
       max-width: calc(100% - 2rem);
       /* Each car adds its buttons, so on a small screen the panel scrolls instead of running off its edge. */
-      max-height: calc(100% - 2rem);
+      max-height: calc(100% - var(--bar) - 2rem);
       overflow-y: auto;
     }
 
@@ -153,6 +155,7 @@ import { SceneStore } from '../data/scene-store';
 })
 export class PerfPanel {
   protected readonly scene = inject(SceneStore);
+  protected readonly tools = inject(DeveloperTools);
   private readonly catalogue = inject(CatalogueStore);
   private readonly router = inject(Router);
   private readonly document = inject(DOCUMENT);
@@ -167,22 +170,22 @@ export class PerfPanel {
     this.catalogue.cars().filter((car) => car.views.length > 0),
   );
 
-  /** The widest name that a light wall must hold, as milestone 5 of PLAN.md asks: 16 of the widest letter. */
+  /** The widest name that a light wall must hold: 16 of the widest letter. */
   protected readonly widestWallText = 'W'.repeat(16);
 
   /** The paints of a car, which change the colour of the car and of its light wall. */
   protected paintsOf(car: CarDto): readonly OptionDto[] {
-    return car.optionGroups.find(({ code }) => code === 'paint')?.options ?? [];
+    return paintsOf(car)?.options ?? [];
   }
 
   /** Shows the car in a paint, with the default options of its other groups. */
   protected tryPaint(car: CarDto, paint: OptionDto): void {
-    this.scene.tried.set({ slug: car.card.slug, effects: effectsOf(car, { paint: paint.code }) });
+    this.scene.tryOn({ slug: car.card.slug, choices: choicesOf(car, { paint: paint.code }) });
   }
 
   /** Shows a name on the light wall of a car, to see that it fits. */
   protected tryWallText(car: CarDto, text: string): void {
-    this.scene.triedWallText.set({ slug: car.card.slug, text });
+    this.tools.tryWallText(car.card.slug, text);
   }
 
   protected show(slug: string, view: CarViewDto): void {

@@ -11,7 +11,7 @@ const UP_8_DEG = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), (8 * Ma
 const screen = (width: number, height: number, bottom = 0): Screen => ({
   width,
   height,
-  covered: { right: 0, bottom },
+  covered: { top: 0, right: 0, bottom },
 });
 
 describe('StreetView', () => {
@@ -37,7 +37,7 @@ describe('StreetView', () => {
     return ((top.y - foot.y) / 2) * on.height;
   };
 
-  it('stands where the file says, with the lens of the plan, on a wide screen', () => {
+  it('stands where the file says, with the lens of the hall, on a wide screen', () => {
     const shot = street.shot(screen(1920, 1080));
 
     expect(shot.at.toArray()).toEqual([0, 1.7, 30]);

@@ -1,4 +1,5 @@
 import { expect } from '@playwright/test';
+import { MARKS } from '../web/src/showroom/contract';
 import { dial, errorsOf, showroom, standsAt, test } from './showroom';
 
 /**
@@ -7,6 +8,22 @@ import { dial, errorsOf, showroom, standsAt, test } from './showroom';
  * not the configurator, which would wake the database.
  */
 test.use({ viewport: { width: 640, height: 360 } });
+
+// None of these is a visit that the site should count (web/src/app/core/notes.ts). Chromium says by itself that a
+// program steers it, and this says it in every browser.
+test.beforeEach(({ context }) =>
+  context.addInitScript(() => Object.defineProperty(navigator, 'webdriver', { get: () => true })),
+);
+
+/** 1.6 Mbit/s with 150 ms there and back, which is the slow 4G of Lighthouse. */
+const slowLine = { offline: false, latency: 150, downloadThroughput: 200_000, uploadThroughput: 94_000 };
+
+/**
+ * By when all files of the hall's first picture have to be here on that line. They had 2.16 MB on 25 December 2026,
+ * which take 10.8 s, and may grow by a third, to 14.4 s. On top of that come five ways there and back, and the
+ * unpacking: 1.3 s on a desktop, and 2.4 s with its processor four times slower.
+ */
+const mostSeconds = 16;
 
 test('the hall and a car open, and the database sleeps on', async ({ page }) => {
   const errors = errorsOf(page);
@@ -30,6 +47,22 @@ test('the hall and a car open, and the database sleeps on', async ({ page }) => 
   expect((await showroom(page))?.problems).toEqual([]);
   expect(errors).toEqual([]);
   expect(calls).toEqual([]);
+});
+
+// Not when the picture shows: GitHub's machines have no graphics card, so that would tell how fast their processor is.
+test('on a slow line the files of the first picture come in time', async ({ page, context, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Only Chromium can play a slow line.');
+  // Whatever the hall may ask the API one day: this check does not wake the database.
+  await page.route('**/api/**', (route) => route.abort());
+  const line = await context.newCDPSession(page);
+  await line.send('Network.enable');
+  await line.send('Network.emulateNetworkConditions', slowLine);
+
+  await page.goto('/hall?quality=low');
+  const came = await page.waitForFunction((name) => performance.getEntriesByName(name)[0]?.startTime, MARKS.files);
+
+  const seconds = Math.round((await came.jsonValue())! / 100) / 10;
+  expect(seconds, 'seconds until every file was here').toBeLessThan(mostSeconds);
 });
 
 test('the pages to read are there', async ({ page }) => {

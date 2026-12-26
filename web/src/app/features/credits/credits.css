@@ -1,6 +1,63 @@
+/* The cars, as many beside each other as fit, and never more than three. */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr));
+  gap: 1.5rem 1rem;
+  max-width: 75rem;
+  margin: 3rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
 /* The models come a moment after the page. Until then the footer waits below the screen, or they would push it away. */
 .coming {
   min-height: 100dvh;
+}
+
+.cards li {
+  padding-bottom: 1.25rem;
+  border: 1px solid rgb(from var(--lines) r g b / 60%);
+  background: var(--panel);
+}
+
+.cards img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  /* The car, and the name on the wall behind it. */
+  object-position: 50% 25%;
+}
+
+.cards :is(h2, p) {
+  margin: 0;
+  padding-inline: 1rem;
+}
+
+.cards h2 {
+  margin-top: 1rem;
+  font-size: 1.125rem;
+}
+
+.cards p {
+  margin-top: 0.25rem;
+  line-height: 1.5;
+}
+
+/* Its name stays in one line. */
+.licence {
+  white-space: nowrap;
+}
+
+.cards .changes {
+  margin-top: 1rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.changes .label {
+  display: block;
 }
 
 /* The terms in a narrow column on the left, the facts beside them. */
