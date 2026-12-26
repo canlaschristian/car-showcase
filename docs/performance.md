@@ -264,13 +264,17 @@ The first words of the street are its headline, *Walk in, pick a car, make it yo
 | 2026-12-24 | `fe7f599`, live site | iPhone 14, Brave | LTE | 0.5 s |
 | 2026-12-24 | `fe7f599`, live site | iPhone 14, Brave | Wi-Fi | 0.5 s |
 
-Lighthouse 13.6 from the developer tools of Edge 159, first on the built page with its real Worker on this computer, then on the live site:
+Lighthouse 13.6 from the developer tools of Edge 159, on the built page with its real Worker on this computer, or on the live site where the row says so:
 
 | Date | Commit | Pages | Accessibility | Best practices | SEO |
 |---|---|---|---|---|---|
 | 2026-12-24 | `83f523e` | The street, the hall, a car, its configurator, the Credits page and an unknown address, each as a phone and as a desktop | 100 | 100 | 100 |
 | 2026-12-24 | `fe7f599`, live site | The same twelve | 100 | 100 | 100 |
 | 2026-12-24 | `f5cf07d`, live site | The same twelve, and the About page in both ways | 100 | 100 | 100 |
+| 2026-12-26 | `4720499` | The street, the hall, a car, its options, *How it works*, *Change a row* and Credits, each in both ways | 100 | 100 | 100 |
+| 2026-12-26 | `4720499` | An unknown address, in both ways | 100 | 96 | 92 |
+
+The unknown address loses its points for the status 404, which it answers with since 25 December 2026 ([hosting](hosting.md#what-the-worker-does)). Search engines need it, so that they leave such an address out.
 
 Lighthouse sees only what a program can see. What a screen reader says, a person has to try.
 
