@@ -180,6 +180,9 @@ footer p + p {
   gap: 0 var(--s3);
   padding: var(--s1) var(--s5);
   border: 0;
+  /* The link in it is one pixel higher than the line. In Safari, where its letters stand a little lower, the page would
+     scroll by this pixel. */
+  contain: layout;
   /* It lies on the picture, where the grey of the panels is hard to read. */
   color: rgb(from var(--text) r g b / 80%);
   font-size: var(--type-smallest);
@@ -194,7 +197,7 @@ footer p + p {
   pointer-events: auto;
 }
 
-/* As high as the line, or the page would scroll by a pixel. So the ring around it has its place inside. */
+/* As high as the line. So the ring around it has its place inside. */
 .line :is(a, button) {
   margin-inline: -0.25rem;
   padding: 0.625rem 0.25rem;
