@@ -62,6 +62,9 @@ test('every word on "How it works" stands out from the picture there, in every w
 test('the words on the street have a ground as dark as the forecourt, and as high as they are', async ({ page }) => {
   await page.route('**/models/**', () => undefined); // The hall is hidden anyway.
   await page.goto('/');
+  // A picture waits for the typeface, and a box does not. With other letters the words have another height.
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
   await page.addStyleTag({
     content: `
       app-showroom-canvas, .invitation > * { visibility: hidden !important }
@@ -69,7 +72,7 @@ test('the words on the street have a ground as dark as the forecourt, and as hig
   });
   for (const [width, height] of windows) {
     await page.setViewportSize({ width, height });
-    const contrast = await contrastOver(page, page.locator('.invitation'), [236, 238, 241]);
-    expect(contrast, `${width} × ${height}`).toBeGreaterThan(15);
+    const { contrast, brightest } = await contrastOver(page, page.locator('.invitation'), [236, 238, 241]);
+    expect(contrast, `${width} × ${height}, at ${brightest}`).toBeGreaterThan(15);
   }
 });

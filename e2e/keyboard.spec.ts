@@ -118,15 +118,22 @@ async function walkWithTab(page: Page): Promise<{ places: number; hidden: string
       visited.add(focused);
       // A radio button lies unseen in its tile. A link can take two lines.
       const shown = focused.closest('label') ?? focused;
-      const isSeen = [...shown.getClientRects()].every(({ left, top, width, height }) =>
-        [[0.5, 0.5], [0.05, 0.1], [0.95, 0.1], [0.05, 0.9], [0.95, 0.9]].every(([x, y]) =>
-          shown.contains(document.elementFromPoint(left + x * width, top + y * height)),
-        ),
+      const words = (element: Element) => element.textContent.replace(/\s+/g, ' ').trim().slice(0, 40);
+      const covers = [...shown.getClientRects()].flatMap(({ left, top, width, height }) =>
+        [[0.5, 0.5], [0.05, 0.1], [0.95, 0.1], [0.05, 0.9], [0.95, 0.9]].flatMap(([x, y]) => {
+          const [across, down] = [left + x * width, top + y * height];
+          const found = document.elementFromPoint(across, down);
+          if (shown.contains(found)) return [];
+          const what = found ? `${found.localName}.${found.className} "${words(found)}"` : 'nothing of the page';
+          return [`${what} at ${Math.round(across)}, ${Math.round(down)}`];
+        }),
       );
-      return { isSeen, name: focused.getAttribute('aria-label') ?? shown.textContent.replace(/\s+/g, ' ').trim() };
+      const { left, top, right, bottom } = shown.getBoundingClientRect();
+      const box = [left, top, right, bottom].map(Math.round).join(', ');
+      return { name: `${focused.getAttribute('aria-label') ?? words(shown)} (${box})`, covers };
     }, undefined);
     if (!stop) return { places, hidden };
-    if (!stop.isSeen) hidden.push(stop.name);
+    if (stop.covers.length > 0) hidden.push(`${stop.name} lies under ${stop.covers.join(' and ')}`);
   }
 }
 

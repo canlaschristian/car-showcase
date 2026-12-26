@@ -67,13 +67,18 @@ test('whoever changes a row sees the car follow, and nothing of it leaves the br
   expect((await showroom(page))?.problems).toEqual([]);
 });
 
-test('the keyboard alone changes a row, and Escape leads back only from outside the fields', async ({ page }) => {
+test('the keyboard alone changes a row, and Escape leads back only from outside the fields', async ({
+  page,
+  browserName,
+}) => {
   await page.goto('/about');
   await page.getByRole('link', { name: 'Change a row yourself' }).press('Enter');
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
 
-  // "Put it back" has nothing to put back, and says so. Then come the paints and the fields.
-  for (const name of ['Put it back', own.label, 'Pick a colour for Body_Paint', 'Colour of Body_Paint']) {
+  // "Put it back" has nothing to put back, and says so. Then come the paints and the fields. Safari's Tab key passes by
+  // every field that picks a colour, but the one beside it takes the same.
+  const picker = browserName === 'webkit' ? [] : ['Pick a colour for Body_Paint'];
+  for (const name of ['Put it back', own.label, ...picker, 'Colour of Body_Paint']) {
     await page.keyboard.press('Tab');
     await expect(page.locator(':focus')).toHaveAccessibleName(name);
   }

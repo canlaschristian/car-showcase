@@ -10,7 +10,8 @@ const configurator = `/cars/${car.slug}/configure?v=side`;
 const settings = (page: Page) => page.getByRole('button', { name: 'Settings', exact: true });
 const panel = (page: Page) => page.getByRole('dialog', { name: 'Settings' });
 const glide = (page: Page) => panel(page).getByRole('switch', { name: 'Glide from place to place' });
-const level = (page: Page, name: string) => panel(page).getByRole('radio', { name });
+// The words of the first one name a level too, such as "Automatic, now best".
+const level = (page: Page, name: string) => panel(page).getByRole('radio', { name: new RegExp(`^${name}`) });
 
 test('Escape closes the panel first, and leads back to the car only after that', async ({ page }) => {
   await page.goto(configurator);
