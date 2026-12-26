@@ -68,7 +68,7 @@ So a new paint is an entry in [a seed file](api/src/Showroom.Api/Data/Seed/optio
 | Lighthouse, on seven pages | 100 for accessibility, best practices and SEO |
 | Words over the 3D picture | A contrast of at least 4.5:1, whatever the picture shows, in twelve sizes of windows |
 
-[docs/performance.md](docs/performance.md) says how each number was measured. No laptop has been measured yet.
+[docs/performance.md](docs/performance.md) says how each number was measured. The iPhone's two are from 24 December 2026, two days before the light and the panel got their present look. No laptop has been measured yet.
 
 ## Run it yourself
 

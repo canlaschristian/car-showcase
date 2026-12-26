@@ -15,6 +15,7 @@ Nobody has started any of these. The most value for the least work comes first. 
 
 - **Nobody has watched a visitor use the site, or listened to it with a real screen reader.** [How both go](testing.md#what-only-a-person-can-find-out). The tests check roles, names and the order of the focus, not how it sounds.
 - **No laptop has been measured.**
+- **No phone has been measured since the light and the panel changed** on 26 December 2026, and nobody has looked at them on a real iPhone. The numbers of the iPhone 14 are from two days before. They probably still hold, because on a desktop the graphics card needs no more time than before ([frames](performance.md#frames)). [How to measure on a phone](testing.md#measuring).
 - **Three of twenty flights** from car to car flash four times in a second on a large screen, one more than the rule for flashing light allows ([numbers](performance.md#flashes)). *Glide* in *Settings*, or less motion in the system, turns the flights off.
 
 ## To tidy up
